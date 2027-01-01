@@ -3,13 +3,15 @@ module
 public import VerifierCircuit.Proof.FinishReachable
 public import VerifierCircuit.Proof.WalkAllocation
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field Spec.Keccak
+open Spec.VerifierCircuit LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private def KeepsReady {α : Type} (f : Build α) := ∀ {s t x}, FinishReady s → f.run s = some (x,t) → FinishReady t
 

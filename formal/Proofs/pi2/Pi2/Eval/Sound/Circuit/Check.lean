@@ -3,8 +3,8 @@ module
 public import Pi2.Eval.Sound.Algebra
 public import Pi2.Eval.Sound.Cells
 public import Pi2.Eval.Sound.Rel
-public import LeanPCS.Spec.Pi2.Verifier
-public import LeanPCS.Spec.Pi2.VerifierSpec
+public import Spec.Pi2.Verifier
+public import Spec.Pi2.VerifierSpec
 
 /-!
 # `Pi2.Sound.Circuit.Check`: the definitions of the evaluated checks
@@ -13,15 +13,13 @@ The definitions of `Pi2.Sound.Circuit.Check` that `pi1-witness-check` evaluates,
 (which stay in `Pi2.Sound.Circuit.Check`), so that the runner compiles no proof module.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec.Field Spec.Pi2 Pi2.Circuit
+open LeanVM.Parameters Spec.Pi2 Pi2.Circuit
 
-open LeanPCS.Spec.Pi2.Compile (noneV Trace)
+open Spec.Pi2.Compile (noneV Trace)
 
 /-- What `adapt` makes of a role's formula. -/
 def adaptFormula : Layout.Formula → Formula

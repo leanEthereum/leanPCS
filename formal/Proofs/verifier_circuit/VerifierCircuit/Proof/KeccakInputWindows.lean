@@ -5,12 +5,12 @@ import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Tactic.Ring
 import Mathlib.Data.List.GetD
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Finset
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private def collapsed (n : Nat) (slots : List E) (a : Array E) (z : Nat) :=
   ∑ l ∈ range n, slots.getD l 0 * a.getD (64*l+z) 0
@@ -54,7 +54,8 @@ private theorem slice_zero (n : Nat) (slots : List E) : SliceRel n slots (Array.
   simp only [collapsed,zero,mul_zero,Finset.sum_const_zero]
 
 private theorem slice_add {n : Nat} {slots : List E} {a b : Array E} (h : SliceRel n slots a b)
-    (x : E) (win : Spec.Verifier.Window) (p : Nat) (hp : p<win.len) (fit : win.fromBit+win.len ≤ 64 ∧ win.slot<n) :
+    (x : E) (win : LeanVM.Protocol.Verifier.Window) (p : Nat) (hp : p<win.len) (fit : win.fromBit+win.len ≤ 64 ∧
+                                                                                 win.slot<n) :
     SliceRel n slots (a.modify (64*win.slot+win.fromBit+p) (· + x * eOfNat (2^(win.toBit+p))))
       (b.modify (win.fromBit+p) (· + (x*slots.getD win.slot 0) * eOfNat (2^(win.toBit+p)))) := by
   refine ⟨by simpa using h.big,by simpa using h.small,?_⟩
@@ -71,13 +72,14 @@ private theorem fold_rel {α β γ : Type} (xs : List α) (f : β → α → β)
   | nil => exact h
   | cons x xs ih => exact ih (fun a b y hy => step a b y (.tail _ hy)) _ _ (step a b x (.head _) h)
 
-def sliceWindows (windows : Nat → List Spec.Verifier.Window) (rho slots : List E) (count : Nat) :=
+def sliceWindows (windows : Nat → List LeanVM.Protocol.Verifier.Window) (rho slots : List E) (count : Nat) :=
   ((List.range count).foldl (fun (acc : Array E) i => (windows i).foldl (fun a win =>
     let scale := rho.getD i 0 * slots.getD win.slot 0
     (List.range win.len).foldl (fun b z => b.modify (win.fromBit+z) (· + scale*eOfNat (2^(win.toBit+z)))) a) acc)
     (Array.replicate 64 0)).toList
 
-theorem denseWindows_contract (windows : Nat → List Spec.Verifier.Window) (rho slots : List E) (count n : Nat)
+theorem denseWindows_contract (windows : Nat → List LeanVM.Protocol.Verifier.Window) (rho slots : List E) (count n :
+                                                                                                            Nat)
     (fits : ∀ i<count, ∀ win ∈ windows i, win.fromBit+win.len ≤ 64 ∧ win.slot<n) (sl : n ≤ slots.length) :
     rowValuesDense (denseWindows windows rho count (64*n)) slots = sliceWindows windows rho slots count := by
   let big := fun (a : Array E) i => (windows i).foldl (fun d win => (List.range win.len).foldl
@@ -107,14 +109,17 @@ theorem denseWindows_contract (windows : Nat → List Spec.Verifier.Window) (rho
   simpa only [Array.getD_eq_getD_getElem?,Array.getElem?_eq_getElem bz,Option.getD_some,
       Array.getElem_toList] using e.trans (rel.value z bound)
 
-theorem inputWindows_in_bounds : ∀ i < Spec.Verifier.keccakInputWords, ∀ win ∈ Spec.Verifier.inputWordWindows i,
-    win.fromBit + win.len ≤ 64 ∧ win.slot < 2^Spec.Verifier.qkeccakSlotBits := by decide +kernel
+theorem inputWindows_in_bounds : ∀ i < LeanVM.Protocol.Verifier.keccakInputWords, ∀ win ∈
+    LeanVM.Protocol.Verifier.inputWordWindows i, win.fromBit + win.len ≤ 64 ∧ win.slot <
+        2^LeanVM.Protocol.Verifier.qkeccakSlotBits := by decide +kernel
 
 theorem inputSlices_stock (w : Word → UInt64) (h : BaseWords w) (words slots : List Val)
-    (nw : words.length = Spec.Verifier.keccakInputWords) (ns : 2^Spec.Verifier.qkeccakSlotBits ≤ slots.length) :
-    Reads w (do let ws ← weightsOf Spec.Verifier.inputWordWindows words (64*2^Spec.Verifier.qkeccakSlotBits)
+    (nw : words.length = LeanVM.Protocol.Verifier.keccakInputWords) (ns : 2^LeanVM.Protocol.Verifier.qkeccakSlotBits ≤
+                                                                      slots.length) :
+    Reads w (do let ws ← weightsOf LeanVM.Protocol.Verifier.inputWordWindows words
+                 (64*2^LeanVM.Protocol.Verifier.qkeccakSlotBits)
                 (Weights.dense ws).row slots) (fun ys => ys.map (eval w) =
-      Spec.Verifier.keccakInputSliceWeights (words.map (eval w)) (slots.map (eval w))) := by
+      LeanVM.Protocol.Verifier.keccakInputSliceWeights (words.map (eval w)) (slots.map (eval w))) := by
   apply (weightsOf_stock w h _ _ _).bind (fun ws => denseRow_stock w h ws slots)
   intro ws ys hw hy
   rw [hy,hw]

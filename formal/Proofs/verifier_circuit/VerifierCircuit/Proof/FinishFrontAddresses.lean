@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishFrontCoverage
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

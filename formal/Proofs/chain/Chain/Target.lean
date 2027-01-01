@@ -15,8 +15,6 @@ reading at Keccak-f[1600] is the graph's run (`Graphed`). `Chain.Bridge` proves 
 soundness on that target.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain
@@ -29,7 +27,7 @@ circuit runs with its IV. -/
 structure Target where
   fold : Spec.Pi2.Fold
   shape : Spec.LeanPcs.Shape
-  words : Vector Spec.Field.K (2 ^ shape.n)
+  words : Vector LeanVM.Parameters.K (2 ^ shape.n)
   graph : Spec.LeanPcs.Commitment → Spec.Record.Graph
   iv : Spec.LeanPcs.Commitment → Bytes
 
@@ -77,7 +75,7 @@ def setup : Rpm.Comp (Option Recursion.Setup) := do
 
 /-- π2's extractor reads the stream at the cells of the words that leanPCS's extractor reads under `W`'s commitment.
 It is `none` without a commitment or words. -/
-def streamOf (pcs : LeanPcs.CommitmentExtractor) (s : Recursion.Setup) (data : Bytes) (log : Rpm.Log) :
+def streamOf (pcs : Security.LeanPcs.CommitmentExtractor) (s : Recursion.Setup) (data : Bytes) (log : Rpm.Log) :
     Option Bytes := do
   let inst := T.instanceAt s
   let transcript ← Spec.Frame.transcript data
@@ -100,14 +98,14 @@ def accepted (o : TraceOutcome) : Bool :=
 
 /-- π2's part holds when the graph at the first setup's root, run at its IV on the frame's public input and the
 stream of π2's extractor, returns three claims with the `h40` hashes that π2's verifier read. -/
-def Pi2Good (pcs : LeanPcs.CommitmentExtractor) (o : TraceOutcome) : Prop :=
+def Pi2Good (pcs : Security.LeanPcs.CommitmentExtractor) (o : TraceOutcome) : Prop :=
   ∃ s reduced stream claims, o.setup = some s ∧ o.reduced = some reduced ∧
     T.streamOf pcs s o.attempt.data o.log = some stream ∧
     (T.graph s.fixed).run (T.iv s.fixed) (Recursion.publicInputOf o.attempt.data) stream = some claims ∧
     claims.length = 3 ∧ reduced.hashes = claims.map Spec.Frame.claimHash
 
 /-- π2 fails. -/
-def Pi2Fails (pcs : LeanPcs.CommitmentExtractor) (o : TraceOutcome) : Prop :=
+def Pi2Fails (pcs : Security.LeanPcs.CommitmentExtractor) (o : TraceOutcome) : Prop :=
   T.accepted o = true ∧
     (∃ s reduced, o.setup = some s ∧ o.reduced = some reduced ∧
       o.declared.drop (o.declared.length - ((T.instanceAt s).claims reduced).length) =
@@ -115,7 +113,7 @@ def Pi2Fails (pcs : LeanPcs.CommitmentExtractor) (o : TraceOutcome) : Prop :=
     ¬ T.Pi2Good pcs o
 
 /-- π2's soundness on the target. -/
-def Pi2Sound (pcs : LeanPcs.CommitmentExtractor) : Prop :=
+def Pi2Sound (pcs : Security.LeanPcs.CommitmentExtractor) : Prop :=
   ∀ a q, Budget a q → probability (T.experimentT a) (T.Pi2Fails pcs) ≤ Recursion.pi2Bound T.fold q
 
 end Target

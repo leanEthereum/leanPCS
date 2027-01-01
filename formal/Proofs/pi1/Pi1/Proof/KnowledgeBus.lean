@@ -12,14 +12,14 @@ no free theorem, so the proof follows the code. Two programs are in lock step (`
 because the builder reads only the records of its layout.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Pi1.Flock Pi1.Proof
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters Spec.Pi1 Pi1.Flock Pi1.Proof
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM)
 
 section Sim
 

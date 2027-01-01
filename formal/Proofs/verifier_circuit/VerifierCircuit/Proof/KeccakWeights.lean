@@ -1,37 +1,37 @@
 module
 
 public import VerifierCircuit.Proof.KeccakLaneRows
-import LeanPcs.Protocol.Keccak.Multilinear
-import LeanPcs.Protocol.Whir.Complete.Tables
-import LeanPcs.Protocol.Verifier.EqKernel
+import LeanVM.Protocol.Keccak.Multilinear
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.ToMathlib.Finset
 import Mathlib.Tactic.Ring
 public import VerifierCircuit.Proof.KeccakPointRow
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Finset
-open LeanPcs.Protocol.Whir.Complete (dot_eq_sum sumE_eq)
-open LeanPcs.Protocol.Verifier (eqKernel_length)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Whir.Complete (dot_eq_sum sumE_eq)
+open LeanVM.Protocol.Verifier (eqKernel_length)
 
 def weightExpansion (w : Word → UInt64) : Weights → List E
   | .dense xs => xs.map (eval w)
   | .transposed lanes _ zs =>
-      Spec.Verifier.keccakLinearTranspose (separableWeights (lanes.map (eval w)) (zs.map (eval w)))
+      LeanVM.Protocol.Verifier.keccakLinearTranspose (separableWeights (lanes.map (eval w)) (zs.map (eval w)))
 
 def weightShape (w : Word → UInt64) : Weights → Prop
   | .dense xs => xs.length = 1600
-  | .transposed _ pt zs => pt.length = 6 ∧ zs.map (eval w) = Spec.Verifier.eqKernel (pt.map (eval w))
+  | .transposed _ pt zs => pt.length = 6 ∧ zs.map (eval w) = LeanVM.Protocol.Verifier.eqKernel (pt.map (eval w))
 
 def laneRows (weights scale : List E) : List E :=
   (List.range 64).map fun k => ∑ l ∈ range 25, scale.getD l 0 * weights.getD (64*l+k) 0
 
 private theorem dense_sum (w scale : List E) (k : Nat) (n : Nat) (enough : n ≤ scale.length) :
-    Spec.Verifier.sumE (((scale.take n).zipIdx).map (fun (v,i) => v * w.getD (64*i+k) 0)) =
+    LeanVM.Protocol.Verifier.sumE (((scale.take n).zipIdx).map (fun (v,i) => v * w.getD (64*i+k) 0)) =
       ∑ l ∈ range n, scale.getD l 0 * w.getD (64*l+k) 0 := by
   have len : (scale.take n).length = n := by simp [Nat.min_eq_left enough]
   rw [zipIdx_range,List.map_map,len,sumE_eq,← Transpose.sum_range_list]
@@ -56,7 +56,7 @@ theorem dense_lanes (w scale : List E) (len : w.length = 1600) (enough : 25 ≤ 
 
 theorem shifted_lanes (ls zs scale : List E) :
     rowValuesShifted (positionShifts ls scale) zs =
-      laneRows (Spec.Verifier.keccakLinearTranspose (separableWeights ls zs)) scale := by
+      laneRows (LeanVM.Protocol.Verifier.keccakLinearTranspose (separableWeights ls zs)) scale := by
   unfold rowValuesShifted laneRows
   apply List.map_congr_left
   intro k hk
@@ -73,19 +73,20 @@ theorem weights_row (w : Word → UInt64) (h : BaseWords w) (qs : Weights) (scal
   | transposed ls p zs => exact (transposedRow_reads w h ls p zs scale).imp (fun _ e => e.trans (shifted_lanes ..))
 
 theorem kernel_split {a b : List E} {l z : Nat} (ha : a.length = 6) (hl : l < 2^b.length) (hz : z<64) :
-    (Spec.Verifier.eqKernel (a++b)).getD (64*l+z) 0 =
-      (Spec.Verifier.eqKernel b).getD l 0 * (Spec.Verifier.eqKernel a).getD z 0 := by
+    (LeanVM.Protocol.Verifier.eqKernel (a++b)).getD (64*l+z) 0 =
+      (LeanVM.Protocol.Verifier.eqKernel b).getD l 0 * (LeanVM.Protocol.Verifier.eqKernel a).getD z 0 := by
   have hk : 64*l+z < 2^(a++b).length := by rw [List.length_append,pow_add,ha]; omega
   have h6 : 2^a.length = 64 := by rw [ha]; rfl
-  simp only [LeanPcs.Protocol.KeccakGkr.eqKernel_getD,ite_eq_left hk,ite_eq_left hl,ite_eq_left hz,
-    LeanPcs.Protocol.KeccakGkr.eqAt_append,h6,show (64*l+z)/64=l by omega]
-  rw [LeanPcs.Protocol.KeccakGkr.eqAt_mod a (64*l+z),h6,show (64*l+z)%64=z by omega,mul_comm]
+  simp only [LeanVM.Protocol.KeccakGkr.eqKernel_getD,ite_eq_left hk,ite_eq_left hl,ite_eq_left hz,
+    LeanVM.Protocol.KeccakGkr.eqAt_append,h6,show (64*l+z)/64=l by omega]
+  rw [LeanVM.Protocol.KeccakGkr.eqAt_mod a (64*l+z),h6,show (64*l+z)%64=z by omega,mul_comm]
 
 theorem contract_lanes (weights a b : List E) (len : weights.length = 1600) (ha : a.length = 6) (hb : b.length = 5) :
-    Spec.Verifier.dot (Spec.Verifier.eqKernel a) (laneRows weights (Spec.Verifier.eqKernel b)) =
-      Spec.Verifier.dot ((Spec.Verifier.eqKernel (a++b)).take 1600) weights := by
-  have lhs : (Spec.Verifier.eqKernel a).length = 64 := by rw [eqKernel_length,ha]; rfl
-  have rhs : ((Spec.Verifier.eqKernel (a++b)).take 1600).length = 1600 := by
+    LeanVM.Protocol.Verifier.dot (LeanVM.Protocol.Verifier.eqKernel a) (laneRows weights
+                                                                         (LeanVM.Protocol.Verifier.eqKernel b)) =
+      LeanVM.Protocol.Verifier.dot ((LeanVM.Protocol.Verifier.eqKernel (a++b)).take 1600) weights := by
+  have lhs : (LeanVM.Protocol.Verifier.eqKernel a).length = 64 := by rw [eqKernel_length,ha]; rfl
+  have rhs : ((LeanVM.Protocol.Verifier.eqKernel (a++b)).take 1600).length = 1600 := by
     rw [List.length_take,eqKernel_length,List.length_append,ha,hb]; rfl
   rw [dot_eq_sum _ _ (by simp [laneRows,lhs]),lhs,dot_eq_sum _ _ (rhs.trans len.symm),rhs,
     ← show 25*64=1600 from rfl,Finset.sum_range_mul 25 64,Finset.sum_comm]
@@ -96,21 +97,22 @@ theorem contract_lanes (weights a b : List E) (len : weights.length = 1600) (ha 
   intro l hl
   have il := mem_range.mp hl
   have iz := mem_range.mp hz
-  have bound : 64*l+z < ((Spec.Verifier.eqKernel (a++b)).take 1600).length := by rw [rhs]; omega
-  have big : 64*l+z < (Spec.Verifier.eqKernel (a++b)).length := by
+  have bound : 64*l+z < ((LeanVM.Protocol.Verifier.eqKernel (a++b)).take 1600).length := by rw [rhs]; omega
+  have big : 64*l+z < (LeanVM.Protocol.Verifier.eqKernel (a++b)).length := by
     rw [eqKernel_length,List.length_append,ha,hb]; omega
-  have get : ((Spec.Verifier.eqKernel (a++b)).take 1600).getD (64*l+z) 0 =
-      (Spec.Verifier.eqKernel (a++b)).getD (64*l+z) 0 := by
+  have get : ((LeanVM.Protocol.Verifier.eqKernel (a++b)).take 1600).getD (64*l+z) 0 =
+      (LeanVM.Protocol.Verifier.eqKernel (a++b)).getD (64*l+z) 0 := by
     simp [List.getD,List.getElem?_eq_getElem bound,List.getElem?_eq_getElem big]
   rw [get,kernel_split ha (by rw [hb]; omega) iz]
   ring
 
 theorem weights_atPoint (w : Word → UInt64) (h : BaseWords w) (ws : Weights) (p laneEq zEq : List Val)
     (shape : weightShape w ws) (size : p.length = 11)
-    (lanes : laneEq.map (eval w) = Spec.Verifier.eqKernel ((p.drop 6).map (eval w)))
-    (slices : zEq.map (eval w) = Spec.Verifier.eqKernel ((p.take 6).map (eval w))) :
+    (lanes : laneEq.map (eval w) = LeanVM.Protocol.Verifier.eqKernel ((p.drop 6).map (eval w)))
+    (slices : zEq.map (eval w) = LeanVM.Protocol.Verifier.eqKernel ((p.take 6).map (eval w))) :
     Reads w (ws.atPoint p laneEq zEq) (fun y => eval w y =
-      Spec.Verifier.dot ((Spec.Verifier.eqKernel (p.map (eval w))).take 1600) (weightExpansion w ws)) := by
+      LeanVM.Protocol.Verifier.dot ((LeanVM.Protocol.Verifier.eqKernel (p.map (eval w))).take 1600) (weightExpansion w
+                                                                                                      ws)) := by
   let lo := (p.take 6).map (eval w)
   let hi := (p.drop 6).map (eval w)
   have h6 : lo.length = 6 := by simp [lo,size]
@@ -118,20 +120,21 @@ theorem weights_atPoint (w : Word → UInt64) (h : BaseWords w) (ws : Weights) (
   have enough : 25 ≤ (laneEq.map (eval w)).length := by rw [lanes,eqKernel_length,h5]; decide
   have whole : lo ++ hi = p.map (eval w) := by simp [lo,hi]
   have final (weights : List E) (len : weights.length = 1600) :
-      Spec.Verifier.dot (zEq.map (eval w)) (laneRows weights (laneEq.map (eval w))) =
-      Spec.Verifier.dot ((Spec.Verifier.eqKernel (p.map (eval w))).take 1600) weights := by
+      LeanVM.Protocol.Verifier.dot (zEq.map (eval w)) (laneRows weights (laneEq.map (eval w))) =
+      LeanVM.Protocol.Verifier.dot ((LeanVM.Protocol.Verifier.eqKernel (p.map (eval w))).take 1600) weights := by
     rw [slices,lanes,← whole]; exact contract_lanes weights lo hi len h6 h5
   cases ws with
   | dense xs =>
     have len : (xs.map (eval w)).length = 1600 := by simpa only [weightShape,List.length_map] using shape
     apply (densePoint_dot w h xs p laneEq zEq).imp
     intro y hy
-    exact (hy.trans (congrArg (Spec.Verifier.dot (zEq.map (eval w))) (dense_lanes _ _ len enough))).trans (final _ len)
+    exact (hy.trans (congrArg (LeanVM.Protocol.Verifier.dot (zEq.map (eval w))) (dense_lanes _ _ len enough))).trans
+        (final _ len)
   | transposed ls pt zs =>
     obtain ⟨hpt,hzs⟩ := shape
     apply (transposedPoint_dot w h ls pt zs p laneEq zEq (by simp [size]) hpt hzs slices).imp
     intro y hy
-    exact (hy.trans (congrArg (Spec.Verifier.dot (zEq.map (eval w))) (shifted_lanes ..))).trans
+    exact (hy.trans (congrArg (LeanVM.Protocol.Verifier.dot (zEq.map (eval w))) (shifted_lanes ..))).trans
       (final _ (Transpose.keccakLinearTranspose_length _))
 
 end VerifierCircuit.Proof

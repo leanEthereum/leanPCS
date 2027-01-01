@@ -10,8 +10,6 @@ calls (`chainBound_le`). With a verifier of at most `2^20` calls, and at most `2
 to open it, the four terms are within `ksBound` (`arith_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge

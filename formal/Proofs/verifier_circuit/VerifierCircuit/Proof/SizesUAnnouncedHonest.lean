@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.WalkOffsets
 import VerifierCircuit.Proof.SizesUStackReplay
 import Mathlib.Data.List.ReduceOption
 
-open LeanPCS
-
 /-! # The honest size gadget with the hints and the blocks of the stacking
 
 The honest run of the size gadget `Universal.readAnnounced` of `readAnnouncedU_replay` also writes the stack log, the
@@ -21,10 +19,15 @@ reads the blocks of the stacking as the stock placements of the layout of the cl
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables tableLogFloors announcedLayoutAndRate)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables tableLogFloors announcedLayoutAndRate)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- The one-hot of each run of `logSize` holds the log of the value of its total. -/
 theorem logSize_value (total : Universal.Total) (floor : Nat) :
@@ -40,8 +43,8 @@ theorem logSize_value (total : Universal.Total) (floor : Nat) :
 /-- The one-hot of each run of `Universal.lanes` holds the level-0 lanes of the value of its total. -/
 theorem lanes_value (stack : OneHot) (bits : List Val) (total : Universal.Total) :
     BuildReturns (Universal.lanes stack bits total) (fun o => o.value =
-      Spec.Verifier.committedLanes total.value
-        (max Spec.Verifier.Whir.minLogStack (log2Ceil total.value))) := by
+      LeanVM.Protocol.Verifier.committedLanes total.value
+        (max LeanVM.Parameters.Whir.minLogStack (log2Ceil total.value))) := by
   unfold Universal.lanes
   dsimp only
   refine BuildReturns.skip _ fun _ => BuildReturns.skip _ fun _ => ?_
@@ -63,25 +66,25 @@ stack log and the level-0 lanes of the stack total as the values of their one-ho
 `stacking_replay`. -/
 theorem stacking_values_replay {s : Builder} (hs : Allocated s) (honest : Honest s) {memory : OneHot}
     {heights : List OneHot} {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack)
-    (push : l.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum)
-    (pull : l.pull.length = (Spec.Verifier.tables.map (·.flushes.pull.length)).sum)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (push : l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum)
+    (pull : l.pull.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.pull.length)).sum)
     (hm : OneHotBound memory s) (hh : ∀ o ∈ heights, OneHotBound o s)
-    (heightCount : Spec.Verifier.tables.length ≤ heights.length) {m : Nat} {hs' : List Nat}
+    (heightCount : LeanVM.Protocol.Verifier.tables.length ≤ heights.length) {m : Nat} {hs' : List Nat}
     (memoryValue : memory.value = m) (heightValues : heights.map (·.value) = hs')
     (memoryReads : ∀ w, Agrees w s → OneHotReads w memory m)
     (heightsReads : ∀ w, Agrees w s → List.Forall₂ (OneHotReads w) heights hs')
     (fits : stackTotal l.logBytecode m hs' ≤ 2 ^ l.stackLog) :
     HonestBuild s (Universal.Stacking.new memory heights l) (fun st _ =>
-      st.stack.value = max Spec.Verifier.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs')) ∧
-      st.lanes.value = Spec.Verifier.committedLanes (stackTotal l.logBytecode m hs')
-        (max Spec.Verifier.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs')))) := by
+      st.stack.value = max LeanVM.Parameters.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs')) ∧
+      st.lanes.value = LeanVM.Protocol.Verifier.committedLanes (stackTotal l.logBytecode m hs')
+        (max LeanVM.Parameters.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs')))) := by
   have lt := pushTotal_lt l.logBytecode m hs'
   have pushPositive : 1 ≤ pushTotal l.logBytecode m hs' := by
     rw [pushTotal_value]
     simp only [Nat.add_assoc]
     exact Nat.le_add_right _ _
-  have capacity : 2 ^ l.stackLog ≤ 2 ^ Spec.Verifier.Whir.maxLogStack := Nat.pow_le_pow_right (by omega) window.2
+  have capacity : 2 ^ l.stackLog ≤ 2 ^ LeanVM.Parameters.Whir.maxLogStack := Nat.pow_le_pow_right (by omega) window.2
   have capped (high : Nat) : log2Ceil (min high (2 ^ l.stackLog)) ≤ l.stackLog :=
     (log2Ceil_le _ _).mpr (Nat.min_le_right _ _)
   have small : l.stackLog ≤ 63 := window.2.trans (by decide)
@@ -105,15 +108,15 @@ theorem stacking_values_replay {s : Builder} (hs : Allocated s) (honest : Honest
       fun k hk => inOrder k (List.mem_append_left _ hk)
   refine bind_run run2 ht2 wt2 st2 ag2 ?_
   obtain ⟨r2, o2, t3, run3, ht3, wt3, st3, ag3, hk3, hob3, ⟨-, -, power3, -⟩, ⟨sizesV3, foundV3, value3⟩, reads3⟩ :=
-    layOut_replay ht2 wt2 (List.splitAt (3 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1 hob2
+    layOut_replay ht2 wt2 (List.splitAt (4 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1 hob2
       (kappaValue m hs') (fun w hw => (reads2 w hw).1) fun k hk => by
         rw [hk2]
         simp only [List.splitAt_eq] at hk
         exact inOrder k (List.mem_append_right _ (List.mem_of_mem_take hk))
   refine bind_run run3 ht3 wt3 st3 ag3 ?_
   obtain ⟨r3, o3, t4, run4, ht4, wt4, st4, ag4, -⟩ :=
-    layOut_replay ht3 wt3 (List.splitAt (3 + l.pull.length)
-        (List.splitAt (3 + l.push.length) (Universal.blockKappaSources l.logBytecode)).2).2 hob3
+    layOut_replay ht3 wt3 (List.splitAt (4 + l.pull.length)
+        (List.splitAt (4 + l.push.length) (Universal.blockKappaSources l.logBytecode)).2).2 hob3
       (kappaValue m hs') (fun w hw => (reads3 w hw).1) fun k hk => by
         rw [hk3, hk2]
         simp only [List.splitAt_eq] at hk
@@ -126,12 +129,12 @@ theorem stacking_values_replay {s : Builder} (hs : Allocated s) (honest : Honest
   obtain ⟨stack, bits, t5, run5, ht5, wt5, st5, ag5, hstack, hbits, stackLowEq, stackHighEq, bitsLength,
       stackReads⟩ :=
     logSize_replay ht4 wt4 (total := ⟨r1.2.power, r1.2.value, r1.2.low, min r1.2.high (2 ^ l.stackLog)⟩)
-      (valBound_grow power2 (st3.trans st4)) Spec.Verifier.Whir.minLogStack (stackTotal l.logBytecode m hs')
+      (valBound_grow power2 (st3.trans st4)) LeanVM.Parameters.Whir.minLogStack (stackTotal l.logBytecode m hs')
       (fun w hw => (reads2 w (ag3 w (ag4 w hw))).2.2.2) stackValue stackLow (by omega)
       (stackCap.trans (((log2Ceil_le _ _).mp le_rfl).trans (Nat.pow_le_pow_right (by omega) (le_max_right _ _))))
       (Nat.max_le.mpr ⟨by decide, (capped _).trans small⟩)
   refine bind_run run5 ht5 wt5 st5 ag5 ?_
-  have stacked : (2 + Spec.Verifier.opKeccak, Spec.Verifier.qkeccakSlotBits) ∈
+  have stacked : (2 + LeanVM.Protocol.Verifier.opKeccak, LeanVM.Protocol.Verifier.qkeccakSlotBits) ∈
       (Universal.columnKappaSources l.logBytecode).reduceOption :=
     List.reduceOption_mem_iff.mpr (List.mem_of_getElem? (qkeccak_source _))
   have lowPositive : 1 ≤ r1.2.low := low2 ▸ one_le_sum _ fun e => by
@@ -144,7 +147,7 @@ theorem stacking_values_replay {s : Builder} (hs : Allocated s) (honest : Honest
       (fun w hw => (stackReads w hw).2)
   refine bind_run run6 ht6 wt6 st6 ag6 ?_
   -- The depth of the push total.
-  have pushSum : ((List.splitAt (3 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1.map
+  have pushSum : ((List.splitAt (4 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1.map
       fun k => 2 ^ kappaValue m hs' k).sum = pushTotal l.logBytecode m hs' := by
     rw [List.splitAt_eq, push]
     rfl
@@ -165,14 +168,15 @@ theorem stacking_values_replay {s : Builder} (hs : Allocated s) (honest : Honest
   obtain ⟨columns, rest, run8, placed⟩ := next_run (Universal.columnKappaSources l.logBytecode) r1.1
     (by rw [← kappas2, List.length_map])
   refine HonestBuild.option (x := columns) (congrArg (Option.map Prod.fst) run8) ?_
-  obtain ⟨qkeccak, qkeccakMem, qkeccakAt⟩ := placed Spec.Verifier.qkeccak _ (qkeccak_source _)
+  obtain ⟨qkeccak, qkeccakMem, qkeccakAt⟩ := placed LeanVM.Protocol.Verifier.qkeccak _ (qkeccak_source _)
   refine HonestBuild.option (x := qkeccak) (by rw [qkeccakAt]; rfl) ?_
-  have heightAt : Spec.Verifier.opKeccak < heights.length := (by decide : Spec.Verifier.opKeccak < 6).trans_le
-    ((by decide : 6 = Spec.Verifier.tables.length) ▸ heightCount)
+  have heightAt : LeanVM.Protocol.Verifier.opKeccak < heights.length := (by decide : LeanVM.Protocol.Verifier.opKeccak
+                                                                             < 6).trans_le
+    ((by decide : 6 = LeanVM.Protocol.Verifier.tables.length) ▸ heightCount)
   refine HonestBuild.option (List.getElem?_eq_getElem heightAt) ?_
-  have heightBound : OneHotBound heights[Spec.Verifier.opKeccak] t7 :=
+  have heightBound : OneHotBound heights[LeanVM.Protocol.Verifier.opKeccak] t7 :=
     (hh _ (List.getElem_mem heightAt)).grow (by omega)
-  have heightFull : 0 < heights[Spec.Verifier.opKeccak].entries.length := by
+  have heightFull : 0 < heights[LeanVM.Protocol.Verifier.opKeccak].entries.length := by
     obtain ⟨v, _, r⟩ := forall₂_mem (heightsReads _ fun _ _ => rfl).flip (List.getElem_mem heightAt)
     have := r.2.1
     omega
@@ -181,7 +185,7 @@ theorem stacking_values_replay {s : Builder} (hs : Allocated s) (honest : Honest
     fun _ v hv wv _ _ _ => HonestBuild.pure hv wv ⟨?_, ?_⟩
   · split
     · exact HonestBuild.pure hu wu trivial
-    · cases Spec.Verifier.keccakSlot x.2 with
+    · cases LeanVM.Protocol.Verifier.keccakSlot x.2 with
       | none => exact HonestBuild.pure hu wu trivial
       | some slot =>
         simp only [Option.mapM, map_eq_pure_bind, bind_assoc, pure_bind]

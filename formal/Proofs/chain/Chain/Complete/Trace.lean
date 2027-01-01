@@ -15,8 +15,6 @@ morphisms (`verifyTWith_natural`). The traced experiment (`expT`) is the honest 
 monad after π1's proof (`restWith`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -27,7 +25,11 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa Chain.Natural LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Chain.Natural
+open LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
 open Security.Recursion
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF)
 
@@ -155,9 +157,13 @@ end Morphism
 
 end
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Chain.Natural
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash Chain.Natural
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup statementOf)
+open Security.Recursion (Setup statementOf)
 
 section With
 
@@ -184,7 +190,7 @@ def checkedWith (d : Deployment) (r : Reading) (root : Root) (a : Attempt) : m B
   | some claims =>
     if a.openings.toList.map Prod.fst != claims.toList || !claims.toList.all Frame.wellFormed then pure false
     else do
-      let verdicts ← a.openings.toList.mapM fun (c, o) ↦ Spec.LeanPcs.verifyBytesWith π Frame.logInvRate c o
+      let verdicts ← a.openings.toList.mapM fun (c, o) ↦ Spec.LeanPcs.verifyBytesWith π c o
       return verdicts.all id
 
 end With
@@ -285,7 +291,7 @@ theorem checkedWith_natural (d : Deployment) (r : Reading) (root : Root) (a : At
   · exact hpure _
   · split
     · exact hpure _
-    · simp only [hbind, hpure, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind,
+    · simp only [hbind, hpure, HashSig.OverPermutation.mapM_natural φ hpure hbind,
         PcsUse.Honest.verifyBytesWith_natural φ hpure hbind]
 
 include hpure hbind in

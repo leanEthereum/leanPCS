@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirLevelULadderOf
 import VerifierCircuit.Proof.WhirLevelUHints
 import VerifierCircuit.Proof.SizesULogReplay
 
-open LeanPCS
-
 /-! # The ladder facts of the size gadget
 
 Each run of the size gadget `Universal.readAnnounced` gives a ladder with the one-hots of the stacking and the rate,
@@ -22,11 +20,13 @@ tree height, which holds at the honest run (`readAnnouncedU_levelHeights`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.Verifier.Whir (initialFold)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open LeanVM.Parameters.Whir (initialFold)
+open Spec.VerifierCircuit.Universal (Range)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 
 /-- The facts of the ladder of the counts that each run of the size gadget gives for any hints. Where the stack log
 hint is at least its least value, the tree height hint of each level of the stock ladder of the hints is its stock tree
@@ -39,7 +39,7 @@ structure CountsLadder (counts : Universal.Counts) : Prop where
   stackHint : counts.stacking.stack.value ≤ counts.stacking.stack.high
   lanesHint : counts.stacking.lanes.high ≤ 2 ^ initialFold ∧ counts.stacking.lanes.value ≤ 2 ^ initialFold
   heights : counts.stacking.stack.low ≤ counts.stacking.stack.value →
-    ∀ levels, Spec.Verifier.Whir.ladder counts.stacking.stack.value counts.rate.value = some levels →
+    ∀ levels, LeanVM.Parameters.Whir.ladder counts.stacking.stack.value counts.rate.value = some levels →
     ∀ i slot, counts.ladder.levels[i]? = some slot → i < levels.length →
       slot.height.value = classHeight ⟨counts.stacking.stack.value, levels⟩ i
 

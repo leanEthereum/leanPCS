@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi2.Prover
+public import Spec.Pi2.Prover
 public import Pi2.Sound.Good
 
 /-!
@@ -21,14 +21,12 @@ Completeness splits in three:
   refusals, the events' probabilities (`Chain.Complete`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete
 
-open Polynomial Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier Spec Spec.Pi2 Pi2.Piop
-  Pi2.Sound
+open Polynomial LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
+  LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
 
 /-- **The public scalars of the reads** as the verifier reads them (`readPublic`): the public input's four words, then
 each read's. -/
@@ -72,7 +70,7 @@ def alphaBad (c : Circuit) : Finset E :=
 the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s (`Committed.claimAt`) and the
 setup's words (`setupWords`, their multilinear extension at the point). -/
 def HonestClaims (inst : Instance) (reads : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩) (reduced :
+    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩) (reduced :
       Reduced) :
     Prop :=
   reduced.witnessRoot = Spec.LeanPcs.digestBytes wCom.commitment.root ∧

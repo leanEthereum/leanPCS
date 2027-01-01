@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.WalkClaims
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem squares (is : List Nat) (v : E) :
     is.foldl (fun a _ => a*a) v = v ^ (2 ^ is.length) := by
@@ -17,11 +17,11 @@ private theorem squares (is : List Nat) (v : E) :
   | cons _ is ih => rw [List.foldl_cons,ih,← pow_two,List.length_cons,pow_succ' 2,pow_mul]
 
 theorem frobenius8_reads (w : Word → UInt64) (h : BaseWords w) (v : Val) (p : Nat) :
-    Reads w (frobenius8 v p) (fun a => eval w a = Spec.Verifier.frobenius8 (eval w v) p) := by
+    Reads w (frobenius8 v p) (fun a => eval w a = LeanVM.Protocol.Verifier.frobenius8 (eval w v) p) := by
   apply (Reads.fold w (fun a (_ : Nat) => a.mul a) (eval w) (fun a _ => a*a)
     (fun a _ => mul_reads w h.oneExt h.zeroExt a a) (List.range (8*p)) v).imp
   intro a ha
-  simpa [squares,Spec.Verifier.frobenius8,Spec.Verifier.ringMapWidth] using ha
+  simpa [squares,LeanVM.Protocol.Verifier.frobenius8,LeanVM.Protocol.Verifier.ringMapWidth] using ha
 
 private def psiStep (p : Val × Val) (b : Val) : Build (Val × Val) := do
   let psi ← p.1.add (← b.mul p.2)
@@ -29,7 +29,7 @@ private def psiStep (p : Val × Val) (b : Val) : Build (Val × Val) := do
   return (psi,power)
 
 theorem ringPsi_reads (w : Word → UInt64) (h : BaseWords w) (v : Val) (g : List Val) :
-    Reads w (ringPsi v g) (fun a => eval w a = Spec.Verifier.ringPsi (eval w v) (g.map (eval w))) := by
+    Reads w (ringPsi v g) (fun a => eval w a = LeanVM.Protocol.Verifier.ringPsi (eval w v) (g.map (eval w))) := by
   let read := fun p : Val × Val => (eval w p.1,eval w p.2)
   let step := fun (p : E × E) (b : Val) => (p.1 + eval w b * p.2, p.2 * p.2)
   have each (p : Val × Val) (b : Val) : Reads w (psiStep p b) (fun out => read out = step (read p) b) := by
@@ -45,7 +45,7 @@ theorem ringPsi_reads (w : Word → UInt64) (h : BaseWords w) (v : Val) (g : Lis
   simp only [ringPsi,loop]
   apply (Reads.fold w psiStep read step each g (.constant 0,v)).bind (fun p => Reads.pure w _ (P := (· = p.1)) rfl)
   rintro p _ hp rfl
-  simpa only [read,step,eval_constant,Spec.Verifier.ringPsi,List.foldl_map] using congrArg Prod.fst hp
+  simpa only [read,step,eval_constant,LeanVM.Protocol.Verifier.ringPsi,List.foldl_map] using congrArg Prod.fst hp
 
 private def coefStep (p : List Val × List Val) (fp : Val) : Build (List Val × List Val) := do
   let cs := p.1 ++ (← p.2.mapM fp.mul)
@@ -54,17 +54,17 @@ private def coefStep (p : List Val × List Val) (fp : Val) : Build (List Val × 
 
 theorem ringCoefficients_reads (w : Word → UInt64) (h : BaseWords w) (f g : List Val) :
     Reads w (ringCoefficients f g)
-    (fun cs => cs.map (eval w) = Spec.Verifier.ringCoefficients (f.map (eval w)) (g.map (eval w))) := by
+    (fun cs => cs.map (eval w) = LeanVM.Protocol.Verifier.ringCoefficients (f.map (eval w)) (g.map (eval w))) := by
   let read := fun p : List Val × List Val => (p.1.map (eval w),p.2.map (eval w))
   let step := fun (p : List E ×
-      List E) (fp : Val) => (p.1 ++ p.2.map (eval w fp * ·),p.2.map (Spec.Verifier.frobenius8 · 1))
+      List E) (fp : Val) => (p.1 ++ p.2.map (eval w fp * ·),p.2.map (LeanVM.Protocol.Verifier.frobenius8 · 1))
   have each (p : List Val × List Val) (fp : Val) : Reads w (coefStep p fp) (fun out =>
       read out = step (read p) fp) := by
     have left := Reads.mapList (fun x => eval w fp * eval w x) (eval w) (mul_reads w h.oneExt h.zeroExt fp) p.2
-    have right := Reads.mapList (fun x => Spec.Verifier.frobenius8 (eval w x) 1) (eval w) (fun x =>
+    have right := Reads.mapList (fun x => LeanVM.Protocol.Verifier.frobenius8 (eval w x) 1) (eval w) (fun x =>
         frobenius8_reads w h x 1) p.2
     apply left.bind (Q := fun cs out => read out = (p.1.map (eval w) ++ cs.map (eval w),
-        p.2.map (fun x => Spec.Verifier.frobenius8 (eval w x) 1)))
+        p.2.map (fun x => LeanVM.Protocol.Verifier.frobenius8 (eval w x) 1)))
     · intro cs
       apply right.bind (fun ys => Reads.pure w _ (P := (· = (p.1++cs,ys))) rfl)
       rintro ys _ hy rfl
@@ -75,7 +75,8 @@ theorem ringCoefficients_reads (w : Word → UInt64) (h : BaseWords w) (f g : Li
   simp only [ringCoefficients,loop]
   apply (Reads.fold w coefStep read step each f ([],g)).bind (fun p => Reads.pure w _ (P := (· = p.1)) rfl)
   rintro p _ hp rfl
-  simpa only [read,step,Spec.Verifier.ringCoefficients,List.foldl_map,List.map_nil] using congrArg Prod.fst hp
+  simpa only [read,step,LeanVM.Protocol.Verifier.ringCoefficients,List.foldl_map,List.map_nil] using congrArg Prod.fst
+      hp
 
 private def targetStep (images : List Val) (s : Val × E) (q : Val × Nat) : Build (Val × E) := do
   let z := (List.range 8).foldl (fun v _ => v*v) s.2
@@ -83,24 +84,24 @@ private def targetStep (images : List Val) (s : Val × E) (q : Val × Nat) : Bui
   return (← s.1.add (← q.1.mul (← frobenius8 y q.2)),z)
 
 theorem ringTarget_reads (w : Word → UInt64) (h : BaseWords w) (s f g : List Val)
-    (hlen : f.length = Spec.Verifier.ringMapWidth) :
+    (hlen : f.length = LeanVM.Protocol.Verifier.ringMapWidth) :
     Reads w (ringTarget s f g) (fun a => eval w a =
-      Spec.Verifier.ringTarget (s.map (eval w)) (f.map (eval w)) (g.map (eval w))) := by
-  let psi := fun x => Spec.Verifier.ringPsi (eval w x) (g.map (eval w))
+      LeanVM.Protocol.Verifier.ringTarget (s.map (eval w)) (f.map (eval w)) (g.map (eval w))) := by
+  let psi := fun x => LeanVM.Protocol.Verifier.ringPsi (eval w x) (g.map (eval w))
   let vals := List.map (eval w)
   let read := fun p : Val × E => (eval w p.1,p.2)
   let step := fun (images : List E) (p : E × E) (q : Val × Nat) =>
-    let z := Spec.Verifier.frobenius8 p.2 1
-    (p.1 + eval w q.1 * Spec.Verifier.frobenius8 (Spec.Verifier.polyEval images z) q.2,z)
+    let z := LeanVM.Protocol.Verifier.frobenius8 p.2 1
+    (p.1 + eval w q.1 * LeanVM.Protocol.Verifier.frobenius8 (LeanVM.Protocol.Verifier.polyEval images z) q.2,z)
   have each (images : List Val) (p : Val × E) (q : Val × Nat) :
       Reads w (targetStep images p q) (fun a => read a = step (vals images) (read p) q) := by
     let z := (List.range 8).foldl (fun v _ => v*v) p.2
-    have hz : z = Spec.Verifier.frobenius8 p.2 1 := by
-      simp [z,squares,Spec.Verifier.frobenius8,Spec.Verifier.ringMapWidth]
+    have hz : z = LeanVM.Protocol.Verifier.frobenius8 p.2 1 := by
+      simp [z,squares,LeanVM.Protocol.Verifier.frobenius8,LeanVM.Protocol.Verifier.ringMapWidth]
     unfold targetStep
     change Reads w (do let y ← polyEval images (.constant z); pure (← p.1.add (← q.1.mul (← frobenius8 y q.2)),z)) _
     simp only [step,read,← hz]
-    apply Reads.calc (v := eval w) (fun a => (eval w p.1 + eval w q.1 * Spec.Verifier.frobenius8 a q.2,z))
+    apply Reads.calc (v := eval w) (fun a => (eval w p.1 + eval w q.1 * LeanVM.Protocol.Verifier.frobenius8 a q.2,z))
       (by simpa [vals] using polyEval_reads w h images (.constant z))
     intro y
     apply Reads.calc (v := eval w) (fun a => (eval w p.1 + eval w q.1*a,z)) (frobenius8_reads w h y q.2)
@@ -109,7 +110,7 @@ theorem ringTarget_reads (w : Word → UInt64) (h : BaseWords w) (s f g : List V
     intro b
     exact (Emits.reads (add_emits w h.oneExt p.1 b)).bind
       (fun c => Reads.pure w _ (P := (· = (c,z))) rfl) (by rintro c _ hc rfl; exact Prod.ext hc rfl)
-  have zip : f.zipIdx = (List.range Spec.Verifier.ringMapWidth).map (fun i => (f[i]!,i)) := by
+  have zip : f.zipIdx = (List.range LeanVM.Protocol.Verifier.ringMapWidth).map (fun i => (f[i]!,i)) := by
     apply List.ext_getElem (by simp [hlen])
     intro i hi _
     have ok : i < f.length := by simpa using hi
@@ -124,7 +125,7 @@ theorem ringTarget_reads (w : Word → UInt64) (h : BaseWords w) (s f g : List V
     rintro p _ hp rfl
     simpa only [read,eval_constant] using congrArg Prod.fst hp
   · intro images a hi ha
-    simpa only [zip,← List.map_reverse,List.foldl_map,step,vals,hi,Spec.Verifier.ringTarget,List.map_map,
+    simpa only [zip,← List.map_reverse,List.foldl_map,step,vals,hi,LeanVM.Protocol.Verifier.ringTarget,List.map_map,
       Function.comp_def,psi,eval_getElem!] using ha
 
 private def bitsStep (p : Val × Array Val) (v : Val × Val) : Build (Val × Array Val) := do
@@ -178,7 +179,7 @@ private theorem weight_bits (w : Word → UInt64) (h : BaseWords w) (xs ys : Lis
 
 theorem ringWeight_reads (w : Word → UInt64) (h : BaseWords w) (r point cs : List Val) :
     Reads w (ringWeight r point cs) (fun v => eval w v =
-      Spec.Verifier.ringWeight (r.map (eval w)) (point.map (eval w)) (cs.map (eval w))) := by
+      LeanVM.Protocol.Verifier.ringWeight (r.map (eval w)) (point.map (eval w)) (cs.map (eval w))) := by
   let read := fun (p : Val × List Val) => (eval w p.1,p.2.map (eval w))
   let step := fun (p : E × List E) (c : Val) =>
     (p.1 + (p.2.zip (point.map (eval w))).foldl (fun v (x,y) => weighted v x y) (eval w c),

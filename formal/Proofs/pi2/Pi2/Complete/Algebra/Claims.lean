@@ -13,13 +13,11 @@ The prover's fold values (`Spec.Pi2.foldValues`) are the true ones of `W`'s comm
 hold on the committed words (`witness_claim_honest`, `setup_claim_honest`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Finset Polynomial LeanVM.Parameters LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
 
 local notation "sq" => QuotientSecurity.sq
 

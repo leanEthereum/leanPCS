@@ -9,14 +9,14 @@ WHIR of a range keeps each front word reaching a backed word through the gates o
 Merkle openings enter as `OpeningsReach`: they extend the recording and keep the front words reaching.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
 attribute [local instance] growthInvariant
 
 /-- The Merkle openings extend the recording and keep the front words reaching backed words, for each fold that
@@ -24,8 +24,8 @@ extends the recording. -/
 structure OpeningsReach (merkle : Openings) : Prop where
   ports : OpeningsPorts growthInvariant merkle
   «open» (pool : merkle.Pool) (tree : Universal.Merkle.Tree) (positions : List Val) (rowWords : OneHot)
-    (leafWords : Nat) (fold : List Word → Build Val) : (∀ ws, @KeepsPorts growthInvariant _ (fold ws)) →
-    WalkPost FrontReaches FrontReaches (merkle.open pool tree positions rowWords leafWords fold)
+    (fold : List Word → Build Val) : (∀ ws, @KeepsPorts growthInvariant _ (fold ws)) →
+    WalkPost FrontReaches FrontReaches (merkle.open pool tree positions rowWords fold)
 
 /-- WHIR keeps each front word reaching a backed word through the gates, for any hints. -/
 theorem verifyWhirU_reaches {merkle : Openings} (h : OpeningsReach merkle) (opening : Universal.Opening)

@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.StackUBusReplay
 
-open LeanPCS
-
 /-! # The fit of the bus selectors at each point
 
 Each run of the bus selectors keeps the fit of the placements at points of `n` coordinates, at a point of any length
@@ -15,8 +13,10 @@ Each run of the bus selectors keeps the fit of the placements at points of `n` c
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout buildLayout)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout buildLayout)
 
 /-- A `mapM` relates each input to its output by the relation that each step returns. -/
 private theorem BuildReturns.forall₂ {α β : Type} {f : α → Build β} {R : α → β → Prop} (xs : List α)
@@ -59,7 +59,7 @@ private theorem selectors_fit {P : Placements} {n : Nat} (fit : SelectorsFit P n
   split
   · rename_i pushing
     obtain rfl := push pushing
-    have count : r.1[0].length = 3 := (forall₂_vector rel 0).trans (fit.framework 0 sides sidesFound)
+    have count : r.1[0].length = 4 := (forall₂_vector rel 0).trans (fit.framework 0 sides sidesFound)
     exact BuildReturns.pure ⟨⟨fit.push.1, fit.push.2, fit.push.3⟩, ⟨fit.count.1, fit.count.2, fit.count.3⟩,
       fit.places, fit.framework, fun pt sels e => by cases e; exact count⟩
   · exact BuildReturns.pure (same ▸ fit)

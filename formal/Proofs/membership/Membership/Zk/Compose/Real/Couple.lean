@@ -13,18 +13,17 @@ tables of `W` and `T` are drawn from uniform tables as the masked prover's are (
 masked prover, both on uniform tables.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
-  Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
-open LeanPCS.Spec.Prover (grindTries)
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash
+  LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
 
 /-- **The program respects coupled tables**: the reporting prover with two table draws coupled equal at every data
 has one law. -/

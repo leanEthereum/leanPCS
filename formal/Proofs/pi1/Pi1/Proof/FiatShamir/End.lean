@@ -17,15 +17,15 @@ openings, it is one of `OpeningsBroken`, `SetupNotExtracted` and `RoundsBreak` (
 verifier.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Security.Pi1 Spec.Field Pi2.Rounds Pi2.Chain PcsUse.Rate
+open Spec Security.Pi1 LeanVM.Parameters Pi2.Rounds Pi2.Chain PcsUse.Rate
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The openings' term. -/
 def pcsTerm (Qv Q : ℕ) : ℚ := 3 * Security.LeanPcs.extractionBound (2 ^ 40 + Q + (Qv + 3 * LeanPcs.verifierCallBound))
@@ -64,7 +64,7 @@ theorem knowledgeSoundness_le
       {a : RateAns | ¬ pa.R.pre s p mm ∧ pa.R.post s p mm (pa.spec.chals j a)}.ncard ≤ B j)
     (hs : m.fixedShape.Valid) {Cc Co : ℕ}
     (hc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ Cc)
-    (ho : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries m.fixedShape ≤ Co)
+    (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ Co)
     (a : Root → Rpm.Comp Attempt) {Q : ℕ} (h : Budget a Q) (hQ : Q < 2 ^ 250) :
     probability (soundGame m .verifier extract a)
         (fun out ↦ ∃ i proof, out = some (i, proof) ∧ ¬ Extracts m i proof) ≤
@@ -105,7 +105,7 @@ theorem knowledgeSoundness_of
       {a : RateAns | ¬ pa.R.pre s p mm ∧ pa.R.post s p mm (pa.spec.chals j a)}.ncard ≤ B j)
     (hs : m.fixedShape.Valid) {Cc Co : ℕ}
     (hc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ Cc)
-    (ho : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries m.fixedShape ≤ Co)
+    (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ Co)
     (harith : ∀ Q < 2 ^ 157, pcsTerm Qv Q + setupTerm m.fixedShape Cc Co Q +
       capTerm (2 ^ 40 + Q + Qv) + chainBound L B pa.rounds.length (2 ^ 40 + Q + Qv) ≤ ksBound Q) :
     KnowledgeSoundness m .verifier extract := by

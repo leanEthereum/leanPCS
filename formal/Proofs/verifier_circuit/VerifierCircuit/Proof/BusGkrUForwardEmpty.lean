@@ -13,13 +13,15 @@ on an equality factor reads the polynomial that is the claim, and the switched s
 tree are its value, then ones (`paddedTree_padding`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- A word read from a cursor with no proof bytes is the free word zero, and the cursor keeps no proof bytes. -/
 private theorem word_empty {s : Builder} (hs : Allocated s) {t : Transcript} (proof : t.cursor.proof = []) :
@@ -87,16 +89,18 @@ theorem nextScalars_empty {α : Type} (xs : List α) {s : Builder} {t : Transcri
       · exact hvs y hy
     · simp [zero w (ec.agrees hw), zeros w hw, List.replicate_succ]
 
-private theorem sumE_zeros (n : Nat) : Spec.Verifier.sumE (List.replicate n 0) = 0 := by
+private theorem sumE_zeros (n : Nat) : LeanVM.Protocol.Verifier.sumE (List.replicate n 0) = 0 := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [List.replicate_succ', Spec.Verifier.sumE, List.foldl_append, ← Spec.Verifier.sumE, ih]; simp
+  | succ n ih => rw [List.replicate_succ', LeanVM.Protocol.Verifier.sumE, List.foldl_append, ←
+                      LeanVM.Protocol.Verifier.sumE, ih]; simp
 
-private theorem polyEval_zeros (c x : E) (n : Nat) : Spec.Verifier.polyEval (c :: List.replicate n 0) x = c := by
+private theorem polyEval_zeros (c x : E) (n : Nat) : LeanVM.Protocol.Verifier.polyEval (c :: List.replicate n 0) x = c
+    := by
   have zeros : ∀ n, (List.replicate n (0 : E)).foldr (fun c acc => acc * x + c) 0 = 0 := by
     intro n
     induction n <;> simp_all [List.replicate_succ]
-  simp [Spec.Verifier.polyEval, zeros]
+  simp [LeanVM.Protocol.Verifier.polyEval, zeros]
 
 /-- A round polynomial on an equality factor from a cursor with no proof bytes is the claim, then zeros. -/
 theorem sumcheckRoundPoly_empty {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (honest : Honest s)

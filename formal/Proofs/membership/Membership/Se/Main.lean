@@ -14,20 +14,19 @@ programmed, which the first experiment's win excludes. The recorded calls differ
 again, which the extractor ignores (**`se_le_ideal`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
-open Security LeanPcs
+open Security Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
-open LeanPCS.Spec.Membership (Statement Proof)
-open LeanPCS.Security.Membership (SeQuery SeAdversary SeState SeOutcome Simulable seModel seAnswer seExperiment
+open Spec.Membership (Statement Proof)
+open Security.Membership (SeQuery SeAdversary SeState SeOutcome Simulable seModel seAnswer seExperiment
   BreaksSimExtractability BreaksKnowledgeSoundness)
-open LeanPCS.Security.Frame (recorded)
-open LeanPCS.Security.Rpm.Free (AllLeaves AllQueries)
+open Security.Frame (recorded)
+open Rpm.Free (AllLeaves AllQueries)
 
 /-! ## Paths -/
 
@@ -134,7 +133,7 @@ theorem ksAnswer_pub {q : Rpm.PermutationQuery} {t : RState × Rpm.Log × MemWor
         t.2.1 ++ [⟨.permutation q, r.1⟩], r.2))) <$> simulator.answer t.2.2 q := by
   have e : (rAnswer (.model (.permutation q))).run t.1 =
       (fun a ↦ (a, { t.1 with world := stepW t.1.world (toLanes q) (LeanPcs.state320Equiv a) })) <$>
-        (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp Spec.Keccak.KeccakState) := by
+        (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp LeanVM.Semantics.KeccakState) := by
     show (if t.1.fromProofs q then _ else _) = _
     rw [ite_eq_right (by simp [h])]
   show (fun z ↦ (z.1.1.1, (z.1.1.2, z.1.2, z.2))) <$>

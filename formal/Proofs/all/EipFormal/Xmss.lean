@@ -2,28 +2,27 @@ module
 
 public import EipFormal.Closed
 public import Pi2.Contract.Xmss
-public import LeanPCS.Spec.Inner.View
+public import Spec.Inner.View
 public import VerifierCircuit.Proof.ComposeUGuards
 
 /-!
 # The end theorems at the deployment of the benchmark program
 
-One deployment of π1 at the capacity `Verifier.Whir.maxLogStack` (`pipeline::CAPACITY`) replays each stock proof of the
+One deployment of M at the capacity `LeanVM.Parameters.Whir.maxLogStack` (`pipeline::CAPACITY`) replays each stock
+    proof of the
 program that the stock verifier accepts, at each size and rate.
 -/
-
-open LeanPCS
 
 @[expose] public section
 
 namespace EipFormal
 
-/-- The deployment of the benchmark program at the capacity `Verifier.Whir.maxLogStack`. -/
+/-- The deployment of the benchmark program at the capacity `LeanVM.Parameters.Whir.maxLogStack`. -/
 def xmss : Class where
   data := Spec.Inner.Data.xmss
   release := Spec.Inner.Release.xmss
   view := Spec.Inner.View.xmss
-  capacity := Spec.Verifier.Whir.maxLogStack
+  capacity := LeanVM.Parameters.Whir.maxLogStack
   mem := by simp [Spec.Inner.Data.classes]
   contracts := Pi2.Contract.Xmss.isVerifier
 
@@ -32,7 +31,7 @@ set_option exponentiation.threshold 1024 in
 /-- The deployment admits each program of `2^18` instructions, the size of the benchmark program, and no program at a
 capacity above its own. π1's soundness and completeness errors are below one at `2^128` calls. -/
 theorem Xmss.guard :
-    (∀ p : Spec.LeanIsa.LeanIsaProgram, p.logSize = 18 → VerifierCircuit.Statement.Admitted p xmss.capacity) ∧
+    (∀ p : LeanVM.Semantics.LeanIsaProgram, p.logSize = 18 → VerifierCircuit.Statement.Admitted p xmss.capacity) ∧
       (∀ p, ¬ VerifierCircuit.Statement.Admitted p (xmss.capacity + 1)) ∧
       Security.Pi1.ksBound (2 ^ 128) < 1 ∧ Security.Pi1.completenessBound (2 ^ 128) < 1 := by
   refine ⟨VerifierCircuit.Proof.ComposeU.admitted_deployed, VerifierCircuit.Proof.ComposeU.not_admitted_above, ?_, ?_⟩

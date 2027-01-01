@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.BusTableUWalk
 public import VerifierCircuit.Proof.StackUReads
 
-open LeanPCS
-
 /-! # The column claims of the table sumcheck
 
 The column claims of the rows of the table sumcheck read as the stock column claims of the rows cut at the heights of
@@ -14,13 +12,15 @@ the class (`tableClaims_reads`). Each point reads as the cut point followed by z
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem row_reads (w : Word → UInt64) (o : OneHot) (h base : Nat) (pt vs : List Val)
     (padded : pt.length = o.high ∧ (pt.drop h).map (eval w) = List.replicate (o.high - h) 0) :
     List.Forall₂ (ClaimReads w) (vs.zipIdx.map fun (v, k) => (⟨base + k, pt, v⟩ : ColumnClaim))
       ((vs.map (eval w)).zipIdx.map fun (value, column) =>
-        (⟨base + column, (pt.map (eval w)).take h, value⟩ : Spec.Verifier.ColumnClaim)) := by
+        (⟨base + column, (pt.map (eval w)).take h, value⟩ : LeanVM.Protocol.Verifier.ColumnClaim)) := by
   have point : PointReads w pt ((pt.map (eval w)).take h) := by
     refine ⟨by simp, ?_⟩
     conv_lhs => rw [← List.take_append_drop h (pt.map (eval w))]
@@ -51,9 +51,9 @@ private theorem claims_reads {w : Word → UInt64} {os : List OneHot} {hs : List
 theorem tableClaims_reads {w : Word → UInt64} {os : List OneHot} {hs : List Nat} {rs : List TableEvaluations}
     (padded : PaddedRows w os hs rs) :
     List.Forall₂ (ClaimReads w)
-      ((Spec.Verifier.globalColumnBases.zip rs).flatMap fun (base, pt, vs) =>
+      ((LeanVM.Protocol.Verifier.globalColumnBases.zip rs).flatMap fun (base, pt, vs) =>
         vs.zipIdx.map fun (v, k) => ⟨base + k, pt, v⟩)
-      (Spec.Verifier.tableColumnClaims (rowsAt w hs rs)) :=
+      (LeanVM.Protocol.Verifier.tableColumnClaims (rowsAt w hs rs)) :=
   claims_reads padded _
 
 end VerifierCircuit.Proof

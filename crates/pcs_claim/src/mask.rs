@@ -439,14 +439,6 @@ mod tests {
                 a0: (0..=24).collect(),
             }
         }
-        /// [`Self::pruned_t`] with short masks at `a = 0` of the groups `25 ..` too (`quotient`'s
-        /// `MASK_EMPTY_GROUPS`): 8 masked lanes in a leaf's first sponge block.
-        fn pruned_t_first_block() -> Self {
-            Self {
-                a0: (0..32).collect(),
-                ..Self::pruned_t()
-            }
-        }
         fn partners(&self) -> Vec<usize> {
             let mut g: Vec<usize> = self.dense.iter().chain(&self.short).copied().collect();
             g.sort_unstable();
@@ -483,18 +475,22 @@ mod tests {
     fn the_pruned_supports_are_the_layouts() {
         assert_eq!(Support::pruned_w().lanes().len(), 32 + 10);
         assert_eq!(Support::pruned_t().lanes().len(), 25 + 10);
-        assert_eq!(Support::pruned_t_first_block().lanes().len(), 32 + 10);
         assert!((0..32).all(|g| partner_masked(g) == Support::pruned_w().partners().contains(&g)));
-        // T's zero lanes: the partner lanes outside the ten groups and a = 0 of the groups 25 .. A leaf's first
-        // sponge block (lanes 47 .. 63) holds 8 masked lanes in W's and T's first-block layouts, one in T's
-        // deployed one, whose second (lanes 30 .. 46) holds 13.
+        // T's zero lanes: the partner lanes outside the ten groups and a = 0 of the groups 25 ..
         let zero: Vec<usize> = (0..64).filter(|l| !Support::pruned_t().lanes().contains(l)).collect();
         assert_eq!(zero.len(), 29);
-        let in_block = |sup: &Support, b: std::ops::Range<usize>| sup.lanes().iter().filter(|l| b.contains(l)).count();
-        assert_eq!(in_block(&Support::pruned_w(), 47..64), 8);
-        assert_eq!(in_block(&Support::pruned_t_first_block(), 47..64), 8);
-        assert_eq!(in_block(&Support::pruned_t(), 47..64), 1);
-        assert_eq!(in_block(&Support::pruned_t(), 30..47), 13);
+        // A leaf's first sponge block holds the same 14 masked lanes in W's layout and in T's (a = 0 of the groups
+        // 0 .. 8, the partner lanes of the groups 0 .. 4), its second 10; the lanes of `SHIFT_BASIS` are masked, past
+        // both.
+        let first: Vec<usize> = (0..SPONGE_BLOCK).filter(|l| l % 2 == 0 || l / 2 <= 4).collect();
+        assert_eq!(first.len(), 14);
+        for sup in [Support::pruned_w(), Support::pruned_t()] {
+            let lanes = sup.lanes();
+            let block = |b: usize| -> Vec<usize> { lanes.iter().copied().filter(|l| l / SPONGE_BLOCK == b).collect() };
+            assert_eq!(block(0), first);
+            assert_eq!(block(1).len(), 10);
+            assert!(SHIFT_BASIS.iter().all(|l| *l >= 2 * SPONGE_BLOCK && lanes.contains(l)));
+        }
         assert_eq!(short_run(28), 1 << 12);
         assert_eq!(short_run(26), 1 << 12);
     }
@@ -566,16 +562,12 @@ mod tests {
         };
         let rows: Vec<Vec<verifier::K>> = queries.iter().map(|&q| row_of(q)).collect();
 
-        // The rows: lane s at row position 63 - s (the codeword leads with the last lane).
+        // The rows: lane s at row position s (a leaf lists its lanes from lane 0).
         let sub = Subspace::new(d);
         for (&pi, row) in queries.iter().zip(&rows) {
             let w = sub.at(F64(pi));
             for s in 0..64 {
-                assert_eq!(
-                    F64(row[63 - s].0),
-                    novel_eval(lane(&table, N, s), &w),
-                    "row {pi}, lane {s}"
-                );
+                assert_eq!(F64(row[s].0), novel_eval(lane(&table, N, s), &w), "row {pi}, lane {s}");
             }
         }
         // The round polynomials: S_1 .. S_6 of eq(P, ·).
@@ -589,20 +581,55 @@ mod tests {
     // ---------------------------------------------------------------------------------------------------------
     // 2. Lemma 3's construction.
 
+    /// The words of a leaf's sponge block: SHAKE256's rate, 136 bytes. A leaf lists its lanes from lane 0, so its
+    /// first block is lanes `0 .. 16`, its second `17 .. 33`.
+    const SPONGE_BLOCK: usize = 17;
+
+    /// Stage 2's basis lanes when a row's first blocks are prescribed ([`Shift`]): `a = 0` of the groups `20 .. 23`,
+    /// masked at their short runs in `W`'s pruned layout and in `T`'s, past a leaf's first two sponge blocks. Their
+    /// fold weights are `(1 + α_0) α_3 (1 + α_4) α_5` times the 2-cube on the lane bits 1, 2 (as [`PARTNER_DENSE`]'s):
+    /// they span `E` unless `α_1` or `α_2 ∈ K`, or the factor is zero.
+    const SHIFT_BASIS: [usize; 4] = [40, 42, 44, 46];
+
+    /// A row the opening does not open, prescribed (`docs/membership.md`, (V5)): the constructions make the row at
+    /// the last query `tau` (`64` words, by lane) on every lane outside `basis`, the view cancelled. Stage 2 takes
+    /// its three basis lanes among `basis` (masked lanes, `tau` zero there): the row's words there are those
+    /// `Σ_s c_s row_s = f_1(y) = 0` gives, the one relation the view puts on the row.
+    #[derive(Clone)]
+    struct Shift {
+        tau: Vec<F64>,
+        basis: &'static [usize],
+    }
+
+    impl Shift {
+        /// The lanes stage 2's basis is chosen among: `self.basis`, masked in `sup` and not prescribed.
+        fn basis_in(&self, sup: &Support) -> &'static [usize] {
+            let lanes = sup.lanes();
+            assert!(
+                self.basis
+                    .iter()
+                    .all(|u| lanes.contains(u) && self.tau[*u] == F64::ZERO),
+                "the shift's basis lanes are masked and not prescribed"
+            );
+            self.basis
+        }
+    }
+
     /// The view's linear part at fixed coins, for the construction's checks.
     struct Coins {
         alpha: Vec<F192>,
         point: Vec<F192>,
         /// Distinct query positions.
         queries: Vec<usize>,
-        /// If set, the last query is a position the opening does not open: stage 2 makes its row these `64` words
-        /// (by lane) instead of zero, the view otherwise cancelled (an unopened row is free given the view).
-        moved: Option<Vec<F64>>,
+        /// If set, the last query is a position the opening does not open, its row prescribed ([`Shift`]) instead
+        /// of zero: an unopened row is free given the view, but for its one relation.
+        moved: Option<Shift>,
     }
 
     /// Lemma 3: `Δ = embed(δ) + ρ` with `V(Δ) = 0`, for `δ(p) = 0`, `ρ` in the lanes of `sup` alone (Lemma 3' of
     /// `docs/membership.md` for the pruned support): stage 1's basis among the dense partner lanes, the claim's moves
-    /// in the masked partner lanes, stage 2 in the lanes not zero.
+    /// in the masked partner lanes, stage 2 in the lanes not zero (its basis the first three that span, or among
+    /// [`Shift::basis`]: every masked lane has the `h = 0` run stage 2 writes).
     fn cancel(delta: &[F64], c: &Coins, sup: &Support) -> Vec<F64> {
         let n = delta.len().trailing_zeros() as usize + 2;
         let d = in_lane(n);
@@ -699,12 +726,12 @@ mod tests {
         let ws: Vec<Vec<F64>> = c.queries.iter().map(|&pi| sub.at(F64(pi as u64))).collect();
         let q = c.queries.len();
         let b_at = |t: &[F64], s: usize, k: usize| novel_eval(&t[at(s, half)..at(s, 2 * half)], &ws[k][..d - 1]);
-        // The row at the last query moved to `c.moved`, if set; the others zero.
+        // The row at the last query moved to `c.moved`'s, if set; the others zero.
         let moved = |k: usize| c.moved.as_ref().filter(|_| k + 1 == q);
         let targets: Vec<Vec<F64>> = (0..64)
             .map(|s| {
                 (0..q)
-                    .map(|k| ws[k][d - 1] * b_at(&t, s, k) + moved(k).map_or(F64::ZERO, |m| m[s]))
+                    .map(|k| ws[k][d - 1] * b_at(&t, s, k) + moved(k).map_or(F64::ZERO, |m| m.tau[s]))
                     .collect()
             })
             .collect();
@@ -721,7 +748,7 @@ mod tests {
             .collect();
         let c_s: Vec<F192> = (0..64).map(|s| eq_bits(alpha, s)).collect();
         let lanes = sup.lanes();
-        let (basis_s, ks) = k_basis_among(&c_s, &lanes);
+        let (basis_s, ks) = k_basis_among(&c_s, c.moved.as_ref().map_or(&lanes[..], |m| m.basis_in(sup)));
         for s in (0..64).filter(|s| !lanes.contains(s)) {
             assert!(
                 targets[s].iter().all(|&v| v == F64::ZERO),
@@ -1043,21 +1070,20 @@ mod tests {
         n
     }
 
-    /// Rows `[query][lane]` of the PCS's encoding (re-indexed so that lane `u` is at `u`: the codeword leads with the
-    /// last lane), checked against [`novel_eval`] at the first query. (The orientation is not inferred from the rows:
-    /// rows the construction made zero read the same either way.)
+    /// Rows `[query][lane]` of the PCS's encoding (lane `u` at `u`: a leaf lists its lanes from lane 0), checked
+    /// against [`novel_eval`] at the first query. (The orientation is not inferred from the rows: rows the
+    /// construction made zero read the same either way.)
     fn lane_rows(t: &[F64], n: usize, queries: &[usize], sub: &Subspace) -> Vec<Vec<F64>> {
         let rows = encoded_rows(t, n, queries);
         let w = sub.at(F64(queries[0] as u64));
         for u in [3usize, 60] {
             assert_eq!(
-                rows[0][63 - u],
+                rows[0][u],
                 novel_eval(lane(t, n, u), &w),
-                "encoded_rows: lane {u} at index {}",
-                63 - u
+                "encoded_rows: lane {u} at index {u}"
             );
         }
-        rows.into_iter().map(|r| r.into_iter().rev().collect()).collect()
+        rows
     }
 
     /// The kernel layout's fixed coordinates `(P_{d-2}, P_{d-1}, P_d)` (limb bit 0, the digit, limb bit 1): weights
@@ -1142,8 +1168,8 @@ mod tests {
         alpha: Vec<F192>,
         point: Vec<F192>,
         queries: Vec<usize>,
-        /// As [`Coins::moved`].
-        moved: Option<Vec<F64>>,
+        /// As [`Coins::moved`], for `δ = 0`.
+        moved: Option<Shift>,
     }
 
     /// The kernel layout's construction (`docs/membership.md`, Lemma 6): `Δ = δ + ρ` with `ρ` a mask (in every
@@ -1155,7 +1181,9 @@ mod tests {
     ///
     /// `sup` restricts `ρ` to its lanes (Lemma 6' of `docs/membership.md` for the pruned support): `G_b` among the
     /// dense groups, the claim's moves in the masked partner groups, stage 2's basis lanes in the dense groups (whose
-    /// masks are dense: they solve the dense `φ`).
+    /// masks are dense: they solve the dense `φ`). With a row prescribed ([`KCoins::moved`]) `δ = 0`: stage 1 does
+    /// nothing, `φ` is of stage 2's interpolations alone, in the short runs, and its basis lanes are among
+    /// [`Shift::basis`], dense or not.
     fn cancel_kernel(delta: &[F64], c: &KCoins, sup: &Support) -> Vec<F64> {
         let n = delta.len().trailing_zeros() as usize;
         let d = in_lane(n);
@@ -1330,20 +1358,25 @@ mod tests {
             .collect();
         let interp = Solver::new(vand.clone(), 1 << r);
         assert_eq!(interp.rank(), q, "distinct queries");
-        let (bl, kb) = k_basis_among(&cu, &sup.dense_lanes());
+        let (bl, kb) = match &c.moved {
+            None => k_basis_among(&cu, &sup.dense_lanes()),
+            Some(m) => {
+                assert!(delta.iter().all(|&w| w == F64::ZERO), "a row is prescribed at δ = 0");
+                k_basis_among(&cu, m.basis_in(sup))
+            }
+        };
         let rows = lane_rows(&t, n, &c.queries, &sub);
         let lanes = sup.lanes();
+        // The row at the last query moved to `c.moved`'s, if set; the others zero.
+        let moved = |k: usize, u: usize| c.moved.as_ref().filter(|_| k + 1 == q).map_or(F64::ZERO, |m| m.tau[u]);
         for u in (0..64).filter(|u| !lanes.contains(u)) {
-            let moved = |k: usize| c.moved.as_ref().filter(|_| k + 1 == q).map_or(F64::ZERO, |m| m[u]);
             assert!(
-                (0..q).all(|k| rows[k][u] == F64::ZERO && moved(k) == F64::ZERO),
+                (0..q).all(|k| rows[k][u] == F64::ZERO && moved(k, u) == F64::ZERO),
                 "a zero lane's rows are zero"
             );
         }
         for u in lanes.iter().copied().filter(|u| !bl.contains(u)) {
-            // The row at the last query moved to `c.moved`, if set; the others zero.
-            let moved = |k: usize| c.moved.as_ref().filter(|_| k + 1 == q).map_or(F64::ZERO, |m| m[u]);
-            let vals: Vec<F64> = (0..q).map(|k| (rows[k][u] + moved(k)) * xk(k).inv()).collect();
+            let vals: Vec<F64> = (0..q).map(|k| (rows[k][u] + moved(k, u)) * xk(k).inv()).collect();
             let a = interp.solve(&vals).unwrap();
             for (xpp, &aj) in a.iter().enumerate() {
                 if aj != F64::ZERO {
@@ -1493,13 +1526,6 @@ mod tests {
         let sup = Support::pruned_t();
         check_kernel_cancellation_in(22, &[350, 351], partner_constants(), &[0, 1, 2], &sup);
         check_kernel_cancellation_in(20, &[353], partner_constants(), &[0, 1, 2], &sup);
-        check_kernel_cancellation_in(
-            22,
-            &[355],
-            partner_constants(),
-            &[0, 1, 2],
-            &Support::pruned_t_first_block(),
-        );
     }
 
     /// [`the_pruned_partner_kernel_layout_cancels_the_view`] at `T`'s size (`2^28` words).
@@ -1686,20 +1712,54 @@ mod tests {
         assert_eq!(evaluate(t, point), F192::ZERO, "the claim");
     }
 
-    /// A random `τ` on the lanes `from .. 63` of a leaf that `sup` does not leave zero (its image leads with the last
-    /// lane: lanes `47 .. 63` are the first sponge block, 17 words of SHAKE256's 136-byte rate, `30 .. 46` the
-    /// second), zero on the other lanes.
-    fn block_tau(rng: &mut StdRng, sup: &Support, from: usize) -> Vec<F64> {
+    /// A row to prescribe in `sup` at `2^n` words: `|Q| + 1` distinct positions, the last the one the opening does not
+    /// open (the sibling of an opened one if `sibling`: the opening sends its digest), and a random `τ` on the masked
+    /// lanes of its leaf's first `blocks` sponge blocks (14 lanes, 24 in two), zero on the other lanes.
+    fn unopened_row(rng: &mut StdRng, n: usize, sup: &Support, sibling: bool, blocks: usize) -> (Vec<usize>, Vec<F64>) {
+        let q = first_level_queries(n);
+        let mut queries = random_queries(rng, in_lane(n), q + 1);
+        if sibling {
+            let s = queries[0] ^ 1;
+            assert!(!queries[..q].contains(&s));
+            queries[q] = s;
+        }
         let lanes = sup.lanes();
-        (0..64)
+        let tau: Vec<F64> = (0..64)
             .map(|l| {
-                if l >= from && lanes.contains(&l) {
+                if l < blocks * SPONGE_BLOCK && lanes.contains(&l) {
                     random_k(rng)
                 } else {
                     F64::ZERO
                 }
             })
-            .collect()
+            .collect();
+        assert_eq!(tau.iter().filter(|w| **w != F64::ZERO).count(), [14, 24][blocks - 1]);
+        (queries, tau)
+    }
+
+    /// A row's fold `Σ_s c_s row_s`, `c_s = eq(α, s)`: `f_1`'s value at its position.
+    fn fold_row(alpha: &[F192], row: &[F64]) -> F192 {
+        (0..64).fold(F192::ZERO, |acc, s| acc + eq_bits(alpha, s).mul_base(row[s]))
+    }
+
+    /// `t` cancels the view at the opened rows and makes the unopened one (the last query's, returned by lane)
+    /// `shift`'s: `τ` on every lane but stage 2's three basis lanes, among `shift.basis`, and on those the words the
+    /// row's relation `Σ_s c_s row_s = f_1(y) = 0` gives.
+    fn shifted_row(t: &[F64], n: usize, alpha: &[F192], point: &[F192], queries: &[usize], shift: &Shift) -> Vec<F64> {
+        let mut rows = lane_rows(t, n, queries, &Subspace::new(in_lane(n)));
+        let row = rows.pop().expect("the unopened row");
+        view_is_cancelled(t, n, alpha, point, &rows);
+        let off: Vec<usize> = (0..64).filter(|&u| row[u] != shift.tau[u]).collect();
+        assert!(
+            off.len() == 3 && off.iter().all(|u| shift.basis.contains(u)),
+            "τ on every lane but three of the shift's basis: {off:?}"
+        );
+        assert_eq!(
+            fold_row(alpha, &row),
+            F192::ZERO,
+            "the row's fold is f_1's value at its position"
+        );
+        row
     }
 
     /// `W`'s pruned layout of `data`: the data at [`data_index`], the masks drawn from `rng` where `W`'s pruned
@@ -1729,79 +1789,122 @@ mod tests {
         t
     }
 
-    /// `T`'s layout on leanPCS's query counts: for a position the opening does not open (one past `|Q|`, or the
-    /// sibling of an opened one, whose digest the opening sends), any `τ` on its leaf's first sponge block is reached
-    /// by a mask difference in `M` that leaves the view unchanged: the unopened rows (so the digests the opening
-    /// sends) are free given the view.
+    /// `T`'s deployed layout on leanPCS's query counts: for a position the opening does not open (one past `|Q|`, or
+    /// the sibling of an opened one, whose digest the opening sends), any `τ` on the 14 masked lanes of its leaf's
+    /// first sponge block (lanes `0 .. 16`), or on the 24 of its first two (`0 .. 33`), is reached by a mask
+    /// difference in `M'` that leaves the view unchanged: the block is uniform given the view, and so is the digest
+    /// the opening sends. The row's one relation, `Σ_s c_s row_s = f_1(y)`, is met in three of the lanes
+    /// [`SHIFT_BASIS`], outside the blocks.
     #[test]
     fn an_unopened_rows_first_block_is_free_given_the_view_of_t() {
-        for (n, seed, sibling) in [(22usize, 0xB10u64, false), (22, 0xB12, true), (23, 0xB11, true)] {
-            let q = first_level_queries(n);
-            let d = in_lane(n);
-            let mut rng = StdRng::seed_from_u64(seed);
-            let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
-            point[d - 2..d + 1].copy_from_slice(&partner_constants());
-            let mut queries = random_queries(&mut rng, d, q + 1);
-            if sibling {
-                let s = queries[0] ^ 1;
-                assert!(!queries[..q].contains(&s));
-                queries[q] = s;
-            }
-            // τ on the masked lanes of the leaf's first two sponge blocks (lanes 30 .. 63) of the deployed layout
-            // (one in the first block, B_1's, thirteen in the second), or of the first block (lanes 47 .. 63) of the
-            // first-block layout (eight).
-            let (sup, from) = if seed & 1 == 0 {
-                (Support::pruned_t(), 30)
-            } else {
-                (Support::pruned_t_first_block(), 47)
-            };
-            let tau = block_tau(&mut rng, &sup, from);
-            let c = KCoins {
-                alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
-                point,
-                queries,
-                moved: Some(tau.clone()),
-            };
-            let t = cancel_kernel(&vec![F64::ZERO; 1 << n], &c, &sup);
-            let w = slot_weights(&c.point, d);
-            for g in 0..32 {
-                for xpp in 0..1usize << (d - 2) {
-                    let read = (0..8).fold(F192::ZERO, |a, s| a + w[s].mul_base(t[kidx(d, g, xpp, s)]));
-                    assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
-                }
-            }
-            assert_in_t_masks(|i| t[i], n, &sup, short_run(n));
-            let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
-            assert_eq!(&rows[q][from..], &tau[from..], "the unopened row's blocks moved by τ");
-            view_is_cancelled(&t, n, &c.alpha, &c.point, &rows[..q]);
-        }
+        check_shift_of_t(22, 0xB10, false, 1);
+        check_shift_of_t(22, 0xB12, true, 1);
+        check_shift_of_t(23, 0xB11, true, 2);
     }
 
-    /// [`an_unopened_rows_first_block_is_free_given_the_view_of_t`] for `W`'s layout (the data untouched).
+    /// [`an_unopened_rows_first_block_is_free_given_the_view_of_t`] for `W`'s pruned layout (the data untouched): the
+    /// same 14 lanes, the same 24.
     #[test]
     fn an_unopened_rows_first_block_is_free_given_the_view_of_w() {
-        for (n, seed) in [(18usize, 0xB20u64), (20, 0xB21)] {
-            let q = first_level_queries(n);
-            let d = in_lane(n);
-            let mut rng = StdRng::seed_from_u64(seed);
-            let p = (0..n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
-            let mut queries = random_queries(&mut rng, d, q + 1);
-            let s = queries[0] ^ 1;
-            assert!(!queries[..q].contains(&s));
-            queries[q] = s;
-            let tau = block_tau(&mut rng, &Support::pruned_w(), 47);
-            let c = Coins {
-                alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
-                point: embed_point(&p),
-                queries,
-                moved: Some(tau.clone()),
-            };
-            let t = cancel(&vec![F64::ZERO; 1 << (n - 2)], &c, &Support::pruned_w());
-            assert_in_w_masks(&t, &vec![F64::ZERO; 1 << (n - 2)], n, &Support::pruned_w());
-            let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
-            assert_eq!(&rows[q][47..], &tau[47..], "the unopened row's first block moved by τ");
-            view_is_cancelled(&t, n, &c.alpha, &c.point, &rows[..q]);
+        check_shift_of_w(18, 0xB20, 1);
+        check_shift_of_w(20, 0xB21, 1);
+        check_shift_of_w(20, 0xB22, 2);
+    }
+
+    /// The two tests above at `W`'s and `T`'s sizes (`2^26` and `2^28` words), the first block.
+    #[test]
+    #[ignore = "2^26- and 2^28-word tables: cargo test --release -p pcs_claim --lib -- --ignored first_block"]
+    fn an_unopened_rows_first_block_is_free_at_w_and_t_size() {
+        check_shift_of_w(26, 0xB24, 1);
+        check_shift_of_t(28, 0xB13, true, 1);
+    }
+
+    /// A shift `τ` of the unopened row on the masked lanes of its leaf's first `blocks` sponge blocks, in `T`'s
+    /// deployed layout of `2^n` words: in `M'`, a mask of the kernel `N`, the view cancelled.
+    fn check_shift_of_t(n: usize, seed: u64, sibling: bool, blocks: usize) {
+        let sup = Support::pruned_t();
+        let d = in_lane(n);
+        let mut rng = StdRng::seed_from_u64(seed);
+        let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
+        point[d - 2..d + 1].copy_from_slice(&partner_constants());
+        let (queries, tau) = unopened_row(&mut rng, n, &sup, sibling, blocks);
+        let shift = Shift {
+            tau,
+            basis: &SHIFT_BASIS,
+        };
+        let c = KCoins {
+            alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
+            point,
+            queries,
+            moved: Some(shift.clone()),
+        };
+        let t = cancel_kernel(&vec![F64::ZERO; 1 << n], &c, &sup);
+        let w = slot_weights(&c.point, d);
+        for g in 0..32 {
+            for xpp in 0..1usize << (d - 2) {
+                let read = (0..8).fold(F192::ZERO, |a, s| a + w[s].mul_base(t[kidx(d, g, xpp, s)]));
+                assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
+            }
         }
+        assert_in_t_masks(|i| t[i], n, &sup, short_run(n));
+        let row = shifted_row(&t, n, &c.alpha, &c.point, &c.queries, &shift);
+        let upto = blocks * SPONGE_BLOCK;
+        assert_eq!(&row[..upto], &shift.tau[..upto], "the unopened row's blocks moved by τ");
+    }
+
+    /// [`check_shift_of_t`] for `W`'s pruned layout, the unopened row the sibling of an opened one.
+    fn check_shift_of_w(n: usize, seed: u64, blocks: usize) {
+        let sup = Support::pruned_w();
+        let mut rng = StdRng::seed_from_u64(seed);
+        let p = (0..n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
+        let (queries, tau) = unopened_row(&mut rng, n, &sup, true, blocks);
+        let shift = Shift {
+            tau,
+            basis: &SHIFT_BASIS,
+        };
+        let c = Coins {
+            alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
+            point: embed_point(&p),
+            queries,
+            moved: Some(shift.clone()),
+        };
+        let delta = vec![F64::ZERO; 1 << (n - 2)];
+        let t = cancel(&delta, &c, &sup);
+        assert_in_w_masks(&t, &delta, n, &sup);
+        let row = shifted_row(&t, n, &c.alpha, &c.point, &c.queries, &shift);
+        let upto = blocks * SPONGE_BLOCK;
+        assert_eq!(&row[..upto], &shift.tau[..upto], "the unopened row's blocks moved by τ");
+    }
+
+    /// The control: the view puts one relation on an unopened row (its fold is `f_1`'s value at its position), so a
+    /// row that is zero outside its first block has 11 free words there, not 14. With stage 2's basis lanes in the
+    /// block (lanes `0, 1, 2`, the first three that span, as the constructions take them without a [`Shift`]), `τ` is
+    /// reached on the lanes `3 .. 16` and the relation gives the other three, not `τ`'s: the block is free by the
+    /// masked lanes outside it.
+    #[test]
+    fn an_unopened_row_meets_one_relation() {
+        let (n, sup) = (18usize, Support::pruned_w());
+        let mut rng = StdRng::seed_from_u64(0xB23);
+        let p = (0..n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
+        let (queries, tau) = unopened_row(&mut rng, n, &sup, false, 1);
+        let mut shift = Shift {
+            tau: tau.clone(),
+            basis: &[0, 1, 2],
+        };
+        shift.tau[..3].fill(F64::ZERO);
+        let c = Coins {
+            alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
+            point: embed_point(&p),
+            queries,
+            moved: Some(shift.clone()),
+        };
+        let t = cancel(&vec![F64::ZERO; 1 << (n - 2)], &c, &sup);
+        shifted_row(&t, n, &c.alpha, &c.point, &c.queries, &shift);
+        assert_ne!(
+            fold_row(&c.alpha, &tau),
+            F192::ZERO,
+            "τ whole is no row: it does not fold to zero"
+        );
     }
 
     /// The coins of one opening of a real proof, as `quotient`'s `v5z_level0_coins` writes them: `n`, level 0's six

@@ -12,13 +12,14 @@ both readings, and π1's subspace polynomials and coordinates (`Spec.Pi1.digits`
 each simulates the verifier's on `E`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Cantor Spec.Scalar Spec.Transcript Spec.Field Spec.Record Spec.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 
 variable {env : Env}
 

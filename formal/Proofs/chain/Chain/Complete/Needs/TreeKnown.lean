@@ -14,8 +14,6 @@ node's children are answered before it, `PcsUse.chunk_known`). A root named by t
 known at a prefix is known there, off fresh answers in `namedBad` (`named_known`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
@@ -23,11 +21,11 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace Chain.Complete
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open PcsUse (FreshBad BadSet answersOf stableBad chunk40)
-open LeanPCS.Spec.LeanPcs (Digest320)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.Prover (Word)
+open Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
+open LeanVM.Protocol.Compile (Word)
 
 /-- **A root named at byte `160`** of an earlier message (the `α`-message names `W`'s root there). -/
 def namedBad : BadSet := fun L _ d ↦ ∃ p ∈ L, chunk40 160 p.1 = Compile.Merkle.digestBytes d
@@ -36,7 +34,7 @@ def namedBad : BadSet := fun L _ d ↦ ∃ p ∈ L, chunk40 160 p.1 = Compile.Me
 theorem merkle_digestBytes (d : Digest320) : Compile.Merkle.digestBytes d = Spec.LeanPcs.digestBytes d := rfl
 
 /-- **A digest known at a prefix**: every SHAKE256-320 message the end answers with it is answered with it there. -/
-def Known (T : LeanPcs.PermutationTranscript) (t : ℕ) (d : Digest320) : Prop :=
+def Known (T : LeanVM.PermutationTranscript) (t : ℕ) (d : Digest320) : Prop :=
   ∀ z, answersOf T (z ++ [LeanPcs.shakeTag]) = some d → answersOf (T.take t) (z ++ [LeanPcs.shakeTag]) = some d
 
 theorem forall₂_imp_mem {α β : Type} {R S : α → β → Prop} :
@@ -54,7 +52,7 @@ theorem getD_toArray_mem {α : Type} {l : List α} {b : α} (hb : b ∈ l) (d : 
 
 section Stable
 
-variable {T : LeanPcs.PermutationTranscript} (hT : ¬ FreshBad stableBad T)
+variable {T : LeanVM.PermutationTranscript} (hT : ¬ FreshBad stableBad T)
 include hT
 
 /-- **No two tagged SHAKE256-320 messages with one answer at a prefix.** -/
@@ -161,7 +159,7 @@ theorem rootOf_known {h : ℕ} {word : Word} {r : Digest320} (hr : Pi2.Sound.roo
 end Stable
 
 /-- **A root named at byte `160` of a message known at a prefix is known there.** -/
-theorem named_known {T : LeanPcs.PermutationTranscript} (hT : ¬ FreshBad stableBad T) (hN : ¬ FreshBad namedBad T) {t :
+theorem named_known {T : LeanVM.PermutationTranscript} (hT : ¬ FreshBad stableBad T) (hN : ¬ FreshBad namedBad T) {t :
     ℕ}
     (ht : t ≤ T.length) {y : Bytes} {d : Digest320} (hy : answersOf (T.take t) y ≠ none)
     (hc : chunk40 160 y = Compile.Merkle.digestBytes d) : Known T t d := by

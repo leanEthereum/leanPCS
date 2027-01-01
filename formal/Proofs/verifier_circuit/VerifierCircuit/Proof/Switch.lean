@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Switch
+public import Spec.VerifierCircuit.Switch
 import Batteries.Control.Lemmas
 
 /-! # Switched steps at constant selectors
@@ -12,13 +12,13 @@ masks with the constant one. `readIf_step`, `switched_run` and `Mux.sponge_run` 
 and the selection of two sponges.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem constant_one_ne_zero : Val.constant 0 ≠ Val.constant 1 := by
   simp [Val.constant]
@@ -46,7 +46,7 @@ theorem constant_one_ne_zero : Val.constant 0 ≠ Val.constant 1 := by
 
 /-- The one-hot of an interval of one value records nothing. -/
 theorem OneHot.new_point (v : Nat) : OneHot.new v v v = pure ⟨v, v, [.constant 1]⟩ := by
-  simp [OneHot.new, Spec.Keccak.log2Ceil, Spec.Keccak.bitLength, booleans, groupsOfThree, eqKernel, guard]
+  simp [OneHot.new, LeanVM.log2Ceil, LeanVM.bitLength, booleans, groupsOfThree, eqKernel, guard]
 
 /-- At a selector that is not a constant, `switched` runs the step under `readIf`, then selects the sponge and the
 output. -/

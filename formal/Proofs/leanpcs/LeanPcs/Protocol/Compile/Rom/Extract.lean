@@ -2,10 +2,11 @@ module
 
 public import LeanPcs.Protocol.Compile.Rom.Encoding
 public import LeanPcs.Protocol.ToVCVio.Rom.LoggedOracle
-public import LeanPcs.Protocol.KeccakHash
-public import LeanPcs.Common.FieldLaws
-public import LeanPCS.Spec.Verifier.Lib
+public import LeanVM.Protocol.KeccakHash
+public import Common.FieldLaws
+public import Spec.Verifier.Lib
 public import LeanPcs.Protocol.OpenWithHashC
+public import LeanVM.Protocol.Compile.Rom.Extract
 
 /-!
 # Logs, failure and word extraction
@@ -18,12 +19,11 @@ In order:
   log.
 -/
 
-open LeanPCS
-
-
-open Spec.Verifier.Compile Spec.Prover
+open LeanVM.Protocol.Compile LeanVM.Prover
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ namespace LeanPcs.Protocol.Compile.Rom
 
 A log is the ordered list of the fresh queries to the two random oracles, the hash
 `H : Bytes → Digest dw`, of digests of `dw` words, and the permutation `F : KeccakState → KeccakState`, with
-their answers (`LeanPcs.Protocol.Rom.loggedRO`). The verifier's trees and seed are hashed at a hash
+their answers (`LeanVM.Protocol.Rom.loggedRO`). The verifier's trees and seed are hashed at a hash
 kit (`HashKit dw`): a message `x` of theirs is the oracle's input `x ++ kit.tag`, and
 `kit.hashAt ℓ` is the hash a log gives on messages. The random-oracle theorem reads the compiled verifier's
 computation back out of a log; that reading is sound only if no answer was guessed before it was
@@ -95,7 +95,12 @@ one with no such root (`Seeds.gen`).
 
 section
 
-open _root_.LeanPCS.Spec.Field Spec.Keccak LeanPcs.Protocol.Rom LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field LeanVM.Protocol.Rom
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open scoped ENNReal
 
 /- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
@@ -426,7 +431,7 @@ structure Seeds (X : Type) where
       ∃ j f, i < j ∧ (seed x).hs[j]? = some f ∧ ∃ o ∈ offs, chunkAt 4 o (f (ds.take j)) =
         digestBytes ds[i]
   /-- The permutation inputs have zero capacity. -/
-  cap0 : ∀ x ds, capOf ((seed x).fin ds) = 0
+  cap0 : ∀ x ds, Rom.capOf ((seed x).fin ds) = 0
   /-- The permutation input names the statement, for answers without collisions. -/
   inj : ∀ H : Bytes → Option Digest256, AnswersInj H → ∀ x x' ds ds', Answered H (seed x) ds →
     Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' → x = x'
@@ -441,7 +446,7 @@ def Seeds.refsOf {X : Type} (σ : Seeds X) : HashRefs HashKit.keccak where
 
 /-- **A family of seedings with statement-given roots**, one per statement `x : X`, at a hash kit.
 Beside the seeding `seed x`, the statement gives the roots `pre x` of commitments the proof does
-not carry, each with its height, leaf width and row width, and the history at which the seed puts
+not carry, each with its height and leaf width, and the history at which the seed puts
 the program is `root x` of the words extracted for those roots, one per root in order
 (`SeedsGen.rootH`). What the failure condition reads of the hash inputs is the family's own
 (`toHashRefs`): every hash answer of a seeding is referred to by a later hash step, at one of its
@@ -452,8 +457,8 @@ is `Seeds.gen`. -/
 structure SeedsGen {dw : ℕ} (kit : HashKit dw) (X : Type) extends HashRefs kit where
   /-- The seeding of a statement. -/
   seed : X → Seed dw
-  /-- The roots the statement gives, each with its height, leaf width and row width. -/
-  pre : X → List (Digest dw × ℕ × ℕ × ℕ)
+  /-- The roots the statement gives, each with its height and leaf width. -/
+  pre : X → List (Digest dw × ℕ × ℕ)
   /-- The history at which the seed puts the program, from the words of the statement's roots. -/
   root : X → List Word → List Ev
   /-- Every hash answer is referred to later. -/
@@ -467,7 +472,7 @@ structure SeedsGen {dw : ℕ} (kit : HashKit dw) (X : Type) extends HashRefs kit
       ∃ o ∈ offsOf (f (ds.take j) ++ kit.tag),
         chunkAt dw o (f (ds.take j) ++ kit.tag) = Merkle.digestBytes r.1
   /-- The permutation inputs have zero capacity. -/
-  cap0 : ∀ x ds, capOf ((seed x).fin ds) = 0
+  cap0 : ∀ x ds, Rom.capOf ((seed x).fin ds) = 0
   /-- The permutation input names the statement, for answers without collisions. -/
   inj : ∀ H : Bytes → Option (Digest dw), AnswersInj H → ∀ x x' ds ds',
     Answered H (seed x) ds → Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' →
@@ -500,7 +505,7 @@ def pairRoot (kit : HashKit dw) (t : KeccakState) (i : ℕ) : Option (Digest dw)
 /-- The input that produced the state a permutation input continues: the first permutation
 entry of the log whose output has the input's capacity. -/
 def predIn (ℓ : Log dw) (t : KeccakState) : Option KeccakState :=
-  ((rightOf ℓ).find? fun e ↦ decide (capOf e.2 = capOf t)).map Prod.fst
+  ((rightOf ℓ).find? fun e ↦ decide (Rom.capOf e.2 = Rom.capOf t)).map Prod.fst
 
 /-- The root straddling a forced permutation: the last waiting scalar of the input before, and
 the first of this one, both of tag `1`. -/
@@ -517,7 +522,7 @@ def RootOf (kit : HashKit dw) (ℓ : Log dw) (t : KeccakState) (r : Digest dw) :
 input, the IV in its first `dw` lanes; at any other, a state's continuation, the roots it
 absorbs. -/
 def RefOf (kit : HashKit dw) (ℓ : Log dw) (t : KeccakState) (u : Digest dw) : Prop :=
-  if capOf t = 0 then laneDigest t = u else RootOf kit ℓ t u
+  if Rom.capOf t = 0 then laneDigest t = u else RootOf kit ℓ t u
 
 /-- A fresh hash answer `u` at `x` appended to `ℓ` fails. -/
 def BadH {kit : HashKit dw} (R : HashRefs kit) (ℓ : Log dw) (x : Bytes) (u : Digest dw) : Prop :=
@@ -527,7 +532,7 @@ def BadH {kit : HashKit dw} (R : HashRefs kit) (ℓ : Log dw) (x : Bytes) (u : D
 
 /-- A fresh permutation answer `u` at `s` appended to `ℓ` fails. -/
 def BadF (ℓ : Log dw) (s u : KeccakState) : Prop :=
-  (∃ v ∈ fOuts ℓ, capOf v = capOf u) ∨ (∃ y ∈ s :: fIns ℓ, capOf y = capOf u) ∨ capOf u = 0
+  (∃ v ∈ fOuts ℓ, Rom.capOf v = Rom.capOf u) ∨ (∃ y ∈ s :: fIns ℓ, Rom.capOf y = Rom.capOf u) ∨ Rom.capOf u = 0
 
 /-- A fresh entry appended to `ℓ` fails, by its answer. -/
 def BadEntry {kit : HashKit dw} (R : HashRefs kit) (ℓ : Log dw) : Entry dw → Prop
@@ -571,59 +576,32 @@ theorem not_fail_take {R : HashRefs kit} {ℓ : Log dw} (h : ¬ Fail R ℓ) (n :
 
 section Count
 
-/-- Sums over a finite type commute with sums over a list. -/
-theorem sum_list_sum_comm {β γ : Type} [Fintype γ] (L : List β) (f : β → γ → ℝ≥0∞) :
-    ∑ u, (L.map fun x ↦ f x u).sum = (L.map fun x ↦ ∑ u, f x u).sum := by
-  induction L with
-  | nil => simp
-  | cons x L ih => simp only [List.map_cons, List.sum_cons, Finset.sum_add_distrib, ih]
-
-/-- A list sum of terms bounded by `c`. -/
-theorem list_sum_le {β : Type} (L : List β) (f : β → ℝ≥0∞) (c : ℝ≥0∞) (h : ∀ x ∈ L, f x ≤ c) :
-    (L.map f).sum ≤ L.length * c := by
-  induction L with
-  | nil => simp
-  | cons x L ih =>
-    simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.cast_succ, add_mul, one_mul]
-    rw [add_comm (L.length * c : ℝ≥0∞)]
-    exact add_le_add (h x (by simp)) (ih fun y hy ↦ h y (by simp [hy]))
-
-/-- An indicator of an existential over a list is at most the list sum of the indicators. -/
-theorem ind_exists_le {β : Type} (L : List β) (q : β → Prop) :
-    ind (∃ x ∈ L, q x) ≤ (L.map fun x ↦ ind (q x)).sum := by
-  by_cases h : ∃ x ∈ L, q x
-  · obtain ⟨x, hx, hq⟩ := h
-    rw [ind_of ⟨x, hx, hq⟩]
-    calc (1 : ℝ≥0∞) = ind (q x) := (ind_of hq).symm
-      _ ≤ _ := List.single_le_sum (fun _ _ ↦ bot_le) _ (List.mem_map.mpr ⟨x, hx, rfl⟩)
-  · rw [ind_of_not h]; exact bot_le
-
 /-- The roots an input absorbs: at most four. -/
-theorem sum_rootOf_le (kit : HashKit dw) (ℓ : Log dw) (t : KeccakState) : ∑ u, ind (RootOf kit ℓ t u) ≤ 4 := by
-  have hpair : ∀ i, ∑ u, ind (pairRoot kit t i = some u) ≤ 1 := fun i ↦
+theorem sum_rootOf_le (kit : HashKit dw) (ℓ : Log dw) (t : KeccakState) : ∑ u, Rom.ind (RootOf kit ℓ t u) ≤ 4 := by
+  have hpair : ∀ i, ∑ u, Rom.ind (pairRoot kit t i = some u) ≤ 1 := fun i ↦
     sum_ind_le_one fun u u' hu hu' ↦ Option.some.inj (hu.symm.trans hu')
-  have hstr : ∑ u, ind (straddleRoot kit ℓ t = some u) ≤ 1 :=
+  have hstr : ∑ u, Rom.ind (straddleRoot kit ℓ t = some u) ≤ 1 :=
     sum_ind_le_one fun u u' hu hu' ↦ Option.some.inj (hu.symm.trans hu')
-  have hpt : ∀ u, ind (RootOf kit ℓ t u) ≤
-      ([0, 1, 2].map fun i ↦ ind (pairRoot kit t i = some u)).sum + ind (straddleRoot kit ℓ t = some u) := by
+  have hpt : ∀ u, Rom.ind (RootOf kit ℓ t u) ≤
+      ([0, 1, 2].map fun i ↦ Rom.ind (pairRoot kit t i = some u)).sum + Rom.ind (straddleRoot kit ℓ t = some u) := by
     intro u
     refine (ind_or_le _ _).trans (add_le_add ?_ le_rfl)
     refine (ind_mono fun ⟨i, hi, h⟩ ↦ ⟨i, ?_, h⟩).trans (ind_exists_le [0, 1, 2] _)
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     omega
-  calc ∑ u, ind (RootOf kit ℓ t u)
-      ≤ ∑ u, (([0, 1, 2].map fun i ↦ ind (pairRoot kit t i = some u)).sum +
-          ind (straddleRoot kit ℓ t = some u)) := Finset.sum_le_sum fun u _ ↦ hpt u
-    _ = ([0, 1, 2].map fun i ↦ ∑ u, ind (pairRoot kit t i = some u)).sum +
-          ∑ u, ind (straddleRoot kit ℓ t = some u) := by
+  calc ∑ u, Rom.ind (RootOf kit ℓ t u)
+      ≤ ∑ u, (([0, 1, 2].map fun i ↦ Rom.ind (pairRoot kit t i = some u)).sum +
+          Rom.ind (straddleRoot kit ℓ t = some u)) := Finset.sum_le_sum fun u _ ↦ hpt u
+    _ = ([0, 1, 2].map fun i ↦ ∑ u, Rom.ind (pairRoot kit t i = some u)).sum +
+          ∑ u, Rom.ind (straddleRoot kit ℓ t = some u) := by
         rw [Finset.sum_add_distrib, sum_list_sum_comm]
     _ ≤ ([0, 1, 2] : List ℕ).length * 1 + 1 :=
         add_le_add (list_sum_le _ _ _ fun i _ ↦ hpair i) hstr
     _ = 4 := by norm_num
 
 /-- The values an input refers to: one IV at the zero capacity, else at most four roots. -/
-theorem sum_refOf_le (kit : HashKit dw) (ℓ : Log dw) (t : KeccakState) : ∑ u, ind (RefOf kit ℓ t u) ≤ 4 := by
-  by_cases h0 : capOf t = 0
+theorem sum_refOf_le (kit : HashKit dw) (ℓ : Log dw) (t : KeccakState) : ∑ u, Rom.ind (RefOf kit ℓ t u) ≤ 4 := by
+  by_cases h0 : Rom.capOf t = 0
   · simp only [RefOf, h0, ↓reduceIte]
     exact (sum_ind_le_one fun u u' hu hu' ↦ hu.symm.trans hu').trans (by norm_num)
   · simp only [RefOf, h0, ↓reduceIte]
@@ -632,39 +610,40 @@ theorem sum_refOf_le (kit : HashKit dw) (ℓ : Log dw) (t : KeccakState) : ∑ u
 /-- **The count of failing hash answers**: at most `(4 + extra) · (|ℓ| + 1)` digests fail at a
 fresh input. -/
 theorem sum_badH_le (R : HashRefs kit) (ℓ : Log dw) (x : Bytes) :
-    ∑ u, ind (BadH R ℓ x u) ≤ ((4 + R.extra) * (ℓ.length + 1) : ℕ) := by
+    ∑ u, Rom.ind (BadH R ℓ x u) ≤ ((4 + R.extra) * (ℓ.length + 1) : ℕ) := by
   set L := x :: hIns ℓ
-  have hpt : ∀ u, ind (BadH R ℓ x u) ≤
-      ((hOuts ℓ).map fun v ↦ ind (v = u)).sum +
-        (L.map fun y ↦ ((R.offsOf y).map fun o ↦ ind (chunkAt dw o y = Merkle.digestBytes u)).sum).sum +
-        ((fIns ℓ).map fun t ↦ ind (RefOf kit ℓ t u)).sum := by
+  have hpt : ∀ u, Rom.ind (BadH R ℓ x u) ≤
+      ((hOuts ℓ).map fun v ↦ Rom.ind (v = u)).sum +
+        (L.map fun y ↦ ((R.offsOf y).map fun o ↦ Rom.ind (chunkAt dw o y = Merkle.digestBytes u)).sum).sum +
+        ((fIns ℓ).map fun t ↦ Rom.ind (RefOf kit ℓ t u)).sum := by
     intro u
     refine (ind_or_le _ _).trans (add_le_add ?_ ?_) |>.trans_eq (add_assoc _ _ _).symm
     · exact (ind_mono fun h ↦ ⟨u, h, rfl⟩).trans (ind_exists_le _ _)
     refine (ind_or_le _ _).trans (add_le_add ?_ ?_)
     · refine (ind_exists_le _ _).trans (List.sum_le_sum fun y _ ↦ ind_exists_le _ _)
     · exact ind_exists_le _ _
-  have h1 : ∀ v ∈ hOuts ℓ, ∑ u, ind (v = u) ≤ 1 := fun v _ ↦
+  have h1 : ∀ v ∈ hOuts ℓ, ∑ u, Rom.ind (v = u) ≤ 1 := fun v _ ↦
     sum_ind_le_one fun u u' hu hu' ↦ hu.symm.trans hu'
-  have h2 : ∀ y ∈ L, ∑ u : Digest dw, ((R.offsOf y).map fun o ↦ ind (chunkAt dw o y = Merkle.digestBytes u)).sum ≤
+  have h2 : ∀ y ∈ L, ∑ u : Digest dw, ((R.offsOf y).map fun o ↦ Rom.ind (chunkAt dw o y = Merkle.digestBytes u)).sum ≤
       ((2 + R.extra : ℕ) : ℝ≥0∞) := by
     intro y _
     rw [sum_list_sum_comm]
-    have := list_sum_le (R.offsOf y) (fun o ↦ ∑ u : Digest dw, ind (chunkAt dw o y = Merkle.digestBytes u)) 1 fun o _ ↦
+    have := list_sum_le (R.offsOf y) (fun o ↦ ∑ u : Digest dw, Rom.ind (chunkAt dw o y = Merkle.digestBytes u)) 1 fun
+      o _ ↦
       sum_ind_le_one fun u u' hu hu' ↦ Merkle.digestBytes_injective (hu.symm.trans hu')
     rw [mul_one] at this
     exact this.trans (by exact_mod_cast R.offsOf_le y)
-  have h3 : ∀ t ∈ fIns ℓ, ∑ u, ind (RefOf kit ℓ t u) ≤ 4 := fun t _ ↦ sum_refOf_le kit ℓ t
+  have h3 : ∀ t ∈ fIns ℓ, ∑ u, Rom.ind (RefOf kit ℓ t u) ≤ 4 := fun t _ ↦ sum_refOf_le kit ℓ t
   have hlen := length_leftOf_add_rightOf ℓ
-  calc ∑ u, ind (BadH R ℓ x u)
-      ≤ ∑ u, (((hOuts ℓ).map fun v ↦ ind (v = u)).sum +
-          (L.map fun y ↦ ((R.offsOf y).map fun o ↦ ind (chunkAt dw o y = Merkle.digestBytes u)).sum).sum +
-          ((fIns ℓ).map fun t ↦ ind (RefOf kit ℓ t u)).sum) :=
+  calc ∑ u, Rom.ind (BadH R ℓ x u)
+      ≤ ∑ u, (((hOuts ℓ).map fun v ↦ Rom.ind (v = u)).sum +
+          (L.map fun y ↦ ((R.offsOf y).map fun o ↦ Rom.ind (chunkAt dw o y = Merkle.digestBytes u)).sum).sum +
+          ((fIns ℓ).map fun t ↦ Rom.ind (RefOf kit ℓ t u)).sum) :=
         Finset.sum_le_sum fun u _ ↦ hpt u
-    _ = ((hOuts ℓ).map fun v ↦ ∑ u, ind (v = u)).sum +
+    _ = ((hOuts ℓ).map fun v ↦ ∑ u, Rom.ind (v = u)).sum +
           (L.map fun y ↦
-            ∑ u, ((R.offsOf y).map fun o ↦ ind (chunkAt dw o y = Merkle.digestBytes u)).sum).sum +
-          ((fIns ℓ).map fun t ↦ ∑ u, ind (RefOf kit ℓ t u)).sum := by
+            ∑ u, ((R.offsOf y).map fun o ↦ Rom.ind (chunkAt dw o y = Merkle.digestBytes u)).sum).sum +
+          ((fIns ℓ).map fun t ↦ ∑ u, Rom.ind (RefOf kit ℓ t u)).sum := by
         rw [Finset.sum_add_distrib, Finset.sum_add_distrib, sum_list_sum_comm, sum_list_sum_comm,
           sum_list_sum_comm]
     _ ≤ (hOuts ℓ).length * 1 + L.length * ((2 + R.extra : ℕ) : ℝ≥0∞) + (fIns ℓ).length * 4 :=
@@ -693,25 +672,25 @@ theorem sum_badH_le (R : HashRefs kit) (ℓ : Log dw) (x : Bytes) :
 /-- **The count of failing permutation answers**: the answer's capacity avoids at most
 `2|ℓ| + 2` values, each with probability at most `2^-(64 dw)`. -/
 theorem sum_badF_div_le (kit : HashKit dw) (ℓ : Log dw) (s : KeccakState) :
-    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ ((2 * ℓ.length + 2 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ (64 * dw) := by
-  set C : List (Fin 9 → UInt64) := (fOuts ℓ).map capOf ++ (s :: fIns ℓ).map capOf ++ [0]
-  have hpt : ∀ u, ind (BadF ℓ s u) ≤ (C.map fun c ↦ ind (capOf u = c)).sum := by
+    (∑ u, Rom.ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ ((2 * ℓ.length + 2 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ (64 * dw) := by
+  set C : List (Fin 9 → UInt64) := (fOuts ℓ).map Rom.capOf ++ (s :: fIns ℓ).map Rom.capOf ++ [0]
+  have hpt : ∀ u, Rom.ind (BadF ℓ s u) ≤ (C.map fun c ↦ Rom.ind (Rom.capOf u = c)).sum := by
     intro u
     refine le_trans (ind_mono fun h ↦ ?_) (ind_exists_le C _)
     rcases h with ⟨v, hv, h⟩ | ⟨y, hy, h⟩ | h
-    · exact ⟨capOf v, List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem hv)),
+    · exact ⟨Rom.capOf v, List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem hv)),
         h.symm⟩
-    · exact ⟨capOf y, List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem hy)),
+    · exact ⟨Rom.capOf y, List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem hy)),
         h.symm⟩
     · exact ⟨0, List.mem_append_right _ (List.mem_singleton_self 0), h⟩
   have hC : C.length ≤ 2 * ℓ.length + 2 := by
     have := length_leftOf_add_rightOf ℓ
     simp [C, fOuts, fIns]
     omega
-  calc (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState
-      ≤ (∑ u, (C.map fun c ↦ ind (capOf u = c)).sum) / Fintype.card KeccakState := by
+  calc (∑ u, Rom.ind (BadF ℓ s u)) / Fintype.card KeccakState
+      ≤ (∑ u, (C.map fun c ↦ Rom.ind (Rom.capOf u = c)).sum) / Fintype.card KeccakState := by
         gcongr with u; exact hpt u
-    _ = (C.map fun c ↦ (∑ u, ind (capOf u = c)) / Fintype.card KeccakState).sum := by
+    _ = (C.map fun c ↦ (∑ u, Rom.ind (Rom.capOf u = c)) / Fintype.card KeccakState).sum := by
         rw [sum_list_sum_comm, div_eq_mul_inv, ← List.sum_map_mul_right]
         simp only [div_eq_mul_inv]
     _ ≤ C.length * 2⁻¹ ^ (64 * dw) := list_sum_le _ _ _ fun c _ ↦
@@ -776,7 +755,7 @@ theorem index_eq_of_hOut (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (
 /-- Without failure, the capacities of permutation outputs are distinct. -/
 theorem fCap_ne (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length) (hij : i < j)
     {s t u v : KeccakState} (hei : ℓ[i] = .inr (s, u)) (hej : ℓ[j] = .inr (t, v)) :
-    capOf u ≠ capOf v := by
+    Rom.capOf u ≠ Rom.capOf v := by
   intro hc
   refine h ⟨j, hj, ?_⟩
   rw [hej]
@@ -785,7 +764,7 @@ theorem fCap_ne (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < 
 
 /-- Without failure, no permutation output has the zero capacity. -/
 theorem fCap_ne_zero (h : ¬ Fail R ℓ) {i : ℕ} (hi : i < ℓ.length) {s u : KeccakState}
-    (hei : ℓ[i] = .inr (s, u)) : capOf u ≠ 0 := by
+    (hei : ℓ[i] = .inr (s, u)) : Rom.capOf u ≠ 0 := by
   intro hc
   refine h ⟨i, hi, ?_⟩
   rw [hei]
@@ -795,7 +774,7 @@ theorem fCap_ne_zero (h : ¬ Fail R ℓ) {i : ℕ} (hi : i < ℓ.length) {s u : 
 comes before it. -/
 theorem lt_of_cap (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {s t u v : KeccakState} (hei : ℓ[i] = .inr (s, u)) (hej : ℓ[j] = .inr (t, v))
-    (hc : capOf t = capOf u) : i < j := by
+    (hc : Rom.capOf t = Rom.capOf u) : i < j := by
   by_contra hji
   refine h ⟨i, hi, ?_⟩
   rw [hei]
@@ -827,7 +806,7 @@ theorem lt_of_chunk (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : 
 before it. -/
 theorem lt_of_laneDigest (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x : Bytes} {u : Digest dw} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
-    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t = 0) (hc : laneDigest t = u) : i < j := by
+    (hej : ℓ[j] = .inr (t, v)) (h0 : Rom.capOf t = 0) (hc : laneDigest t = u) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
   refine h ⟨i, hi, ?_⟩
@@ -862,7 +841,7 @@ theorem rootOf_take_mono {ℓ : Log dw} {j i : ℕ} (hji : j ≤ i) {t : KeccakS
 before it. -/
 theorem lt_of_rootOf (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x : Bytes} {u : Digest dw} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
-    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t ≠ 0) (hr : RootOf kit (ℓ.take j) t u) : i < j := by
+    (hej : ℓ[j] = .inr (t, v)) (h0 : Rom.capOf t ≠ 0) (hr : RootOf kit (ℓ.take j) t u) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
   refine h ⟨i, hi, ?_⟩
@@ -900,7 +879,12 @@ so far); the climb runs in `Option`, a missing answer failing it.
 
 section
 
-open _root_.LeanPCS.Spec.Field Spec.Keccak LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 variable {dw : ℕ} {kit : HashKit dw}
 
@@ -912,9 +896,9 @@ def nodeInput (node s : Digest dw) (q : ℕ) : Bytes :=
 
 theorem climb_cons (H : Bytes → Option (Digest dw)) (node : Digest dw) (q : ℕ) (s : Digest dw)
     (ss : List (Digest dw)) :
-    Merkle.climb (m := Option) H node q (s :: ss) =
-      (H (nodeInput node s q)).bind fun p ↦ Merkle.climb (m := Option) H p (q / 2) ss := by
-  simp only [Merkle.climb, nodeInput]
+    climbWithHash (m := Option) H node q (s :: ss) =
+      (H (nodeInput node s q)).bind fun p ↦ climbWithHash (m := Option) H p (q / 2) ss := by
+  simp only [climbWithHash, nodeInput]
   split <;> rfl
 
 theorem nodeInput_mod (node s : Digest dw) (q n : ℕ) (hn : n ≠ 0) :
@@ -924,7 +908,7 @@ theorem nodeInput_mod (node s : Digest dw) (q n : ℕ) (hn : n ≠ 0) :
 /-- A climb reads the position modulo two to the length of the path. -/
 theorem climb_mod (H : Bytes → Option (Digest dw)) :
     ∀ (node : Digest dw) (q : ℕ) (path : List (Digest dw)),
-      Merkle.climb (m := Option) H node q path = Merkle.climb (m := Option) H node (q % 2 ^ path.length) path
+      climbWithHash (m := Option) H node q path = climbWithHash (m := Option) H node (q % 2 ^ path.length) path
   | _, _, [] => rfl
   | node, q, s :: ss => by
     rw [climb_cons, climb_cons, List.length_cons, nodeInput_mod _ _ _ _ (Nat.succ_ne_zero _)]
@@ -945,10 +929,10 @@ theorem nodeInput_inj {n n' s s' : Digest dw} {q : ℕ}
 /-- Two climbs of one length to one root through injective answers start at one node. -/
 theorem climb_inj {H : Bytes → Option (Digest dw)} (hH : AnswersInj H) {r : Digest dw} :
     ∀ (path path' : List (Digest dw)) (n n' : Digest dw) (q : ℕ), path.length = path'.length →
-      Merkle.climb (m := Option) H n q path = some r → Merkle.climb (m := Option) H n' q path' = some r →
+      climbWithHash (m := Option) H n q path = some r → climbWithHash (m := Option) H n' q path' = some r →
         n = n'
   | [], [], n, n', _, _, h, h' => by
-    simp only [Merkle.climb] at h h'
+    simp only [climbWithHash] at h h'
     exact (Option.some.inj h).trans (Option.some.inj h').symm
   | s :: ss, s' :: ss', n, n', q, hl, h, h' => by
     rw [climb_cons, Option.bind_eq_some_iff] at h h'
@@ -964,7 +948,7 @@ theorem openOne_eq_some_true_iff (H : Bytes → Option (Digest dw)) (r : Digest 
     (o : Merkle.Opening dw) :
     Merkle.openOne (m := Option) H r ht w q o = some true ↔
       o.leaf.length = w ∧ o.path.length = ht ∧ ∃ ld, H (o.leaf.flatMap K.toBytes) = some ld ∧
-        Merkle.climb (m := Option) H ld q o.path = some r := by
+        climbWithHash (m := Option) H ld q o.path = some r := by
   unfold Merkle.openOne
   by_cases hs : o.leaf.length = w ∧ o.path.length = ht
   · simp only [hs, and_self, ↓reduceIte, true_and]
@@ -1039,7 +1023,7 @@ theorem extract_eq_of_openOne {H : Bytes → Option (Digest dw)} (hH : AnswersIn
 /-- More answers keep every climb. -/
 theorem climb_mono {H H' : Bytes → Option (Digest dw)} (hH : ∀ x v, H x = some v → H' x = some v) :
     ∀ (n : Digest dw) (q : ℕ) (path : List (Digest dw)) (r : Digest dw),
-      Merkle.climb (m := Option) H n q path = some r → Merkle.climb (m := Option) H' n q path = some r
+      climbWithHash (m := Option) H n q path = some r → climbWithHash (m := Option) H' n q path = some r
   | _, _, [], _, h => h
   | n, q, s :: ss, r, h => by
     rw [climb_cons, Option.bind_eq_some_iff] at h ⊢
@@ -1074,11 +1058,11 @@ climb in the first `j` entries, and so are the entries of its start. -/
 theorem climb_take {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {j : ℕ} {r : Digest dw}
     (hr : HEntriesBefore ℓ r j) :
     ∀ (path : List (Digest dw)) (n : Digest dw) (q : ℕ),
-      Merkle.climb (m := Option) (kit.hashAt ℓ) n q path = some r →
-        Merkle.climb (m := Option) (kit.hashAt (ℓ.take j)) n q path = some r ∧
+      climbWithHash (m := Option) (kit.hashAt ℓ) n q path = some r →
+        climbWithHash (m := Option) (kit.hashAt (ℓ.take j)) n q path = some r ∧
           HEntriesBefore ℓ n j
   | [], n, q, h => by
-    simp only [Merkle.climb, pure, Option.some.injEq] at h
+    simp only [climbWithHash, pure, Option.some.injEq] at h
     subst h
     exact ⟨rfl, hr⟩
   | s :: ss, n, q, h => by
@@ -1127,9 +1111,9 @@ theorem extract_take_eq {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {
 /-! ### The statement's roots -/
 
 /-- The words extracted for roots under the answers `H`, one per root. -/
-noncomputable def preWords (H : Bytes → Option (Digest dw)) (pre : List (Digest dw × ℕ × ℕ × ℕ)) :
+noncomputable def preWords (H : Bytes → Option (Digest dw)) (pre : List (Digest dw × ℕ × ℕ)) :
     List Word :=
-  pre.map fun r ↦ extract H r.1 r.2.1 r.2.2.1
+  pre.map fun r ↦ extract H r.1 r.2.1 r.2.2
 
 /-- **The root history of a statement under the answers `H`**: the family's root, of the words
 extracted for the statement's roots. -/

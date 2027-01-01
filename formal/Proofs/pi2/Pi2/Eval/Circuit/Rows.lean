@@ -9,8 +9,6 @@ The definitions of `Pi2.Circuit.Rows` that `pi1-witness-check` evaluates, withou
 (which stay in `Pi2.Circuit.Rows`), so that the runner compiles no proof module.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit

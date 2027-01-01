@@ -1,10 +1,14 @@
 module
 
 public import LeanPcs.OpenPruned
-public import LeanPcs.Protocol.Whir.Complete.Script
-public import LeanPcs.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Protocol.Whir.Complete.Script
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
 public import LeanPcs.Protocol.Compile.Rom.Prover
-public import LeanPCS.Spec.LeanPcs.Prover
+public import LeanPcs.Verifier
+public import LeanPcs.Protocol.Compile.SpecRules.Grind
+public import LeanPcs.Protocol.Compile.Prover
+public import LeanPcs.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Spec
 
 /-!
 # An honest script beside the verifier's program, compiled
@@ -17,18 +21,18 @@ and the roots of the same trees, with every byte read. The hashes of the tree ar
 the statement holds for the tree of any leaf and node hash.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile Spec.Verifier.Compile
-  Spec.Prover
-open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
-open LeanPcs.Protocol.EndToEnd.Sound (Moves)
-open LeanPCS.Spec.Prover (Script grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol
+  LeanVM.Protocol.Compile
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Prover
+open LeanVM.Protocol.Whir.Complete (Follows Commits answerOf)
+open LeanVM.Protocol.EndToEnd.Sound (Moves)
+open LeanVM.Prover (Script grindTries)
+open LeanVM.Prover (findNonceBelow)
 
 variable (π : KeccakState → Id KeccakState)
 
@@ -36,56 +40,45 @@ variable (π : KeccakState → Id KeccakState)
 abbrev treeOf (height : ℕ) (word : Word) : Prover.Tree :=
   Prover.buildTreeM (M := Id) π height word
 
-/-- The prover's trees of the commitments, each with the words of a leaf the proof carries. -/
-def treesOf (cs : Commits) (rs : List ℕ) : List (Prover.Tree × ℕ) :=
-  List.zipWith (fun c r ↦ (treeOf π c.1 c.2.2, r)) cs rs
+/-- The prover's trees of the commitments. -/
+def treesOf (cs : Whir.Complete.Commits) : List Prover.Tree :=
+  cs.map fun c ↦ treeOf π c.1 c.2.2
 
 /-- The verifier's roots of the commitments. -/
-def rootsOf (cs : Commits) (rs : List ℕ) : List (Digest320 × ℕ × ℕ × ℕ) :=
-  List.zipWith (fun c r ↦ ((treeOf π c.1 c.2.2).root, c.1, c.2.1, r)) cs rs
+def rootsOf (cs : Whir.Complete.Commits) : List (Digest320 × ℕ × ℕ) :=
+  cs.map fun c ↦ ((treeOf π c.1 c.2.2).root, c.1, c.2.1)
 
-/-- Every committed word fits its commitment, the proof carrying the given words of a leaf. -/
-def RowsOK (cs : Commits) (rs : List ℕ) : Prop :=
-  List.Forall₂ (fun c r ↦ RowShaped c.2.1 r c.2.2) cs rs
+/-- Every committed word has its commitment's leaf width. -/
+def WordsOK (cs : Whir.Complete.Commits) : Prop := ∀ c ∈ cs, WellShaped c.2.1 c.2.2
 
-/-- A shaped commitment appended to commitments and rows keeps them matching. -/
-theorem RowsOK.snoc {cs : Commits} {rs : List ℕ} (h : RowsOK cs rs) {ht w r : ℕ} {W : Word}
-    (hW : RowShaped w r W) : RowsOK (cs ++ [(ht, w, W)]) (rs ++ [r]) :=
-  List.rel_append h (List.Forall₂.cons hW List.Forall₂.nil)
+/-- A well-shaped commitment appended to well-shaped commitments. -/
+theorem WordsOK.snoc {cs : Whir.Complete.Commits} (h : WordsOK cs) {ht w : ℕ} {W : Word}
+    (hW : WellShaped w W) : WordsOK (cs ++ [(ht, w, W)]) := by
+  intro c hc
+  rcases List.mem_append.1 hc with hc | hc
+  · exact h c hc
+  · obtain rfl := List.mem_singleton.1 hc
+    exact hW
 
 /-- The trees of an appended commitment are the trees so far and the new tree. -/
-theorem treesOf_snoc {cs : Commits} {rs : List ℕ} (h : RowsOK cs rs) (ht w r : ℕ) (W : Word) :
-    treesOf π (cs ++ [(ht, w, W)]) (rs ++ [r]) =
-      treesOf π cs rs ++ [(treeOf π ht W, r)] := by
-  rw [treesOf, List.zipWith_append h.length_eq]
+theorem treesOf_snoc (cs : Whir.Complete.Commits) (ht w : ℕ) (W : Word) :
+    treesOf π (cs ++ [(ht, w, W)]) = treesOf π cs ++ [treeOf π ht W] := by
+  rw [treesOf, List.map_append]
   rfl
 
 /-- The roots of an appended commitment are the roots so far and the new root. -/
-theorem rootsOf_snoc {cs : Commits} {rs : List ℕ} (h : RowsOK cs rs) (ht w r : ℕ) (W : Word) :
-    rootsOf π (cs ++ [(ht, w, W)]) (rs ++ [r]) =
-      rootsOf π cs rs ++ [((treeOf π ht W).root, ht, w, r)] := by
-  rw [rootsOf, List.zipWith_append h.length_eq]
+theorem rootsOf_snoc (cs : Whir.Complete.Commits) (ht w : ℕ) (W : Word) :
+    rootsOf π (cs ++ [(ht, w, W)]) = rootsOf π cs ++ [((treeOf π ht W).root, ht, w)] := by
+  rw [rootsOf, List.map_append]
   rfl
 
-/-- The tree, the root and the row of a commitment in place. -/
-theorem RowsOK.getElem? {cs : Commits} {rs : List ℕ} (h : RowsOK cs rs) :
-    ∀ {i : ℕ} {C : ℕ × ℕ × Word}, cs[i]? = some C →
-      ∃ r, RowShaped C.2.1 r C.2.2 ∧
-        (treesOf π cs rs)[i]? = some (treeOf π C.1 C.2.2, r) ∧
-        (rootsOf π cs rs)[i]? = some ((treeOf π C.1 C.2.2).root, C.1, C.2.1, r) := by
-  induction h with
-  | nil => intro i C hC; simp at hC
-  | @cons c r cs rs hcr _ ih =>
-    intro i C hC
-    cases i with
-    | zero =>
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at hC
-      subst hC
-      exact ⟨r, hcr, rfl, rfl⟩
-    | succ i =>
-      simp only [List.getElem?_cons_succ] at hC
-      obtain ⟨r', h1, h2, h3⟩ := ih hC
-      exact ⟨r', h1, by simpa [treesOf] using h2, by simpa [rootsOf] using h3⟩
+/-- The word, the tree and the root of a commitment in place. -/
+theorem WordsOK.getElem? {cs : Whir.Complete.Commits} (h : WordsOK cs) {i : ℕ} {C : ℕ × ℕ × Word}
+    (hC : cs[i]? = some C) :
+    WellShaped C.2.1 C.2.2 ∧ (treesOf π cs)[i]? = some (treeOf π C.1 C.2.2) ∧
+      (rootsOf π cs)[i]? = some ((treeOf π C.1 C.2.2).root, C.1, C.2.1) :=
+  ⟨h C (List.mem_of_getElem? hC), by simp only [treesOf, List.getElem?_map, hC, Option.map_some],
+    by simp only [rootsOf, List.getElem?_map, hC, Option.map_some]⟩
 
 /-! ## The sponge and the root -/
 
@@ -106,46 +99,47 @@ theorem squeeze_ground (sp : Sponge) : (squeeze (m := Id) π sp).2.ground = none
 
 /-- **A root sent as its two scalars is read back.** -/
 theorem takeRoot_rootScalars (root : Digest320) (rest : Bytes) :
-    takeRoot ((rootScalars root).1.toBytes ++ (rootScalars root).2.toBytes ++ rest) =
-      some (root, (rootScalars root).1, (rootScalars root).2, rest) := by
+    takeRoot ((Spec.LeanPcs.rootScalars root).1.toBytes ++ (Spec.LeanPcs.rootScalars root).2.toBytes ++ rest) =
+      some (root, (Spec.LeanPcs.rootScalars root).1, (Spec.LeanPcs.rootScalars root).2, rest) := by
   have hroot : (#v[root[0], root[1], root[2], root[3], root[4]] : Digest320) = root := by
     refine Vector.ext fun i hi ↦ ?_
     interval_cases i <;> rfl
   simp only [takeRoot, List.append_assoc, takeScalar_toBytes_append, bind, Option.bind_some]
-  simp [rootScalars, hroot]
+  simp [Spec.LeanPcs.rootScalars, hroot]
 
 /-! ## The simulation -/
 
 /-- `run_runFrom`'s statement at the program `P`. -/
-abbrev RunsCompiled {α β : Type} (R : Commits → α → β → Prop) (g : ℕ → Prop) (c : Prop)
+abbrev RunsCompiled {α β : Type} (R : Whir.Complete.Commits → α → β → Prop) (g : ℕ → Prop) (c : Prop)
     (Q : β → Prop) (P : VerifierProgram β) : Prop :=
-  ∀ (S : Script α) (cs : Commits) (rs : List ℕ) (sp : Sponge) (bs : Bytes),
-    Follows R S P cs → Moves g c Q (fun _ ↦ False) P → RowsOK cs rs →
+  ∀ (S : Script α) (cs : Whir.Complete.Commits) (sp : Sponge) (bs : Bytes) (read : Read),
+    Whir.Complete.Follows R S P cs → EndToEnd.Sound.Moves g c Q (fun _ ↦ False) P → WordsOK cs →
     (sp.ground = none ∨ P.StartsSample fun _ ↦ False) →
-    Prover.runFrom (M := Id) π P (some S) sp (treesOf π cs rs) = some bs →
-    ∃ res s', Spec.LeanPcs.run (M := Id) π P ⟨sp, bs, rootsOf π cs rs⟩ = some (res, s') ∧ s'.proof = [] ∧
-      ∃ a cs', R cs' a res
+    Prover.runFrom (M := Id) π P (some S) sp (treesOf π cs) = some bs →
+    ∃ res s', Spec.LeanPcs.run (M := Id) π P ⟨sp, bs, rootsOf π cs, read⟩ = some (res, s') ∧
+      s'.proof = [] ∧ ∃ a cs', R cs' a res
 
 /-- A proof of work found by the prover's search is accepted by the verifier's check. -/
-theorem runsCompiled_grind {α β : Type} {R : Commits → α → β → Prop} {g : ℕ → Prop} {c : Prop}
+theorem runsCompiled_grind {α β : Type} {R : Whir.Complete.Commits → α → β → Prop} {g : ℕ → Prop} {c : Prop}
     {Q : β → Prop} {bits : ℕ} {k : VerifierProgram β} (ih : RunsCompiled π R g c Q k) :
     RunsCompiled π R g c Q (.grind bits k) := by
-  intro S cs rs sp bs hf hm hrows hg hp
-  cases S <;> simp only [Follows] at hf
+  intro S cs sp bs read hf hm hrows hg hp
+  cases S <;> simp only [Whir.Complete.Follows] at hf
   next S =>
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
     simp only [Prover.runFrom, Script.afterGrind] at hp
-    have hsearch : Spec.Prover.findNonceM (m := Id) π bits sp =
+    have hsearch : LeanVM.Prover.findNonceM (m := Id) π bits sp =
         findNonceBelow (m := Id) π bits sp grindTries := rfl
-    rw [hsearch, findNonceBelow_id] at hp
-    rcases hn : findNonce π bits sp grindTries with _ | n
+    rw [hsearch, Protocol.Compile.findNonceBelow_id] at hp
+    rcases hn : LeanPcs.Protocol.Compile.findNonce π bits sp grindTries with _ | n
     · rw [hn] at hp
       cases hp
     rw [hn] at hp
     obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.mp hp
-    obtain ⟨res, s', hrun, hs, hR⟩ := ih S cs rs _ t hf hm.2.2 hrows (.inr hm.2.1) ht
+    obtain ⟨res, s', hrun, hs, hR⟩ := ih S cs _ t { read with scalars := read.scalars ++ [n] } hf
+      hm.2.2 hrows (.inr hm.2.1) ht
     refine ⟨res, s', ?_, hs, hR⟩
-    have hpow := powOk_of_findNonce π hn
+    have hpow := LeanPcs.Protocol.Compile.powOk_of_findNonce π hn
     simp only [Spec.LeanPcs.run, takeScalar_toBytes_append, hg0]
     change (if powOk bits (absorbNonce (m := Id) π sp n).1 = true then _ else _) = _
     simp only [powStep, Id.run] at hpow
@@ -153,11 +147,11 @@ theorem runsCompiled_grind {α β : Type} {R : Commits → α → β → Prop} {
     exact hrun
 
 /-- A committed tree's root, absorbed by the prover, is read by the verifier. -/
-theorem runsCompiled_commit {α β : Type} {R : Commits → α → β → Prop} {g : ℕ → Prop} {c : Prop}
-    {Q : β → Prop} {ht w r : ℕ} {k : VerifierProgram β} (ih : RunsCompiled π R g c Q k) :
-    RunsCompiled π R g c Q (.commit ht w r k) := by
-  intro S cs rs sp bs hf hm hrows hg hp
-  cases S <;> simp only [Follows] at hf
+theorem runsCompiled_commit {α β : Type} {R : Whir.Complete.Commits → α → β → Prop} {g : ℕ → Prop} {c : Prop}
+    {Q : β → Prop} {ht w : ℕ} {k : VerifierProgram β} (ih : RunsCompiled π R g c Q k) :
+    RunsCompiled π R g c Q (.commit ht w k) := by
+  intro S cs sp bs read hf hm hrows hg hp
+  cases S <;> simp only [Whir.Complete.Follows] at hf
   next W S =>
     obtain ⟨hW, hf⟩ := hf
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
@@ -165,42 +159,51 @@ theorem runsCompiled_commit {α β : Type} {R : Commits → α → β → Prop} 
     obtain ⟨t, htt, rfl⟩ := Option.map_eq_some_iff.mp hp
     set tree := treeOf π ht W with htree
     have htt' : Prover.runFrom (M := Id) π k (some S)
-        (absorb (m := Id) π (absorb (m := Id) π sp (rootScalars tree.root).1 dsObserve)
-          (rootScalars tree.root).2 dsObserve)
-        (treesOf π (cs ++ [(ht, w, W)]) (rs ++ [r])) = some t := by
-      rw [treesOf_snoc π hrows]
+        (absorb (m := Id) π (absorb (m := Id) π sp (Spec.LeanPcs.rootScalars tree.root).1 dsObserve)
+          (Spec.LeanPcs.rootScalars tree.root).2 dsObserve)
+        (treesOf π (cs ++ [(ht, w, W)])) = some t := by
+      rw [treesOf_snoc π]
       exact htt
-    obtain ⟨res, s', hrun, hs, hR⟩ := ih S _ _ _ t hf hm.2 (hrows.snoc hW)
+    obtain ⟨res, s', hrun, hs, hR⟩ := ih S _ _ t
+      { read with scalars := read.scalars ++
+          [(Spec.LeanPcs.rootScalars tree.root).1, (Spec.LeanPcs.rootScalars tree.root).2] } hf
+      hm.2 (hrows.snoc hW)
       (.inl (by rw [absorb_ground, absorb_ground]; exact hg0)) htt'
     refine ⟨res, s', ?_, hs, hR⟩
-    rw [rootsOf_snoc π hrows] at hrun
+    rw [rootsOf_snoc π] at hrun
     simp only [Spec.LeanPcs.run, takeRoot_rootScalars, hg0]
     exact hrun
 
 /-- The rows the prover opens, with their paths, are read by the verifier. -/
-theorem runsCompiled_query {α β : Type} {R : Commits → α → β → Prop} {g : ℕ → Prop} {c : Prop}
+theorem runsCompiled_query {α β : Type} {R : Whir.Complete.Commits → α → β → Prop} {g : ℕ → Prop} {c : Prop}
     {Q : β → Prop} {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram β}
     (ih : ∀ rows, RunsCompiled π R g c Q (k rows)) :
     RunsCompiled π R g c Q (.query i ps k) := by
-  intro S cs rs sp bs hf hm hrows hg hp
-  cases S <;> simp only [Follows] at hf
+  intro S cs sp bs read hf hm hrows hg hp
+  cases S <;> simp only [Whir.Complete.Follows] at hf
   next S =>
     obtain ⟨rows, hans, hlt, hf⟩ := hf
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
-    rw [answerOf] at hans
+    rw [Whir.Complete.answerOf] at hans
     obtain ⟨C, hC, rfl⟩ := Option.map_eq_some_iff.mp hans
-    obtain ⟨r, hW, htree, hroot⟩ := hrows.getElem? π hC
+    obtain ⟨hW, htree, hroot⟩ := hrows.getElem? π hC
     simp only [Prover.runFrom, htree, Script.afterQuery, buildTreeM_height, buildTreeM_word] at hp
     obtain ⟨t, htt, rfl⟩ := Option.map_eq_some_iff.mp hp
-    obtain ⟨res, s', hrun, hs, hR⟩ := ih _ (S _) cs rs sp t hf (hm _) hrows (.inl hg0) htt
-    refine ⟨res, s', ?_, hs, hR⟩
     have hopen := openWith_openingBytes π hW ps (hlt C hC) t
+    obtain ⟨⟨openings, rest⟩, ho, hor⟩ := Option.map_eq_some_iff.mp hopen
+    obtain ⟨hleaves, rfl⟩ := Prod.mk.inj hor
+    obtain ⟨res, s', hrun, hs, hR⟩ := ih _ (S _) cs sp rest
+      { read with openings := read.openings ++ [openings] } hf (hm _) hrows (.inl hg0) htt
+    refine ⟨res, s', ?_, hs, hR⟩
     simp only [Spec.LeanPcs.run, hroot]
-    change (match Spec.LeanPcs.openWith (M := Id) π _ C.1 C.2.1 r ps
-        (t ++ (treeOf π C.1 C.2.2).openingBytes r ps) with
-      | some (leaves, rest) => Spec.LeanPcs.run (M := Id) π (k leaves) ⟨sp, rest, rootsOf π cs rs⟩
+    change (match Spec.LeanPcs.openWith (M := Id) π _ C.1 C.2.1 ps
+        (rest ++ (treeOf π C.1 C.2.2).openingBytes ps) with
+      | some (openings, rest) => Spec.LeanPcs.run (M := Id) π (k (openings.map (·.leaf : Opening → _)))
+          ⟨sp, rest, rootsOf π cs, { read with openings := read.openings ++ [openings] }⟩
       | none => none) = _
-    rw [hopen]
+    rw [ho]
+    dsimp only
+    rw [hleaves]
     exact hrun
 
 /-- **The compiled run of a script that follows the program.** For every permutation `π`: if `S`
@@ -209,45 +212,46 @@ challenge, and no challenge waits in the sponge `sp` unless `P` samples first, t
 the prover's run produces from `sp` and the trees of `cs` is accepted by the verifier's run of `P`
 from the same sponge and the roots of `cs`, every byte read, at a result related by `R` to one
 of the script's. -/
-theorem run_runFrom {α β : Type} {R : Commits → α → β → Prop} {g : ℕ → Prop}
+theorem run_runFrom {α β : Type} {R : Whir.Complete.Commits → α → β → Prop} {g : ℕ → Prop}
     {c : Prop} {Q : β → Prop} (P : VerifierProgram β) :
-    ∀ (S : Script α) (cs : Commits) (rs : List ℕ) (sp : Sponge) (bs : Bytes),
-      Follows R S P cs → Moves g c Q (fun _ ↦ False) P → RowsOK cs rs →
+    ∀ (S : Script α) (cs : Whir.Complete.Commits) (sp : Sponge) (bs : Bytes) (read : Read),
+      Whir.Complete.Follows R S P cs → EndToEnd.Sound.Moves g c Q (fun _ ↦ False) P → WordsOK cs →
       (sp.ground = none ∨ P.StartsSample fun _ ↦ False) →
-      Prover.runFrom (M := Id) π P (some S) sp (treesOf π cs rs) = some bs →
-      ∃ res s', Spec.LeanPcs.run (M := Id) π P ⟨sp, bs, rootsOf π cs rs⟩ = some (res, s') ∧ s'.proof = [] ∧
-        ∃ a cs', R cs' a res := by
+      Prover.runFrom (M := Id) π P (some S) sp (treesOf π cs) = some bs →
+      ∃ res s', Spec.LeanPcs.run (M := Id) π P ⟨sp, bs, rootsOf π cs, read⟩ = some (res, s') ∧
+        s'.proof = [] ∧ ∃ a cs', R cs' a res := by
   induction P with
   | ret b =>
-    intro S cs rs sp bs hf _ _ _ hp
-    cases S <;> simp only [Follows] at hf
+    intro S cs sp bs read hf _ _ _ hp
+    cases S <;> simp only [Whir.Complete.Follows] at hf
     simp only [Prover.runFrom] at hp
     cases hp
     exact ⟨b, _, rfl, rfl, _, _, hf⟩
   | fail =>
-    intro S cs rs sp bs hf
-    cases S <;> simp only [Follows] at hf
+    intro S cs sp bs read hf
+    cases S <;> simp only [Whir.Complete.Follows] at hf
   | read k ih =>
-    intro S cs rs sp bs hf hm hrows hg hp
-    cases S <;> simp only [Follows] at hf
+    intro S cs sp bs read hf hm hrows hg hp
+    cases S <;> simp only [Whir.Complete.Follows] at hf
     next x S =>
       have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
       simp only [Prover.runFrom, Script.msgOf, Script.afterSend] at hp
       obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.mp hp
-      obtain ⟨res, s', hrun, hs, hR⟩ := ih x S cs rs _ t hf (hm x) hrows
+      obtain ⟨res, s', hrun, hs, hR⟩ := ih x S cs _ t { read with scalars := read.scalars ++ [x] } hf
+        (hm x) hrows
         (.inl (by rw [absorb_ground]; exact hg0)) ht
       refine ⟨res, s', ?_, hs, hR⟩
       simp only [Spec.LeanPcs.run, takeScalar_toBytes_append, hg0]
       exact hrun
   | sample k ih =>
-    intro S cs rs sp bs hf hm hrows _ hp
-    cases S <;> simp only [Follows] at hf
+    intro S cs sp bs read hf hm hrows _ hp
+    cases S <;> simp only [Whir.Complete.Follows] at hf
     next S =>
       simp only [Prover.runFrom, Script.afterSample] at hp
-      exact ih _ (S (squeeze (m := Id) π sp).1) cs rs _ bs (hf _) (hm _) hrows
+      exact ih _ (S (squeeze (m := Id) π sp).1) cs _ bs read (hf _) (hm _) hrows
         (.inl (squeeze_ground π sp)) hp
   | grind bits k ih => exact runsCompiled_grind π ih
-  | commit ht w r k ih => exact runsCompiled_commit π ih
+  | commit ht w k ih => exact runsCompiled_commit π ih
   | query i ps k ih => exact runsCompiled_query π ih
 
 end LeanPcs.Complete

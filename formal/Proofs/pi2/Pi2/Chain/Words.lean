@@ -15,22 +15,23 @@ unique-decoding regime, in one of its two readings). From the births of the labe
 walk back from a chain message finds them (`walk_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
 open PcsUse (FreshBad)
 
 /-- A rate birth is a birth of its digest. -/
-theorem Born.digest {T : LeanPcs.PermutationTranscript} {m : Bytes} {a : RateAns} {k : ℕ} (hb : Born T m a k) :
+theorem Born.digest {T : LeanVM.PermutationTranscript} {m : Bytes} {a : RateAns} {k : ℕ} (hb : Born T m a k) :
     PcsUse.Chain.Born T m a.digest k :=
   ⟨hb.lt, (rate_none_iff _ _).mp hb.before, by rw [answersOf_eq_map, hb.after]; rfl⟩
 
 /-- A digest birth is the birth of a rate answer of that digest. -/
-theorem kBorn_of_born {T : LeanPcs.PermutationTranscript} {m : Bytes} {d : Digest320} {k : ℕ}
+theorem kBorn_of_born {T : LeanVM.PermutationTranscript} {m : Bytes} {d : Digest320} {k : ℕ}
     (hb : PcsUse.Chain.Born T m d k) : ∃ a : RateAns, Born T m a k ∧ a.digest = d := by
   obtain ⟨hk, h0, h1⟩ := hb
   rw [answersOf_eq_map, Option.map_eq_some_iff] at h1
@@ -46,7 +47,7 @@ theorem take_append_tag {x : Spec.Bytes} {a : RateAns} (h : x.take Spec.Chain.st
   rw [List.take_append_of_le_length (by rw [List.length_take] at hl; omega), h]
 
 variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
-  {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
+  {T : LeanVM.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
 include hf
 
 /-- **A root a chain message names has its answers from that message's birth on.** -/
@@ -73,6 +74,8 @@ theorem mem_survOf (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : R
     {k : ℕ} (hb : Born T (x ++ [chainTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
     {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop Spec.Chain.stateBytes) = some (sh, cm)) {Kt : ℕ}
     (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) {log : Security.Rpm.Log}
+    {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm)) {Kt : ℕ}
+    (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) {log : Rpm.Log}
     {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) {W : Vector K (2 ^ sh.n)}
     (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     W ∈ survOf sh (rateEvals (T.take Kt)) cm := by

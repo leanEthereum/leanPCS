@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.ComposePinsFrontFresh
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A quiet walk that keeps a transcript without a held challenge. -/
 structure Calm {α : Type} (f : Walk α) : Prop where

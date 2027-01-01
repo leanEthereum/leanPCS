@@ -2,12 +2,14 @@ module
 
 public import VerifierCircuit.Proof.WalkForwardReads
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- A successful nonce read leaves its sampled challenge pending. -/
 structure SpongeSynchronized (b : Builder) (t : Transcript) (q : VerifierProgramState) : Prop where
@@ -30,14 +32,14 @@ theorem grindCheck_forward {s : Builder} {t : Transcript} {q q' : VerifierProgra
     rw [sync.sponge (hints s) (fun _ _ => rfl)]
     simp [readSponge,sync.ready.2]
   cases cut : takeScalar q.proof with
-  | none => simp [stockRun,VerifierProgram.grindProofOfWork,zero,Spec.Verifier.Compile.run,cut] at run
+  | none => simp [stockRun,VerifierProgram.grindProofOfWork,zero,LeanVM.Protocol.Compile.run,cut] at run
   | some pair =>
     obtain ⟨nonce,rest⟩ := pair
     let result := Id.run (absorbNonce (m := Id) keccakF1600 q.sponge nonce)
     have form : (if powOk n result.1 then some
         ((),{q with sponge := result.2, proof := rest,read.scalars := q.read.scalars++[nonce]}) else none)=some ((),
         q') := by
-      simp only [stockRun,VerifierProgram.grindProofOfWork,zero,ite_false,Spec.Verifier.Compile.run,cut,ground,
+      simp only [stockRun,VerifierProgram.grindProofOfWork,zero,ite_false,LeanVM.Protocol.Compile.run,cut,ground,
           bind] at run
       split at run
       rename_i pow sponge eq

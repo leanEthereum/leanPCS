@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.WalkTranscript
 public import VerifierCircuit.Proof.WalkAlgebra
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem WalkReads.letValue {α β γ δ : Type} {w : Word → UInt64} {f : Build α} {g : α → Walk β}
     {v : α → γ} {out : β → δ} {b : γ} (k : γ → VerifierProgram δ)
@@ -41,7 +41,7 @@ theorem samples_stock (w : Word → UInt64) (h : BaseWords w) (n : Nat) :
 
 theorem sumcheckRoundPoly_stock (w : Word → UInt64) (h : BaseWords w) (count : Nat)
     (claim : Val) (eq : Option Val) : WalkReads w (Transcript.sumcheckRoundPoly count claim eq)
-      (Spec.Verifier.sumcheckRoundPoly count (eval w claim) (eq.map (eval w))) (List.map (eval w)) := by
+      (LeanVM.Protocol.Verifier.sumcheckRoundPoly count (eval w claim) (eq.map (eval w))) (List.map (eval w)) := by
   cases eq with
   | none =>
     apply (nextScalar_stock w h.zero h.oneExt).bind
@@ -98,7 +98,7 @@ private theorem rounds_loop (count : Nat) (eqs : List (Option Val)) (claim : Val
 
 theorem sumcheck_stock (w : Word → UInt64) (h : BaseWords w) (claim : Val) (count : Nat) (eqs : List (Option Val)) :
     WalkReads w (sumcheck claim count eqs)
-      (Spec.Verifier.sumcheck (eval w claim) count (eqs.map (Option.map (eval w))))
+      (LeanVM.Protocol.Verifier.sumcheck (eval w claim) count (eqs.map (Option.map (eval w))))
       (fun (point,v) => (point.map (eval w),eval w v)) := by
   have same : sumcheck claim count eqs = rounds count eqs claim := by
     unfold sumcheck
@@ -114,7 +114,7 @@ theorem sumcheck_stock (w : Word → UInt64) (h : BaseWords w) (claim : Val) (co
     apply (sample_stock w h.zero h.one).bind
     intro r
     apply WalkReads.letValue (fun x => do
-      let (pt,v) ← Spec.Verifier.sumcheck x count (eqs.map (Option.map (eval w)))
+      let (pt,v) ← LeanVM.Protocol.Verifier.sumcheck x count (eqs.map (Option.map (eval w)))
       pure (eval w r :: pt,v)) (polyEval_reads w h cs r)
     intro v
     apply (ih v).bind

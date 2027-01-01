@@ -15,13 +15,13 @@ values at `ω_(2^v) … ω_(2^(v+1) − 1)` (`polyAt_cosetWords`). The words of 
 (`blockIdentity_honest`). The same holds for the shuffle (`shuffleIdentity_honest`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The columns of `C2`, `b` and `q` of each block and of the shuffle, and `Q_W`. -/
 def c2Columns (L : Layout) : List Column :=
@@ -115,7 +115,7 @@ theorem polyAt_cosetWords (T : ℕ → ℕ → E) (col : Column) (values : ℕ �
     (hT : ∀ i < 2 ^ col.vars, T col.stack (col.offset + i) = ofK ((cosetWords col.vars values).getD i 0))
     (hv : col.vars < 36) {i : ℕ} (hi : i < 2 ^ col.vars) :
     polyAt T col (ofK (tag (2 ^ col.vars + i))) = ofK (values i) := by
-  rw [ofK_tag_add (dvd_refl _) hi, tag_eq_point i, ← LeanPcs.Field.ofK_add]
+  rw [ofK_tag_add (dvd_refl _) hi, tag_eq_point i, ← LeanVM.Parameters.ofK_add]
   exact polyAt_subsetSums T col _ values (fun k hk ↦ by rw [hT k hk, cosetWords, toList_getD]) hv.le hi
 
 /-- Limbs that read the limbs of `x` give `x`. -/
@@ -128,9 +128,10 @@ theorem limbsAt_limbOf {T : ℕ → ℕ → E} {limbs : Limbs} (h3 : limbs.lengt
     have hc := h (c, 2) (by simp)
     simp only [limbsAt, List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, List.sum_cons,
       List.sum_nil, add_zero, zero_add, Nat.reduceAdd] at ha hb hc ⊢
-    rw [ha, hb, hc, show yPowers.getD 0 0 = 1 from rfl, show yPowers.getD 1 0 = LeanPcs.Field.y from rfl, yPowers_two]
+    rw [ha, hb, hc, show yPowers.getD 0 0 = 1 from rfl, show yPowers.getD 1 0 = LeanVM.Parameters.y from rfl,
+         yPowers_two]
     show _ = E.ofLimbs x.c0 x.c1 x.c2
-    rw [LeanPcs.Field.ofLimbs_eq]
+    rw [LeanVM.Parameters.ofLimbs_eq]
     simp only [limbOf, List.getD_cons_zero, List.getD_cons_succ]
     ring
 

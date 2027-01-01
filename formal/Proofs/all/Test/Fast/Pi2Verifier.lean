@@ -1,9 +1,9 @@
 module
 
 public import Test.Fast.Base
-public import LeanPCS.Spec.Pi2.Compile
-public import LeanPCS.Spec.Pi2.Verifier
-import LeanPCS.Fast.Copy
+public import Spec.Pi2.Compile
+public import Spec.Pi2.Verifier
+import Fast.Copy
 
 /-!
 # π2's compiler and verifier compiled with the fast forms

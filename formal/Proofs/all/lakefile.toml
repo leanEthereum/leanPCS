@@ -1,5 +1,5 @@
 # The build root: every package of `formal/`, and the end theorem `EipFormal.theorems_hold` (every theorem of
-# `LeanPCS.Security.Pi1.EipTheorems`).
+# `Security.Pi1.EipTheorems`).
 name = "eip-formal"
 version = "0.1.0"
 defaultTargets = ["EipFormal"]
@@ -21,14 +21,14 @@ linter.extra.unnecessarySeqFocus = true
 # Mathlib's flexible linter: `simp` without `only` (and other flexible tactics) only where it closes the goal.
 weak.linter.flexible = true
 
-# The statement (`LeanPCS/Spec/`, `LeanPCS/Security/`) and leanPCS's proofs (`leanpcs`).
+# The statement (`Spec/`, `Security/`) and leanPCS's proofs (`leanpcs`).
 [[require]]
-name = "eip-spec"
-path = "../../LeanPCS/Spec"
+name = "leanpcs-spec"
+path = "../../Spec"
 
 [[require]]
-name = "eip-security"
-path = "../../LeanPCS/Security"
+name = "leanpcs-security"
+path = "../../Security"
 
 [[require]]
 name = "leanpcs"
@@ -135,13 +135,13 @@ root = "Test.EvmGraph"
 name = "pi2-differential"
 root = "Test.Pi2Differential"
 
-# π2's circuit compiler (`LeanPCS.Spec.Pi2.Compile`) against the Rust's, on π1's recorded verifier (`Test/Pi1Vectors`)
+# π2's circuit compiler (`Spec.Pi2.Compile`) against the Rust's, on π1's recorded verifier (`Test/Pi1Vectors`)
 # and the vectors of `crates/leanvm/rec_2/tests/{lean_d8_circuit,lean_pad_counts}.rs`.
 [[lean_exe]]
 name = "pi2-circuit-diff"
 root = "Test.Pi2CircuitDiff"
 
-# π1's recorded verifier (`LeanPCS.Spec.Inner.graph`) at the deployed fixed root against the Rust's, and its run on an
+# π1's recorded verifier (`Spec.Inner.graph`) at the deployed fixed root against the Rust's, and its run on an
 # honest stream (`Test/Pi1Vectors`). It tests the data of the hypotheses `graphed` and `iv` of `EipFormal.Deployed`.
 [[lean_exe]]
 name = "pi1-graph-diff"
@@ -160,12 +160,12 @@ name = "membership-differential"
 root = "Test.MembershipDifferential"
 
 # The membership specification's generated data, evaluated at `2^22` rows, and the hypothesis `index` of
-# `EipFormal.MembershipHypotheses` (`LeanPCS.Security.Contracts.MembershipIndexIsDeployed`).
+# `EipFormal.MembershipHypotheses` (`Security.Contracts.MembershipIndexIsDeployed`).
 [[lean_exe]]
 name = "membership-data-check"
 root = "Test.MembershipDataCheck"
 
-# π2's honest prover (`LeanPCS.Spec.Pi2.proveWitnessWith`) against the Rust's on the compiler's example circuit
+# π2's honest prover (`Spec.Pi2.proveWitnessWith`) against the Rust's on the compiler's example circuit
 # (`crates/leanvm/rec_2/tests/lean_pi2_prover.rs`).
 [[lean_exe]]
 name = "pi2-prover-diff"
@@ -177,20 +177,20 @@ root = "Test.Pi2ProverDiff"
 name = "eip-check-wiring"
 root = "Test.WiringCheck"
 
-# ML-DSA-87's verification (`LeanPCS.Spec.Mldsa.Fips204`) against the Rust reference and OpenSSL's signatures
+# ML-DSA-87's verification (`Spec.Mldsa.Fips204`) against the Rust reference and OpenSSL's signatures
 # (`crates/mldsa/circuit/tests/lean_fips204_vectors.rs` writes `Test/Data/mldsa_fips204.txt`).
 [[lean_exe]]
 name = "mldsa-fips204-diff"
 root = "Test.MldsaFips204"
 
-# ML-DSA-87's circuit (`LeanPCS.Spec.Mldsa.Circuit.build`) for OpenSSL's key against the Rust's (rows, inputs, wiring
+# ML-DSA-87's circuit (`Spec.Mldsa.Circuit.build`) for OpenSSL's key against the Rust's (rows, inputs, wiring
 # and padded wiring by digest, samples in clear) and its pole condition
 # (`crates/mldsa/circuit/tests/lean_circuit_dump.rs`).
 [[lean_exe]]
 name = "mldsa-circuit-check"
 root = "Test.MldsaCircuit"
 
-# The v5p specification (`LeanPCS.Spec.Plain.plainVerify`) against the Rust's `verify_with(Variant::Plain, …)`
+# The v5p specification (`Spec.Plain.plainVerify`) against the Rust's `verify_with(Variant::Plain, …)`
 # (`cargo run --release -p quotient --example v5z_statement_vectors -- VECTORS --plain`).
 [[lean_exe]]
 name = "plain-differential"

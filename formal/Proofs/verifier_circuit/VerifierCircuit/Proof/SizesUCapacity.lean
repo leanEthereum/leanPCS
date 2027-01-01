@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.SizesUClass
 
-open LeanPCS
-
 /-! # The range of a capacity
 
 `Range.ofCapacity` holds each class that the stock verifier admits with a stack log at most the capacity
@@ -16,15 +14,19 @@ at least the size of the class.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout buildLayout busBits columnKappas placementsOf tableLogFloors tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout busBits columnKappas placementsOf tableLogFloors tables)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- A class at least the floors and below an admitted class, at an admitted rate, is admitted with a stack log at most
 the stack log of that class. -/
 theorem below_admitted {code : List K} {c : Shape} {lc : Layout} (admitted : c.layout code = some lc) {s : Shape}
     (rate : 1 ≤ s.logInvRate ∧ s.logInvRate ≤ 4)
-    (memory : Spec.LeanIsa.minLogMem ≤ s.logMemory ∧ s.logMemory ≤ c.logMemory)
+    (memory : LeanVM.Parameters.minLogMem ≤ s.logMemory ∧ s.logMemory ≤ c.logMemory)
     (length : s.tableLogHeights.length = tables.length)
     (heights : ∀ i < tables.length, tableLogFloors[i]! ≤ s.tableLogHeights[i]! ∧
       s.tableLogHeights[i]! ≤ c.tableLogHeights[i]!) :
@@ -47,8 +49,8 @@ theorem below_admitted {code : List K} {c : Shape} {lc : Layout} (admitted : c.l
   have exists_ : (buildLayout code s.logMemory (s.tableLogHeights.map (2 ^ ·))).isSome := by
     unfold buildLayout
     rw [hlog]
-    simp [bus, bytecode, length, memory.1, show s.logMemory ≤ Spec.LeanIsa.maxLogMem by omega]
-    exact rowsFit
+    simp [bus, length, memory.1, show s.logMemory ≤ LeanVM.Parameters.maxLogMem by omega]
+    exact ⟨rowsFit, Nat.sub_le_iff_le_add.mp bytecode⟩
   obtain ⟨ls, hls⟩ := Option.isSome_iff_exists.mp exists_
   obtain ⟨logLength', hlog', -, -, -, -, -, -, zip, stackS, -⟩ := buildLayout_parts hls
   rw [hlog] at hlog'
@@ -65,7 +67,7 @@ theorem below_admitted {code : List K} {c : Shape} {lc : Layout} (admitted : c.l
     apply stackLog_mono _ _ _ _ _ memory.2
     rw [List.forall₂_iff_get]
     exact ⟨by rw [length, cLength], fun i h₁ h₂ => (at_ i (by omega)).2⟩
-  have floor : Spec.Verifier.Whir.minLogStack ≤ ls.stackLog := by
+  have floor : LeanVM.Parameters.Whir.minLogStack ≤ ls.stackLog := by
     rw [stackS]; simp only [placementsOf]; omega
   obtain ⟨ladder, hladder⟩ := Option.isSome_iff_exists.mp (ladder_admissible (logN := ls.stackLog)
     (rate := s.logInvRate) ⟨floor, below.trans stackHigh, rate.1, rate.2⟩)
@@ -130,7 +132,7 @@ theorem ofCapacity_has {code : List K} {capacity : Nat} {r : Range} (hr : Range.
     exact small _ (List.getElem_mem _)
   -- Each class below `c`, at the floors elsewhere and at rate 1, fits the capacity.
   have fitsBelow (s : Shape) (rateOne : s.logInvRate = 1)
-      (memory : Spec.LeanIsa.minLogMem ≤ s.logMemory ∧ s.logMemory ≤ c.logMemory)
+      (memory : LeanVM.Parameters.minLogMem ≤ s.logMemory ∧ s.logMemory ≤ c.logMemory)
       (length : s.tableLogHeights.length = tables.length)
       (heights : ∀ i < tables.length, tableLogFloors[i]! ≤ s.tableLogHeights[i]! ∧
         s.tableLogHeights[i]! ≤ c.tableLogHeights[i]!) :
@@ -139,7 +141,7 @@ theorem ofCapacity_has {code : List K} {capacity : Nat} {r : Range} (hr : Range.
     simp [hls]
     omega
   have memoryTop : c.logMemory ≤ M := by
-    apply takeWhile_last _ _ _ _ _ memoryLow (by unfold Spec.LeanIsa.maxLogMem at *; omega) _ hM
+    apply takeWhile_last _ _ _ _ _ memoryLow (by unfold LeanVM.Parameters.maxLogMem at *; omega) _ hM
     intro v h₁ h₂
     exact fitsBelow ⟨v, tableLogFloors, 1⟩ rfl ⟨h₁, h₂⟩ floors fun i hi => ⟨Nat.le_refl _, floorBelow i hi⟩
   have tops := mapM_some hHS
@@ -150,7 +152,7 @@ theorem ofCapacity_has {code : List K} {capacity : Nat} {r : Range} (hr : Range.
     rw [getElem!_pos HS i (by omega)]
     apply takeWhile_last _ _ _ _ _ (floorBelow i hi) (by have := heightSmall i hi; omega) _ each
     intro v h₁ h₂
-    refine fitsBelow ⟨Spec.LeanIsa.minLogMem, tableLogFloors.set i v, 1⟩ rfl ⟨Nat.le_refl _, memoryLow⟩
+    refine fitsBelow ⟨LeanVM.Parameters.minLogMem, tableLogFloors.set i v, 1⟩ rfl ⟨Nat.le_refl _, memoryLow⟩
       (by simp [floors]) fun j hj => ?_
     by_cases same : j = i
     · subst same

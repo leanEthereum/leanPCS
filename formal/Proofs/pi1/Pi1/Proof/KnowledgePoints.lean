@@ -12,14 +12,14 @@ the upper or lower point takes `m + 1` coordinates, which are the variables of i
 keeps its points and the length of the point of each read (`PointsFit`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Pi1.Statement Pi1.Flock
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Pi1.Flock
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM)
 
 section Steps
 

@@ -17,8 +17,6 @@ computations of coins and forward calls (`setupF`, `honestF`, embedded by `embed
 adversary, then the honest prover and the frame check.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -27,7 +25,9 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak Spec.Field Spec Spec.Membership LeanPcs.Field
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters Spec Spec.Membership LeanPcs.Field Security.LeanPcs
+open _root_.LeanPcs hiding Statement
+open LeanVM.Semantics (KeccakState)
 
 /-! ## The frame check, traced -/
 

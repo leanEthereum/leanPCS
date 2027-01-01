@@ -9,8 +9,6 @@ public import VerifierCircuit.Proof.WhirRunsMerkle
 public import VerifierCircuit.Proof.WhirForward
 import Std.Data.TreeMap.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

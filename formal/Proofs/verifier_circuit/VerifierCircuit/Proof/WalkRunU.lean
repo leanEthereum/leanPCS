@@ -11,13 +11,13 @@ switched step keeps the units and the reads flag (`KeepsUnits`), so a present le
 `WalkReads.toU`). Each walk of the universal Spec appends front words and units over its own words (`Appends`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- No unit with a selector other than one holds the front position `j`. -/
 def activeAt (w : Word → UInt64) (units : List (Nat × Nat × Val)) (j : Nat) : Bool :=

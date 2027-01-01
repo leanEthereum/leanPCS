@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The Lean-facing vectors of the proof frame (`formal/Proofs/all/Test/EipVectors/Data.lean`, checked by
-//! `lake exe eip-vectors` against `formal/LeanPCS/Spec/Frame`): the EIP draft's test cases (`tests/eip_vectors.rs`: the
+//! `lake exe eip-vectors` against `formal/Spec/Frame`): the EIP draft's test cases (`tests/eip_vectors.rs`: the
 //! SHAKE256-320 tree, the claims' hashes, `pcs_statement`, its `K` words, the claims at
 //! `n = 7, 24, 32`) and more of the same functions (`evm_link::wire`'s `h40`, `well_formed`, `pcs_statement`;
 //! `evm_link::frame`'s `proof_start`, `statement`, `block_proves`; `pcs_claim::element_bytes`), on deterministic
@@ -10,7 +10,7 @@
 
 use evm_link::frame::{block_proves, proof_start, statement};
 use evm_link::wire::{claim_hash, h40, pcs_statement, well_formed};
-use lean_pcs_verifier::shake256_320;
+use lean_pcs::shake256_320;
 use pcs_claim::element_bytes;
 use primitives::field::F192;
 

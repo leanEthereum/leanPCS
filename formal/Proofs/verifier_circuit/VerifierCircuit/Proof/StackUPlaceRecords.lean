@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.StackUPlaceReplay
 public import VerifierCircuit.Proof.WhirRunsMerkle
 
-open LeanPCS
-
 /-! # The records of the placements
 
 `Placements.new st L` records for any hints from any allocated builder where the cells of the stacking are bounded and
@@ -16,7 +14,7 @@ its data fits (`placements_records`).
 namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Protocol.Verifier (Layout)
 
 /-- `Placements.new st L` records for any hints, and its placements are bounded and in shape. It needs the cells of the
 stacking bounded and its data to fit (`NewFits`). -/

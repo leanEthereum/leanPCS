@@ -2,8 +2,8 @@ module
 
 public import Pi2.Contract.Entry
 public import Pi2.Contract.Block
-public import LeanPCS.Security.Contracts
-public import LeanPCS.Spec.Inner.Release
+public import Security.Contracts
+public import Spec.Inner.Release
 import Base.Facts
 
 /-!
@@ -15,13 +15,11 @@ verifier view and seed, `Deployed`), the contract returns, on every calldata, wh
 (`contract_eq_verifyFrame`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
+open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
 
 /-! ## The claims the replay packs -/
 

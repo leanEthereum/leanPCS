@@ -6,8 +6,6 @@ import VerifierCircuit.Proof.StackUPlaceSteps
 import Mathlib.Data.List.ReduceOption
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The honest run of the placements
 
 `Placements.new st L` records for any hints where the data of the stacking fits (`NewFits`). Its checks hold where the
@@ -19,8 +17,12 @@ stacking reads its honest values (`StackingHonest`, open), and its placements ar
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout gpow keccakSlot qkeccak qkeccakSlotBits)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout gpow keccakSlot qkeccak qkeccakSlotBits)
 
 attribute [local instance] lexOrd
 

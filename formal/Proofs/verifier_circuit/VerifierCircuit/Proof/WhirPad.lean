@@ -1,9 +1,7 @@
 module
 
-public import LeanPCS.Spec.Verifier.Whir
+public import Spec.Verifier.Whir
 import LeanPcs.Field
-
-open LeanPCS
 
 /-!
 # Zero padding of the stock WHIR evaluations
@@ -22,8 +20,10 @@ those of a larger one.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field
-open Spec.Verifier (eqEval multilinearEval foldPairs novelEval novelBasis subspaceRoots
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (eqEval multilinearEval foldPairs novelEval novelBasis subspaceRoots
   subspaceRootsAux subspaceAt subspaceAtAux inducedWeight sumE powers powersFrom dot)
 
 private theorem sumE_eq_sum (values : List E) : sumE values = values.sum := by

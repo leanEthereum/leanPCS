@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.FinishBits
 import LeanPcs.Field
 import Mathlib.Tactic.Ring
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def weight (n : Nat) : K := K.ofBits (2 ^ n)
 def scalar (n : Nat) := Val.constant (ofK (weight n))
@@ -86,8 +86,8 @@ private theorem unpack_reads (w : Word → UInt64) (base : Base w) (acc : Val) :
         intro m v hm hv; rw [hv,hm]
       · intro lo v h hv; rw [hv,h]
     · intro a v h hv
-      rw [hv,h,word,word,word,sc,sc,← LeanPcs.Field.ofK_mul,← LeanPcs.Field.ofK_mul,
-        ← LeanPcs.Field.ofK_add,← LeanPcs.Field.ofK_add]
+      rw [hv,h,word,word,word,sc,sc,← LeanVM.Parameters.ofK_mul,← LeanVM.Parameters.ofK_mul,
+        ← LeanVM.Parameters.ofK_add,← LeanVM.Parameters.ofK_add]
       rfl
   · intro d v h hv; rw [hv,h]
 
@@ -119,7 +119,7 @@ private theorem collapse_add (x y : E) : collapse (x+y) = collapse x + collapse 
   simp only [collapse,E.c0_add,E.c1_add,E.c2_add]; ring
 
 private theorem collapse_scale (x : E) (k : K) : collapse (x * ofK k) = collapse x * k := by
-  simp [collapse,E.mul_def,LeanPcs.Common.ofK_def]
+  simp [collapse,E.mul_def,LeanVM.Parameters.ofK_def]
   ring
 
 private theorem collapse_sum (xs : List E) : collapse xs.sum = (xs.map collapse).sum := by

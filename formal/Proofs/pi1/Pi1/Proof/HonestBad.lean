@@ -20,17 +20,20 @@ are at most `2^30` of them (`card_poles_le`). A run ends with such a bad edge wi
 `(Q + 2^31) (2^1438 + (Q + 2^31 + 1) 2^1088) / 2^1599` (`Pr_someBad_le`), which is in the bound (**`badBound`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Bad
 
 open OracleComp OracleSpec
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Pi1.Proof.Game Security
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.Honest
+open Pi1.Proof.Game Security
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
   Security.Pi1
-open LeanPCS.Spec.Transcript (KeccakChannel)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.Pi1 (KeccakChannel)
+open Spec.VerifierCircuit (Circuit)
 open PcsUse.Honest (FComp embed fwdF evalAt evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId liftId_pure
   liftId_bind embed_pure embed_bind embed_fwdF bridge)
 open LeanPcs.Zk.Masked.Calls (commitCost)
@@ -196,10 +199,10 @@ theorem expI_tail_len {m : Protocol} {c : Circuit} {bytecode : List UInt64} {sha
     (hfv : m.fixedShape.Valid) (hfc : commitCost m.fixedShape ≤ 5 * 2 ^ 27)
     (hv : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → VerifierProg s)
     (a : Root → Rpm.Comp Choice) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (expI m c bytecode shape wit a))).run [])) :
     ∃ (root : Root) (q : Choice × PcsUse.Edges), q.2.length ≤ Q + 5 * 2 ^ 27 ∧
-      r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (embed (tailG fwdF wit c bytecode shape root q.1)))).run q.2) := by
   rw [expI_eq] at hr
   obtain ⟨p, hp, hr⟩ := mem_support_sim_bind hr
@@ -238,7 +241,7 @@ theorem someBad_of_pole {m : Protocol} {c : Circuit} {bytecode : List UInt64} {s
     (hgame : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s →
       GameSizes s)
     (a : Root → Rpm.Comp Choice) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (expI m c bytecode shape wit a))).run []))
     (hpole : PoleAt wit c bytecode shape (LeanPcs.Complete.gOf r.2) r.1.root r.1.choice) :
     SomeBad (Capped (ChalBad (polesOf c bytecode)) (Q + 2 ^ 31)) r.2 := by
@@ -292,7 +295,7 @@ namespace Pi1.Proof
 
 open OracleComp OracleSpec
 open Spec Spec.Pi1 Pi1.Statement Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 open scoped ENNReal
 
 -- The bound's constants are powers of two past the default exponent threshold (256).

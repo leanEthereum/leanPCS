@@ -1,8 +1,8 @@
 module
 
 public import LeanPcs.Zk.Alg.Steer
-public import LeanPcs.Protocol.Whir.NovelBasis
-public import LeanPCS.Spec.LeanPcs.Verifier
+public import LeanVM.Protocol.Whir.NovelBasis
+public import LeanPcs.Verifier
 
 /-!
 # The conditions of the cancelling mask, and the bad challenges
@@ -19,13 +19,11 @@ coordinates.
   coordinates, for a point that hides the data and challenges with no coordinate in `K`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg LeanPcs.Field
+open LeanVM.Parameters LeanPcs.ZkAlg LeanPcs.Field LeanVM.Protocol.Whir
 
 /-! ## The coordinates -/
 
@@ -84,7 +82,7 @@ structure Conds (α : Fin 6 → E) (Y : Set K) (p : Fin (e + 5) → E) : Prop wh
   lineP0 : α 0 ≠ 0
   /-- The other lines of the data's point have two points. -/
   lineP : ∀ b : Fin 5, α b.succ ≠ pB p b
-  /-- The weights `eq(α, ·)` of the lanes `0` to `46`, outside the first `17` words of a row, span
+  /-- The weights `eq(α, ·)` of the lanes `0` to `46`, outside the last `17` words of a row, span
   `E` over `K`. -/
   blockSpan : ∀ x : E, ∃ lam : (Fin 6 → Bool) → K, (∀ u, 47 ≤ bitsToNat u → lam u = 0) ∧
     ∑ u, algebraMap K E (lam u) * cubeEq α u = x

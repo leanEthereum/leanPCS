@@ -17,13 +17,17 @@ A root is a node of its first 16 bytes and one of its last 24, at an offset of t
 of a node, stably. `SimG.bind_nextRoot` reads a root, `SimG.bind_const` makes a constant.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Keccak Spec.Record
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Record
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
 
 variable {env : Env} {w : Val}
 

@@ -4,7 +4,7 @@ public import Pi2.Complete.Algebra.HPoly
 import Pi2.Sound.CircuitSetup
 public import Pi2.Piop.Setting
 import Pi2.Piop.Constants
-public import LeanPCS.Spec.Pi2.Prover
+public import Spec.Pi2.Prover
 import Base.Ntt.Novel
 
 /-!
@@ -15,13 +15,11 @@ pair's denominator `Ẑ_s(x) + z_p` is nonzero there (`pairDen_ne`, `Pi2.Piop.pa
 (`zhats`, in `K`) is the verifier's `block_vanishing` (`zhats_getD`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Ntt LeanPcs.Common
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Ntt Common
 
 /-- `D`'s point `i`: `β_(m+1) + ω_i`. -/
 def dPoint (m i : Nat) : K := extensionOffset m + point i

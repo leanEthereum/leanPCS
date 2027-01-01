@@ -16,13 +16,11 @@ at `z`, `L_y(z) = Π_{y' ∈ T', y' ≠ y} (z + y')/(y + y')`, is `κ/(z + y)` w
 `s + 1`: the Lagrange basis meets `LagrangeAt` (`lagrangeAt_lagrangeW`), for any padding points in `T'`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 
 /-- A finite set of `K` closed under addition and holding `0`: an additive subgroup in characteristic 2. -/
 structure AddClosed (D : Finset K) : Prop where

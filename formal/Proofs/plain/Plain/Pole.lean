@@ -23,15 +23,13 @@ The terms by number: row `r`'s gate `r < 2^22`, pin `k` `2^22 + k` (`termOf`, `n
 edge (`ownerNum`: `half::owner`) owns it in F1's sense (`owns_iff`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset
 
 namespace Plain
 
-open Spec.Field Spec.Membership Base.Ntt
+open LeanVM.Parameters Spec.Membership Base.Ntt
 open Membership.F1 (Wiring Cell Term pinCount)
 
 /-! ## The permutation -/

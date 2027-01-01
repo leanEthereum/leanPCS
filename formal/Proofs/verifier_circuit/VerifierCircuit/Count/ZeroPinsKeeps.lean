@@ -15,13 +15,13 @@ and the one-hot of a single value, and they compose. `ValuesFull` and `ResidualA
 of WHIR that the levels keep.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Each run from a builder with the pin separation and `ZeroPins` ends with both. -/
 def Keeps {α : Type} (f : Build α) : Prop :=

@@ -14,12 +14,12 @@ each challenge of a switched sumcheck is fresh at the size where the sumcheck st
 level appends fresh challenges to the folds (`levelU_folds`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Whir (FoldState Openings Ladder)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}

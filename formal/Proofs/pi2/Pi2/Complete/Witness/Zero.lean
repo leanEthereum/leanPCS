@@ -11,13 +11,14 @@ no zero port), zero since the graph accepts; a free element's port holds its lim
 which the plan made the limbs' bits (`pack_bits`); a padding's limbs are zero values.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete
 
-open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Spec.Record Pi2.Circuit Lay LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi1 Spec.Record Pi2.Circuit Lay LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi1 Pi2.Circuit Lay LeanPcs.Field
 
 /-- **An accepted run's zero checks hold.** -/
 theorem graph_zero_of_run {graph : Spec.Record.Graph} {iv P S : Bytes} {claims : List Bytes}

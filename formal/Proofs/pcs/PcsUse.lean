@@ -1,7 +1,7 @@
 module
 
 public import Base
-public import LeanPCS.Security.Frame
+public import Security.Frame
 public import PcsUse.Basic
 public import PcsUse.Run
 public import PcsUse.Multi
@@ -34,7 +34,7 @@ public import PcsUse.Opening
 # PcsUse
 
 leanPCS as the protocols use it, from `LeanPcs.theorems_hold` and leanPCS's transfer, in the statement's
-random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in the protocol:
+random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
 
 * `PcsUse.Basic`, `PcsUse.Run`: recorded games (`Security.Frame.recorded` composes), the model's probabilities
   (monotone, subadditive, read in VCVio), leanPCS's verifier's calls (`verifyBytesWith_cost`);

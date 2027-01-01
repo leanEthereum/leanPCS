@@ -1,12 +1,10 @@
 module
 
-public import LeanPCS.Spec.Field
-
-open LeanPCS
+public import Spec.Field
 
 namespace Test.Fast
 
-open Spec.Field
+open LeanVM.Parameters
 
 @[expose] public section
 

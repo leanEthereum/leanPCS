@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishURingWeight
 public import VerifierCircuit.Proof.WalkForwardQuiet
 
-open LeanPCS
-
 /-! # The weight of the ring switch at a height that is data replays at stack points
 
 The coefficients of the ring switch are bounded in the builder after the walk, so its weight replays at each later
@@ -15,7 +13,9 @@ weight in `stackBasis_replay`, `stackBasis_records` and `stackBasis_forward`. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The walk allocates its target, and its weight replays in each later allocated builder at each bounded point of
 `n` coordinates. The Keccak point and the one-hot are bounded, the one-hot has an entry, and its largest height is at
@@ -48,7 +48,7 @@ theorem ringSwitchU_weightForward {s : Builder} {n : Nat} (t : Transcript) (pt x
     (values : NamedValue s (fun w => List.map (eval w)) xs vs) (fit : k ≤ p.length) (hp : ListBound pt s)
     (ho : ∀ e ∈ height.entries, ValBound e s) (entries : height.entries ≠ []) (high : height.high ≤ pt.length)
     (long : height.high ≤ n) :
-    Forward s t (Universal.ringSwitch pt xs height) (Spec.Verifier.ringSwitch p vs)
+    Forward s t (Universal.ringSwitch pt xs height) (LeanVM.Protocol.Verifier.ringSwitch p vs)
       (fun q b => ValBound q.1 b ∧ ∀ r x, Allocated r → b.values.size ≤ r.values.size → ListBound x r →
         x.length = n → Replay r (q.2 x) ValBound)
       (fun w => RingReadsFrom w pt.length) := by

@@ -5,7 +5,7 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.Dual.Lemmas
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import Mathlib.LinearAlgebra.Dimension.Free
-public import LeanPCS.Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -28,15 +28,13 @@ import Mathlib.Tactic.LinearCombination
   a relation over `K` (`rel`: the `ν` over `K` with `Σ_u ν_u w_u = 0`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs
 
 namespace LeanPcs.ZkAlg
 
-open Polynomial Spec.Field LeanPcs.Field LeanPcs.Common
+open Polynomial LeanVM.Parameters LeanPcs.Field
 
 /-! ## The degree, and membership in `K` -/
 

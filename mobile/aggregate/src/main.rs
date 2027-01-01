@@ -1,10 +1,10 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! `aggregate [--threads N] [--repeat N] [--memory full|medium|low|auto] [--low-memory] [--log-inv-rate R]
-//! [--keep I,J,...] FILE...`: [`aggregate::run`] on the statement files. `--repeat` proofs after a first, cold one
+//! [--keep I,J,...] FILE`: [`aggregate::run`] on the statement file. `--repeat` proofs after a first, cold one
 //! (default 5; their median is reported), `--threads 0` (the default) leanVM's own count. `--memory` is the memory mode
 //! (`dispatch::TieredProver::set_memory`; `full` by default, `--low-memory` is `--memory low`): the same proof, a lower
 //! peak, slower; `auto` picks the fastest whose peak the system's available memory holds ([`auto`]). `--keep`
-//! aggregates only those openings of each file, under their own statement (a measurement).
+//! aggregates only those openings of the file, under their own statement (a measurement).
 
 use aggregate::{MIN_LOG_INV_RATE, Memory};
 
@@ -43,11 +43,11 @@ fn main() {
         }
     }
     assert!(
-        !files.is_empty(),
+        files.len() == 1,
         "usage: aggregate [--threads N] [--repeat N] [--memory full|medium|low|auto] [--low-memory] [--log-inv-rate R] \
-         [--keep I,J,...] FILE..."
+         [--keep I,J,...] FILE"
     );
-    aggregate::run(&files, threads, repeat, memory, rate, keep.as_deref(), &mut |line| {
+    aggregate::run(&files[0], threads, repeat, memory, rate, keep.as_deref(), &mut |line| {
         println!("{line}")
     });
 }

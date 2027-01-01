@@ -2,13 +2,14 @@ module
 
 public import VerifierCircuit.Proof.WhirRunsLevel
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem levelsFrom_folds : ∀ fuel remaining prevFold prevRate reduction,
     ∀ g ∈ Whir.levelsFrom fuel remaining prevFold prevRate reduction, 0 < g.1

@@ -19,14 +19,14 @@ Two facts of the run with completed leaves and its extracted history (`xrunC`), 
   completion read past the prefix.
 -/
 
-open LeanPCS
-
-
-open Spec.Verifier.Compile
+open LeanVM.Protocol.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
-open _root_.LeanPCS.Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 @[expose] public section
 
@@ -63,7 +63,7 @@ theorem xrunC_bind (cmp : Completion) {α β : Type} (f : α → VerifierProgram
         · exact xrunC_bind cmp f _ _ _
         · rfl
     · rfl
-  | .commit height width row k, s, h => by
+  | .commit height width k, s, h => by
     simp only [VerifierProgram.bind, xrunC]
     split
     · rcases absorb (m := Option) F s.sponge _ _ with _ | sp0
@@ -114,7 +114,7 @@ theorem xrunC_append_hist {cmp cmp' : Completion} {h₀ : List Ev}
         · rw [List.append_assoc]; exact xrunC_append_hist hc _ _ _
         · rfl
     · rfl
-  | .commit height width row k, s, h => by
+  | .commit height width k, s, h => by
     simp only [xrunC]
     split
     · rcases absorb (m := Option) F s.sponge _ _ with _ | sp0

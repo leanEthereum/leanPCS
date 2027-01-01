@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirOpeningUOpenEntries
 import VerifierCircuit.Proof.MerkleParse
 
-open LeanPCS
-
 /-! # The Merkle reader at the empty proof
 
 At the empty proof each read of the transcript gives zero bytes. The pruned reader then reads zero rows and zero
@@ -17,9 +15,13 @@ these paths, and the pool reader adds the units of the labelling (`entries_empty
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open LeanPcs.Protocol.Compile
-open LeanPCS.Spec.Prover (sibling)
+open LeanVM.Prover (sibling)
 
 /-- The leaf of the empty proof has `width` zero words. -/
 def emptyLeaf (width : ℕ) (_ : ℕ) : List K := List.replicate width 0
@@ -58,8 +60,8 @@ private theorem wordBytes_zero : ∀ x ∈ wordBytes 0, x = 0 := by decide
 private theorem digestBytes_default : ∀ x ∈ digestBytes (default : Digest256), x = 0 := by decide
 
 /-- The pruned bytes of the empty labelling are zero bytes. -/
-theorem prunedBytes_empty (width height row : ℕ) (ps : List ℕ) :
-    ∀ x ∈ prunedBytes (emptyNode width ps) (emptyLeaf width) height row ps, x = 0 := by
+theorem prunedBytes_empty (width height : ℕ) (ps : List ℕ) :
+    ∀ x ∈ prunedBytes (emptyNode width ps) (emptyLeaf width) height ps, x = 0 := by
   have rows : ∀ tok ∈ leafRows (emptyLeaf width) row (distinctPositions ps), ∀ x ∈ tok, x = 0 := by
     intro tok htok x hx
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp htok
@@ -96,12 +98,12 @@ theorem prunedBytes_empty (width height row : ℕ) (ps : List ℕ) :
 
 /-- At a cursor with no byte the reader reads zero bytes. Where the stock reader accepts the zero bytes that it
 consumes, the reader returns its openings and leaves a cursor with no byte. -/
-theorem readPaths_short {s : Builder} {t : Transcript} (sorted : List ℕ) (height row leaf : ℕ)
+theorem readPaths_short {s : Builder} {t : Transcript} (sorted : List ℕ) (height leaf : ℕ)
     (hsorted : sorted.Pairwise (· ≤ ·)) (proof : t.cursor.proof = []) {root : Digest256} {back : Bytes}
-    {openings : List Spec.Verifier.Compile.Opening} (zeros : ∀ x ∈ back, x = 0)
-    (hopen : Id.run (openWith (m := Id) keccakF1600 root height leaf row sorted back) = some (openings, [])) :
+    {openings : List LeanVM.Protocol.Compile.Opening} (zeros : ∀ x ∈ back, x = 0)
+    (hopen : Id.run (openWith (m := Id) keccakF1600 root height leaf sorted back) = some (openings, [])) :
     ∃ c : Cursor, c.proof = [] ∧
-      ((Merkle.readPaths sorted height row leaf).run t).run s = some ((openings, { t with cursor := c }), s) := by
+      ((Merkle.readPaths sorted height leaf).run t).run s = some ((openings, { t with cursor := c }), s) := by
   have hD : distinctPositions sorted = sorted.eraseDups :=
     List.mergeSort_of_pairwise ((hsorted.sublist (eraseDups_sublist sorted)).imp decide_eq_true)
   have hasc : sorted.eraseDups.Pairwise (· < ·) := hD ▸ distinctPositions_pairwise sorted
@@ -118,8 +120,8 @@ theorem readPaths_short {s : Builder} {t : Transcript} (sorted : List ℕ) (heig
   swap
   · cases hopen
   cases hopen
-  obtain ⟨hidx, p1, hmid, hl1, hr1⟩ := readLeaves_reads leaf row _ _ _
-    (show readLeaves leaf row sorted.eraseDups [] back = some (leaves, mid) from hD ▸ hl)
+  obtain ⟨hidx, p1, hmid, hl1, hr1⟩ := readLeaves_reads leaf _ _ _
+    (show readLeaves leaf sorted.eraseDups [] back = some (leaves, mid) from hD ▸ hl)
   have hnodes : List.map (fun x : ℕ × Digest256 => x.1)
       (List.map (fun x => (x.1, merkleLeafDigestWith (m := Id) keccakF1600 x.2)) leaves) =
       sorted.eraseDups := by
@@ -178,33 +180,33 @@ def emptyTree (number height width : ℕ) (xs : List ℕ) : HashPool.Tree :=
 /-- At the empty proof, where the transcript reads, the entries read the zero leaves at the values `xs` of the query
 slots, keep the builder and add the units of the zero labelling to the pool. -/
 theorem entries_empty {s : Builder} {t : Transcript} (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
-    (queries : List Val) (row leafWords : ℕ) (xs : List ℕ) (reads : t.reads = true) (proof : t.cursor.proof = [])
-    (few : tree.number < 2 ^ 31) (deep : tree.height.value ≤ 64) (fits : row ≤ leafWords)
+    (queries : List Val) (row : ℕ) (xs : List ℕ) (reads : t.reads = true) (proof : t.cursor.proof = [])
+    (few : tree.number < 2 ^ 31) (deep : tree.height.value ≤ 64)
     (lanes : queries.map (fun v => (eval (hints s) v).c0.lane.toNat) = xs)
     (below : ∀ q ∈ xs, q < 2 ^ tree.height.value) :
     ∃ (es : List Universal.Merkle.Entry) (nodes : List Universal.Merkle.Node) (c : Cursor), c.proof = [] ∧
-      ((Universal.Merkle.entries pool tree queries row leafWords).run t).run s =
+      ((Universal.Merkle.entries pool tree queries row).run t).run s =
         some (((es, { pool with nodes := pool.nodes ++ nodes.toArray }), { t with cursor := c }), s) ∧
-      HonestEntries xs (fun q => ⟨q, emptyLeaf leafWords q, pathAt (emptyNode leafWords xs) tree.height.value q⟩) es ∧
+      HonestEntries xs (fun q => ⟨q, emptyLeaf row q, pathAt (emptyNode row xs) tree.height.value q⟩) es ∧
       (nodes.map HashPool.nodeModel).Perm
-        (HashPool.treeNodes (emptyTree tree.number tree.height.value leafWords xs) (emptyNode leafWords xs)) := by
+        (HashPool.treeNodes (emptyTree tree.number tree.height.value row xs) (emptyNode row xs)) := by
   have sorted := sort_zipIdx (xs := xs)
     (order := xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)) rfl
   have hmem : ∀ q, q ∈ (xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1) ↔
       q ∈ xs := fun q => sorted.2.mem_iff
   have accepted := openWith_pruned (emptyNode leafWords xs) (emptyLeaf leafWords)
-    (emptyNode leafWords xs tree.height.value 0) tree.height.value leafWords row _ []
+    (emptyNode leafWords xs tree.height.value 0) tree.height.value leafWords _ []
     (fun _ _ => ⟨List.replicate row 0, by simp, by
       rw [emptyLeaf, ← List.replicate_add, Nat.sub_add_cancel fits]⟩)
     (fun q hq => emptyNode_leaves leafWords ((hmem q).mp hq))
     (fun k _ q hq => emptyNode_parents leafWords k ((hmem q).mp hq))
     (fun q hq => by rw [Nat.div_eq_of_lt (below q ((hmem q).mp hq))])
-  have zeros := prunedBytes_members (emptyNode leafWords xs) (emptyLeaf leafWords) tree.height.value row hmem ▸
-    prunedBytes_empty leafWords tree.height.value row xs
-  obtain ⟨c, hc, paths⟩ := readPaths_short (s := s) _ tree.height.value row leafWords sorted.1 proof zeros
+  have zeros := prunedBytes_members (emptyNode leafWords xs) (emptyLeaf leafWords) tree.height.value hmem ▸
+    prunedBytes_empty leafWords tree.height.value xs
+  obtain ⟨c, hc, paths⟩ := readPaths_short (s := s) _ tree.height.value leafWords sorted.1 proof zeros
     (by rw [List.nil_append] at accepted; exact accepted)
   have pathsU : ((Universal.Merkle.readPaths ((xs.zipIdx.mergeSort fun a b =>
-      a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1)) tree.height.value row leafWords).run t).run s =
+      a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1)) tree.height.value row).run t).run s =
       some ((((xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1)).map fun q =>
         ⟨q, emptyLeaf leafWords q, pathAt (emptyNode leafWords xs) tree.height.value q⟩,
           { t with cursor := c }), s) := by

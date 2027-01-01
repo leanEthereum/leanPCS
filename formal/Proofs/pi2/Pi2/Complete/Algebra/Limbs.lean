@@ -13,13 +13,11 @@ public import Base.Ntt.Novel
 (`limbwise_coefficients`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field Spec Spec.Pi2 Base.Ntt LeanPcs.Field LeanPcs.Common
+open LeanVM.Parameters Spec Spec.Pi2 Base.Ntt LeanPcs.Field Common
 
 theorem limbOf_add (x y : E) (l : Nat) :
     Membership.limbOf (x + y) l = Membership.limbOf x l + Membership.limbOf y l := by

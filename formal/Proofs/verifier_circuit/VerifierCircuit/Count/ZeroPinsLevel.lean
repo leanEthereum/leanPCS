@@ -10,13 +10,13 @@ The residual cells are alone before the first query sample. The row values are e
 fresh triples, so a level either keeps the old sums or gives each slot three nonzero alone words.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {s t : Builder} {tr : Transcript}
@@ -78,7 +78,7 @@ private theorem lastBranch_lone (slot : Universal.Whir.Level) (st : PinState s) 
       (List.replicate (4 * slot.blocks.length) (Val.constant 0), Val.constant 0) do
         let residual ← slot.blocks.mapM fun block =>
           Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-        Transcript.grindCheckIf slot.last Spec.Verifier.Whir.queryGrindingBits
+        Transcript.grindCheckIf slot.last LeanVM.Parameters.Whir.queryGrindingBits
         return (residual.flatten, ← Transcript.sample))
       fun p u t => u.sponge.ground = none ∧ ZeroPins t ∧ BeforeSample s p t := by
   refine (WEnds.and (lastBranch_frame slot (Reach.refl st) g) (switched_value
@@ -140,15 +140,15 @@ private theorem mux_rows {sel : Val} {on off vs : List Val} {n : Nat}
 
 private theorem rows_full {s₁ : Builder} {pool : Universal.Merkle.openings.Pool}
     {tree : Universal.Merkle.Tree} {positions : List Val}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val}
+    {rowWords : OneHot} {fold : List Word → Build Val}
     (r : Reach [] s₁ s) (g : Held s₁.parent.size tr) (hfold : ∀ ws, Quietly (fold ws))
     (hq : ∀ v ∈ positions, QueryVal s₁ s v) (z : ZeroPins s) :
-    WEnds s tr (Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold) fun p _ t =>
+    WEnds s tr (Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold) fun p _ t =>
       ZeroPins t ∧ Reach [] s₁ t ∧ s.parent.size ≤ t.parent.size ∧
         ((∀ v ∈ p.1, FullFrom s.parent.size t v) ∨ ∀ v ∈ p.1, v = .constant 0) := by
   have zeros : ∀ v ∈ positions.map (fun _ => Val.constant 0), v = .constant 0 := by simp
   have keeps := WalkKeeps.switched tree.active (positions.map fun _ => Val.constant 0,pool)
-    (open_keeps pool tree positions rowWords leafWords fold hfold)
+    (open_keeps pool tree positions rowWords fold hfold)
     fun _ => Mux.prod_quiet (Mux.list_quiet (fun _ _ => Mux.val_quiet _ _ _)) (fun _ _ => Quietly.pure _) _ _
   refine (WEnds.and (keeps.wends r.state z) (WEnds.and (rows_frame poolOpeningsPins r g hfold hq)
     (switched_value (fun (p : List Val × Universal.Merkle.openings.Pool) t =>

@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.StackUPlaceReplay
 public import VerifierCircuit.Proof.StackUBusReplay
 public import VerifierCircuit.Proof.StackUBasisReplaySteps
 
-open LeanPCS
-
 /-! # The fits of the placements
 
 Placements in shape (`PlacementsShape`) fit the bus selectors at the bus depth and the stack basis at the stack log
@@ -17,7 +15,7 @@ Placements in shape (`PlacementsShape`) fit the bus selectors at the bus depth a
 namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Protocol.Verifier (Layout)
 
 attribute [local instance] lexOrd
 
@@ -47,11 +45,11 @@ private theorem placeFits_of_shape {P : Placements} {cube n : Nat} {place : Plac
   | grouped g kappa window carry => exact ⟨h.1, mem⟩
 
 /-- Placements in shape fit the bus selectors at `depth.high` and the stack basis at `stack.high`. Each one-hot of the
-stacking has an entry, so that each window of a grouped place has a one-hot. The push side has three framework blocks
+stacking has an entry, so that each window of a grouped place has a one-hot. The push side has four framework blocks
 before its tables, which the push selectors hold, and the count side has no framework block. -/
 theorem placements_fit {st : Stacking} {L : Layout} {P : Placements} (shape : PlacementsShape st L P)
     (entries : ∀ (source : Source) (kappa : Kappa), st.kappas[source]? = some kappa → kappa.oneHot.entries ≠ [])
-    (pushFramework : st.sides[0].length - L.push.length = 3) (countFramework : st.sides[1].length ≤ L.count.length) :
+    (pushFramework : st.sides[0].length - L.push.length = 4) (countFramework : st.sides[1].length ≤ L.count.length) :
     SelectorsFit P st.depth.high ∧ BasisFits P st.stack.high := by
   obtain ⟨push, count, sides, pushLen, countLen, pushShape, countShape⟩ := shape.sides
   have entries' : ∀ (source : Source) (kappa : Kappa), P.kappas[source]? = some kappa →

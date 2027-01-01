@@ -15,14 +15,14 @@ of its keys keeps them ascending and adds each term once (`sum_foldl_insert`). A
 `r` to its stack (`weightTerm_eq`), so each stack gets the extension of `formWeight` (`weightsEq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

@@ -2,17 +2,19 @@ module
 
 public import VerifierCircuit.Proof.KeccakTranspose
 import LeanVM.ToMathlib.Finset
-import LeanPcs.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
 import Mathlib.Tactic.Ring
 public import VerifierCircuit.Proof.KeccakRows
-
-open LeanPCS
 
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Finset Transpose
-open LeanPcs.Protocol.Whir.Complete (sumE_eq)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Finset Transpose
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Whir.Complete (sumE_eq)
 
 theorem range_getD {α : Type} (f : Nat → α) (n i : Nat) (d : α) (hi : i < n) :
     ((List.range n).map f).getD i d = f i := by
@@ -60,7 +62,7 @@ def separableWeights (ls zs : List E) : List E :=
   (List.range 1600).map fun j => ls.getD (j/64) 0 * zs.getD (j%64) 0
 
 theorem transpose_separable (ls zs : List E) {l z : Nat} (hl : l < 25) (hz : z < 64) :
-    (Spec.Verifier.keccakLinearTranspose (separableWeights ls zs)).getD (64*l+z) 0 =
+    (LeanVM.Protocol.Verifier.keccakLinearTranspose (separableWeights ls zs)).getD (64*l+z) 0 =
       rotatedLane ls zs l z + columnSum (fun j => rotatedLane ls zs j z) ((l%5+1)%5) +
         columnSum (fun j => rotatedLane ls zs j ((z+1)%64)) ((l%5+4)%5) := by
   have atLane (i k : Nat) (hi : i<25) (hk : k<64) : gOf (separableWeights ls zs) (64*i+k) = rotatedLane ls zs i k := by
@@ -108,7 +110,7 @@ theorem shiftedRow_at (ls zs scale : List E) {z : Nat} (hz : z < 64) :
 /-- The shift list is the weighted row of the stock dense transpose. -/
 theorem shiftedRow_transpose (ls zs scale : List E) {z : Nat} (hz : z<64) :
     (rowValuesShifted (positionShifts ls scale) zs).getD z 0 =
-      ∑ l ∈ range 25, scale.getD l 0 * (Spec.Verifier.keccakLinearTranspose (separableWeights ls zs)).getD
+      ∑ l ∈ range 25, scale.getD l 0 * (LeanVM.Protocol.Verifier.keccakLinearTranspose (separableWeights ls zs)).getD
       (64*l+z) 0 := by
   rw [shiftedRow_at _ _ _ hz]
   have right := sum_congr (s₁ := range 25) (s₂ := range 25) rfl (fun l hl =>

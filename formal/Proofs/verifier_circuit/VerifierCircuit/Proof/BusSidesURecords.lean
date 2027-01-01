@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirRunsMerkle
 import VerifierCircuit.Proof.BusGridSize
 import VerifierCircuit.Proof.BusBalanceBounds
 
-open LeanPCS
-
 /-! # The records of the bus balance of a range
 
 The selectors of a side come from the placements. Their records are the hypothesis `SelectorRecords`, with an
@@ -18,9 +16,11 @@ balance (`verifyBusBalanceU_records`) record for any hints, with the bounds and 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout BusBlock busBits tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout BusBlock busBits tables)
+open Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
 
 /-- The records of the bus selectors of the placements at a GKR point of `n` coordinates. `Inv` is a property of the
 placements at a builder. The selectors of a side are the eq weights of its places at the point. They record for any
@@ -164,15 +164,16 @@ theorem busBodyU_records {Inv : Placements → Builder → Prop} {s : Builder} (
 /-- The bus balance of a range records for any hints, with a row of three forms for each table and three totals. The
 reason for `selectors` and `hinv` is the selectors of each side. The reason for `depth` and `entry` is the slots of the
 GKR, and for `memory` the masked memory point. The reasons for `heightBound`, `heights`, `hr` and `rowLengths` are the
-padding weights. -/
+padding weights. The reason for `hi` is the input fingerprint. -/
 theorem verifyBusBalanceU_records {Inv : Placements → Builder → Prop} {s : Builder} {t : Transcript}
     (hs : Allocated s) (ht : Ready t s) (l : Layout) (counts : Counts) (placements : Placements)
     (rows : List (List Val)) (selectors : SelectorRecords Inv counts.stacking.depth.high) (hinv : Inv placements s)
     (depth : OneHotBound counts.stacking.depth s) (entry : counts.stacking.depth.entries ≠ [])
     (memory : OneHotBound counts.memory s) (heightBound : ∀ o ∈ counts.heights, OneHotBound o s)
     (heights : ∀ o ∈ counts.heights, o.entries ≠ [] ∧ o.high ≤ counts.stacking.depth.high)
-    (hr : ∀ r ∈ rows, ListBound r s) (rowLengths : ∀ p ∈ rows.zip counts.heights, p.1.length = p.2.high + 1) :
-    RecordingStage s t (Universal.verifyBusBalance l counts placements rows) (fun b s =>
+    (hr : ∀ r ∈ rows, ListBound r s) (rowLengths : ∀ p ∈ rows.zip counts.heights, p.1.length = p.2.high + 1)
+    (input : Digest) (hi : Bounded input s) :
+    RecordingStage s t (Universal.verifyBusBalance l counts placements rows input) (fun b s =>
       BusBound b s ∧ b.forms.toList.map Array.size = List.replicate tables.length 3 ∧ b.totals.length = 3) := by
   rw [busU_split]
   refine (busFrontU_records hs ht l counts depth entry memory).bind

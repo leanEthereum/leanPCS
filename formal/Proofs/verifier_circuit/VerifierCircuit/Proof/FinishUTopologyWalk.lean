@@ -6,7 +6,7 @@ public import VerifierCircuit.Proof.FinishUTopologyBusBalance
 public import VerifierCircuit.Proof.FinishUTopologyTable
 public import VerifierCircuit.Proof.FinishUTopologyKeccak
 public import VerifierCircuit.Proof.FinishWhirUTopologyLast
-public import LeanPCS.Spec.VerifierCircuit.Universal.Walk
+public import Spec.VerifierCircuit.Universal.Walk
 import Batteries.Control.Lemmas
 
 /-! # Topology of the walk of a range
@@ -18,14 +18,16 @@ openings that agree up to the values of the one-hots of their ladders (`walkU_ge
 their erased forms.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open Spec.Verifier (Layout)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout)
 
 /-- A pair of runs keeps a fact of each run of its left program. -/
 theorem WalkPairU.returns {α β : Type} {f : Walk α} {g : Walk β} {R : α → β → Prop} {P : α → Prop}
@@ -117,10 +119,11 @@ theorem walkU_topology (l : Layout) (r : Range) (small : l.stackLog < 64) (fits 
   refine (claimsU_topology _ _).bindEq ?_
   rintro ⟨⟨out, ov⟩, ins, iv⟩
   dsimp only
-  have heights := congrArg (·[Spec.Verifier.opKeccak]?) (congrArg Counts.heights hc.2)
+  have heights := congrArg (·[LeanVM.Protocol.Verifier.opKeccak]?) (congrArg Counts.heights hc.2)
   simp only [Erase.counts, List.getElem?_map] at heights
   revert heights
-  cases counts.heights[Spec.Verifier.opKeccak]? <;> cases counts'.heights[Spec.Verifier.opKeccak]? <;>
+  cases counts.heights[LeanVM.Protocol.Verifier.opKeccak]? <;> cases
+      counts'.heights[LeanVM.Protocol.Verifier.opKeccak]? <;>
     intro heights <;> simp only [Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at heights
   · exact StatePair.failure
   refine (keccakReductionU_topology heights ..).bindEq ?_

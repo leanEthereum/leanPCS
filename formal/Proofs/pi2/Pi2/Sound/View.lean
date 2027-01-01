@@ -11,8 +11,6 @@ arithmetic (`reduceF`, keeping the seed and the chain's rates, `ChainView`), and
 reads coarsely as a traced one (`OutcomeF.coarse`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -20,7 +18,7 @@ open Security
 namespace Pi2.Sound
 
 open Spec Spec.Pi2
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 
 /-- **An instance of a fold's shape**: three claim hashes read, the fold's, rows of its width. -/
 structure Shaped (fold : Fold) (inst : Instance) : Prop where

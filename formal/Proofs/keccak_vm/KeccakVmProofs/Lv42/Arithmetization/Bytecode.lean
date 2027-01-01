@@ -55,11 +55,10 @@ theorem. Those interfaces require separate coverage or rejection proofs.
   eight-coordinate entry claim, not rejection by the typed program's address lookup.
 -/
 
-open LeanPCS
-
 namespace Lv42.Arithmetization
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters hiding Opcode
+open LeanPcs.Field
 open Lv42.Parameters Lv42.Semantics
 
 @[expose] public section

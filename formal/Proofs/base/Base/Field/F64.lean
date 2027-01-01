@@ -3,10 +3,8 @@
 module
 
 public import CompPoly.Fields.Binary.BF64
-public import LeanPcs.Common.FieldBridge
+public import Common.FieldBridge
 public import Mathlib.Tactic.LinearCombination
-
-open LeanPCS
 
 @[expose] public section
 
@@ -22,7 +20,7 @@ word whose bit `i` is the coefficient of `x^i` (Rust's `F64(u64)`), the statemen
   powers of `x`).
 -/
 
-open Spec.Field
+open LeanVM.Parameters
 open CompPoly.Extension Polynomial BinaryField
 
 namespace Primitives
@@ -93,7 +91,7 @@ theorem sum_testBit (n : ℕ) :
   apply toPolyBF64_injective
   rw [toPolyBF64_sum fun i => n.testBit i, toPolyBF64_ofNat]
 
-/-- **`F64` is the statement's `K`**, as fields: the word unchanged (`LeanPcs.Common`'s `K.ringEquivBF`). -/
+/-- **`F64` is the statement's `K`**, as fields: the word unchanged (`Common`'s `K.ringEquivBF`). -/
 def ringEquivK : F64 ≃+* K := K.ringEquivBF.symm
 
 end F64

@@ -12,13 +12,13 @@ stacks' row values at the point, the tail of the reference setup accepts, and it
 won (`won_of_check`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Proof.FiatShamir
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem verify_congr {t t' : Tail} (h1 : t.packs = t'.packs) (h2 : t.slots = t'.slots) (h3 : t.vars = t'.vars)
     (h4 : t.u = t'.u) (h5 : t.v = t'.v) (h6 : t.bytecodeValue = t'.bytecodeValue) (h7 : t.form = t'.form) :

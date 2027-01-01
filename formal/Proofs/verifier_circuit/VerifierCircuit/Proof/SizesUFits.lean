@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.ComposeReadSizes
 public import VerifierCircuit.Proof.SizesUCapacity
 
-open LeanPCS
-
 /-! # A proof within the capacity
 
 A proof whose announced sizes the stock verifier admits with a stack log at most the capacity gives a class of the
@@ -16,8 +14,10 @@ layout of the proof is the layout of the class at the announced row counts, and 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 
 private def sizeNat (v : E) := kToNat (v.limb 0)
 
@@ -26,7 +26,7 @@ private def sizeChecks (code : List K) (vs : List E) : VerifierProgram (Layout �
   VerifierProgram.require (vs.all fun v => v.limb 1 = 0 ∧ v.limb 2 = 0)
   let rate := sizeNat (vs.getLastD 0)
   VerifierProgram.require (1 ≤ rate ∧ rate ≤ 4)
-  let l ← Spec.Verifier.liftOption (buildLayout code (sizeNat (vs.headD 0))
+  let l ← LeanVM.Protocol.Verifier.liftOption (buildLayout code (sizeNat (vs.headD 0))
       (((vs.drop 1).take tables.length).map sizeNat))
   VerifierProgram.require (Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Whir.maxLogStack)
   return (l, rate)
@@ -43,11 +43,11 @@ private theorem checked {code vs l rate st q} (run : runPure (sizeChecks code vs
     · cases layout : buildLayout code (sizeNat (vs.headD 0)) (((vs.drop 1).take tables.length).map sizeNat) with
       | none =>
         simp only [sizeChecks, base, k, rateOk, VerifierProgram.require, ite_true, layout,
-          Spec.Verifier.liftOption] at run
+          LeanVM.Protocol.Verifier.liftOption] at run
         contradiction
       | some c =>
         simp only [sizeChecks, base, show 1 ≤ sizeNat (vs.getLastD 0) ∧ sizeNat (vs.getLastD 0) ≤ 4 from rateOk,
-          VerifierProgram.require, ite_true, layout, Spec.Verifier.liftOption] at run
+          VerifierProgram.require, ite_true, layout, LeanVM.Protocol.Verifier.liftOption] at run
         change runPure (do (if Whir.minLogStack ≤ c.stackLog ∧ c.stackLog ≤ Whir.maxLogStack
           then VerifierProgram.ret () else VerifierProgram.fail); pure (c, k)) st = _ at run
         by_cases stack : Whir.minLogStack ≤ c.stackLog ∧ c.stackLog ≤ Whir.maxLogStack

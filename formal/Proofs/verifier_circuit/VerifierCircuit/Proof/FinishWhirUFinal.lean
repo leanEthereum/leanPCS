@@ -20,12 +20,12 @@ both reach kept classes (`terminal_keptValue`). So after the checks of the last 
 reach covered words or kept classes (`lastU_read`, `verifyWhirU_read`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 

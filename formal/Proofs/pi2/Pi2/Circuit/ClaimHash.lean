@@ -12,14 +12,14 @@ and the claim's port packs its 40 bytes into five big-endian words (`claimPort_l
 `h40("leanPCS-claim", claim)`, limb `l` its bytes `8l .. 8l + 8`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakGkr
-  Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol Spec.Pi2 LeanVM.Protocol
+  LeanVM.Protocol.KeccakGkr
+  Spec.Pi2.Compile Lay
+open LeanVM.Protocol.Verifier (gen)
 
 /-- SHAKE256-320's 40 bytes at Keccak-f[1600]. -/
 def shake320 (data : Spec.Bytes) : Spec.Bytes :=
@@ -50,7 +50,7 @@ theorem beWord_toNat_aux (B : Spec.Bytes) :
             rw [← Nat.pow_add]; exact Nat.pow_le_pow_right (by decide) (by omega)
           have := Nat.mul_lt_mul_of_pos_right hacc (by decide : 0 < 2 ^ 8)
           omega)]
-      rw [Nat.or_comm, LeanPcs.Protocol.Rpm.or_mul_two_pow _ (by simpa using hb)]
+      rw [Nat.or_comm, LeanVM.RpmVcv.or_mul_two_pow _ (by simpa using hb)]
       ring
     have hlt : ((acc <<< 8) ||| b.toUInt64).toNat < 2 ^ (64 - 8 * B.length) := by
       rw [hval]

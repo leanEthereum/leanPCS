@@ -10,15 +10,13 @@ public import Chain.Complete.Needs.ChainBlockRuns
 `chainBlock` is the block fold's `ChainFold`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
 
 open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open PcsUse.Honest (AlwaysR alwaysR_bind mergeE)
 
 variable (T : Target)
@@ -30,7 +28,7 @@ theorem wOf_size (b : B0) : (wOf T b).size = 2 ^ (instOf T b).circuit.logN :=
 /-- The block fold's chain after π1's proof. A chain event is a
 capacity collision or a fresh bad answer of the record. -/
 theorem alwaysR_after0_chain_block (hF : T.fold = .block) (hd : Deployed T) (hnz : WitnessNonzero T) (b : B0)
-    (R : LeanPcs.PermutationTranscript) (hb : PreR T (.ok b) R) :
+    (R : LeanVM.PermutationTranscript) (hb : PreR T (.ok b) R) :
     AlwaysR (after0 T b) fun r R' ↦
       ChainEv (mergeE r) → PcsUse.CapBad (R ++ R') ∨ FreshBad (rBadB T) (R ++ R') := by
   obtain ⟨hP, hcf, Rc, hpre, hc⟩ := hb.2 b rfl

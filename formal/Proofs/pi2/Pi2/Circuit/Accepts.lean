@@ -13,13 +13,11 @@ trace's (it replays the expansion, every live node, the free bits, the ports, th
 (`typedOk`, no nonzero check, the stream's length).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 
 theorem claimOk_hash {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array InstIO} {stop : Nat → Bool}
     {graph : Spec.Record.Graph} {i : Nat} {cr : ClaimRec} (h : claimOk c F tr insts stop graph i cr = true) :

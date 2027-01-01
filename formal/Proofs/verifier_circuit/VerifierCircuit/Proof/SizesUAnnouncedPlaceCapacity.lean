@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.SizesUAnnouncedPlaceFits
 public import VerifierCircuit.Proof.SizesUAnnouncedPlaceColumns
 import VerifierCircuit.Proof.SizesUStacking
 
-open LeanPCS
-
 /-! # The inputs of the fits of the placements at the range of a capacity
 
 The layout of the range of a capacity has the push, pull and count blocks of the tables, and each source of the stack
@@ -18,8 +16,12 @@ So a stacking with its parts at the largest one-hots of the range has the data t
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout buildLayout gpow tables tableLogFloors)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout gpow tables tableLogFloors)
 
 attribute [local instance] lexOrd
 
@@ -40,9 +42,9 @@ private theorem range_layout_sides {r : Range} {code : List K} {l : Layout} (hr 
   have heightsLength : highLayout.tableLogHeights.length = tables.length := by
     rw [heights]; simp only [List.length_zipWith, List.length_map] at rowsLength ⊢
     rw [rowsLength]; decide
-  have pullFirst : ((fun a => a.1) ∘ fun x : Spec.Verifier.Table × Nat => (x.1.flushes.pull.length, x.2)) =
+  have pullFirst : ((fun a => a.1) ∘ fun x : LeanVM.Protocol.Verifier.Table × Nat => (x.1.flushes.pull.length, x.2)) =
       (·.flushes.pull.length) ∘ Prod.fst := rfl
-  have countFirst : ((fun a => a.1) ∘ fun x : Spec.Verifier.Table × Nat => (x.1.countColumns.length, x.2)) =
+  have countFirst : ((fun a => a.1) ∘ fun x : LeanVM.Protocol.Verifier.Table × Nat => (x.1.countColumns.length, x.2)) =
       (·.countColumns.length) ∘ Prod.fst := rfl
   constructor
   · simp only [pulls, pullLength, groupSizes, List.length_flatMap, List.length_replicate, List.map_map]
@@ -96,7 +98,7 @@ theorem capacity_place_inputs {code : List K} {capacity : Nat} {r : Range} {l : 
       l.count.length = (tables.map (·.countColumns.length)).sum ∧
       (∀ source, (columnKappaSources l.logBytecode).reduceOption.count source *
         2 ^ kappaValue r.high.logMemory r.high.tableLogHeights source ≤ 2 ^ l.stackLog) ∧
-      ∀ source, ((blockKappaSources l.logBytecode).take (3 + l.push.length)).count source *
+      ∀ source, ((blockKappaSources l.logBytecode).take (4 + l.push.length)).count source *
         2 ^ kappaValue r.high.logMemory r.high.tableLogHeights source ≤ 2 ^ l.stackLog := by
   obtain ⟨-, push, -⟩ := range_layout_window hr
   obtain ⟨pull, count⟩ := range_layout_sides hr

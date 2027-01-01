@@ -15,14 +15,12 @@ recorded reading gives the verifier's claims (`Record.recordComplete`), and the 
 (`badBound`), so `completeness_of_core` gives **`completeness`**.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
 open Spec Spec.Pi1 Pi1.Statement Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 /-- **π1 is complete** with the Spec prover and the generator's witness at the capacity `cap`. -/
 theorem completeness {m : Protocol} {cap : Capacity} {c : Circuit} {bytecode : List UInt64}

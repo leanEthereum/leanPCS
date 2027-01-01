@@ -11,13 +11,13 @@ and its claim reads as the stock claim (`readOodU_forward`). The first sample ru
 zeros. `ForwardU.unmap_bind` and `ForwardU.map` move a map of the stock output between the program and the relation.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A replay against a program followed by a map is a replay against the program. -/
 theorem ForwardU.unmap_bind {α β γ : Type} {s : Builder} {t : Transcript} {f : Walk α} {p : VerifierProgram β}
@@ -87,14 +87,15 @@ the stock sample of `n` coordinates, and its claim reads as the stock claim. The
 (`1 ≤ stack.low`), so the first sample runs alone and the switched samples after it start with no pending value. -/
 theorem readOodU_forward {s : Builder} (t : Transcript) (stack : OneHot) (n : Nat) (bound : OneHotBound stack s)
     (low : 1 ≤ stack.low) (reads : OneHotReads (hints s) stack n) :
-    ForwardU s t (Universal.readOod stack) (Spec.Verifier.readOod n) (fun q b => ValBound q.2 b)
+    ForwardU s t (Universal.readOod stack) (LeanVM.Protocol.Verifier.readOod n) (fun q b => ValBound q.2 b)
       (fun w c d => StackReadsU w n c d) := by
   obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by have := reads.1; omega⟩
   have le := reads.high
-  have stock : Spec.Verifier.readOod (n' + 1) = (Pure.pure () : VerifierProgram Unit) >>= fun _ =>
+  have stock : LeanVM.Protocol.Verifier.readOod (n' + 1) = (Pure.pure () : VerifierProgram Unit) >>= fun _ =>
       VerifierProgram.sampleChallenge >>= fun x => VerifierProgram.sampleChallenges n' >>= fun zs =>
-        VerifierProgram.readScalar >>= fun v => Pure.pure ((fun y => Spec.Verifier.eqEval (x :: zs) y), v) := by
-    simp only [Spec.Verifier.readOod, VerifierProgram.sampleChallenges, program_bind_assoc]
+        VerifierProgram.readScalar >>= fun v => Pure.pure ((fun y => LeanVM.Protocol.Verifier.eqEval (x :: zs) y), v)
+                                                                      := by
+    simp only [LeanVM.Protocol.Verifier.readOod, VerifierProgram.sampleChallenges, program_bind_assoc]
     rfl
   rw [stock, readOod_samples]
   have onehot (w : Word → UInt64) (hw : Agrees w s) : OneHotAt w stack (n' + 1) := by

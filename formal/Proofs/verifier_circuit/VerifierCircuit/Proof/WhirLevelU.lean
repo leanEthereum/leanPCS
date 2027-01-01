@@ -3,9 +3,7 @@ module
 public import VerifierCircuit.Proof.WhirQueriesU
 public import VerifierCircuit.Proof.StackUReads
 public import VerifierCircuit.Proof.LeafClaims
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
-
-open LeanPCS
+public import Spec.VerifierCircuit.Universal.Whir
 
 /-! # The WHIR level loop of a range at the selectors of a class
 
@@ -29,8 +27,11 @@ run of the level needs the bytes that open its tree (`OpensAt`) and no free clai
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- `n` entries, the first `m` of them one and the others zero. -/
 def ones (n m : Nat) : List E := (List.range n).map fun j => if j < m then 1 else 0
@@ -179,7 +180,7 @@ def BackRunU {β : Type} (w : Word → UInt64) (t u : Transcript) (roots added :
 last `row`, and returns the leaves of `t`. -/
 def OpensAt (t : HashPool.Tree) (width row : Nat) (back : Bytes) : Prop :=
   ∀ rest, ∃ openings : List Compile.Opening,
-    Id.run (openWith (m := Id) keccakF1600 t.root t.height width row t.positions (rest ++ back)) =
+    Id.run (openWith (m := Id) keccakF1600 t.root t.height width t.positions (rest ++ back)) =
       some (openings, rest) ∧ openings.map (·.leaf) = t.positions.map t.leafAt
 
 /-- No free claim of `part` sits at the place of an opened leaf of `t`. -/
@@ -207,15 +208,15 @@ structure OpenKept : Prop where
     OneHotBound rowWords s → rowWords.value ≤ leafWords →
     (∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w))) →
-    Kept s t (Universal.Merkle.open pool tree queries rowWords leafWords fold)
+    Kept s t (Universal.Merkle.open pool tree queries rowWords fold)
       (fun r b => (∃ nodes, LeafClaims.Appended { pool with nodes } r.2 tree rowWords queries queries.length b) ∧
         ListBound r.1 b ∧ r.1.length = queries.length)
       (fun w r => ∀ (active : Bool) (height row : Nat), eval w tree.active = (if active then 1 else 0) →
         OneHotReads w tree.height height → OneHotReads w rowWords row →
         LeafClaims.Opens w pool r.2 r.1 active height row leafWords (fun l => F w (l.map K.lane)))
   units : ∀ (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot)
-    (leafWords : Nat) (fold : List Word → Build Val),
-    KeepsUnits (Universal.Merkle.open pool tree queries rowWords leafWords fold)
+    (fold : List Word → Build Val),
+    KeepsUnits (Universal.Merkle.open pool tree queries rowWords fold)
 
 /-- The levels and the last part of `verifyWhir` on the pool, before the close of the pool. -/
 def levelsAndLast (opening : Universal.Opening) : Walk (FoldState × Universal.Merkle.Pool) := do

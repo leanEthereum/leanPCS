@@ -1,0 +1,16 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/leanEthereum/leanVM",
+   "type": "git",
+   "subDir": "formal/Spec",
+   "scope": "",
+   "rev": "179bd99feaee0950bfd694c710d404fdece4d9a2",
+   "name": "spec",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "179bd99feaee0950bfd694c710d404fdece4d9a2",
+   "inherited": false,
+   "configFile": "lakefile.toml"}],
+ "name": "«leanpcs-spec»",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Eval.Circuit.S32Check
-public import LeanPCS.Spec.Pi2.Plan
+public import Spec.Pi2.Plan
 
 /-!
 # π2's compiled circuit: the certificates, computed
@@ -14,8 +14,6 @@ here is trusted: a certificate only matters through the checks it passes.
 The definitions alone, without the proofs about them, so that `pi1-witness-check` compiles no proof module;
 `Pi2.Circuit.Cert` joins them to the proofs.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

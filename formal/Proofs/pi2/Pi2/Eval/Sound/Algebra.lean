@@ -1,8 +1,8 @@
 module
 
 public import Pi2.Eval.Piop.Pushes
-public import LeanPCS.Spec.Pi2.Verifier
-public import LeanPCS.Spec.Pi2.VerifierSpec
+public import Spec.Pi2.Verifier
+public import Spec.Pi2.VerifierSpec
 
 /-!
 # `Pi2.Sound.Algebra`: the definitions of the evaluated checks
@@ -10,8 +10,6 @@ public import LeanPCS.Spec.Pi2.VerifierSpec
 The definitions of `Pi2.Sound.Algebra` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Sound.Algebra`), so that the runner compiles no proof module.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

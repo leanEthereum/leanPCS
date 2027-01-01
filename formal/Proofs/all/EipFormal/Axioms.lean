@@ -16,7 +16,7 @@ Each proof package audits its own modules
 (`LeanPcs.Axioms`, `Base.Axioms`, …, `Chain.Axioms`).
 -/
 
-#audit_axioms EipFormal LeanPCS.Spec LeanPCS.Security LeanPCS.Fast
+#audit_axioms EipFormal Spec Security Fast
 
 /-- info: 'EipFormal.circuitCorrect_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms EipFormal.circuitCorrect_of

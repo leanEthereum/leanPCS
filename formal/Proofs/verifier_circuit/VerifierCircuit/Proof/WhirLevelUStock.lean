@@ -3,15 +3,14 @@ module
 public import VerifierCircuit.Proof.WhirLevelU
 public import VerifierCircuit.Proof.WhirRun
 
-open LeanPCS
-
 /-! # The stock opening split at the first sample of the queries and at the openings of the last level -/
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
 
 /-- The query positions after their first sample. -/
 theorem sampleQueries_first (height : Nat) {count : Nat} (positive : 0 < count) :

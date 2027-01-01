@@ -14,13 +14,13 @@ masks, so it records the same cells and returns the same value from like orders 
 out from like orders agree up to their indices (`layOut_topology`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] lexOrd
 
@@ -164,8 +164,8 @@ theorem layOut_topology (kappas : List Source) :
       apply (StatePair.lift (product_topology spans).sameRuns).bindEq; intro p
       apply StatePair.pure
       obtain ⟨low, high⟩ := sums_like hs
-      have len : (Spec.Verifier.stackOffsets (sizes.map (·.value))).1.length =
-          (Spec.Verifier.stackOffsets (sizes'.map (·.value))).1.length := by
+      have len : (LeanVM.Protocol.Verifier.stackOffsets (sizes.map (·.value))).1.length =
+          (LeanVM.Protocol.Verifier.stackOffsets (sizes'.map (·.value))).1.length := by
         rw [(stackOffsets_dimensions _).1, (stackOffsets_dimensions _).1, List.length_map, List.length_map,
           ← List.length_map (f := Erase.oneHot), hs, List.length_map]
       refine ⟨?_, by simp only [Erase.total, low, high]⟩

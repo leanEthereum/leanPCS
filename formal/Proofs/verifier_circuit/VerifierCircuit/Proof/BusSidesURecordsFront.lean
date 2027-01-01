@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.BusTableUMasked
 public import VerifierCircuit.Proof.BusRecordFront
 public import VerifierCircuit.Proof.SizesUBase
 
-open LeanPCS
-
 /-! # The records of the front of the bus balance of a range
 
 The front of the universal bus balance records for any hints from bounded one-hots of the bus depth and of the memory
@@ -19,9 +17,11 @@ the nonzero check of the count and the rest of the front record (`busFrontTail_r
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout busBits)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout busBits)
+open Spec.VerifierCircuit.Universal (Counts)
 
 /-- The front after the GKR records for any hints. The reason for `wire` is the nonzero check, which records only for
 a count with wires. The reason for `nw` is the sumcheck of the bytecode share, a dot product with the weights. -/

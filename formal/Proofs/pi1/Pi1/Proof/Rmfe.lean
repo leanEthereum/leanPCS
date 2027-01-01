@@ -1,7 +1,7 @@
 module
 
-public import LeanPCS.Spec.Pi1.Keccak
-public import LeanPcs.Common.FieldLaws
+public import Spec.Pi1.Keccak
+public import Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Data.ZMod.Defs
 import Mathlib.Algebra.CharP.Two
@@ -15,13 +15,13 @@ projects to the AND. `embed` and `project` are `GF(2)`-linear and `K`'s product 
 `decode (embed a * embed b) = embed (a ∧ b)` (`decode_embed_mul`) and the embedding is injective (`embed_inj`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1.Keccak Finset
+open LeanVM.Parameters Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## The folds as sums -/
 
@@ -128,7 +128,7 @@ private theorem parity_eq (w : UInt64) : parity w = parityFold w.toNat := by
 theorem project_unit_mul :
     ∀ i < 16, ∀ j < 16, ∀ k < 16, project (unit i * unit j) k = (i == k && j == k) := by
   have h : ∀ i < 16, ∀ j < 16, ∀ k < 16,
-      parityFold ((unit i * unit j).lane &&& (Spec.Verifier.rmfeProject.getD k 0).toUInt64).toNat =
+      parityFold ((unit i * unit j).lane &&& (LeanVM.Protocol.Verifier.rmfeProject.getD k 0).toUInt64).toNat =
         (i == k && j == k) := by
     decide +kernel
   intro i hi j hj k hk

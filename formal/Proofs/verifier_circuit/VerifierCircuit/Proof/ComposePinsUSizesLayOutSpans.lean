@@ -11,13 +11,13 @@ after the first of its group is the product of the block before it and the step 
 other than 0, the step itself, or a new gate output.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] lexOrd
 

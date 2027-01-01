@@ -11,8 +11,6 @@ message's bad rate answers after `n` evaluations: the chain's, the chain's other
 `N = 2^41 + Q + 2^6` calls are below `chainBound Q`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 /- The enumerations of the byte vectors must never be unfolded by unification. -/
@@ -20,10 +18,12 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
 open PcsUse.Chain (ncard_mono ncard_or_le ncard_exists_mem_le)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 
 variable {fold : Fold}
 

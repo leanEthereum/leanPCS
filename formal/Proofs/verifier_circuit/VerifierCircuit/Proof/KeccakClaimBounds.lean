@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.KeccakWindowBounds
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (keccakOutputWords keccakInputWords keccakInputBase keccakWordBits)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakInputWords)
 
 def WordClaimsBound (p : (List Val × Val) × List Val × Val) (b : Builder) :=
   ListBound p.1.1 b ∧ ValBound p.1.2 b ∧ ListBound p.2.1 b ∧ ValBound p.2.2 b ∧
@@ -36,7 +36,8 @@ theorem keccakClaims_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht
   have hb' : ListBound b' d := fun x hx => hw x (List.mem_of_mem_drop (List.mem_of_mem_take hx))
   have na : a.length=keccakOutputWords := by simp only [a,List.length_take,nw]; decide
   have nb : b'.length=keccakInputWords := by simp only [b',List.length_take,List.length_drop,nw]; decide
-  apply (Stage.liftBuild hv (weightsOf_replay hd Spec.Verifier.outputWordWindows a ha Spec.Verifier.keccakBits)).bind
+  apply (Stage.liftBuild hv (weightsOf_replay hd LeanVM.Protocol.Verifier.outputWordWindows a ha
+                              LeanVM.Protocol.Verifier.keccakBits)).bind
   intro buffer z e he de hz ⟨hbuf,nbuf⟩
   let se := (sb.trans bd).trans de
   apply (Stage.liftBuild hz (dot_replay he a out (ha.lift de) (ho.lift se) (na.trans no.symm))).bind
@@ -49,7 +50,9 @@ theorem keccakClaims_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht
 theorem keccakWords_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (out ins : List Val)
     (ho : ListBound out s) (hi : ListBound ins s) (no : out.length=keccakOutputWords)
     (ni : ins.length=keccakInputWords) :
-    CheckedWalk s t (keccakClaims out ins) (fun w => Spec.Verifier.keccakClaims (out.map (eval w)) (ins.map (eval w)))
+    CheckedWalk s t (keccakClaims out ins) (fun w => LeanVM.Protocol.Verifier.keccakClaims (out.map (eval w)) (ins.map
+                                                                                                                (eval
+                                                                                                                    w)))
       claimValues WordClaimsBound :=
   CheckedWalk.ofStage (keccakClaims_stage hs ht out ins ho hi no ni) (fun w h => keccakClaims_stock w h out ins)
 

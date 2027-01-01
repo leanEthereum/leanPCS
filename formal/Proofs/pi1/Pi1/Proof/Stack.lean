@@ -12,13 +12,13 @@ weight is the column's weight times the block's place (`rowValue_read`). A stack
 the stack times `Π_(l ≥ n) (1 + r_l)` (`rowValue_extend`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Parameters Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The weight of `g(row mod 2^v) h(⌊row / 2^v⌋)` is the weight of `g` at the low `v` coordinates times the weight
 of `h` at the others. -/

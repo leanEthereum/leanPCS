@@ -2,11 +2,11 @@ module
 
 public import VerifierCircuit.Proof.FinishValueInputs
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem valFreeReady (s : Builder) (v : E) : ReadyStep s (Val.free v) ValBound := by
   unfold Val.free

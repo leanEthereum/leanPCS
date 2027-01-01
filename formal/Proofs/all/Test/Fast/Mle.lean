@@ -1,7 +1,7 @@
 module
 
 public import Test.Fast.Par
-public import LeanPCS.Spec.Prover.Mle
+public import Spec.Prover.Mle
 
 /-!
 # The multilinear extension on arrays
@@ -11,11 +11,9 @@ folds an array the same way (`foldPairsA`). They agree (`multilinearEval_eq_mleA
 array's (`foldPairs_toList`), so `multilinearEval` compiles as `mleA` on the list's array (`Test/Fast/Base.lean`).
 -/
 
-open LeanPCS
-
 namespace Test.Fast
 
-open Spec.Field Spec.Verifier Spec.Prover
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
 
 @[expose] public section
 

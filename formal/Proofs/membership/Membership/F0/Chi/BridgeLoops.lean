@@ -3,8 +3,6 @@ module
 
 public import Membership.F0.Chi.BridgeSim
 
-open LeanPCS
-
 @[expose] public section
 
 /-!

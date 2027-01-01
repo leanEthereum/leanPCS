@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.ComposePinsWhirUSwitch
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 import Batteries.Control.Lemmas
 
 /-! # The WHIR frame of the reads of a universal level
@@ -12,13 +12,13 @@ samples the first query. Each branch keeps the frame, its residual values are qu
 sample is new with offset zero. A switched sample from a transcript without a held challenge is also allocated.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {s t : Builder} {tr u : Transcript} {v : Val}
@@ -229,7 +229,7 @@ theorem lastBranch_frame {s₁ : Builder} (slot : Universal.Whir.Level) (r : Rea
       (List.replicate (4 * slot.blocks.length) (Val.constant 0), Val.constant 0) do
         let residual ← slot.blocks.mapM fun block =>
           Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-        Transcript.grindCheckIf slot.last Spec.Verifier.Whir.queryGrindingBits
+        Transcript.grindCheckIf slot.last LeanVM.Parameters.Whir.queryGrindingBits
         return (residual.flatten, ← Transcript.sample))
       fun p u t => Frame s₁ s tr t u ∧ (∀ v ∈ p.1, QueryVal s₁ t v) ∧ NewVal s₁.parent.size p.2 ∧ p.2.offset = 0 := by
   refine switched_held (R := fun (p : List Val × Val) t =>
@@ -268,7 +268,7 @@ theorem nextBranch_frame {s₁ : Builder} (slot : Universal.Whir.Level) (root : 
         let root ← Transcript.nextDigest
         let ood ← slot.ood.mapM fun sample => Transcript.switched sample (Val.constant 0) Transcript.sample
         let value ← Transcript.nextScalar
-        Transcript.grindCheckIf slot.next Spec.Verifier.Whir.queryGrindingBits
+        Transcript.grindCheckIf slot.next LeanVM.Parameters.Whir.queryGrindingBits
         return ((root, ood), (value, ← Transcript.sample)))
       fun p u t => Frame s₁ s tr t u ∧ (NewVal s₁.parent.size p.2.2 ∧ p.2.2.offset = 0) ∧ p.2.1.offset = 0 ∧
         Below t.parent.size p.2.1 := by

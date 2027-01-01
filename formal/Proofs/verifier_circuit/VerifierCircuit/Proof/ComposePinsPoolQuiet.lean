@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.ComposePinsQuiet
-public import LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+public import Spec.VerifierCircuit.Universal.Merkle
 
 /-! # Steps of the Merkle pool that perform no join
 
@@ -9,13 +9,13 @@ The record of a claim, the give and the take of a claim, a hash unit, a free cla
 opening perform no join. Each lemma extends `quiet_step`, so that the loops of `Pool.close` go through `Quietly.fold`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal.Merkle
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal.Merkle
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem Claim.record_quiet (c : Claim) : Quietly c.record := by
   unfold Claim.record
@@ -43,8 +43,8 @@ theorem Pool.sink_quiet (p : Pool) (hint : Hint) : Quietly (p.sink hint) :=
 private theorem option_walk {α : Type} (x : Option α) : WalkQuietly (liftM x : Walk α) :=
   WalkQuietly.lift (Quietly.option x)
 
-theorem entries_quiet (pool : Pool) (tree : Tree) (queries : List Val) (rowWords leafWords : Nat) :
-    WalkQuietly (entries pool tree queries rowWords leafWords) := by
+theorem entries_quiet (pool : Pool) (tree : Tree) (queries : List Val) (rowWords : Nat) :
+    WalkQuietly (entries pool tree queries rowWords) := by
   unfold entries Universal.Merkle.readPaths
   with_reducible repeat first
     | apply option_walk | apply Merkle.readPaths_quiet | apply Val.value_quiet | apply WalkQuietly.lift

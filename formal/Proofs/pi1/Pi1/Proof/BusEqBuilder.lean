@@ -12,14 +12,14 @@ place. So a cached read has the value `readAt` of its column at that point. A fo
 any values of the reads that agree with the cache (`FormOk`), and so do the bus's pairs and linear form (`Partial`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

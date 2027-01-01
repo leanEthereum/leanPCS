@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.FinishBusFrontReady
 
 /-! # Lifting allocation and recording to finisher readiness -/
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 open Spec.VerifierCircuit

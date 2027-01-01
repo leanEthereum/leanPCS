@@ -2,7 +2,7 @@ module
 
 public import Pi1.Proof.KnowledgeLink
 public import Pi1.Proof.WitnessFixed
-import LeanPcs.Facts.Lanes
+import LeanVM.Facts.Lanes
 import PcsUse.ChainBytes
 public import Pi1.Proof.KnowledgeErrors
 public import Pi1.Proof.Parts.Deployment
@@ -15,19 +15,19 @@ bytecode's value that round `0` sends is true, the extractor's proof is accepted
 input's words are the circuit's public words (`portWords_eq`), and `F` holds the bytecode (`fixed_bytecode`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec Spec.Field Spec.Pi1 Pi1.Statement Finset Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit words)
+open Spec LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Security Security.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit words)
 
 theorem beWord_eq_littleEndianLane {b : Bytes} (hb : b.length = 8) :
-    Spec.Chain.beWord b = Spec.Keccak.littleEndianLane b.reverse 0 := by
+    Spec.Chain.beWord b = LeanVM.Protocol.KeccakHash.littleEndianLane b.reverse 0 := by
   conv_rhs => rw [← PcsUse.ChainBytes.wordBe_beWord hb, PcsUse.ChainBytes.wordBe_eq_reverse, List.reverse_reverse]
-  simpa using (LeanPcs.Facts.littleEndianLane_wordBytes_append (Spec.Chain.beWord b) []).symm
+  simpa using (LeanVM.Protocol.KeccakHash.littleEndianLane_wordBytes_append (Spec.Chain.beWord b) []).symm
 
 /-- **The public input's words are the circuit's public words.** -/
 theorem portWords_eq (i : Input) {rest : List E} (hrest : rest ≠ []) :
@@ -91,7 +91,8 @@ theorem fixed_bytecode {c : Circuit} {bytecode : List UInt64} {shape root : Byte
 of `C1` that the extractor finds are a witness of the circuit for the ports that the stream sends, and the bytecode's
 value is true, the extractor's proof is accepted. -/
 theorem extracts_of_not_lost {m : Protocol} {c : Circuit} {bytecode : List UInt64} {shape : Bytes}
-    {serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)} (h : IsPi1 m c bytecode shape)
+    {serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)} (h : IsPi1 m c bytecode
+                                                                                           shape)
     (hcc : CircuitCorrect m.program m.capacity (VerifierCircuit.Statement.satisfied m.program c) serialize)
     {root : Root} {i : Input} {stream : Bytes} {log : Rpm.Log} {s : Setup}
     (hnew : Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s)
@@ -118,9 +119,9 @@ theorem extracts_of_not_lost {m : Protocol} {c : Circuit} {bytecode : List UInt6
   have hlast : (Spec.Record.publicWords i.toList ++ vals).getLastD 0 = vals.getLastD 0 := by
     simp only [List.getLastD_eq_getLast?, List.getLast?_append, List.getLast?_eq_some_getLast hne, Option.some_or]
   rw [BytecodeTrue, ← hports, List.drop_left' hlenP, hlast] at hbt
-  have hcode : LeanIsa.bytecodeWords m.program = bytecode.map K.ofLane := h.program.symm
+  have hcode : LeanVM.bytecodeWords m.program = bytecode.map K.ofLane := h.program.symm
   have hdrop : vals.dropLast.length = s.layout.bytecode.vars := by rw [List.length_dropLast, hvals]; rfl
-  have hval : Spec.Verifier.multilinearEval ((LeanIsa.bytecodeWords m.program).map ofK) vals.dropLast =
+  have hval : LeanVM.Protocol.Verifier.multilinearEval ((LeanVM.bytecodeWords m.program).map ofK) vals.dropLast =
       vals.getLastD 0 := by
     rw [multilinearEval_eq_rowValue _ _ (by rw [hcode, List.length_map, List.length_map, hdrop, hvars, ← hpow]),
       hbt, rowValue, hdrop]

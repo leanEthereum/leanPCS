@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.Multilinear
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 structure BaseWords (w : Word → UInt64) : Prop where
   one : w 1 = 1
@@ -26,20 +26,20 @@ theorem BaseWords.zeroExt {w : Word → UInt64} (h : BaseWords w) : readExt w ze
   simp [eval,Val.constant]
 
 theorem sum_reads (w : Word → UInt64) (h : BaseWords w) (xs : List Val) :
-    Reads w (sum xs) (fun v => eval w v = Spec.Verifier.sumE (xs.map (eval w))) := by
-  simpa only [sum,Spec.Verifier.sumE,List.foldl_map,eval_constant] using
+    Reads w (sum xs) (fun v => eval w v = LeanVM.Protocol.Verifier.sumE (xs.map (eval w))) := by
+  simpa only [sum,LeanVM.Protocol.Verifier.sumE,List.foldl_map,eval_constant] using
     Reads.fold w Val.add (eval w) (fun a x => a + eval w x)
       (fun a x => (Emits.reads (add_emits w h.oneExt a x))) xs (.constant 0)
 
 theorem product_reads (w : Word → UInt64) (h : BaseWords w) (xs : List Val) :
-    Reads w (product xs) (fun v => eval w v = Spec.Verifier.prodE (xs.map (eval w))) := by
-  simpa only [product,Spec.Verifier.prodE,List.foldl_map,eval_constant] using
+    Reads w (product xs) (fun v => eval w v = LeanVM.Protocol.Verifier.prodE (xs.map (eval w))) := by
+  simpa only [product,LeanVM.Protocol.Verifier.prodE,List.foldl_map,eval_constant] using
     Reads.fold w Val.mul (eval w) (fun a x => a * eval w x)
       (mul_reads w h.oneExt h.zeroExt) xs (.constant 1)
 
 theorem polyEval_reads (w : Word → UInt64) (h : BaseWords w) (xs : List Val) (r : Val) :
-    Reads w (polyEval xs r) (fun v => eval w v = Spec.Verifier.polyEval (xs.map (eval w)) (eval w r)) := by
-  unfold polyEval Spec.Verifier.polyEval
+    Reads w (polyEval xs r) (fun v => eval w v = LeanVM.Protocol.Verifier.polyEval (xs.map (eval w)) (eval w r)) := by
+  unfold polyEval LeanVM.Protocol.Verifier.polyEval
   rw [List.foldr_map, ← List.foldl_reverse]
   apply (Reads.fold w _ (eval w) (fun a x => a * eval w r + eval w x) _ xs.reverse (.constant 0)).imp
   · intro v hv
@@ -66,13 +66,15 @@ private theorem zip_fold {α : Type} (f : α → E → E → α) (w : Word → U
   | cons x xs ih => cases right <;> simp [ih]
 
 theorem dot_reads (w : Word → UInt64) (h : BaseWords w) (left right : List Val) :
-    Reads w (dot left right) (fun v => eval w v = Spec.Verifier.dot (left.map (eval w)) (right.map (eval w))) := by
+    Reads w (dot left right) (fun v => eval w v = LeanVM.Protocol.Verifier.dot (left.map (eval w)) (right.map (eval
+                                                                                                                w))) :=
+                                                                                                                    by
   apply Reads.guarded
   intro _
   apply (Reads.fold w _ (eval w) (fun a (x,y) => a + eval w x * eval w y) _ (left.zip right) (.constant 0)).imp
   · intro v hv
     rw [hv,eval_constant,zip_fold (fun a x y => a+x*y)]
-    simp [Spec.Verifier.dot,← List.map_uncurry_zip_eq_zipWith,List.foldl_map,Function.uncurry_def]
+    simp [LeanVM.Protocol.Verifier.dot,← List.map_uncurry_zip_eq_zipWith,List.foldl_map,Function.uncurry_def]
   · rintro a ⟨x,y⟩
     apply (mul_reads w h.oneExt h.zeroExt x y).bind (fun xy => (Emits.reads (add_emits w h.oneExt a xy)))
     intro xy v hm ha
@@ -80,13 +82,13 @@ theorem dot_reads (w : Word → UInt64) (h : BaseWords w) (left right : List Val
 
 theorem eqEval_reads (w : Word → UInt64) (h : BaseWords w) (left right : List Val) :
     Reads w (eqEval left right)
-    (fun v => eval w v = Spec.Verifier.eqEval (left.map (eval w)) (right.map (eval w))) := by
+    (fun v => eval w v = LeanVM.Protocol.Verifier.eqEval (left.map (eval w)) (right.map (eval w))) := by
   apply Reads.guarded
   intro _
   apply (Reads.fold w _ (eval w) (fun a (x,y) => a * (1 + eval w x + eval w y)) _ (left.zip right) (.constant 1)).imp
   · intro v hv
     rw [hv,eval_constant,zip_fold (fun a x y => a*(1+x+y))]
-    simp [Spec.Verifier.eqEval,← List.map_uncurry_zip_eq_zipWith,List.foldl_map,Function.uncurry_def]
+    simp [LeanVM.Protocol.Verifier.eqEval,← List.map_uncurry_zip_eq_zipWith,List.foldl_map,Function.uncurry_def]
   · rintro a ⟨x,y⟩
     apply (Emits.reads (add_emits w h.oneExt (.constant 1) x)).bind (Q := fun bx v =>
         eval w v = eval w a * (eval w bx + eval w y))

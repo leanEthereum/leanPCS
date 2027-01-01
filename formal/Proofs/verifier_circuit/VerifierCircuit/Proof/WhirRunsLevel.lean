@@ -2,13 +2,14 @@ module
 
 public import VerifierCircuit.Proof.WhirRunsMerkle
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem challenge_zero (p : Spec.VerifierCircuit.Sponge) : BuildReturns p.challenge (fun v => v.offset = 0) :=
   (add_offset _ _).imp fun _ h => by rw [h]; exact neg_add_cancel 0

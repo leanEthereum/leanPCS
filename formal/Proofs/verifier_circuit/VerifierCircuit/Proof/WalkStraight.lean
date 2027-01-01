@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.WalkFoldAllocation
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.BusTableTerms
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A guarded arithmetic recorder retains the same extension guarantee on each successful run. -/
 structure PartialReplay {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop where
@@ -93,64 +93,21 @@ theorem form_evaluate_replay {s : Builder} (hs : Allocated s) (f : SymForm) (hf 
     (xs : List Val) (hx : ListBound xs s) : Replay s (f.evaluate xs) ValBound :=
   allocationRules.evaluate hs f hf xs hx
 
-/-- The constraints at bounded columns are bounded. -/
-theorem ReplayRules.constraints {I : Builder → Prop} (r : ReplayRules I)
-    {s : Builder} (hs : I s) (t : Spec.Verifier.Table)
-    (vs : List Val) (hv : ListBound vs s) : r.run s (constraints t vs) ListBound := by
-  unfold Spec.VerifierCircuit.constraints
-  split
-  · exact r.pure hs (by intro a h; contradiction)
-  · let col := Spec.Verifier.columnIndexByName t.columns
-    let x := vs[col "v_cond"]!
-    let y := vs[col "w"]!
-    let b := vs[col "b"]!
-    have hx := listBound_index hv (col "v_cond")
-    have hy := listBound_index hv (col "w")
-    have hb := listBound_index hv (col "b")
-    apply r.bind (r.mul hs x y hx hy)
-    intro v s₁ h₁ e₁ hv
-    apply r.bind (r.add h₁ b v (hb.lift e₁) hv)
-    intro first s₂ h₂ e₂ hfirst
-    apply r.bind (r.add h₂ b (.constant 1) ((hb.lift e₁).lift e₂) (fun _ e => by cases e))
-    intro b1 s₃ h₃ e₃ hb1
-    apply r.bind (r.mul h₃ x b1 (((hx.lift e₁).lift e₂).lift e₃) hb1)
-    intro last s₄ h₄ e₄ hlast
-    apply r.pure h₄
-    intro a ha
-    simp at ha
-    exact ha.elim (fun e => e ▸ (hfirst.lift e₃).lift e₄) (fun e => e ▸ hlast)
-
-theorem constraints_replay {s : Builder} (hs : Allocated s) (t : Spec.Verifier.Table)
-    (vs : List Val) (hv : ListBound vs s) : Replay s (constraints t vs) ListBound :=
-  allocationRules.constraints hs t vs hv
-
 def FormRowBound (row : Array SymForm) (s : Builder) := ∀ f ∈ row.toList, FormBound f s
 
-theorem tableTerm_partial {s : Builder} (hs : Allocated s) (cp fp : List Val) (t : Spec.Verifier.Table)
-    (fs : Array SymForm) (wt : Val) (vs : List Val) (p : Nat × Val) (hc : ListBound cp s) (hf : ListBound fp s)
-    (hg : FormRowBound fs s) (hw : ValBound wt s) (hv : ListBound vs s) (hp : ValBound p.2 s) :
-    PartialReplay s (tableTermCells cp fp t fs wt vs p) (fun a b => ValBound a.2 b) := by
-  apply (constraints_replay hs t vs hv).partial.bind
-  intro cs b hb sb hcs
-  have slice : ListBound ((cp.drop p.1).take cs.length) b := fun a ha =>
-    valBound_grow (hc a (List.mem_of_mem_drop (List.mem_of_mem_take ha))) sb.size
-  apply (dot_partial hb _ cs slice hcs).bind
-  intro v d hd bd hv'
-  let sd := sb.size.trans bd.size
-  apply (Replay.listMap fs.toList hd (P := ValBound) (fun ha e => ha.lift e) ?_).partial.bind
-  · intro ys e he de hy
-    apply (dot_partial he fp ys (listBound_grow hf (sd.trans de.size)) hy).bind
+theorem tableTerm_partial {s : Builder} (hs : Allocated s) (fp : List Val)
+    (fs : Array SymForm) (wt : Val) (vs : List Val) (state : Val) (hf : ListBound fp s)
+    (hg : FormRowBound fs s) (hw : ValBound wt s) (hv : ListBound vs s) (hp : ValBound state s) :
+    PartialReplay s (tableTermCells fp fs wt vs state) ValBound := by
+  apply (Replay.listMap fs.toList hs (P := ValBound) (fun ha e => ha.lift e) ?_).partial.bind
+  · intro ys e he se hy
+    apply (dot_partial he fp ys (listBound_grow hf se.size) hy).bind
     intro z g hG eg hz
-    apply (add_replay hG v z ((hv'.lift de).lift eg) hz).partial.bind
-    intro ab k hk gk hab
-    let sk := ((sd.trans de.size).trans eg.size).trans gk.size
-    apply (mul_replay hk wt ab (valBound_grow hw sk) hab).partial.bind
-    intro prod l hl kl hprod
-    apply (add_replay hl p.2 prod (valBound_grow hp (sk.trans kl.size)) hprod).partial.bind
-    intro out m hm _ hout
-    exact (Replay.pure (P := fun (a : Nat × Val) b => ValBound a.2 b) (x := (p.1+cs.length,out)) hm hout).partial
+    let sg := se.size.trans eg.size
+    apply (mul_replay hG wt z (valBound_grow hw sg) hz).partial.bind
+    intro prod l hl gl hprod
+    exact (add_replay hl state prod (valBound_grow hp (sg.trans gl.size)) hprod).partial
   · intro f hit b' hb' db
-    have sz := sd.trans db
-    exact form_evaluate_replay hb' f (fun q hq => valBound_grow (hg f hit q hq) sz) vs (listBound_grow hv sz)
+    exact form_evaluate_replay hb' f (fun q hq => valBound_grow (hg f hit q hq) db) vs (listBound_grow hv db)
 
 end VerifierCircuit.Proof

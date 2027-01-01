@@ -20,13 +20,12 @@ of the data's point, `wHides` asks two of its first six coordinates outside `K` 
 on `2^6` cells, (N2)) and no coordinate `1` (the separating products' `eq(t_b, 0)` factors).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.W
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs Spec.LeanPcs LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
+open LeanVM.Parameters LeanPcs Spec.LeanPcs LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
+  LeanVM.Protocol.Whir
 
 /-- **A data point hides the data in `W`'s layout**: two of its first six coordinates are outside
 `K`, and none of its coordinates is `1`. -/

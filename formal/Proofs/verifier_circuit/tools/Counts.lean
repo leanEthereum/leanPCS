@@ -1,9 +1,7 @@
-import LeanPCS.Spec.VerifierCircuit.Walk
-import LeanPCS.Spec.VerifierCircuit.Universal.Walk
+import Spec.VerifierCircuit.Walk
+import Spec.VerifierCircuit.Universal.Walk
 
-open LeanPCS
-
-open Spec Field VerifierCircuit
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier VerifierCircuit
 
 namespace Counts
 
@@ -13,7 +11,8 @@ def summary (c : Circuit) : List Nat :=
 
 /-- The XOR bytecode at a small class. -/
 def small : List K × Shape :=
-  (LeanIsa.bytecodeWords ⟨0, by decide, fun _ => .xor 0 0 0⟩, ⟨7, [2, 0, 0, 0, 0, Verifier.keccakMinStepsLog], 2⟩)
+  (LeanVM.bytecodeWords ⟨0, by decide, fun _ => .xor 0 0 0⟩, ⟨7, [2, 0, 0, 0, 0,
+                                                                   LeanVM.Protocol.Verifier.keccakMinStepsLog], 2⟩)
 
 private def wordsOfFile (p : System.FilePath) : IO (List UInt64) := do
   let bs ← IO.FS.readBinFile p
@@ -39,7 +38,7 @@ def between (code : List K) (low high : Shape) : Option Universal.Range := do
 def counts (code : List K) (s : Shape) : Option (List Nat × Circuit) := do
   let (_, prefixCircuit, _) ← record do
     let input ← publicWords publicInput
-    let t ← Transcript.new [] (Verifier.fiatShamirIv code) input
+    let t ← Transcript.new [] (LeanVM.Protocol.Verifier.fiatShamirIv code) input
     discard <| (readAnnounced s).run t
   let (c, _) ← Universal.circuit code (← between code s s)
   return (summary prefixCircuit ++ summary c, c)

@@ -22,13 +22,13 @@ The graph reads the root of `F` from the layout's 40 bytes, the verifier from th
 the layout's root has 40 bytes, which a setup of a commitment's root has (`fixed_length_of_new`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Record Spec.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The recorder's start (`record`'s). -/
 def start0 : Recorder := ⟨#[], {}, #[], #[], 0, 0, 0, #[]⟩
@@ -326,7 +326,7 @@ theorem runWith_eq (env : Env) {layout : Layout} (hroot : layout.fixed.length = 
 /-- **π1's recorded verifier is its verifier.** At a layout whose root of `F` has 40 bytes, the run of the recorded
 graph over any permutation gives what the verifier's reading gives. -/
 theorem record_eq {layout : Layout} (hroot : layout.fixed.length = 40)
-    (σ : Spec.Keccak.KeccakState → Spec.Keccak.KeccakState) (iv publicInput stream : Spec.Bytes) :
+    (σ : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState) (iv publicInput stream : Spec.Bytes) :
     Id.run ((Spec.Inner.record layout).runWith (fun x ↦ pure (σ x)) iv publicInput stream) =
       Id.run (Pi1.Statement.claimsWith (fun x ↦ pure (σ x)) layout iv publicInput stream) :=
   runWith_eq ⟨fun x ↦ pure (σ x), Spec.Inner.name ++ iv, publicInput, stream⟩ hroot iv rfl

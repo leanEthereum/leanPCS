@@ -15,14 +15,16 @@ come as `W` words of the walk and stay `W` words. One opening keeps the classes 
 the pool and returns values in covered classes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Merkle
 attribute [local instance] growthInvariant
 
 private theorem Classes.withRun {α : Type} {s : Builder} {f : Build α} {P : α → Builder → Prop} {Q : α → Prop}
@@ -172,20 +174,19 @@ private theorem slots_classes {f : (Val × Val) × Val → Build Val}
       · exact slots z hz x hx i hi
 
 /-- The entries of an opening keep the front words of the transcript. -/
-private theorem entries_front (tr : Transcript) (pool : Pool) (tree : Tree) (queries : List Val)
-    (rowWords leafWords : Nat) :
+private theorem entries_front (tr : Transcript) (pool : Pool) (tree : Tree) (queries : List Val) (rowWords : Nat) :
     WalkPost (fun _ t => t.front = tr.front) (fun _ t => t.front = tr.front)
-      (entries pool tree queries rowWords leafWords) := by
+      (entries pool tree queries rowWords) := by
   let _ := preserving fun (_ : Builder) (t : Transcript) => t.front = tr.front
-  have paths (sorted : List Nat) (height row leaf : Nat) :
-      PortsKept (Universal.Merkle.readPaths sorted height row leaf) := by
+  have paths (sorted : List Nat) (height row : Nat) :
+      PortsKept (Universal.Merkle.readPaths sorted height row) := by
     change WalkPost _ _ _
     unfold Universal.Merkle.readPaths
     refine WalkPost.bind ⟨fun h run => by cases run; exact h⟩ fun r => ?_
     split
     · exact ⟨fun h run => by cases run; exact h⟩
     · exact ⟨fun h run => (readPaths_transcript run).2.symm.trans h⟩
-  exact entries_effect (fun _ => WalkPost.liftBuild fun h _ => h) paths pool tree queries rowWords leafWords
+  exact entries_effect (fun _ => WalkPost.liftBuild fun h _ => h) paths pool tree queries rowWords
 
 section
 variable {W : Builder → Word → Prop}
@@ -196,10 +197,10 @@ include hW
 when its activity words and height entries after entry 0 are `W` words and its query slots are data values of no
 offset. -/
 theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : PoolReachedU W pool s) (tree : Tree)
-    (queries : List Val) (entries : List Entry) (rowWords : OneHot) (leafWords : Nat) {fold : List Word → Build Val}
+    (queries : List Val) (entries : List Entry) (rowWords : OneHot) {fold : List Word → Build Val}
     (walk : ∀ v ∈ tree.active :: tree.height.entries.drop 1, ∀ c ∈ v.cells, ∀ i ∈ c.toList, W s i)
     (slots : ∀ q ∈ queries, DataValue s q ∧ q.offset = 0) (hf : ∀ ws, ClassAction (fold ws)) :
-    Classes s (opening pool tree queries entries rowWords leafWords fold) (fun r b => PoolReachedU W r.2 b ∧
+    Classes s (opening pool tree queries entries rowWords fold) (fun r b => PoolReachedU W r.2 b ∧
       ∀ v ∈ r.1, ∃ x, v = Val.fromLimbs x ∧ ∀ j ∈ x.toList, CoveredClass b j) := by
   have input {b c : Builder} (k : ClassesKept b c) : InputClassesKept b c := fun j _ h => k j h
   let Walked := fun (b : Builder) =>
@@ -235,7 +236,7 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
     have rw := hrep r (List.of_mem_zip hx).1
     dsimp only
     refine Classes.bind hb (free_bound hb _) fun index b₁ h₁ g₁ k₁ hi => ?_
-    refine Classes.bind h₁ (leaf_classes h₁ _ _ _) fun row b₂ h₂ g₂ k₂ hrow => ?_
+    refine Classes.bind h₁ (leaf_classes h₁ _ _) fun row b₂ h₂ g₂ k₂ hrow => ?_
     refine Classes.bind h₂ (Classes.action h₂ (assertEqIf_classes _ _ fun h => absurd h rw.ne_one) fun _ => trivial)
       fun _ b₃ h₃ g₃ k₃ _ => ?_
     refine Classes.bind h₃ (Classes.action h₃ (hf row) fun _ => trivial) fun _ b₄ h₄ g₄ k₄ _ => ?_
@@ -326,12 +327,12 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
 `PoolReachedU W` of the pool, and returns data values of no offset, when its activity words and height entries after
 entry 0 are `W` words, its query slots are data values of no offset and the fold of a row is a quiet step. -/
 theorem open_classesU {s : Builder} (tr : Transcript) (pool : Pool) (tree : Tree) (queries : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) (hs : ForestReady s)
+    (rowWords : OneHot) (fold : List Word → Build Val) (hs : ForestReady s)
     (hp : PoolReachedU W pool s)
     (walk : ∀ v ∈ tree.active :: tree.height.entries.drop 1, ∀ c ∈ v.cells, ∀ i ∈ c.toList, W s i)
     (slots : ∀ q ∈ queries, DataValue s q ∧ q.offset = 0) (keep : ∀ ws, KeepsPorts (fold ws))
     (quiet : ∀ ws, Pins.Quietly (fold ws)) :
-    InputWalk s tr («open» pool tree queries rowWords leafWords fold)
+    InputWalk s tr («open» pool tree queries rowWords fold)
       (fun r u b => u.sponge = tr.sponge ∧ u.front = tr.front ∧ PoolReachedU W r.2 b ∧
         ∀ v ∈ r.1, DataValue b v ∧ v.offset = 0) := by
   unfold «open»
@@ -344,10 +345,10 @@ theorem open_classesU {s : Builder} (tr : Transcript) (pool : Pool) (tree : Tree
   rintro ⟨es,q⟩ u b - ⟨rfl,sponge,front,eq⟩
   have hq : PoolReachedU W q b := by dsimp only at eq; rw [eq]; exact hp
   refine ⟨fun run => ?_⟩
-  change ((opening q tree queries es rowWords leafWords fold).run b).bind _ = _ at run
+  change ((opening q tree queries es rowWords fold).run b).bind _ = _ at run
   obtain ⟨⟨r,c⟩,first,last⟩ := Option.bind_eq_some_iff.mp run
   cases last
-  obtain ⟨g,k,pool,values⟩ := (opening_classesU @hW hs hq tree queries es rowWords leafWords walk slots
+  obtain ⟨g,k,pool,values⟩ := (opening_classesU @hW hs hq tree queries es rowWords walk slots
     fun ws => ClassAction.quiet (keep ws) (quiet ws)).run first
   exact ⟨g,fun j _ h => k j h,sponge,front,pool,fun v hv => let ⟨x,ex,cx⟩ := values v hv
     ⟨ex ▸ ComputedVal.fromLimbs fun w hw => .inr (.inr (.inr (cx w hw))),ex ▸ rfl⟩⟩

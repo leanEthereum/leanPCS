@@ -24,13 +24,11 @@ zero), its exponent integer `int_from_bits(r1 ‖ e, 2γ2 · 2^k ‖ 2^k, q − 
   `Mldsa.Fips.bitOf_w1Encode_w1Of'` and as bytes (`wireBytes`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 open Base (getD_set! getD_push getD_append)
 
 /-! ## The ripple's cells, a step at a time -/

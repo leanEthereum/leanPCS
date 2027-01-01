@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.ComposePinsAssert
 import LeanPcs.Field
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The end builder keeps the pin separation and grows. Each alone word outside `old` stays alone. -/
 structure Reach (old : List Word) (s t : Builder) : Prop where

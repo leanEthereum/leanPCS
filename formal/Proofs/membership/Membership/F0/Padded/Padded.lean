@@ -3,8 +3,6 @@ module
 
 public import Membership.F0.Chi.Order
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -37,7 +35,7 @@ For the deployed circuit (`usedR = S + 315` rows used, `S` the builder's rows):
 
 namespace Membership.F0.PaddedCircuit
 
-open Spec.Membership ChiClosed ChiWiring Spec.Field LeanPcs.Field
+open Spec.Membership ChiClosed ChiWiring LeanVM.Parameters LeanPcs.Field
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

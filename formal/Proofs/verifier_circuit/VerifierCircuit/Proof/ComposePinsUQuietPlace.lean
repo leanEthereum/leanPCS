@@ -8,13 +8,13 @@ import Batteries.Control.Lemmas
 The WHIR ladder of the sizes, the weights of the placements and the bus selectors perform no join.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- `Placements.atCube` performs no join. -/
 theorem Placements.atCube_quiet (p : Placements) (cube : Nat) (point : List Val) : Quietly (p.atCube cube point) := by

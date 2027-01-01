@@ -3,7 +3,7 @@
 module
 
 public import Pi1.Proof.RecordBasic
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 
 /-!
@@ -16,13 +16,14 @@ before it (`node_spec`, `nodeVal`). From it, each arithmetic operation of the re
 (`sim_requireZero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Record
+open Spec Spec.Pi1 LeanVM.Parameters Spec.Record
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 
 variable {env : Env}
 

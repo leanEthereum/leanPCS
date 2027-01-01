@@ -2,8 +2,8 @@
 -- the chain's byte lemmas, for every PIOP's transcript.
 module
 
-public import LeanPCS.Spec.Chain
-public import LeanPCS.Spec.LeanPcs.Verifier
+public import Spec.Chain
+public import LeanPcs.Verifier
 import Base.Evm.Words
 import LeanPcs.Protocol.Rpm.Lanes
 
@@ -15,13 +15,11 @@ import LeanPcs.Protocol.Rpm.Lanes
 `scalarOfBytes_inj`), and leanPCS's element bytes the chain's (`elementBytes_eq_scalarBytes`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace PcsUse.ChainBytes
 
-open Spec Spec.Chain Spec.Field Spec.Keccak LeanPcs.Protocol.Rpm
+open Spec Spec.Chain LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm
 
 /-! ## Big-endian numbers -/
 
@@ -72,7 +70,7 @@ theorem toNat_beStep (acc : UInt64) (x : UInt8) :
   rw [h8, Nat.shiftLeft_eq, Nat.or_comm]
   have hm : acc.toNat * 2 ^ 8 % 2 ^ 64 = (acc.toNat % 2 ^ 56) * 2 ^ 8 := by
     rw [show (2 : Nat) ^ 64 = 2 ^ 56 * 2 ^ 8 by norm_num, Nat.mul_mod_mul_right]
-  rw [hm, or_mul_two_pow _ (by omega)]
+  rw [hm, LeanVM.RpmVcv.or_mul_two_pow _ (by omega)]
   omega
 
 theorem foldl_mod (l : Bytes) : ∀ v : Nat,

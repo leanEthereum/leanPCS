@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.WhirLevelUHints
 import VerifierCircuit.Proof.WhirRuns
 import VerifierCircuit.Proof.WhirLevelUFacts
 
-open LeanPCS
-
 /-! # The records of the level loop of a range
 
 For any hints, the levels of the ladder of the largest stack log and the part after them record from a ready
@@ -21,9 +19,13 @@ given record for each query slot and one taken record. The values of each Merkle
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
-open LeanPCS.Spec.Verifier.Whir (initialFold)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters.Whir (initialFold)
 
 /-- The query slots of `queriesU_stage` give `QueriesRecords`. -/
 theorem queries_records : QueriesRecords := by
@@ -49,8 +51,8 @@ theorem shuffle_offsets (rows : List (Val × Val)) (dest : List Nat) :
 
 /-- The values of each Merkle opening have offset zero, which `OpenRecords` states. -/
 theorem open_offsets (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) :
-    WalkReturns (Universal.Merkle.open pool tree queries rowWords leafWords fold) (fun r => ZeroOffsets r.1) := by
+    (rowWords : OneHot) (fold : List Word → Build Val) :
+    WalkReturns (Universal.Merkle.open pool tree queries rowWords fold) (fun r => ZeroOffsets r.1) := by
   unfold Universal.Merkle.open Universal.Merkle.opening
   refine WalkReturns.skip _ fun ⟨entries, pool⟩ => BuildReturns.liftWalk ?_
   iterate 9 refine BuildReturns.skip _ fun _ => ?_

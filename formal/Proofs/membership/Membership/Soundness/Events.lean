@@ -3,7 +3,7 @@ module
 public import Membership.Soundness.Trace
 public import Membership.F1.Cantor
 public import Membership.Statement
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 
 /-!
 # Knowledge soundness: the extractor, the events, what the PCS layer must bound
@@ -23,25 +23,23 @@ Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves):
   after the revealed values), of at most `badAlpha`, `badS`, `badT` and `badR` elements.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field
-open LeanPCS.Security.Membership (Outcome proofCalls)
+open Spec Spec.Membership LeanVM.Parameters
+open Security.Membership (Outcome proofCalls)
 open Membership.Claims (Holds)
 
 /-! ## Shapes -/
 
 /-- `W`'s shape: `2^26` words at leanPCS's rate. -/
-def shapeW : Spec.LeanPcs.Shape := ⟨logRows + 4, Spec.Frame.logInvRate⟩
+def shapeW : Spec.LeanPcs.Shape := ⟨logRows + 4⟩
 
 /-- `T`'s shape: `2^28` words. -/
-def shapeT : Spec.LeanPcs.Shape := ⟨logRows + 6, Spec.Frame.logInvRate⟩
+def shapeT : Spec.LeanPcs.Shape := ⟨logRows + 6⟩
 
 /-! ## The view of a traced outcome -/
 

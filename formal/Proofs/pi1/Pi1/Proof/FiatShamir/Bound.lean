@@ -16,17 +16,17 @@ rounds' break has a probability of at most `capTerm Q' + chainBound L B n Q'`, w
 (`Pr_roundsBreak_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Transcript Spec.Field Pi2.Rounds PcsUse.Rate Pi2.Chain Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi2.Rounds PcsUse.Rate Pi2.Chain Security.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Always SpSt always_bind always_pure always_map always_recorded_bind)
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 
 section Game
 

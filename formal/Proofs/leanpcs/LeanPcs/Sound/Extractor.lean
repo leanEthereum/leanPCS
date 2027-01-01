@@ -8,7 +8,7 @@ public import LeanPcs.Protocol.Compile.Rom.Extract
 /-!
 # leanPCS's commit-time extractor
 
-The straight-line extractor of `Security.LeanPcs.Extraction` (`LeanPCS/Security/LeanPcs.lean`) and the
+The straight-line extractor of `Security.LeanPcs.Extraction` (`Security/LeanPcs.lean`) and the
 event outside which it is correct given the static condition (`Static`, `LeanPcs.Sound.Cert`).
 
 ## The extractor
@@ -38,14 +38,13 @@ extractor is correct given the static condition at the end; its probability is
 `LeanPcs.Sound.RootHit`'s.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol
+  Compile LeanVM.Prover EndToEnd
 
 /-! ## The extractor on a word -/
 
@@ -128,18 +127,18 @@ theorem extract_of_static {R : Rom.HashRefs kit} {shape : Shape} (hv : shape.Val
 end LeanPcs
 end
 
-namespace LeanPCS.Spec.LeanPcs
+namespace Spec.LeanPcs
 
 @[expose] public section
 
 /-- A valid shape has fewer than `256` variables. -/
 theorem Shape.Valid.n_lt {shape : Shape} (h : shape.Valid) : shape.n < 256 := by
-  have := h.2.1
+  have := h.2
   simp only [maxVariables] at this
   omega
 
 end
-end LeanPCS.Spec.LeanPcs
+end Spec.LeanPcs
 
 @[expose] public section
 

@@ -12,14 +12,14 @@ at most `2^9` calls in its rounds (`roundsCost_roundsOf`). Round `j` turns a los
 sum over rounds is at most `2^929` (`chainSum_roundError`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset Pi1.Proof.FiatShamir Pi2.Rounds Pi2.Chain PcsUse.Rate
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Pi1.Proof.FiatShamir Pi2.Rounds Pi2.Chain PcsUse.Rate
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 theorem roundsCost_le_two : ∀ (j : ℕ) (rs : List RoundSpec), (∀ s ∈ rs, s.nv ≤ 3) →
     roundsCost chainLayout j rs ≤ 2 * rs.length

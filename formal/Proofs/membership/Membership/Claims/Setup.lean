@@ -22,8 +22,6 @@ whose pin `k` is row `k`:
   being the statement's `pinPoints` (`pinPos_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
@@ -32,7 +30,7 @@ namespace Membership.Claims
 
 open Base.Ntt
 
-open Spec.Field Spec.Membership QuotientSecurity LeanPcs.Field
+open LeanVM.Parameters Spec.Membership QuotientSecurity LeanPcs.Field
 open Membership.F0 (R' rowE)
 open Base.Ntt (cB)
 open Membership.F1 (Wiring pinCount)

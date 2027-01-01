@@ -18,13 +18,11 @@ calldata `d`, the graph's node values on it are `V`.
 `Sim.sample`, `Sim.requireNonzero`) and of the replay's arithmetic, lifted (`Sim.lift`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 
 /-- **What the simulation is about**: a graph `g` with nodes `L`, their index `ix`, and calldata `d` that holds at
 least the resolved claim. -/

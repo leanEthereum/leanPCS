@@ -11,14 +11,12 @@ most, on any challenges. With `first.whir.queries + 3 ≤ 2^9` at an admitted la
 of the opened positions gives at most `2^9 - 3` of them.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 
 /-- **Sampling run on uniform challenges, then mapped**: a result of `p` followed by a pure
@@ -44,7 +42,7 @@ theorem sampleRun_bind_ret {α β : Type} (f : α → β) :
   | .grind b k, r, h => by
     simp only [VerifierProgram.bind, sampleRun, support_pure, Set.mem_singleton_iff] at h
     exact ⟨none, by simp [sampleRun], by simp [h]⟩
-  | .commit _ _ _ k, r, h => by
+  | .commit _ _ k, r, h => by
     simp only [VerifierProgram.bind, sampleRun, support_pure, Set.mem_singleton_iff] at h
     exact ⟨none, by simp [sampleRun], by simp [h]⟩
   | .query _ _ k, r, h => by

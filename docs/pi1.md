@@ -574,7 +574,7 @@ The Lean chain sum weighs the error of each round by the choices before it, at m
 commitments. So each call of the permutation is charged at most `4 · pi1Error`, which is about `2^24.53` at
 capacity 30. `SizesFit` requires `pi1Error ≤ 2^31`, so the rounds cost at most
 `2^33/2^192 = 2^-159` a call. With `T = Q + 2^41` for `Q` calls of the adversary and a margin for the calls of the
-verifier and of the setup, π1's bound `LeanPCS.Security.Pi1.ksBound` has three terms.
+verifier and of the setup, π1's bound `Security.Pi1.ksBound` has three terms.
 
 ```
 ε_π1(T) = T/2^163 + T/2^157 + T^2/2^313          155.99 bits
@@ -589,7 +589,7 @@ commitment `F`, and the honest opening of `F`. The rounds and the four extractio
 
 This is the bound of π1 for the relation `R`, that the stock verifier accepts U. The knowledge soundness of the stock
 verifier for the fixed program, `(q + 2^14)/2^128 + (q + 2^14)^2/2^255`
-(`LeanPCS.Security.Pi1.StockKnowledgeSoundness`), is a separate term. An upgrade of the stock verifier raises that
+(`Security.Pi1.StockKnowledgeSoundness`), is a separate term. An upgrade of the stock verifier raises that
 term with no change to π1. That an accepted U gives the execution of the guest is not a theorem.
 [`formal/LIMITATIONS.md`](../formal/LIMITATIONS.md) states it as the key assumption "Recursion composes".
 
@@ -609,7 +609,7 @@ An honest prover with a U in `R(I)` fails only in these cases.
 | the class of U is outside the setup's range `S` | 1 for that input |
 
 The tables, the matching of the shuffles, the packed χ claims and the sumchecks are exact for the honest witness.
-`Pi1.Proof.completeness` proves the Lean's completeness bound of π1 (`LeanPCS.Security.Pi1.Completeness`),
+`Pi1.Proof.completeness` proves the Lean's completeness bound of π1 (`Security.Pi1.Completeness`),
 `(Q + 2^34)/2^160 + (Q + 2^34)^2/2^316 + 3 · LeanPcs.completenessBound(Q + 2^33)`, for a U whose class is in `S`. Its
 hypotheses are `IsPi1`, `IsHonest`, `CircuitCorrect`, `SizesFit` and `GameSizes`. `Pi1.Proof.badBound` proves
 the bound of the poles from `IsPi1`, `SizesFit` and `GameSizes`, with at most `2^30` poles.

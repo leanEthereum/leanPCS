@@ -11,23 +11,23 @@ and 21 (the branches with their grind). The rows switch the opening, which keeps
 rounds, so a level with a fold round has read that selector before (hypothesis `folds`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 
 /-- The facts of a Merkle opening that the unit selectors need: each run of `open` extends the recording and keeps
 the sponge and the units, and `close` extends the recording. -/
 structure OpeningsUnits (merkle : Openings) : Prop where
-  opens (pool : merkle.Pool) (tree : Merkle.Tree) (positions : List Val) (rowWords : OneHot) (leafWords : Nat)
+  opens (pool : merkle.Pool) (tree : Merkle.Tree) (positions : List Val) (rowWords : OneHot)
     (fold : List Word → Build Val) : (∀ ws, @KeepsPorts unitsInvariant _ (fold ws)) →
-      PortsKept (merkle.open pool tree positions rowWords leafWords fold) ∧
-      KeepsUnits (merkle.open pool tree positions rowWords leafWords fold) ∧
-      ∀ {s b t u a}, ((merkle.open pool tree positions rowWords leafWords fold).run t).run s = some ((a, u), b) →
+      PortsKept (merkle.open pool tree positions rowWords fold) ∧
+      KeepsUnits (merkle.open pool tree positions rowWords fold) ∧
+      ∀ {s b t u a}, ((merkle.open pool tree positions rowWords fold).run t).run s = some ((a, u), b) →
         u.sponge = t.sponge
   close (pool : merkle.Pool) (sizes : Merkle.Sizes) : @KeepsPorts unitsInvariant _ (merkle.close pool sizes)
 
@@ -58,15 +58,15 @@ private theorem grind_calm (m : Nat) (sel : Val) (n : Nat) :
   ⟨fun h r => (grindCheckIf_units m sel n).1.run h.1 r⟩
 
 private theorem grind_renews (n : Nat) (sel : Val) :
-    WalkPost (UnitsSized W n) (UnitsAt W n) (Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits) :=
+    WalkPost (UnitsSized W n) (UnitsAt W n) (Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits) :=
   ⟨fun h r => ((grindCheckIf_units n sel _).2 (by decide)).run ⟨h.1.1, h.2⟩ r⟩
 
 /-- A switched step of the rows keeps `UnitsCalm` at a selector whose cells are words of `W`. -/
 theorem rowsU_units {merkle : Openings} (hm : OpeningsUnits merkle) (m : Nat) (pool : merkle.Pool)
-    (tree : Merkle.Tree) (positions : List Val) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
+    (tree : Merkle.Tree) (positions : List Val) (rowWords : OneHot) (fold : List Word → Build Val)
     (hf : ∀ ws, @KeepsPorts unitsInvariant _ (fold ws)) (known : ∀ j, SelectorCell tree.active j → W j) :
-    WalkPost (UnitsCalm W m) (UnitsCalm W m) (rows merkle pool tree positions rowWords leafWords fold) := by
-  obtain ⟨grows, keeps, sponge⟩ := hm.opens pool tree positions rowWords leafWords fold hf
+    WalkPost (UnitsCalm W m) (UnitsCalm W m) (rows merkle pool tree positions rowWords fold) := by
+  obtain ⟨grows, keeps, sponge⟩ := hm.opens pool tree positions rowWords fold hf
   exact switched_units_held m _ _ known grows (fun m => (units_quiet m grows keeps sponge).2)
     fun a => Mux.prod_ports (fun a b => Mux.list_ports (fun a b => Mux.val_ports a _ b) a b)
       (fun _ _ => KeepsPorts.pure _) a _
@@ -76,7 +76,7 @@ theorem lastBranch_units (m : Nat) (sel : Val) (blocks : List Val) (keep : List 
     WalkPost (UnitsCalm W m) (UnitsCalm W m) (Transcript.switched sel keep (do
       let residual ← blocks.mapM fun block =>
         Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-      Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+      Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
       let x ← Transcript.sample
       pure (residual.flatten, x))) := by
   have blocksPorts : PortsKept (blocks.mapM fun block =>
@@ -100,7 +100,7 @@ theorem nextBranch_units (m : Nat) (sel : Val) (oods : List Val) (keep : (Digest
       let root ← Transcript.nextDigest
       let ood ← oods.mapM fun sample => Transcript.switched sample (Val.constant 0) Transcript.sample
       let value ← Transcript.nextScalar
-      Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+      Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
       let x ← Transcript.sample
       pure ((root, ood), value, x))) := by
   have oodPorts : PortsKept (oods.mapM fun sample => Transcript.switched sample (Val.constant 0) Transcript.sample) :=

@@ -5,18 +5,17 @@ public import Pi2.Complete.Algebra.Identity
 /-!
 # The honest identity on `Q`'s committed slots
 
-On the honest `Q` (`Spec.Pi2.quotientWords` stacked, `qTable`), slot `0` is `x h + c(α) Z_V` (`h`'s top coefficient
-is its sum over `V_m`, `c(α)` by the copy argument), slots `1, 2` are `q`'s halves and slot `3` is zero: the identity's
-polynomial is zero (`iPoly_slots_honest`, given `h`'s top coefficient).
+On the honest `Q` (`Spec.Pi2.quotientWords` stacked, `qTable`), the slot of the role `0` (`H`) is `x h + c(α) Z_V`
+(`h`'s top coefficient is its sum over `V_m`, `c(α)` by the copy argument), those of the roles `1, 2` are `q`'s halves
+and that of the role `3` (`G`) is zero: the identity's polynomial is zero (`iPoly_slots_honest`, given `h`'s top
+coefficient).
 -/
-
-open LeanPCS
 
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 /-- `Q`'s committed words, as a list (`streamWith`'s step 4). -/
 def qTable (c : Circuit) (w : Array K) (α γ : E) : List K :=
@@ -53,7 +52,7 @@ theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.log
   have hL := fun j (hj : j < 16 * 2 ^ m) ↦ qTable_getD c w α γ hj
   have hs : ∀ s < 4, slotPoly m (tableOf (qTable c w α γ)) s = nov 0 m (slotElem m (hCOf c w α γ) (qCOf c w α γ) s) :=
     fun s hs ↦ slotPoly_quotient m _ _ _ hL hs
-  -- slot `0`: `x h + c Z_V`
+  -- role `0` (`H`): `x h + c Z_V`
   have hH : slotPoly m (tableOf (qTable c w α γ)) 0 = X * hPoly c w α γ +
       C (cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
         (pubOf (VerifierSpec.of c) scalars (gammasOf (VerifierSpec.of c) γ)) α) * QuotientSecurity.digitPoly m := by
@@ -61,7 +60,7 @@ theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.log
       novE m (Membership.mulX (hCOf c w α γ)) from nov_congr 0 m fun k _ ↦ by simp [slotElem],
       novE_mulX _ (hCOf_size c w α γ), htop]
     rfl
-  -- slots `1, 2`: `q`
+  -- roles `1, 2`: `q`
   have hA : slotPoly m (tableOf (qTable c w α γ)) 1 +
       QuotientSecurity.digitPoly m * slotPoly m (tableOf (qTable c w α γ)) 2 = honestQ c w α γ := by
     rw [hs 1 (by norm_num), hs 2 (by norm_num), ← novE_qCOf S hrm h16 hm w hw γ h1 h2, novE, nov_split]
@@ -69,7 +68,7 @@ theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.log
     · exact nov_congr 0 m fun k _ ↦ by simp [slotElem]
     · congr 1
       exact nov_congr 0 m fun k _ ↦ by simp [slotElem, m]
-  -- slot `3`: zero
+  -- role `3` (`G`): zero
   have hG : slotPoly m (tableOf (qTable c w α γ)) 3 = 0 := by
     rw [hs 3 (by norm_num), ← nov_zero_fun (F := E) m]
     exact nov_congr 0 m fun k _ ↦ by simp [slotElem]

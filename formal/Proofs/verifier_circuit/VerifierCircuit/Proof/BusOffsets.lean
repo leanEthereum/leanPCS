@@ -1,8 +1,6 @@
 module
 
-public import LeanPCS.Spec.Verifier.Layout
-
-open LeanPCS
+public import Spec.Verifier.Layout
 
 /-! # The stacked offsets in closed form
 
@@ -17,8 +15,12 @@ log-size of the stack is the bit length of `total - 1` (`stackOffsets_log`). A b
 
 namespace VerifierCircuit.Proof
 
-open Spec.Keccak
-open LeanPCS.Spec.Verifier (BusBlock Placement busBlocks busLayout stackOffsets tables)
+open LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (BusBlock Placement busBlocks busLayout stackOffsets tables)
 
 /-- The sum of the sizes `2 ^ sizes[j]` of the blocks that come before a block of log-size `size` and index `index`.
 These are the larger blocks and the blocks of the same size with a smaller index. -/

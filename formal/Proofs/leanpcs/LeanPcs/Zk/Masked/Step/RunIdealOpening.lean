@@ -8,9 +8,11 @@ public import LeanPcs.Zk.Masked.Step.MerkleWalk
 public import LeanPcs.Zk.Masked.WithHash
 public import LeanPcs.Zk.Stop.Defs
 public import LeanPcs.Protocol.Compile.SpecRules.Grind
-public import LeanPcs.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
 public import LeanPcs.Zk.Stop.Program
 public import LeanPcs.Zk.Step.RunIdealOpening
+public import LeanPcs.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Spec
 
 /-!
 # The opening from a fresh start
@@ -40,8 +42,6 @@ work and the coincidences of capacities (`hybridErr`). The opening's case of it 
 which is absorbed with no call, and the program is within a budget of `2^81` calls.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -50,9 +50,12 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
-open LeanPCS.Spec.Prover (prodRound grindTries)
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  LeanPcs.Protocol.Rpm
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (grindTries)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -79,7 +82,7 @@ budget, a move at a time (`driveLazy_send`, `driveLazy_sample`, `driveLazy_grind
   lanes, or the answer is not rooted and an older rooted state has its capacity
   (`prEvent_cap_eq`); where the answer is rooted, it is the first rooted state of its capacity,
   and an input that keeps its last rate lane pads no message, the last byte of the block being
-  zero (`LeanPcs.Common.tagPadBytes`), so `simKey` is `F`'s (`simKey_of_unpad_none`).
+  zero (`Common.tagPadBytes`), so `simKey` is `F`'s (`simKey_of_unpad_none`).
 * Calls of `H` and programmed points keep `FreshF`. A scalar absorbed with none waiting turns
   `FreshAll` into `FreshStartAt` at it, and later scalars keep it.
 * A challenge: `challengeOf` of a uniform state is uniform on `E` (`Rom.sum_challengeOf_div`),
@@ -97,7 +100,7 @@ def DriverLeIdeal : Prop :=
     (s : RomSim) (cch : RomCache) (Ev : History → Prop),
     Agree d d' → d.failed = false → d.sponge.pending.length ≤ rateScalars →
     Sized3 N s cch → SpFresh s cch d.sponge →
-    (d.stopped = true ∨ LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True
+    (d.stopped = true ∨ EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True
       (fun _ ↦ True) (fun _ ↦ False) d.program) →
     DriverOk b d →
     Pr{let w ← runS ((c.interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run d) s cch}[
@@ -203,7 +206,7 @@ theorem opening_run_le {choice : EnvChoice L}
 
 /-- **A scalar sent to a sponge with none waiting is absorbed with no call.** -/
 theorem driveLazy_send_first {A : Type} (fuel : Nat) (fallback : History → Nat × List Nat)
-    (x : E) (k' : E → VerifierProgram A) (state : KeccakState) (trees : List (Tree × Nat))
+    (x : E) (k' : E → VerifierProgram A) (state : KeccakState) (trees : List Tree)
     (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback (.send x)).run
         ⟨.read k', ⟨state, [], none⟩, trees, front, back, heard, false, false, false⟩ =

@@ -4,7 +4,7 @@ public import Pi1.Proof.SetupSizes
 import VerifierCircuit.Proof.BusOffsetsRange
 import VerifierCircuit.Proof.ComposeStock
 import VerifierCircuit.Proof.WhirRun
-public import LeanPCS.Spec.Inner.Data
+public import Spec.Inner.Data
 public import EipFormal.Statement
 
 /-!
@@ -18,32 +18,33 @@ The circuit of each deployment (`Spec.Inner.Data.classes`) has the sizes that π
 sizes of the deployed layouts.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace EipFormal
 
 open Spec
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 /-- The program's bytecode has `2^(logSize + 4)` lanes, sixteen slots for each instruction. -/
-theorem bytecodeOf_length (p : LeanIsa.LeanIsaProgram) : (bytecodeOf p).length = 2 ^ (p.logSize + 4) := by
-  simp only [bytecodeOf, LeanIsa.bytecodeWords, List.length_map, List.length_flatMap, List.length_finRange,
+theorem bytecodeOf_length (p : LeanVM.Semantics.LeanIsaProgram) : (bytecodeOf p).length = 2 ^ (p.logSize + 4) := by
+  simp only [bytecodeOf, LeanVM.bytecodeWords, List.length_map, List.length_flatMap, List.length_finRange,
     List.map_const', List.sum_replicate, smul_eq_mul]
   ring
 
 section Capacity
 
-open Spec.Field Spec.Verifier Spec.Verifier.Compile VerifierCircuit.Proof
-open Spec.LeanIsa (LeanIsaProgram minLogMem bytecodeWords)
-open LeanPCS.Security.Pi1 (acceptsU fits)
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile VerifierCircuit.Proof
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM.Parameters (minLogMem)
+open LeanVM (bytecodeWords)
+open Security.Pi1 (acceptsU fits)
 
 private theorem floor_bounds :
     ∀ n ∈ List.range 28, log2Strict (2 ^ (n + 4)) = some (n + 4) ∧
-      let heights := List.zipWith (fun rows floor ↦ max (Spec.Keccak.log2Ceil rows) floor)
+      let heights := List.zipWith (fun rows floor ↦ max (LeanVM.log2Ceil rows) floor)
         (tableLogFloors.map (2 ^ ·)) tableLogFloors
-      max Whir.minLogStack (Spec.Keccak.bitLength
+      max Whir.minLogStack (LeanVM.bitLength
         (((stackGroups minLogMem n heights).map fun g ↦ g.1 * 2 ^ g.2).sum - 1)) ≤ Whir.maxLogStack := by
   decide +kernel
 
@@ -67,29 +68,29 @@ theorem admittedMax (p : LeanIsaProgram) (size : p.logSize ≤ 27) :
     ← hlog, busBits, Nat.add_sub_cancel]
   exact bound
 
-private def SizesAgree (v : VerifierProgram (Verifier.Layout × Nat)) : Prop :=
+private def SizesAgree (v : VerifierProgram (LeanVM.Protocol.Verifier.Layout × Nat)) : Prop :=
   ∀ (s t u : VerifierProgramState) out, s.proof = t.proof → t.sponge.ground = none → stockRun v s = some (out, u) →
     (runPure v t).map Prod.fst = some out ∧ out.1.stackLog ≤ Whir.maxLogStack
 
-private theorem sizes_read {k : E → VerifierProgram (Verifier.Layout × Nat)}
+private theorem sizes_read {k : E → VerifierProgram (LeanVM.Protocol.Verifier.Layout × Nat)}
     (next : ∀ x, SizesAgree (k x)) : SizesAgree (.read k) := by
   intro s t u out bytes ground stock
-  rw [stockRun, Spec.Verifier.Compile.run] at stock
+  rw [stockRun, LeanVM.Protocol.Compile.run] at stock
   split at stock
   · rename_i x rest read _
-    rw [runPure, Spec.Verifier.Compile.run, ← bytes, read, ground]
-    let step (π : Spec.Keccak.KeccakState → Id Spec.Keccak.KeccakState) (q : VerifierProgramState) :=
+    rw [runPure, LeanVM.Protocol.Compile.run, ← bytes, read, ground]
+    let step (π : LeanVM.Semantics.KeccakState → Id LeanVM.Semantics.KeccakState) (q : VerifierProgramState) :=
       { q with
         sponge := absorb π q.sponge x dsObserve
         proof := rest
         read := { q.read with scalars := q.read.scalars ++ [x] } }
-    refine next x (step Spec.Keccak.keccakF1600 s) (step (fun _ ↦ default) t) u out rfl ?_ stock
+    refine next x (step LeanVM.Semantics.keccakF1600 s) (step (fun _ ↦ default) t) u out rfl ?_ stock
     change (absorb (m := Id) (fun _ ↦ default) t.sponge x dsObserve).ground = none
     unfold absorb duplex
     split <;> exact ground
   · contradiction
 
-private theorem sizes_reads (n : Nat) {k : List E → VerifierProgram (Verifier.Layout × Nat)}
+private theorem sizes_reads (n : Nat) {k : List E → VerifierProgram (LeanVM.Protocol.Verifier.Layout × Nat)}
     (next : ∀ xs, SizesAgree (k xs)) : SizesAgree (VerifierProgram.readScalars n >>= k) := by
   induction n generalizing k with
   | zero => exact next []
@@ -97,7 +98,8 @@ private theorem sizes_reads (n : Nat) {k : List E → VerifierProgram (Verifier.
     simp only [VerifierProgram.readScalars, VerifierProgram.bind_assoc']
     exact sizes_read fun x ↦ ih (k := fun xs ↦ k (x :: xs)) fun xs ↦ next _
 
-private theorem sizes_require {p : Prop} [Decidable p] {k : Unit → VerifierProgram (Verifier.Layout × Nat)}
+private theorem sizes_require {p : Prop} [Decidable p] {k : Unit → VerifierProgram (LeanVM.Protocol.Verifier.Layout ×
+                                                                                     Nat)}
     (next : p → SizesAgree (k ())) : SizesAgree (VerifierProgram.require p >>= k) := by
   unfold VerifierProgram.require
   split
@@ -143,7 +145,7 @@ open Spec.Pi1 Pi1.Statement Pi1.Proof
 
 section Published
 
-variable {k : Spec.Inner.Data.Class} (hk : k ∈ Spec.Inner.Data.classes) {p : LeanIsa.LeanIsaProgram}
+variable {k : Spec.Inner.Data.Class} (hk : k ∈ Spec.Inner.Data.classes) {p : LeanVM.Semantics.LeanIsaProgram}
   {c : Circuit} {x : Bytes} {st : Setup} (hwf : WellFormed c) (hnew : Setup.new c (bytecodeOf p) k.shape x = some st)
   (hlay : st.layout = layoutAt k x)
 include hk hwf hnew hlay
@@ -190,7 +192,7 @@ theorem counts_data : p.logSize ≤ 27 ∧ Counts c (p.logSize + 4) ∧ k.shape.
 end Published
 
 /-- The published layouts also give the tighter bounds of `Pi1Counts`. -/
-theorem pi1Counts_of {k : Class} {p : LeanIsa.LeanIsaProgram} {c : Circuit}
+theorem pi1Counts_of {k : Class} {p : LeanVM.Semantics.LeanIsaProgram} {c : Circuit}
     {e : Spec.VerifierCircuit.Universal.PoolEncoding} (facts : Pi1Facts k p c e) : Pi1Counts k p c e := by
   obtain ⟨st, hnew, hlay⟩ := facts.setup
   obtain ⟨⟨size, -, length⟩, gates, packed, constants⟩ :=

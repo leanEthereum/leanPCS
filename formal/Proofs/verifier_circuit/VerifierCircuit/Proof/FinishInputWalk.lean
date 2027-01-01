@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.FinishComputedAssertions
 import VerifierCircuit.Proof.FinishFrontCoverage
 public import VerifierCircuit.Proof.FinishClassActions
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 open Spec.VerifierCircuit

@@ -11,13 +11,13 @@ hints that satisfy its checks (`HonestRun`). `switched_forwardHonest` takes this
 new copy.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A run of `f` from `t` whose hints satisfy each constraint, that keeps the earlier values and ends with `P`. -/
 def HonestRun {α : Type} (s : Builder) (t : Transcript) (f : Walk α) (P : α × Transcript → Builder → Prop) : Prop :=

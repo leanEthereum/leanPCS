@@ -17,14 +17,14 @@ words the setup exists at each root of `F` (`Counts.setup_new`), the stacks have
 (`place_end_zero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 /-! ## `bits` and `place` -/
 
@@ -170,8 +170,10 @@ end Pi1.Proof
 
 namespace Pi1.Statement.Counts
 
-open Spec.Field Spec.Pi1 Pi1.Proof
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Pi1.Proof
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 variable {c : Circuit} {L : ℕ} {bytecode : List UInt64} (hc : Counts c L)
 include hc
@@ -392,8 +394,8 @@ theorem setup_fits (hb : bytecode.length = 2 ^ L) (hL : L ≤ 31) {shape : Spec.
   rw [layoutOf_packs] at hrows
   have hvalid : ∀ g < 3, (stackShape (setupOf c bytecode shape root).layout g).Valid := fun g hg ↦ by
     rw [setupOf_layout]
-    exact ⟨stacks_ge root g hg, hc.stacks_le hb hL root g hg, by norm_num [stackShape, Spec.Frame.logInvRate],
-      by norm_num [stackShape, Spec.Frame.logInvRate]⟩
+    exact ⟨stacks_ge root g hg, hc.stacks_le hb hL root g hg, by norm_num [stackShape, LeanPcs.logInvRate],
+      by norm_num [stackShape, LeanPcs.logInvRate]⟩
   refine ⟨_, hnew, ?_, ⟨?_, ?_, ?_, hvalid, hshape⟩, ⟨fun g hg ↦ (hvalid g hg).2.1⟩, (hvalid f (by decide)).1⟩
   · refine setupFitsOf c bytecode shape root _ hc.wellFormed hnew ?_ ?_ ?_ ?_ <;> rw [setupOf_layout]
     · intro block hblock

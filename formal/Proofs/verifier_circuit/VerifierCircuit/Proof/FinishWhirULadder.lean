@@ -12,8 +12,6 @@ or with an external slot, such as the product of `assertEqIf` or a query slot th
 output. `Reaches.address_or_product` does not cover these gates.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

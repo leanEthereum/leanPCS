@@ -5,8 +5,6 @@ import Mathlib.Data.List.Forall2
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
-open LeanPCS
-
 /-! # The weights of the places of a cube at a point
 
 `atCube` reads as the values that the places of a cube share at the point (`AtReads`). These are the weight of each
@@ -18,8 +16,10 @@ that reads as a stock placement then reads as `eqAbove` at the whole point (`wei
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement Layout)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement Layout)
 
 private theorem above_value {w : Word → UInt64} {bound : Nat} {above : List Val}
     (h : above.map (eval w) = (List.range above.length).map fun k => if bound ≤ k then 1 else 0) {j : Nat} {a : Val}
@@ -146,9 +146,10 @@ def cubePlaces (P : Placements) (cube : Nat) : List Place :=
 def CandidateReads (w : Word → UInt64) (value : Source → Nat) (xs : List E) (group : Group) (highs : Vector Val 2) :
     Prop :=
   ∀ (c : Fin 2) (U : Nat), group.high[c] ≠ [] →
-    group.high[c].map (eval w) = Spec.Verifier.selectorPoint U group.high[c].length →
+    group.high[c].map (eval w) = LeanVM.Protocol.Verifier.selectorPoint U group.high[c].length →
     2 ^ (value group.kappa + group.width) ∣ U →
-    eval w highs[c] = Spec.Verifier.eqEval (Spec.Verifier.selectorPoint (U >>> (value group.kappa + group.width))
+    eval w highs[c] = LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.Verifier.selectorPoint (U >>> (value group.kappa
+                                                                                                       + group.width))
       (xs.length - (value group.kappa + group.width))) (xs.drop (value group.kappa + group.width))
 
 /-- The values that the places of a cube share read at the point `xs`. These are the point, the weights of the
@@ -201,7 +202,7 @@ theorem atCube_value (w : Word → UInt64) (base : BaseWords w) (P : Placements)
           fun a mk ha ⟨x, hx, hm⟩ => ⟨fun h => absurd h (by omega), fun _ => ⟨a, ha, by rw [hm, lookup_value hx]⟩⟩
     · refine (Reads.vectorMapM group.high (Reads.forall₂ group.high.toList (R := fun bits h => bits ≠ [] →
         (List.take point.length bits).length = point.length ∧ point.length = masked.length ∧
-        eval w h = Spec.Verifier.eqEval (List.zipWith (· + ·) (List.replicate point.length 0)
+        eval w h = LeanVM.Protocol.Verifier.eqEval (List.zipWith (· + ·) (List.replicate point.length 0)
           ((List.take point.length bits).map (eval w))) (masked.map (eval w))) fun bits _ => ?_)).imp
         fun highs h masks value aboveRead => ?_
       · split
@@ -226,11 +227,11 @@ theorem atCube_value (w : Word → UInt64) (base : BaseWords w) (P : Placements)
             · simp [le, show value group.kappa + group.width ≤ k by omega]
             · simp [le, show ¬ value group.kappa + group.width ≤ k by omega]
         have bits : (List.take point.length group.high[c]).map (eval w) =
-            Spec.Verifier.selectorPoint U (point.map (eval w)).length := by
+            LeanVM.Protocol.Verifier.selectorPoint U (point.map (eval w)).length := by
           rw [List.map_take, bitsRead, selectorPoint_take _ _ _ (by simp at takeLength; omega), List.length_map]
         rw [weight, bits, maskedValues,
-          show point.length = (Spec.Verifier.selectorPoint U (point.map (eval w)).length).length
-          by simp [Spec.Verifier.selectorPoint], zipWith_zeros, eqEval_aligned _ _ _ aligned]
+          show point.length = (LeanVM.Protocol.Verifier.selectorPoint U (point.map (eval w)).length).length
+          by simp [LeanVM.Protocol.Verifier.selectorPoint], zipWith_zeros, eqEval_aligned _ _ _ aligned]
   · rw [show ∀ (a b : Build (List Place)) (jp : List Place → Build At),
       (if cube = 0 then a >>= jp else b >>= jp) = (if cube = 0 then a else b) >>= jp from
         fun a b jp => by split <;> rfl]
@@ -306,7 +307,7 @@ theorem weight_value (w : Word → UInt64) (base : BaseWords w) (P : Placements)
       (fun m => stackedWeight_reads w base bits _ m) (R := fun v => ∃ m : List Val,
         m.map (eval w) = List.zipWith (· * ·) (above.map (eval w)) (shared.point.map (eval w)) ∧
         bits.length = shared.point.length ∧ shared.point.length = m.length ∧
-        eval w v = Spec.Verifier.eqEval (List.zipWith (· + ·) (List.replicate shared.point.length 0)
+        eval w v = LeanVM.Protocol.Verifier.eqEval (List.zipWith (· + ·) (List.replicate shared.point.length 0)
           (bits.map (eval w))) (m.map (eval w)))
       fun m v hm ⟨l1, l2, e⟩ => ⟨m, hm, by simpa using l1, by simpa using l2, by simpa using e⟩) ?_
     rintro above v found ⟨m, masks, bitsLength, maskedLength, e⟩ value l reads sharedReads p ⟨size, bitsRead⟩ _ aligned
@@ -317,18 +318,18 @@ theorem weight_value (w : Word → UInt64) (base : BaseWords w) (P : Placements)
       simp only [List.length_map, List.length_zipWith] at this
       omega
     rw [e, masks, aboveRead, point, zipWith_above (value kappa) _ xs (by simp) (by simp [← point]; omega), bitsRead,
-      show shared.point.length = (Spec.Verifier.selectorPoint p.index bits.length).length by
-        simp [Spec.Verifier.selectorPoint, bitsLength], zipWith_zeros,
+      show shared.point.length = (LeanVM.Protocol.Verifier.selectorPoint p.index bits.length).length by
+        simp [LeanVM.Protocol.Verifier.selectorPoint, bitsLength], zipWith_zeros,
       show bits.length = xs.length by rw [← point, bitsLength, List.length_map], size,
       eqEval_aligned _ _ _ aligned, Placement.eqAbove]
   | grouped g kappa window carry =>
     unfold Placements.weight
     refine (Reads.option w shared.highs[g]?).bind (fun hs => ?_) (Q := fun hs v => ∃ win',
       shared.windows[kappa]? = some win' ∧ eval w v = (eval w carry * (eval w hs[1] + eval w hs[0]) + eval w hs[0]) *
-        Spec.Verifier.eqEval (window.map (eval w)) (win'.map (eval w))) ?_
+        LeanVM.Protocol.Verifier.eqEval (window.map (eval w)) (win'.map (eval w))) ?_
     · refine (Reads.option w shared.windows[kappa]?).bind (fun win' => ?_) (Q := fun win' v => eval w v =
         (eval w carry * (eval w hs[1] + eval w hs[0]) + eval w hs[0]) *
-          Spec.Verifier.eqEval (window.map (eval w)) (win'.map (eval w))) ?_
+          LeanVM.Protocol.Verifier.eqEval (window.map (eval w)) (win'.map (eval w))) ?_
       · refine (eqFold_reads w base _ (fun _ _ _ => rfl) window win').bind (fun within => ?_)
           (Q := fun within v => eval w v = (eval w carry * (eval w hs[1] + eval w hs[0]) + eval w hs[0]) *
             eval w within) fun within v hw hv => by rw [hv, hw]
@@ -344,8 +345,9 @@ theorem weight_value (w : Word → UInt64) (base : BaseWords w) (P : Placements)
     rw [highsFound, Option.some.injEq] at found
     rw [winFound, Option.some.injEq] at winFound'
     subst found winFound'
-    rw [hv, winRead, windowRead, eqEval_take_right _ _ _ (by simpa [Spec.Verifier.selectorPoint] using winLength),
-      ← eqEval_take_right _ _ window.length (by simp [Spec.Verifier.selectorPoint]), size,
+    rw [hv, winRead, windowRead, eqEval_take_right _ _ _ (by simpa [LeanVM.Protocol.Verifier.selectorPoint] using
+                                                              winLength),
+      ← eqEval_take_right _ _ window.length (by simp [LeanVM.Protocol.Verifier.selectorPoint]), size,
       ← eqAbove_grouped p U W window.length xs windowFits alignedU index, ← size]
     rw [widths, ← size] at high
     have carried : eval w carry * (eval w highs[1] + eval w highs[0]) + eval w highs[0] = eval w highs[c] := by

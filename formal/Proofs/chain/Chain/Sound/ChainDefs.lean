@@ -10,13 +10,13 @@ This file generalizes the bad answers of `Pi2.Sound.ChainDefs` to a target. The 
 commitment of the target's table (`c1Of`, `fixedBad`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 Pi2.Sound
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
 
 variable (T : Target)

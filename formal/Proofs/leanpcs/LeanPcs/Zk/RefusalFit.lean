@@ -29,8 +29,6 @@ noncomputable def leafBadTrue (Q : Nat) : ℚ :=
 noncomputable def leafBadBound (Q : Nat) : ℚ :=
   ((Q : ℚ) + 2 ^ 40) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 37) / 2 ^ 309 + 100 / 2 ^ 128
 
-theorem leafBadTrue_nonneg (Q : Nat) : 0 ≤ leafBadTrue Q := by unfold leafBadTrue; positivity
-
 /-- A term of the fit: a fraction of `2^m` over `2^k` is at most `1 / 2^128` if `m + 128 ≤ k`. -/
 theorem small_div {c : ℚ} {m k : ℕ} (hc : c ≤ 2 ^ m) (hk : m + 128 ≤ k) :
     c / 2 ^ k ≤ 1 / 2 ^ 128 := by

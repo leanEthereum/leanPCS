@@ -11,14 +11,14 @@ record table's reads are its columns at the upper and lower points. A fold that 
 (`partial_foldl_zip`), and the form of the record table's fields has the value `fieldsAt` (`fields_gives`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM)
 
 /-! ## Reads -/
 

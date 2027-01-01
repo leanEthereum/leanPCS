@@ -11,14 +11,14 @@ the claims on the stack and the bus selectors keep the builder ready for the fin
 placements and points.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (Source Place Placements At stackedWeight)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (Source Place Placements At stackedWeight)
 
 attribute [local instance] lexOrd
 

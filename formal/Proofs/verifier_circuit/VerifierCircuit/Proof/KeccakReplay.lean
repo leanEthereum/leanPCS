@@ -8,12 +8,12 @@ public import VerifierCircuit.Proof.WalkFoldAllocation
 The arithmetic steps suffice for the row, slice and layer calculations. Allocation supplies them here.
 The finisher supplies them in `FinishReplayPrimitives`. -/
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A builder invariant preserved by the arithmetic of a Keccak layer. -/
 class KeccakSteps (I : Builder → Prop) : Prop where

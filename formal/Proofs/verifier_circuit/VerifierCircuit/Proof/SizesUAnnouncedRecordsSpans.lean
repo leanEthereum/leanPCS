@@ -6,8 +6,6 @@ import VerifierCircuit.Proof.WalkGateWires
 import VerifierCircuit.Proof.FinishPorts
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # Constant spans of separate one-hots
 
 A selection of distinct nonzero constants by a separate one-hot has cells. Its sums of entries have cells, and each sum
@@ -20,8 +18,10 @@ constants and values with cells is a constant only where each factor is one (`pr
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open Spec.Verifier (gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (gpow)
 
 /-- A one-hot of a size as the order reads it: it has entries, its value lies in its range and its entries are
 separate. -/

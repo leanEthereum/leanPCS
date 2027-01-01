@@ -13,13 +13,13 @@ step of a level ends with this tail, and `Honestly.honest` gives the honest end 
 asks for.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A fold of lifted recordings runs the fold of the recordings and keeps the transcript. -/
 theorem liftFold_run {α : Type} (g : α → Build Unit) (u : Transcript) (xs : List α) :

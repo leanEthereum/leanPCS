@@ -11,12 +11,12 @@ from a nonempty queue and else leave four more pending values. So a switched sam
 round (`round_units`, `switchedSumcheckU_units`) and a switched residual block (`block_units`) keep `UnitsCalm`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 

@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.BusRowSizes
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A structural recording may install a new copy constraint. It preserves the given invariant and cursor readiness. -/
 def RecordingFor (I : Builder → Prop) {α : Type} (s : Builder) (t : Transcript) (f : Walk α) (P : α → Builder → Prop) :=

@@ -1,10 +1,11 @@
-import LeanPCS.Spec.VerifierCircuit.Universal.SerializePool
+import Spec.VerifierCircuit.Universal.SerializePool
 
 /-! The cases of the pool test that `pool.rs` writes, recorded by the Spec of the pool. For each case the Lean circuit
 and witness must be the Rust ones, the verdicts must agree, and the serializer must give the stock opening of each tree
 that the class has in a satisfied case. -/
 
-open LeanPCS Spec Field Keccak VerifierCircuit Universal
+open LeanPCS Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM LeanVM.Protocol
+open LeanVM.Semantics VerifierCircuit Universal
 
 namespace PoolCases
 

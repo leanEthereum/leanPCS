@@ -13,13 +13,15 @@ public import Pi1.Proof.KnowledgeRounds
 draw (**`pi1Accepts_honest`**, from `tailComplete`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Rounds
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Rounds
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 variable (s : Setup) (ports : List E) (W1 : ℕ → K) (C2 : List E → ℕ → K)
 

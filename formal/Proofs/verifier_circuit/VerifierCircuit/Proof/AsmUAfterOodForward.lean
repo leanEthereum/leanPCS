@@ -15,14 +15,16 @@ runs in the three parts of `afterOodU_split`: the bus, the table sumcheck and th
 and not the weights of the basis.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables opKeccak)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak)
 
 private theorem liftVector {n : Nat} (e : Vector Word n) {β : Type} (init : β) (f : Word → β → Build (ForInStep β)) :
     (liftM (forIn e init f) : Walk β) = forIn e init (fun x b => liftM (f x b)) := by
@@ -30,7 +32,8 @@ private theorem liftVector {n : Nat} (e : Vector Word n) {β : Type} (init : β)
   rw [← Array.forIn_toList, ← Array.forIn_toList]
   exact lift_forIn ..
 
-private theorem claimReads_values {w : Word → UInt64} {cs : List ColumnClaim} {ds : List Spec.Verifier.ColumnClaim}
+private theorem claimReads_values {w : Word → UInt64} {cs : List ColumnClaim} {ds : List
+                                                                                LeanVM.Protocol.Verifier.ColumnClaim}
     (h : List.Forall₂ (ClaimReads w) cs ds) : cs.map (fun c => eval w c.value) = ds.map (·.value) := by
   induction h with
   | nil => rfl
@@ -41,8 +44,9 @@ out-of-domain value read as the stock ones, the end of the walk of a range repla
 the bytecode claim of the bus. -/
 theorem batchTailU_forward {s : Builder} (t : Transcript) (lc : Layout) (rate : Nat) (counts : Universal.Counts)
     (placements : Universal.Placements) (root : Digest) (bus : BusResult) (claims : List ColumnClaim)
-    (ring : Val × Weight) (ood : StackClaim) (stockBus : Spec.Verifier.BusResult)
-    (ds : List Spec.Verifier.ColumnClaim) (stockRing : E × (List E → E)) (oodStock : Spec.Verifier.StackClaim)
+    (ring : Val × Weight) (ood : StackClaim) (stockBus : LeanVM.Protocol.Verifier.BusResult)
+    (ds : List LeanVM.Protocol.Verifier.ColumnClaim) (stockRing : E × (List E → E)) (oodStock :
+                                                                                      LeanVM.Protocol.Verifier.StackClaim)
     (hb : BusBound bus s) (hcl : ColumnsBound claims s) (hring : ValBound ring.1 s) (hood : ValBound ood.2 s)
     (named : ∀ w, Agrees w s → (∃ value, PlacementsReads w value placements lc) ∧ BusMatchesU w bus stockBus ∧
       List.Forall₂ (ClaimReads w) claims ds ∧ eval w ring.1 = stockRing.1 ∧ eval w ood.2 = oodStock.2) :
@@ -61,7 +65,8 @@ theorem batchTailU_forward {s : Builder} (t : Transcript) (lc : Layout) (rate : 
     simp only [batchTailU, stackBatchU, basisParts, bytecodeExpose, walk_lift_map, liftVector, liftM_bind, liftM_pure,
       bind_assoc, pure_bind]
     rfl
-  let stack := Spec.Verifier.ringSwitchClaim lc stockRing.1 stockRing.2 :: ds.filterMap (·.onStack lc) ++ [oodStock]
+  let stack := LeanVM.Protocol.Verifier.ringSwitchClaim lc stockRing.1 stockRing.2 :: ds.filterMap (·.onStack lc) ++
+                [oodStock]
   have hv (w : Word → UInt64) (hw : Agrees w s) : values.map (eval w) = stack.map Prod.snd := by
     obtain ⟨⟨value, reads⟩, -, rel, ringValue, oodRead⟩ := named w hw
     obtain ⟨keptReads, onStack⟩ := commits_filter reads rel
@@ -103,7 +108,7 @@ theorem afterOodU_forwardOn {s : Builder} (t : Transcript) {code : List K} {r : 
     (hl : r.layout code = some l) {c : Shape} {lc : Layout} {ns : List Nat} (has : r.has c = true)
     (fixed : c.layout code = some lc) (len : ns.length = tables.length) (classes : rowHeights ns = c.tableLogHeights)
     {counts : Universal.Counts} {placements : Universal.Placements} {rows : List (List Val)} {input : Digest}
-    {digest : Digest256} (root : Digest) {ood : StackClaim} {oodStock : Spec.Verifier.StackClaim}
+    {digest : Digest256} (root : Digest) {ood : StackClaim} {oodStock : LeanVM.Protocol.Verifier.StackClaim}
     (reads : t.reads = true)
     (tops : ∀ o ∈ counts.heights, o.high ≤ counts.stacking.depth.high)
     (keccak : ∃ o, counts.heights[opKeccak]? = some o ∧ o.high = l.tableLogHeights[opKeccak]! ∧

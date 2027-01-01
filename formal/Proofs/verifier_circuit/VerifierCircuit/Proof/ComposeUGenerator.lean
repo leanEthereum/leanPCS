@@ -8,21 +8,19 @@ The generator `Universal.build` at the range of the capacity replays each accept
 returns the circuit of `Statement.circuit` and a witness that satisfies it (`buildReplays`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.ComposeU
 
 open Spec.VerifierCircuit
-open LeanPCS.Spec.LeanIsa (bytecodeWords)
+open LeanVM (bytecodeWords)
 
 /-- The generator returns the circuit of the capacity and a satisfying witness for each accepted proof within the
 capacity. -/
 theorem buildReplays
     (facts : ∀ p cap, Statement.Admitted p cap → ∀ r l, Universal.Range.ofCapacity (bytecodeWords p) cap = some r →
       r.layout (bytecodeWords p) = some l → ∃ entry, WalkFacts p cap r l entry)
-    (p : Spec.LeanIsa.LeanIsaProgram) (cap : Security.Pi1.Capacity) (admitted : Statement.Admitted p cap) :
+    (p : LeanVM.Semantics.LeanIsaProgram) (cap : Security.Pi1.Capacity) (admitted : Statement.Admitted p cap) :
     ∃ c e, Statement.circuit (bytecodeWords p) cap = some (c, e) ∧
       ∀ i u, Security.Pi1.acceptsU p i u = true → Security.Pi1.fits p cap u = true →
         ∃ w, (do Universal.build (bytecodeWords p) (← Universal.Range.ofCapacity (bytecodeWords p) cap) i u) =

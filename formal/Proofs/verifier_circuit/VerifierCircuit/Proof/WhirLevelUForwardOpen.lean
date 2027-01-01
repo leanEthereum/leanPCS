@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirForward
 public import VerifierCircuit.Proof.MerkleHonestTree
 public import VerifierCircuit.Proof.WhirLevelURecordsRows
 
-open LeanPCS
-
 /-! # The opening of an active level from an accepting stock run
 
 The switched opening of the tree of a level whose activity bit reads one, from the stock opening of its commitment at
@@ -18,15 +16,18 @@ the back of the proof (`rowsOpen_forward`), and the tree of the opening at each 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 private theorem queryOpenings_run {i : Nat} {xs : List Nat} {q q' : VerifierProgramState}
     {words : List (List K)} (h : stockRun (VerifierProgram.queryOpenings i xs) q = some (words, q')) :
-    ∃ root height width row openings, q.roots[i]? = some (root, height, width, row) ∧
-      Id.run (openWith (m := Id) keccakF1600 root height width row xs q.proof) = some (openings, q'.proof) ∧
+    ∃ root height width openings, q.roots[i]? = some (root, height, width) ∧
+      Id.run (openWith (m := Id) keccakF1600 root height width xs q.proof) = some (openings, q'.proof) ∧
       words = openings.map (·.leaf) ∧ q'.sponge = q.sponge ∧ q'.roots = q.roots := by
-  simp only [stockRun, VerifierProgram.queryOpenings, Spec.Verifier.Compile.run] at h
+  simp only [stockRun, VerifierProgram.queryOpenings, LeanVM.Protocol.Compile.run] at h
   split at h
   · rename_i root height width row hr
     simp only [bind] at h
@@ -152,7 +153,7 @@ theorem rowsOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} {
     {positions : List Val} {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val}
     {F : (Word → UInt64) → List UInt64 → E} {i : Nat} {xs : List Nat} {words : List (List K)}
     (stock : stockRun (VerifierProgram.queryOpenings i xs) q = some (words, q'))
-    (hroot : q.roots[i]? = some (tree.root.map (hints s), tree.height.value, leafWords, rowWords.value))
+    (hroot : q.roots[i]? = some (tree.root.map (hints s), tree.height.value, leafWords))
     (hpos : ListBound positions s) (hr : Bounded tree.root s) (hact : ValBound tree.active s)
     (hh : OneHotBound tree.height s) (hrw : OneHotBound rowWords s) (kact : LeafClaims.InK tree.active)
     (kh : ∀ x ∈ tree.height.entries, LeafClaims.InK x) (fits : tree.height.low + tree.height.entries.length ≤ 64)
@@ -169,9 +170,9 @@ theorem rowsOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} {
         ∀ w, Agrees w b → eval w v = F w (ws.map w))) :
     ∃ (z : List Val × Universal.Merkle.Pool) (v : Transcript) (e : Builder) (node : Nat → Nat → Digest256)
       (leafAt : Nat → List K),
-      ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold).run t).run s =
+      ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold).run t).run s =
         some ((z, v), e) ∧ Synchronized e v q' ∧ Clear v.sponge ∧ v.reads = t.reads ∧
-      PrefixU s t e v (prunedBytes node leafAt tree.height.value rowWords.value xs) ∧
+      PrefixU s t e v (prunedBytes node leafAt tree.height.value xs) ∧
       ListBound z.1 e ∧ z.1.length = positions.length ∧
       LevelOpened pool z.2 tree rowWords positions leafWords
         ⟨tree.number, tree.root.map (hints s), tree.height.value, xs, leafAt⟩ node e ∧
@@ -246,34 +247,34 @@ theorem rowsOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} {
   rw [hvals, hpos', List.getElem?_map, List.getElem?_map, copied_getElem _ nonempty hj (by omega)]
 
 /-- Positions with the same members and leaves that agree at them give the same pruned bytes. -/
-theorem prunedBytes_congr (node : Nat → Nat → Digest256) {leafAt leafAt' : Nat → List K} (height row : Nat)
+theorem prunedBytes_congr (node : Nat → Nat → Digest256) {leafAt leafAt' : Nat → List K} (height : Nat)
     {ps qs : List Nat} (members : ∀ x, x ∈ ps ↔ x ∈ qs) (leaves : ∀ x ∈ ps, leafAt x = leafAt' x) :
-    prunedBytes node leafAt height row ps = prunedBytes node leafAt' height row qs := by
-  have rows : LeanPcs.Protocol.Compile.leafRows leafAt row (LeanPcs.Protocol.Compile.distinctPositions qs) =
-      LeanPcs.Protocol.Compile.leafRows leafAt' row (LeanPcs.Protocol.Compile.distinctPositions qs) :=
+    prunedBytes node leafAt height ps = prunedBytes node leafAt' height qs := by
+  have rows : LeanVM.Protocol.Compile.leafRows leafAt row (LeanVM.Protocol.Compile.distinctPositions qs) =
+      LeanVM.Protocol.Compile.leafRows leafAt' row (LeanVM.Protocol.Compile.distinctPositions qs) :=
     List.map_congr_left fun x hx => by
-      rw [leaves x ((members x).mpr (LeanPcs.Protocol.Compile.mem_distinctPositions.mp hx))]
-  rw [prunedBytes_members node leafAt height row members, prunedBytes, prunedTokens, prunedBytes, prunedTokens, rows]
+      rw [leaves x ((members x).mpr (LeanVM.Protocol.Compile.mem_distinctPositions.mp hx))]
+  rw [prunedBytes_members node leafAt height members, prunedBytes, prunedTokens, prunedBytes, prunedTokens, rows]
 
 /-- A tree with the root and the height of a labelled stock tree, the stock positions `xs` as its members and the
 stock leaves at them is labelled as the stock tree and has its pruned bytes, and the stock reader accepts them. -/
 theorem openedTree {node : Nat → Nat → Digest256} {leafAt : Nat → List K} {number height width row : Nat}
     {root : Digest256} {xs : List Nat} {t : HashPool.Tree}
     (labelled : Labelled ⟨number, root, height, xs, leafAt⟩ node)
-    (shape : ∀ x ∈ xs, ∃ ws : List K, ws.length = row ∧ leafAt x = List.replicate (width - row) 0 ++ ws)
+    (shape : ∀ x ∈ xs, (leafAt x).length = width)
     (hroot : t.root = root) (hheight : t.height = height) (members : ∀ x, x ∈ t.positions ↔ x ∈ xs)
     (leaves : ∀ x ∈ xs, t.leafAt x = leafAt x) :
-    Labelled t node ∧ prunedBytes node leafAt height row xs = prunedBytes node t.leafAt t.height row t.positions ∧
-      OpensAt t width row (prunedBytes node leafAt height row xs) := by
+    Labelled t node ∧ prunedBytes node leafAt height xs = prunedBytes node t.leafAt t.height t.positions ∧
+      OpensAt t width row (prunedBytes node leafAt height xs) := by
   subst hroot hheight
   have tree : Labelled t node :=
     ⟨fun x hx => by rw [leaves x ((members x).mp hx)]; exact labelled.leaves x ((members x).mp hx),
       fun k hk x hx => labelled.parents k hk x ((members x).mp hx),
       fun x hx => labelled.roots x ((members x).mp hx)⟩
-  have same := prunedBytes_congr node t.height row (fun x => (members x).symm) fun x hx => (leaves x hx).symm
+  have same := prunedBytes_congr node t.height (fun x => (members x).symm) fun x hx => (leaves x hx).symm
   refine ⟨tree, same, fun rest => ⟨t.positions.map fun x => ⟨x, t.leafAt x, pathAt node t.height x⟩, ?_, by simp⟩⟩
   rw [same]
-  exact openWith_pruned node t.leafAt t.root t.height width row t.positions rest
+  exact openWith_pruned node t.leafAt t.root t.height width t.positions rest
     (fun x hx => by rw [leaves x ((members x).mp hx)]; exact shape x ((members x).mp hx)) tree.leaves tree.parents
     tree.roots
 
@@ -284,7 +285,7 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     (zero : s.constants[(0 : UInt64)]? = some 0) (state : FoldState) (pool : Universal.Merkle.Pool) (slot : Level)
     (k count logN leafWords : Nat) (rowWords : OneHot) (h : LevelHead) {xs : List Nat} {words : List (List K)}
     (stock : stockRun (VerifierProgram.queryOpenings k xs) q = some (words, q'))
-    (hroot : q.roots[k]? = some (state.root.map (hints s), slot.height.value, leafWords, rowWords.value))
+    (hroot : q.roots[k]? = some (state.root.map (hints s), slot.height.value, leafWords))
     (hleaf : leafWords = if k = 0 then 2 ^ count else 3 * 2 ^ count)
     (head : HeadBound slot state.folds.length count h s) {rounds slots : Nat}
     (hb : FoldShapeBound logN rounds slots state s)
@@ -305,7 +306,7 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
         rowWords leafWords (rowFold k h.eq) >>= fun opened => levelEnd state slot logN h.rounds.1 h.rounds.2 h.last.1
         h.next.1.1 h.next.1.2 h.next.2.1 h.lambda h.positions opened.1 opened.2).run t).run s = some ((r, u), b) ∧
       Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = t.reads ∧
-      PrefixU s t b u (prunedBytes node leafAt slot.height.value rowWords.value xs) ∧
+      PrefixU s t b u (prunedBytes node leafAt slot.height.value xs) ∧
       LevelOpened pool r.2 ⟨k, state.root, slot.height, slot.active⟩ rowWords h.positions leafWords
         ⟨k, state.root.map (hints s), slot.height.value, xs, leafAt⟩ node b ∧
       ∀ w, Agrees w b → eval w slot.last = 1 → (∀ x ∈ state.values, eval w x = 0) →
@@ -313,7 +314,7 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
   have fold (ws : List Word) (q : Builder) (hq : Allocated q) (zq : q.constants[(0 : UInt64)]? = some 0)
       (sq : s.values.size ≤ q.values.size) (hws : ∀ i ∈ ws, i < q.values.size) (hl : ws.length = leafWords) :
       Replay q (rowFold k h.eq ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0 ∧
-        ∀ w, Agrees w b → eval w v = Spec.Verifier.dot (h.eq.map (eval w)) (rowLanes k (ws.map w))) := by
+        ∀ w, Agrees w b → eval w v = LeanVM.Protocol.Verifier.dot (h.eq.map (eval w)) (rowLanes k (ws.map w))) := by
     obtain ⟨x, b, run, hb, e, hx, hP⟩ := rowFold_named hq k h.eq (listBound_grow head.eq.1 sq) ws hws (by
       have heq := head.eq.2
       subst hleaf
@@ -322,7 +323,8 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     exact ⟨x, b, run', hb, e, hx, KeepsPorts.eq (inv := zeroCached) (rowFold_zero k h.eq ws) run' zq, hP⟩
   obtain ⟨z, v, e, node, leafAt, zrun, sync', clear', vreads, pre, hz1, hzl, opened, copies⟩ :=
     rowsOpen_forward merkle sync clear.1 reads zero pool ⟨k, state.root, slot.height, slot.active⟩
-    (fold := rowFold k h.eq) (F := fun w ws => Spec.Verifier.dot (h.eq.map (eval w)) (rowLanes k ws)) stock hroot
+    (fold := rowFold k h.eq) (F := fun w ws => LeanVM.Protocol.Verifier.dot (h.eq.map (eval w)) (rowLanes k ws)) stock
+                                                hroot
     head.positions.1 hb.root cells.1
     cells.2.2.2.1 hrw kact kh fits rows number hnot act height row nonempty below values fold
   have ne : z.1 ≠ [] := by

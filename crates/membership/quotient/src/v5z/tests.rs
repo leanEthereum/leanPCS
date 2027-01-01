@@ -250,9 +250,9 @@ fn proofs_are_pinned() {
         .map(|b| format!("{b:02x}"))
         .collect();
     // Pinned at v5g: its label (the name `membership-v5g`, the circuit's IV, the proof frame's resolved claim) and the
-    // PIOPs' chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the
+    // PIOPs' chain fix every challenge and the masks' key; leanPCS's WHIR shape (`lean_pcs::config`) the
     // openings.
-    assert_eq!(hex, "53ffdd3bcc7f5b52a135cb0394c4f94175866a0161cec424ef07d218c8bef153");
+    assert_eq!(hex, "ccc8c440eff1ae1a1746ae87bb4611ba42518d851d8788a3a86b0b0b951f6e9a");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -363,17 +363,14 @@ fn the_tables_are_laid_out() {
             );
         }
     }
-    // The pruned layouts' zero lanes (`docs/membership.md`): 29 of T's (22 with `MASK_EMPTY_GROUPS`), 22 of W's.
+    // The pruned layouts' zero lanes (`docs/membership.md`): 29 of T's, 22 of W's.
     let lane_t = 1usize << (m - 2);
     let zero_t = pcs_claim::zero_lanes(&t, lane_t);
     assert!(
         (0..64).all(|l| zero_t[l] == !layout::t_lane_masked(l & 1, l >> 1)),
         "T's zero lanes"
     );
-    assert_eq!(
-        zero_t.iter().filter(|&&z| z).count(),
-        if layout::MASK_EMPTY_GROUPS { 22 } else { 29 }
-    );
+    assert_eq!(zero_t.iter().filter(|&&z| z).count(), 29);
     let zero_w = pcs_claim::zero_lanes(&w, 1 << (m - 4));
     assert!(
         (0..64).all(|l| zero_w[l] == !layout::w_lane_masked(l)),
@@ -462,9 +459,8 @@ fn the_openings_rows_carry_the_masks() {
         assert!(rows.len() > 100, "queried rows");
         for row in rows {
             assert_eq!(row.len(), 64);
-            // Row word 63 − l is lane l (the codeword leads with the last lane).
-            for (i, w) in row.iter().enumerate() {
-                let l = 63 - i;
+            // Row word `l` is lane `l` (a leaf lists its lanes from lane 0).
+            for (l, w) in row.iter().enumerate() {
                 let masked = if k == 0 {
                     layout::w_lane_masked(l)
                 } else {
@@ -731,7 +727,7 @@ fn the_plain_variant() {
         .map(|b| format!("{b:02x}"))
         .collect();
     assert_eq!(
-        digest, "f0a898ea12ac4be940bb318ad9fb9e946be262077f2c7a6878018926a2a8e1d9",
+        digest, "8c8946154c70eeba69712e1ab7042033dba01227247d930d5347ff1f46e88d34",
         "v5p's proof"
     );
     let check = |statement: &Statement, proof: &Proof, variant: Variant, openings: &Openings| {
@@ -812,13 +808,13 @@ fn completeness_on_membership() {
     println!("index root {root}");
     println!("proof digest {digest}");
     assert_eq!(
-        root, "b7419357c93db1ec3f4ebcd41b116dc8f21acf7dd0184f1d1fb8ae56a7cf0d0400ff907227dc969b",
+        root, "77f9f4cad76c9024db02cf9ec742db91d09ce6b522c5d0cee3c8e203d07c2e4a24c0d4600ede6d6c",
         "the index commitment"
     );
     assert_eq!(
-        digest, "c2eba439e6dee1e5695d415e3bd151307f4821d1e0c31b705badee5acb0a92b7",
+        digest, "0e28158fca019b432435de6d3a24cf680668606c54422f662147291101690fba",
         "the proof (the pruned masks, docs/membership.md; v5g's label and chain, docs/frame.md; leanPCS's WHIR shape, \
-         crates/upstream/README.md)"
+         lean_pcs::config)"
     );
     assert_eq!(
         verify_openings(
@@ -952,7 +948,7 @@ fn level0_coins(
     assert_eq!(queries.len(), pcs_claim::lean_pcs::first_level_queries(n));
     assert!(
         rows.iter()
-            .all(|row| row.len() == 64 && row.iter().enumerate().all(|(i, w)| (*w != F64::ZERO) == masked(63 - i))),
+            .all(|row| row.len() == 64 && row.iter().enumerate().all(|(l, w)| (*w != F64::ZERO) == masked(l))),
         "a word of an opened row nonzero exactly in the masked lanes"
     );
     let mut distinct = queries.clone();

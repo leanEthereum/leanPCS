@@ -14,13 +14,15 @@ and χι on words is χι on the bits (`chiWord_embed`, by the packed AND identi
 embedding's injectivity give the output lanes (**`packedSound`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Base.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Base.Keccak
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- **The packed equations of one pack**, where `B j l z` is round `j`'s word after `ρπθ`, any `K` word.
 `B_0 = ρπθ(I)`, `B_(j+1) = ρπθ(χι(B_j))`, `O = χι(B_23)`, each `ρπ` read at `(π(l), z + ρ(l))`. -/
@@ -140,12 +142,13 @@ theorem packedSound (inputs outputs : ℕ → KeccakState) (B : ℕ → ℕ → 
     exact (keccakF_bits (inputs i) l hl z hz).symm
   apply Vector.ext
   intro l hl
-  have hlane : F1600.lane (outputs i) l = F1600.lane (keccakF1600 (inputs i)) l := by
+  have hlane : LeanVM.Semantics.Keccak.lane (outputs i) l = LeanVM.Semantics.Keccak.lane (keccakF1600 (inputs i)) l :=
+      by
     apply UInt64.toBitVec_inj.mp
     apply BitVec.eq_of_getLsbD_eq
     intro z hz
     exact hout l hl z hz
-  simpa [F1600.lane, Array.getD, hl] using hlane
+  simpa [LeanVM.Semantics.Keccak.lane, Array.getD, hl] using hlane
 
 private theorem eq_of_add_eq_zero {a b : K} (h : a + b = 0) : a = b := by
   rwa [← CharTwo.sub_eq_add, sub_eq_zero] at h

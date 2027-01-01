@@ -15,15 +15,17 @@ recorded graph's run (`atPerm_runWith`).
 reading accepts only with the verifier reading's claims (`recorded_of_refines`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security LeanPcs
 
 namespace Pi1.Proof.Knowledge
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Keccak Security.Pi1 Pi1.Proof.FiatShamir
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Security.Pi1 Pi1.Proof.FiatShamir
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Pi2.Rounds (RoundSpec)
 
 /-- The chain's hash at a fixed permutation. -/
@@ -36,7 +38,7 @@ theorem atPerm_chainRateWith (σ : Equiv.Perm KeccakState) (x : Bytes) :
     (fun _ _ ↦ by simp) (idPerm σ) x).symm
 
 /-- **The chain's state at a fixed permutation.** -/
-theorem atPerm_chainStateWith (σ : Equiv.Perm Spec.Keccak.KeccakState) (x : Spec.Bytes) :
+theorem atPerm_chainStateWith (σ : Equiv.Perm LeanVM.Semantics.KeccakState) (x : Spec.Bytes) :
     atPerm σ (Spec.Chain.chainStateWith Rpm.queryPermutation x) =
       pure (Id.run (Spec.Chain.chainStateWith (idPerm σ) x)) := by
   rw [Spec.Chain.chainStateWith, atPerm_map, atPerm_chainRateWith, map_pure]
@@ -121,9 +123,11 @@ theorem atC_runW {α : Type} (P : ChainProg α) (L : ChainLayout) : AtC σ (runW
 
 end Channel
 
-/-- **π1's verifier reading at a fixed permutation**, through a chain program that its verifier is observationally. -/
-theorem atPerm_claimsWith (σ : Equiv.Perm Spec.Keccak.KeccakState) {layout : Spec.Pi1.Layout}
-    {publicInput : Spec.Bytes} {P : Pi1.Proof.FiatShamir.ChainProg (List (Spec.Pi1.Claim Spec.Field.E))}
+/-- **M's verifier reading at a fixed permutation**, through a chain program that its verifier is observationally. -/
+theorem atPerm_claimsWith (σ : Equiv.Perm LeanVM.Semantics.KeccakState) {layout : Spec.Pi1.Layout} {publicInput :
+                                                                                                        Spec.Bytes} {P
+                                                                                                                      :
+                                                                                                                          Pi1.Proof.FiatShamir.ChainProg (List (Spec.Pi1.Claim LeanVM.Parameters.E))}
     {Lay : Pi1.Proof.FiatShamir.ChainLayout}
     (hobs : ∀ (n : Type → Type) [Monad n] [LawfulMonad n], Pi1.Proof.FiatShamir.ObsEq (m := n)
       (Spec.Pi1.verify layout (Spec.Record.publicWords publicInput)) (Pi1.Proof.FiatShamir.runW P Lay))
@@ -161,7 +165,7 @@ theorem atPerm_push (g : Spec.Record.Graph) (seedPrefix publicInput stream : Byt
 end Graph
 
 /-- **A recorded graph's run at a fixed permutation.** -/
-theorem atPerm_runWith (σ : Equiv.Perm Spec.Keccak.KeccakState) (g : Spec.Record.Graph)
+theorem atPerm_runWith (σ : Equiv.Perm LeanVM.Semantics.KeccakState) (g : Spec.Record.Graph)
     (iv publicInput stream : Spec.Bytes) :
     atPerm σ (g.runWith Rpm.queryPermutation iv publicInput stream) =
       pure (Id.run (g.runWith (idPerm σ) iv publicInput stream)) := by
@@ -181,7 +185,7 @@ def checkClaims (a : Attempt) : Option (List Bytes) → Rpm.Comp Bool
     if a.openings.toList.map Prod.fst != claims || !claims.all Spec.Frame.wellFormed then
       return false
     let verdicts ← a.openings.toList.mapM fun (c, o) ↦
-      Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate c o
+      Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation c o
     return verdicts.all id
 
 /-- `checked` reads the claims only as a list. -/
@@ -196,7 +200,7 @@ theorem checked_eq (m : Protocol) (r : Reading) (root : Root) (a : Attempt) :
 /-- **The recorded reading from the verifier reading.** If at every fixed permutation the recorded reading accepts only
 with the verifier reading's claims, π1's knowledge soundness at the verifier reading gives it at the recorded one. -/
 theorem recorded_of_refines {m : Protocol} {extract : Extractor}
-    (V R : Equiv.Perm Spec.Keccak.KeccakState → Root → Input → Spec.Bytes → Option (List Spec.Bytes))
+    (V R : Equiv.Perm LeanVM.Semantics.KeccakState → Root → Input → Spec.Bytes → Option (List Spec.Bytes))
     (hV : ∀ σ root i stream, atPerm σ ((·.map Vector.toList) <$>
       m.claimsWith .verifier Rpm.queryPermutation root i stream) = pure (V σ root i stream))
     (hR : ∀ σ root i stream, atPerm σ ((·.map Vector.toList) <$>

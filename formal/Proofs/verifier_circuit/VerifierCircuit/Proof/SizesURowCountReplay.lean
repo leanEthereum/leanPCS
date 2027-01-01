@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.SizesURowCountRuns
 import Mathlib.Algebra.CharP.Two
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The honest run of the row count at a height that is data
 
 From an honest builder, with a count that reads `eOfNat n` and a one-hot that reads the stock height
@@ -19,7 +17,11 @@ bits gives the selected value or new cells (`selectHeights_newCells`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- From an honest start where each agreeing assignment satisfies `pre`, the run of `f` exists, ends honest and bounds
 its result by `B`. Each assignment that agrees with the end state reads `P`. -/
@@ -94,7 +96,7 @@ private theorem Lifts.assertEqIf {s : Builder} (hs : Allocated s) {sel a b : Val
     (eq : ∀ w, pre w → eval w sel * (eval w a + eval w b) = 0)
     (cells : ∀ d t, (a.add b).run s = some (d, t) → d.cells.isSome ∨ d = .constant 0) :
     Lifts s (assertEqIf sel a b) (fun _ _ => True) (fun _ _ => True) pre := by
-  unfold LeanPCS.Spec.VerifierCircuit.assertEqIf
+  unfold Spec.VerifierCircuit.assertEqIf
   split
   · rename_i one
     subst one

@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.FinishRecording
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 @[instance_reducible] def shufflePreserving : BuilderInvariant where
   rel s t := t.circuit.shuffles = s.circuit.shuffles

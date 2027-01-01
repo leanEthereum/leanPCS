@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirAlgebra
 public import VerifierCircuit.Proof.RingSwitchUWindow
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The records of the last part of the levels of a range
 
 After the levels, `FoldState.last` checks the residual at each query, runs the final sumcheck, selects the point of the
@@ -19,8 +17,10 @@ and rate (`Ladder.select_records`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder FoldState)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder FoldState)
 
 -- Copied from `FinishResidualClasses` (`novelPairs`, `novelEval_zero_offsets`) and `WalkOffsetRounds` (`roundOffsets`).
 

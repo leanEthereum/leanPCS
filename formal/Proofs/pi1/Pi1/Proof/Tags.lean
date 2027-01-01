@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi1.Domain
+public import Spec.Pi1.Domain
 public import Pi1.Ids.Polys
 public import Pi2.Piop.Basic
 public import Pi2.Piop.Vanishing
@@ -15,13 +15,13 @@ adds on indices with disjoint bits, and `Π_(i < 2^r) (X + ω_i)` is the subspac
 derivative `1`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Finset Polynomial
+open LeanVM.Parameters Finset Polynomial
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The tag `ω_i` is the point of position `i` of π2's Cantor basis in `E`. -/
 theorem ofK_tag (i : ℕ) :
@@ -44,8 +44,8 @@ theorem digitP_eq_digitPoly : ∀ r : ℕ, Pi1.Ids.digitP r = QuotientSecurity.d
 
 /-- `ω_(a + b) = ω_a + ω_b` for indices with disjoint bits. -/
 theorem tag_add {a b : ℕ} (h : a &&& b = 0) : Spec.Pi1.tag (a + b) = Spec.Pi1.tag a + Spec.Pi1.tag b :=
-  LeanPcs.Field.ofK_injective (by
-    rw [LeanPcs.Field.ofK_add, ofK_tag, ofK_tag, ofK_tag, Nat.sum_of_and_eq_zero_is_xor h, Base.Heap.omega_xor])
+  LeanVM.Parameters.ofK_injective (by
+    rw [LeanVM.Parameters.ofK_add, ofK_tag, ofK_tag, ofK_tag, Nat.sum_of_and_eq_zero_is_xor h, Base.Heap.omega_xor])
 
 /-- **The tags of `V_r` are the roots of `w_r`**: `Π_(i < 2^r) (X + ω_i) = w_r`, `w_0 = X`, `w_(l+1) = w_l² + w_l`. -/
 theorem prod_tag_eq_digitP (r : ℕ) (hr : r ≤ 36) :

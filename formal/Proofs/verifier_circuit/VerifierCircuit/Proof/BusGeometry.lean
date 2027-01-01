@@ -3,13 +3,15 @@ module
 public import VerifierCircuit.Proof.BusLayoutRows
 public import VerifierCircuit.Proof.FinishHeight
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Keccak
-open LeanPCS.Spec.Verifier (Layout BusBlock Table Placement busLayout stackOffsets busBlocks tables)
+open LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout BusBlock Table Placement busLayout stackOffsets busBlocks tables)
 
 /-- Every input gets one placement and its log-size fits the stack. -/
 theorem stackOffsets_dimensions (sizes : List Nat) :

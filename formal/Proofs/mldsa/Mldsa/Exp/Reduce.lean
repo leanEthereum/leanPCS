@@ -20,13 +20,11 @@ import Mathlib.Tactic.Ring
 - `congruent_sound`: `assert_congruent(lhs, x)` (`circuit.rs`) gives `lhs + q·M = x + q·k`, `0 ≤ k < 2^kbits`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Exp
 
-open Spec.Field
+open LeanVM.Parameters
 
 namespace ExpInt
 
@@ -165,11 +163,6 @@ def reduceT (tb : List K) : ExpInt := fromBits 0 (binary 1 tb)
 
 /-- `assert_congruent`'s `q·k`: `int_from_bits` of `k`'s free bits, weights `q·2^i`. -/
 def reduceQK (q : ℤ) (kb : List K) : ExpInt := fromBits 0 (binary q kb)
-
-/-- `t`'s bounds are `[0, 2^tbits − 1]`. -/
-theorem reduceT_bounds (tb : List K) : (reduceT tb).lo = 0 ∧ (reduceT tb).hi = 2 ^ tb.length - 1 := by
-  obtain ⟨h1, h2⟩ := fromBits_binary_bounds one_pos tb
-  exact ⟨h1, h2.trans (one_mul _)⟩
 
 /-- **`assert_congruent(lhs, x)` is sound** (`circuit.rs`): `add_const(lhs, q·M)` asserted equal to `add(x, q·k)`
 (`k`'s bits `kb`), both checked, gives `lhs + q·M = x + q·k` with `0 ≤ k < 2^kbits`, for any `M` and `kbits`. -/

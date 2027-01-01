@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.PoolKept
 public import VerifierCircuit.Proof.PoolForwardLabels
 
-open LeanPCS
-
 /-! # Stock openings fit the pool
 
 The reader of the pool (`Pool.read`) gives one unit for each parent of the stock walk of an opening that the stock
@@ -17,9 +15,13 @@ Then the plan exists and its sinks are dead, so the close holds at the honest wi
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile LeanPcs.Protocol.Compile
-open LeanPCS.Spec.Prover (sibling)
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle (Hint Sizes plan)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Prover (sibling)
+open Spec.VerifierCircuit.Universal.Merkle (Hint Sizes plan)
 
 /-- The unit of the reader at `j` levels above the leaf of position `q`, in tree `τ` of height `h` with the
 labelling `node`. -/

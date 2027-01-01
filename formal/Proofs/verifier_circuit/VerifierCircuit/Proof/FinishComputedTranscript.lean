@@ -4,11 +4,11 @@ public import VerifierCircuit.Proof.FinishInputWalk
 import VerifierCircuit.Proof.FinishFrontCoverage
 import VerifierCircuit.Proof.FinishQueue
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- A held challenge came from arithmetic or a permanently referenced word. -/

@@ -11,12 +11,12 @@ The bus balance (`busBalanceU_units`) has the batched GKR as its switched steps,
 (`sumcheck_calm`) and Build steps.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 
@@ -34,9 +34,9 @@ theorem sumcheck_calm (m : Nat) (claim : Val) (count : Nat) (equalities : List (
       WalkPost.pureStep _) _ _) fun _ => WalkPost.pureStep _
 
 /-- The bus balance keeps `UnitsCalm`. -/
-theorem busBalanceU_units (m : Nat) (l : Spec.Verifier.Layout) (counts : Counts) (placements : Placements)
-    (rows : List (List Val)) :
-    WalkPost (UnitsCalm W m) (UnitsCalm W m) (Universal.verifyBusBalance l counts placements rows) := by
+theorem busBalanceU_units (m : Nat) (l : LeanVM.Protocol.Verifier.Layout) (counts : Counts) (placements : Placements)
+    (rows : List (List Val)) (input : Digest) :
+    WalkPost (UnitsCalm W m) (UnitsCalm W m) (Universal.verifyBusBalance l counts placements rows input) := by
   dsimp only [Universal.verifyBusBalance]
   repeat first
     | with_reducible apply WalkPost.seq | intro _ | with_reducible apply WalkPost.pureStep
@@ -53,10 +53,10 @@ theorem busBalanceU_units (m : Nat) (l : Spec.Verifier.Layout) (counts : Counts)
     | with_reducible apply dot_ports | with_reducible apply sum_ports
 
 /-- The table sumcheck keeps `UnitsCalm`. -/
-theorem tableSumcheckU_units (m : Nat) (tables : List Spec.Verifier.Table) (counts : Counts)
-    (busForms : Array (Array SymForm)) (constraintPowers formPowers equalityPoint : List Val) (target : Val) :
+theorem tableSumcheckU_units (m : Nat) (tables : List LeanVM.Protocol.Verifier.Table) (counts : Counts)
+    (busForms : Array (Array SymForm)) (formPowers equalityPoint : List Val) (target : Val) :
     WalkPost (UnitsCalm W m) (UnitsCalm W m)
-      (Universal.tableSumcheck tables counts busForms constraintPowers formPowers equalityPoint target) := by
+      (Universal.tableSumcheck tables counts busForms formPowers equalityPoint target) := by
   dsimp only [Universal.tableSumcheck]
   repeat first
     | with_reducible apply WalkPost.seq | intro _ | with_reducible apply WalkPost.pureStep
@@ -66,7 +66,7 @@ theorem tableSumcheckU_units (m : Nat) (tables : List Spec.Verifier.Table) (coun
     | bind_port
     | with_reducible apply OneHot.mask_ports | with_reducible apply product_ports
     | with_reducible apply mux_ports | with_reducible apply Bus.masked_ports
-    | with_reducible apply constraints_ports | with_reducible apply evaluate_ports
+    | with_reducible apply evaluate_ports
     | with_reducible apply dot_ports
 
 end VerifierCircuit.Proof

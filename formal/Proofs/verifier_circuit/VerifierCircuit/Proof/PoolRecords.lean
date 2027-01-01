@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.PoolKept
 public import VerifierCircuit.Proof.LeafClaimsRecords
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # The close of the pool records
 
 `Pool.close` succeeds from each allocated builder whose pool has a plan, and the closed pool has cells
@@ -22,8 +20,12 @@ values of `K`, so the guard of `Claim.record` passes while the cell zero is the 
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle (Hint UnitCells Sizes plan)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Merkle (Hint UnitCells Sizes plan)
 
 -- `KeepsPorts` below states that a step keeps the constant zero.
 attribute [local instance high] LeafClaims.zeroInvariant
@@ -78,7 +80,7 @@ private theorem mulGen_replay {s : Builder} (hs : Allocated s) (zero : s.constan
     fun _ _ run => (((LeafClaims.InK.ofWord i).mul (LeafClaims.InK.constant ⟨rfl, rfl⟩)).run zero run).2).imp
     fun _ t ht _ ⟨⟨⟨hv, val⟩, z⟩, k⟩ => ⟨hv, k, fun w hw => by
       rw [val w hw, ofWord_eval w (base_reads ht hw).1, eval_constant, show gen = ofK g from rfl,
-        ← LeanPcs.Field.ofK_mul]
+        ← LeanVM.Parameters.ofK_mul]
       rfl, z⟩
 
 private theorem addOne_run (v : Val) (s : Builder) :

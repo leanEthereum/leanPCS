@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.PoolForward
 import VerifierCircuit.Proof.WhirLevelUKeptOpen
 public import VerifierCircuit.Proof.MerkleTruncate
 
-open LeanPCS
-
 /-! # The close of the pool from an accepting stock run
 
 The replay direction of `verifyWhir` on the pool (`verifyWhir_forwardU`). After the levels, the pool holds the units
@@ -22,9 +20,12 @@ serializer writes the stock bytes of each tree (`HashPool.prunedBytes_read`), wh
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
-open LeanPcs.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
 
 /-- A sum over the trees of parts whose part `i` adds at most `bound i` below `n` and nothing from `n` on. -/
 private theorem trees_sum_le (f : HashPool.Tree → ℕ) (bound : ℕ → ℕ) (n : ℕ) :

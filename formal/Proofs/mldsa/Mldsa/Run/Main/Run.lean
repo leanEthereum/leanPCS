@@ -19,13 +19,11 @@ result is named (`GSpecAt.result`), so that the wires of `μ` and of the signatu
   `fipsKey key`, and the public wires' packed words are `wordsOf 5 (h40("mldsa87-msg", μ))` (`RunPost`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-! ## The parts of a signature -/
 

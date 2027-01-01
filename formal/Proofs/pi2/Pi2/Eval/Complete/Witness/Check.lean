@@ -28,13 +28,11 @@ The definitions alone, without the proofs about them, so that `pi1-witness-check
 `Pi2.Complete.Witness.Check` joins them to the proofs.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete
 
-open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
+open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
 
 /-- The final rows' creation rows (`noneV`: none), the inverse of the row map, among `count` final rows. -/
 def invRowOf (rows : Array Nat) (count : Nat) : Array Nat :=

@@ -4,12 +4,12 @@ public import VerifierCircuit.Proof.FinishTracePrefixReady
 import VerifierCircuit.Proof.FinishRowCheck
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem valueStep {I : Builder → Prop} (v : Val) (s : Builder) : StateStep I s v.value (fun _ _ => True) :=
   ⟨fun hs run => by cases run; exact ⟨hs, le_rfl, trivial⟩⟩

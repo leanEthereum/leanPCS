@@ -5,8 +5,6 @@ import VerifierCircuit.Proof.WhirLevelULadderActive
 import VerifierCircuit.Proof.WhirLadderUPins
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The level of the ladder that writes the whole residual
 
 A mask of `Ladder.masks` picks `bit (j < count c)` below the largest count, which is the count of some config. So each
@@ -21,10 +19,12 @@ not the constant 0, block masks that are not the constant 0 and a block for each
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Range)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
 
 /-- Each mask of `Ladder.masks` is not the constant 0, where the configs of a row have one count and the stack one-hot
 has separate cells. -/

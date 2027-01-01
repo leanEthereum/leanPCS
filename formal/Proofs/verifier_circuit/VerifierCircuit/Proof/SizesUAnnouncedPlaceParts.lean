@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.SizesUAnnouncedHonest
 import Batteries.Control.Lemmas
 import Mathlib.Data.List.ReduceOption
 
-open LeanPCS
-
 /-! # The parts of each run of the stacking
 
 Each run of `Stacking.new` from an allocated builder with bounded one-hots has the parts of `StackingParts`
@@ -19,9 +17,13 @@ one-hots from the totals.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout keccakSlot opKeccak qkeccak stackOffsets)
-open LeanPCS.Spec.Verifier.Whir (minLogStack)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout keccakSlot opKeccak qkeccak stackOffsets)
+open LeanVM.Parameters.Whir (minLogStack)
 
 attribute [local instance] lexOrd
 
@@ -58,11 +60,11 @@ structure StackingParts (memory : OneHot) (heights : List OneHot) (l : Layout) (
     st.stack.high = max (max minLogStack (log2Ceil total.low))
       (max minLogStack (log2Ceil (min total.high (2 ^ l.stackLog)))) ∧
     st.stack.value = max minLogStack (log2Ceil total.value)
-  push : ∃ total : Total, LaidOut st.kappas ((blockKappaSources l.logBytecode).take (3 + l.push.length)) st.sides[0]
+  push : ∃ total : Total, LaidOut st.kappas ((blockKappaSources l.logBytecode).take (4 + l.push.length)) st.sides[0]
     total ∧ st.depth.high = max (max 0 (log2Ceil total.low)) (max 0 (log2Ceil (min total.high (2 ^ l.stackLog)))) ∧
     st.depth.value = max 0 (log2Ceil total.value)
   count : ∃ total : Total, LaidOut st.kappas
-    (((blockKappaSources l.logBytecode).drop (3 + l.push.length)).drop (3 + l.pull.length)) st.sides[1] total
+    (((blockKappaSources l.logBytecode).drop (4 + l.push.length)).drop (4 + l.pull.length)) st.sides[1] total
   values : ∀ (source : Source) (kappa : Kappa), st.kappas[source]? = some kappa →
     kappa.oneHot.value = kappaValue memory.value (heights.map (·.value)) source
 
@@ -84,7 +86,7 @@ private theorem layOut_laid (kappas : List Source) {order order' : Order} {s t :
     revert e
     cases (kappas.mapM fun kappa => (·.oneHot) <$> order.kappas[kappa]?) <;> intro e <;> cases e
     rfl
-  generalize offsets : Spec.Verifier.stackOffsets _ = pair at run
+  generalize offsets : LeanVM.Protocol.Verifier.stackOffsets _ = pair at run
   obtain ⟨indices, _⟩ := pair
   dsimp only at run
   obtain ⟨_, _, _, -, run⟩ := order_run_bind run
@@ -173,7 +175,7 @@ private theorem columns_shape (qk : Block) (height : OneHot) :
         | some block => pure (some block)
         | none => (keccakSlot y.2).mapM fun slot => do
           let shifts := (List.range' height.low (height.high + 1 - height.low)).map fun h =>
-            Val.constant (Spec.Verifier.gpow (slot * 2 ^ h))
+            Val.constant (LeanVM.Protocol.Verifier.gpow (slot * 2 ^ h))
           let power ← qk.power.mul (← height.select shifts)
           return ({ kappa := (2 + opKeccak, 0), power, index := qk.index + slot * 2 ^ height.value } : Block)
         : Build (List (Option Block))).run s = some (columns, t) →

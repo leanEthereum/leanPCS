@@ -1,18 +1,20 @@
 module
 
 public import VerifierCircuit.Proof.WalkReplay
-import LeanPcs.Protocol.OpenPruned
+import LeanVM.Protocol.OpenPruned
 import LeanPcs.Protocol.Rpm.Lanes
-import LeanPcs.Facts.Lanes
-
-open LeanPCS
+import LeanVM.Facts.Lanes
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPcs.Protocol.Compile (takeBytes_eq_some takeBytes_append)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile (takeBytes_eq_some takeBytes_append)
 
 private theorem four {α : Type} (v : Vector α 4) : v.toList = [v[0],v[1],v[2],v[3]] := by
   apply List.ext_getElem (by simp)
@@ -31,7 +33,7 @@ theorem digest_read_bytes {bs rest : Bytes} {d : Digest256} (h : takeDigest bs =
     obtain ⟨rfl,rfl⟩ := h
     rw [bytes]
     congr 1
-    exact (LeanPcs.Protocol.Rpm.lanesBytes_ofFn_leLane pre 4 len).symm
+    exact (LeanVM.RpmVcv.lanesBytes_ofFn_leLane pre 4 len).symm
 
 private theorem recordedWord {s : Builder} {t : Transcript} (hs : Allocated s) (x : UInt64) (rest : Bytes)
     (pre : t.cursor.proof = wordBytes x ++ rest) :
@@ -40,7 +42,7 @@ private theorem recordedWord {s : Builder} {t : Transcript} (hs : Allocated s) (
   apply (word_replay hs t).imp
   rintro ⟨i,u⟩ b _ _ ⟨hi,hp,_,hc,hn⟩
   have cut : takeBytes 8 t.cursor.proof = some (wordBytes x,rest) := pre ▸ takeBytes_append (pre := wordBytes x) rest
-  have lane := LeanPcs.Facts.littleEndianLane_wordBytes_append x []
+  have lane := LeanVM.Protocol.KeccakHash.littleEndianLane_wordBytes_append x []
   simp only [List.append_nil] at lane
   simp only [Cursor.read,Side.take,cut,lane] at hc hn
   exact ⟨hi,hp,hc,hn⟩

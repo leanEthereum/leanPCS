@@ -12,13 +12,13 @@ switched step keeps the front words backed where its step flushes the sponge, si
 the same pending tags on both sides, so the queue at its start is empty.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] growthInvariant
 

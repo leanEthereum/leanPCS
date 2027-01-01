@@ -2,8 +2,8 @@ module
 
 public import LeanPcs.Complete.Deterministic
 public import LeanPcs.Complete.Cost
-public import LeanPCS.Security.LeanPcs
-import LeanPcs.Common.QueryCost
+public import Security.LeanPcs
+import Common.QueryCost
 
 /-!
 # The honest side of the cut experiment
@@ -20,16 +20,15 @@ search found a nonce.
   (`isTotalQueryBound_honestV`, `hashBlocks_honestV`, `duplexVm_honestV`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover
-open LeanPCS.Spec.Prover (Script grindTries)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.Verifier
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.KeccakHash
+open LeanVM.Prover (grindTries)
 open OracleComp OracleSpec
 
 /-- **What the adversary's side hands the honest side**: the shape, the words, the point and
@@ -49,7 +48,7 @@ the hinted digest, then the prover's run with the hinted roots (`grindRun`) besi
 program. Whether every proof-of-work search found a nonce
 below `fuel`; true on a shape with no levels. -/
 def honestWith (fuel : ℕ) (t : Ticket) : M Bool :=
-  match ladder t.shape.n t.shape.logInvRate with
+  match Spec.LeanPcs.ladder t.shape.n with
   | some (first :: rest) => do
     let seed ← seedOf F t.hints.digest
     grindRun F fuel
@@ -62,7 +61,7 @@ def honestWith (fuel : ℕ) (t : Ticket) : M Bool :=
 end Defs
 
 /-- **The honest side over the permutation call**, with the fuel of the statement's prover. -/
-def honestV (t : Ticket) : OracleComp KeccakCalls Bool := honestWith callKeccakF1600 grindTries t
+def honestV (t : Ticket) : OracleComp LeanVM.KeccakCalls Bool := honestWith LeanVM.callKeccakF1600 grindTries t
 
 /-- A monad morphism commutes with the honest side. -/
 theorem honestWith_natural {m n : Type → Type} [Monad m] [Monad n]
@@ -94,16 +93,16 @@ theorem honestWith_proveLog (π : KeccakState → Id KeccakState) {shape : Shape
     ⟨seedOf (M := Id) π (shake256_320With (M := Id) π (claimBytes shape
       ⟨(tree0 π shape first words).root⟩
       ⟨point, multilinearEval (words.toList.map ofK) point.toList⟩)), [], none⟩
-    [(tree0 π shape first words, shape.lanes)]
+    [tree0 π shape first words]
   rw [List.map_cons, List.map_nil, buildTreeM_height, buildTreeM_word] at h
   exact h
 
 /-! ## The calls of the honest side -/
 
 /-- A shape with levels is valid. -/
-theorem valid_of_ladder {n logInvRate : ℕ} {levels : List Level}
-    (h : ladder n logInvRate = some levels) : Shape.Valid ⟨n, logInvRate⟩ := by
-  unfold ladder at h
+theorem valid_of_ladder {n : ℕ} {levels : List Level}
+    (h : Spec.LeanPcs.ladder n = some levels) : Shape.Valid ⟨n⟩ := by
+  unfold Spec.LeanPcs.ladder at h
   split at h
   · assumption
   · cases h
@@ -114,10 +113,10 @@ theorem isTotalQueryBound_honestV (t : Ticket) : IsTotalQueryBound (honestV t) (
   split
   · next first rest hl =>
     have hs : t.shape.Valid := valid_of_ladder hl
-    refine IsTotalQueryBound.mono (isTotalQueryBound_queryF_bind _ fun seed ↦
+    refine IsTotalQueryBound.mono (Compile.isTotalQueryBound_queryF_bind _ fun seed ↦
       isTotalQueryBound_grindRun grindTries (costLE_verifyWhir hs hl _ _) _ _ _ _) ?_
     norm_num [grindTries]
-  · exact isTotalQueryBound_pure' _ _
+  · exact Compile.isTotalQueryBound_pure' _ _
 
 /-- **Every call of the honest side is short.** -/
 theorem allQ_honestV (t : Ticket) : AllQueriesSatisfy (honestV t) Short := by
@@ -134,12 +133,23 @@ theorem hashBlocks_honestV (t : Ticket) :
       ((allQ_honestV t).mono fun _ h ↦ hashBlocks_le_of_short h)
   exact Common.QueryCostAtMost.mono h (by norm_num)
 
+/-- Over the Keccak calls, the duplex discipline is upstream's (`LeanVM.RpmVcv.DuplexVm`). -/
+theorem duplexVm_iff_rpmVcv {α : Type} (X : OracleComp LeanVM.KeccakCalls α) (h : List KeccakState) :
+    DuplexVm X h ↔ LeanVM.RpmVcv.DuplexVm X h := by
+  induction X using OracleComp.inductionOn generalizing h with
+  | pure a => exact Iff.rfl
+  | query_bind t k ih =>
+    rw [duplexVm_query_bind, LeanVM.RpmVcv.duplexVm_query_bind]
+    rcases t with x | x
+    · exact forall_congr' fun u ↦ ih u h
+    · exact and_congr Iff.rfl (forall_congr' fun y ↦ ih y _)
+
 /-- **The honest side follows the duplex discipline.** -/
 theorem duplexVm_honestV (t : Ticket) : DuplexVm (honestV t) [] := by
-  rw [duplexVm_iff_duplexP]
+  rw [duplexVm_iff_rpmVcv, LeanVM.RpmVcv.duplexVm_iff_duplexP]
   unfold honestV honestWith
   split
-  · exact (duplexP_queryF_bind _ _ _ _).mpr ⟨admissibleVm_seedInput _ _ _, fun y ↦
+  · exact (LeanVM.RpmVcv.duplexP_queryF_bind _ _ _ _).mpr ⟨LeanVM.RpmVcv.admissibleVm_seedInput _ _ _, fun y ↦
       duplexP_grindRun _ _ _ _ _ _ List.mem_cons_self⟩
   · trivial
 

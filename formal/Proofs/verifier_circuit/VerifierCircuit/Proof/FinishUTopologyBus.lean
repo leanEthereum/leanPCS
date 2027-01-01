@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishUTopologyBusSumcheck
 public import VerifierCircuit.Proof.FinishUTopologySizes
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
+public import Spec.VerifierCircuit.Universal.Bus
 import Batteries.Control.Lemmas
 
 /-! # Topology of the batched GKR of a range
@@ -13,13 +13,13 @@ padding from the hint of a tree's value, which can differ between two runs, but 
 words. The batched GKR then records one topology for any hints and gives the same root, point and leaf values.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The layer slots do not read the value of the depth one-hot. -/
 theorem gkrSlots_erase (depth : OneHot) : GkrSlots.new (Erase.oneHot depth) = GkrSlots.new depth := rfl

@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.FinishAlloc
 import LeanPcs.Field
 public import VerifierCircuit.Proof.Arithmetic
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def Bounded {n : Nat} (x : Vector Word n) (s : Builder) : Prop := ∀ i ∈ x.toList, i < s.values.size
 def ValBound (a : Val) (s : Builder) : Prop := ∀ x, a.cells = some x → Bounded x s
@@ -61,7 +61,7 @@ private theorem allocate_gate (a b c : Ext) {s : Builder} (hs : Allocated s) :
   split
   next h =>
     obtain ⟨⟨ha,hb⟩,hc⟩ := (by simpa only [Bool.and_eq_true] using h : (inK a = true ∧ inK b = true) ∧ inK c = true)
-    rw [read_base _ _ hs ha, read_base _ _ hs hb, read_base _ _ hs hc, ← LeanPcs.Field.ofK_mul, ← LeanPcs.Field.ofK_add]
+    rw [read_base _ _ hs ha, read_base _ _ hs hb, read_base _ _ hs hc, ← LeanVM.Parameters.ofK_mul, ← LeanVM.Parameters.ofK_add]
     apply (free_replay hs _).bind
     intro i t ht _ hi
     apply Replay.pure ht

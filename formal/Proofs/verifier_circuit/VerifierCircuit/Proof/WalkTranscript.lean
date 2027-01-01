@@ -1,19 +1,21 @@
 module
 
 public import VerifierCircuit.Proof.WalkRun
-import LeanPcs.Protocol.OpenPruned
+import LeanVM.Protocol.OpenPruned
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open Spec.Verifier.Compile
-open LeanPcs.Protocol.Compile (takeScalar_toBytes_append takeDigest_digestBytes_append)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile (takeScalar_toBytes_append takeDigest_digestBytes_append)
 
 /-- An observation keeps the front and absorbs the value into the sponge, which has no ground value. -/
 theorem observe_read (w : Word → UInt64) (hz : w 0 = 0) (ho : readExt w oneExt = 1)
@@ -86,7 +88,7 @@ theorem sample_stock (w : Word → UInt64) (hz : w 0 = 0) (h₁ : w 1 = 1) :
 private def digestWords : Walk Digest := do
   return #v[← Transcript.word, ← Transcript.word, ← Transcript.word, ← Transcript.word]
 
-private theorem digest_prefix (w : Word → UInt64) (t : Transcript) :
+private theorem digest_prefix (w : Spec.VerifierCircuit.Word → UInt64) (t : Transcript) :
     Reads w (digestWords.run t) (fun (d,u) => u.front.toList = t.front.toList ++ d.toList ∧ u.sponge = t.sponge) := by
   constructor
   intro s x q h hq
@@ -96,13 +98,13 @@ private theorem digest_prefix (w : Word → UInt64) (t : Transcript) :
 
 /-- The root read appends its dimensions and both observed halves to the stock history. -/
 theorem nextDigest_stock (w : Word → UInt64) (hz : w 0 = 0) (ho : readExt w oneExt = 1)
-    (t : Transcript) (h width row : Nat) : Reads w (Transcript.nextDigest.run t) (fun (d,u) =>
+    (t : Transcript) (h width : Nat) : Reads w (Transcript.nextDigest.run t) (fun (d,u) =>
       u.front.toList = t.front.toList ++ d.toList ∧ ∀ rest roots log,
       let root := d.map w
       let halves := digestHalves root
-      stockRun (VerifierProgram.readCommitment h width row)
+      stockRun (VerifierProgram.readCommitment h width)
         (stockState w t (frontBytes w d.toList ++ rest) roots log) =
-        some ((), stockState w u rest (roots ++ [(root,h,width,row)])
+        some ((), stockState w u rest (roots ++ [(root,h,width)])
           {log with scalars := log.scalars ++ [halves.1, halves.2]})) := by
   let a := fun (d : Digest) => Val.fromLimbs #v[d[0],d[1],0]
   let b := fun (d : Digest) => Val.fromLimbs #v[d[2],d[3],0]

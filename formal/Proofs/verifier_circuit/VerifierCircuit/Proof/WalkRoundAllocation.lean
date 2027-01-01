@@ -1,15 +1,15 @@
 module
 
 public import VerifierCircuit.Proof.WalkReplay
-public import LeanPCS.Spec.VerifierCircuit.Multilinear
-
-open LeanPCS
+public import Spec.VerifierCircuit.Multilinear
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem fixed (k : E) (s : Builder) : ValBound (.constant k) s := by intro d e; contradiction
 

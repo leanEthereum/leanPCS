@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 #
-# Builds and checks the statement, `LeanPCS.Spec` and `LeanPCS.Security`, and the proofs under `Proofs/` as
+# Builds and checks the statement, `Spec` and `Security`, and the proofs under `Proofs/` as
 # .github/workflows/lean.yml does, then the Lean against this repository's Rust.
 #
 #   ./check-all.sh [statement] [proofs] [vectors]
 #   (default: all three)
 #
-# `statement` runs `tools/lint.sh`, then builds `LeanPCS.Spec` and `LeanPCS.Security`, each in its own directory with
+# `statement` runs `tools/lint.sh`, then builds `Spec` and `Security`, each in its own directory with
 # its own manifest.
 # `proofs` builds every package from `Proofs/all`.
 # `vectors` writes the Rust's vectors with cargo, then runs the runners of README.md ("Run") that need no trace. It reads
@@ -24,14 +24,14 @@ statement() {
   step "tools/lint.sh"
   tools/lint.sh
   step "Spec"
-  (cd LeanPCS/Spec && lake build)
+  (cd Spec && lake build)
   step "Security"
-  (cd LeanPCS/Security && lake build)
+  (cd Security && lake build)
 }
 
 proofs() {
   step "Proofs/all"
-  (cd Proofs/all && lake build LeanPCS.Spec LeanPCS.Security LeanPCS.Fast LeanPcs Base PcsUse KeccakVmProofs Membership Pi2 Chain Pi1 \
+  (cd Proofs/all && lake build Spec Security Fast LeanPcs Base PcsUse KeccakVmProofs Membership Pi2 Chain Pi1 \
     VerifierCircuit Stock EipFormal Plain Mldsa Test)
 }
 
@@ -65,8 +65,8 @@ vectors() {
   )
   step "the deployment's data is the present Rust's"
   for n in 8 128 400; do
-    cmp LeanPCS/Spec/Inner/Data/Xmss.lean "$tmp/xmss$n/Xmss.lean"
-    cmp LeanPCS/Spec/Inner/Release/Xmss.lean "$tmp/release$n/Xmss.lean"
+    cmp Spec/Inner/Data/Xmss.lean "$tmp/xmss$n/Xmss.lean"
+    cmp Spec/Inner/Release/Xmss.lean "$tmp/release$n/Xmss.lean"
   done
   for file in pi1.graph pi1.run pi1_d8t.circuit pi1_s32.circuit; do
     cmp "Proofs/all/Test/Pi1Vectors/Xmss/$file" "$tmp/xmss8/$file"

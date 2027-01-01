@@ -1,11 +1,9 @@
 module
 
 import Chain
-meta import LeanPCS.Security.Pi1.Protocol
-meta import LeanPCS.Security.Recursion
-meta import LeanPCS.Spec.Pi2.VerifierSpec
-
-open LeanPCS
+meta import Security.Pi1.Protocol
+meta import Security.Recursion
+meta import Spec.Pi2.VerifierSpec
 
 open Security Security.Pi1
 

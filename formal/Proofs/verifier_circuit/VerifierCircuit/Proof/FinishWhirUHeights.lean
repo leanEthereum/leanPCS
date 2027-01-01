@@ -21,15 +21,15 @@ extends that recording and is ready for the finisher, each such word is allocate
 two-use product output (`verifyWhirU_heightAddresses`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Merkle
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 open Pins.Front (build_bind walk_bind lift_run)
 attribute [local instance] growthInvariant
 
@@ -39,13 +39,13 @@ theorem oneHot_grow {o : OneHot} {s t : Builder} (h : OneHotBound o s) (g : Reco
 /-- An opening of an active tree on the walk extends the recording, keeps the openings of the pool and `HeightsReach`,
 and adds an opening of the tree. -/
 theorem open_heights {s b : Builder} {t u : Transcript} {pool : Pool} {tree : Tree} {queries : List Val}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val} {out : List Val × Pool}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
     (hf : ∀ ws, KeepsPorts (fold ws)) (active : tree.active ≠ .constant 0) (height : OneHotBound tree.height s)
     (h : HeightsReach pool s)
-    (run : ((«open» pool tree queries rowWords leafWords fold).run t).run s = some ((out, u), b)) :
+    (run : ((«open» pool tree queries rowWords fold).run t).run s = some ((out, u), b)) :
     RecordingGrowth s b ∧ (∀ o ∈ pool.openings, o ∈ out.2.openings) ∧ (∃ o ∈ out.2.openings, o.tree = tree) ∧
       HeightsReach out.2 b := by
-  refine ⟨(open_ports pool tree queries rowWords leafWords fold hf t).eq run, ?_⟩
+  refine ⟨(open_ports pool tree queries rowWords fold hf t).eq run, ?_⟩
   unfold «open» at run
   obtain ⟨⟨es, pool₁⟩, t₁, b₁, read, rest⟩ := walk_bind run
   obtain ⟨rfl, -, e⟩ := entries_run read
@@ -67,9 +67,9 @@ theorem mux_pool {s t : Builder} {on keep x : List Val × Universal.Merkle.openi
 /-- The rows of a level extend the recording, keep the openings of the pool and `HeightsReach`, and add an opening of
 the tree where it is not the constant zero. -/
 theorem rows_heights {s b : Builder} {t u : Transcript} {pool : Pool} {tree : Tree} {positions : List Val}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val} {out : List Val × Pool}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
     (hf : ∀ ws, KeepsPorts (fold ws)) (height : OneHotBound tree.height s) (h : HeightsReach pool s)
-    (run : ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold).run t).run s =
+    (run : ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold).run t).run s =
       some ((out, u), b)) :
     RecordingGrowth s b ∧ (∀ o ∈ pool.openings, o ∈ out.2.openings) ∧
       (tree.active ≠ .constant 0 → ∃ o ∈ out.2.openings, o.tree = tree) ∧ HeightsReach out.2 b := by

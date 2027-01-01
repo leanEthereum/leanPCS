@@ -4,7 +4,7 @@
 module
 
 public import Plain.Claims.Setup
-public import LeanPCS.Spec.Plain.Circuit
+public import Spec.Plain.Circuit
 public import Membership.Claims.Read
 
 /-!
@@ -23,8 +23,6 @@ successors are `σ`'s (`hσ`):
 * the extensions at the claims' points: `witness_mle`, `wiring_mle`, `copy_mle`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
@@ -33,7 +31,7 @@ namespace Plain.Claims
 
 open Base.Ntt
 
-open Spec.Field Spec.Membership QuotientSecurity
+open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Plain (R' rowIdx idx)
 open Membership.F1 (Wiring Cell)
 open Membership.Claims (cubeTable sigmaValues_fst_getD sigmaValues_snd_getD)

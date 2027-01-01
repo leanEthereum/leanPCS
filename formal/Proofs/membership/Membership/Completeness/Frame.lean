@@ -5,7 +5,7 @@ public import Membership.Completeness.Natural
 public import Membership.Soundness.Bytes
 public import Base.Evm.Words
 public import LeanPcs.Complete.Deterministic
-public import LeanPCS.Security.Membership
+public import Security.Membership
 public import PcsUse.Honest
 
 /-!
@@ -18,15 +18,15 @@ public import PcsUse.Honest
   over `g` at any point, on the bytes of the claim whose value is the words' extension there.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak Spec.Field Spec Spec.Membership
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters Spec Spec.Membership
+open _root_.LeanPcs hiding Claim
+open LeanVM.Semantics (KeccakState)
 
 /-! ## The frame's bytes -/
 
@@ -74,13 +74,13 @@ theorem frame_parse {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.lengt
 /-! ## The openings -/
 
 /-- **The honest opening is accepted** on the bytes of the honest claim. -/
-theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Spec.LeanPcs.Shape.Valid ⟨n, Frame.logInvRate⟩)
-    {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩}
-    (hc : Spec.LeanPcs.Prover.commit (M := Id) g ⟨n, Frame.logInvRate⟩ words = some c)
+theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Spec.LeanPcs.Shape.Valid ⟨n⟩)
+    {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Prover.Committed ⟨n⟩}
+    (hc : Spec.LeanPcs.Prover.commit (M := Id) g ⟨n⟩ words = some c)
     (point : List E) (hlen : point.length = n) (value : E)
-    (hval : Spec.Verifier.multilinearEval (words.toList.map ofK) point = value)
+    (hval : LeanVM.Protocol.Verifier.multilinearEval (words.toList.map ofK) point = value)
     {op : Bytes} (hp : Spec.LeanPcs.Prover.prove (M := Id) g c (toPoint n point) = some op) :
-    Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate (Claim.bytes ⟨point, value⟩ c.commitment)
+    Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) g (Claim.bytes ⟨point, value⟩ c.commitment)
         op) = true := by
   subst hlen
   have hw := commit_words_id g hc
@@ -90,10 +90,10 @@ theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Spe
     rw [hw, toPoint_eq, ← hval]
     rfl
   rw [hcl] at hf
-  unfold Claim.bytes Spec.LeanPcs.verifyBytesWith
-  rw [PcsUse.decodeClaim_claimBytes hv]
+  unfold Claim.bytes
+  rw [Spec.LeanPcs.verifyBytesWith_eq, PcsUse.decodeClaim_claimBytes hv]
   simp only [Spec.LeanPcs.verifyWith]
-  show (Spec.LeanPcs.verifyFoldsWith (M := Id) g ⟨point.length, Frame.logInvRate⟩ c.commitment
+  show (Spec.LeanPcs.verifyFoldsWith (M := Id) g ⟨point.length⟩ c.commitment
     ⟨⟨point.toArray, by simp⟩, value⟩ op).isSome = true
   rw [hf]
   rfl

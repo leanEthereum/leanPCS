@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishUPortsTranscript
 public import VerifierCircuit.Proof.FinishWhirPorts
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 import Batteries.Control.Lemmas
 
 /-! # Ports and transcript rules of the WHIR level loop of a range
@@ -15,13 +15,13 @@ which ends with four pending values, the guarded grind, which sets the sponge, a
 opening with no sponge step.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem duplex_empty {p q : Sponge} {b c : Builder} (run : p.duplex.run b = some (q, c)) : q.pending = [] := by
   simp only [Sponge.duplex, StateT.run_bind] at run
@@ -112,12 +112,12 @@ include act rules in
 cover: a residual block, the guarded grind and the rows of the level's tree. -/
 theorem levelU_effect {merkle : Openings}
     (block : ∀ sel, PortsKept (Transcript.switched sel (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)))
-    (grind : ∀ sel, PortsKept (Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits))
-    (rows : ∀ pool tree positions rowWords leafWords (fold : List Word → Build Val), (∀ ws, PortsKept (fold ws)) →
-      PortsKept (Whir.rows merkle pool tree positions rowWords leafWords fold))
+    (grind : ∀ sel, PortsKept (Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits))
+    (rows : ∀ pool tree positions rowWords (fold : List Word → Build Val), (∀ ws, PortsKept (fold ws)) →
+      PortsKept (Whir.rows merkle pool tree positions rowWords fold))
     (state : FoldState) (pool : merkle.Pool) (ladder : Ladder) (level : Nat) :
     PortsKept (state.level merkle pool ladder level) := by
-  have pos : 0 < Spec.Verifier.Whir.queryGrindingBits := by decide
+  have pos : 0 < LeanVM.Parameters.Whir.queryGrindingBits := by decide
   have any {P : Sponge → Prop} {α : Type} (f : Walk α) : SpongePost P (fun _ => True) f := ⟨fun _ _ => trivial⟩
   have val (sel : Val) : ∀ a b : Val, PortsKept (Mux.mux a sel b) := fun a b => Mux.val_ports a sel b
   unfold FoldState.level
@@ -149,7 +149,7 @@ theorem levelU_effect {merkle : Openings}
   all_goals
     refine PortActions.bind (transcript_lift (eqKernel_ports _)) fun eq => ?_
     refine PortActions.bind (rules.switched _ _ flushes_sample rules.sample fun a => Mux.val_ports a _ _) fun _ => ?_
-    refine PortActions.bind (rows _ _ _ _ _ _ fun ws => ?_) fun _ => ?_
+    refine PortActions.bind (rows _ _ _ _ _ fun ws => ?_) fun _ => ?_
     · split
       · exact PortActions.bind (PortActions.pure _) fun _ => dot_ports _ _
       · exact PortActions.bind (keepPorts_list _ group_ports) fun _ => dot_ports _ _

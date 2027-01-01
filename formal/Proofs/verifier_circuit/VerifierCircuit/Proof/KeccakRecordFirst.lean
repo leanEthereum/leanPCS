@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.KeccakRecordLocal
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem firstBasis (seg : Val) : BuildReturns (eqKernel [seg]) (fun xs => xs[1]!.cells=seg.cells) := by
   have unit : BuildReturns ((Val.constant 1).mul seg) (fun v => v.cells=seg.cells) := by
@@ -65,7 +65,7 @@ theorem ReplayFor.firstCells_wire {I : Builder → Prop} [KeccakSteps I]
   have past : i<s.values.size := ci ▸ hc c cc _ (by simp)
   apply ((KeccakSteps.kernel hs [g] hg).withResult (firstBasis g)).bind
   rintro xs b hb sb ⟨hx,basis⟩
-  have skip : Avoids i xs[Spec.Verifier.keccakSegments-1]! := by
+  have skip : Avoids i xs[LeanVM.Protocol.Verifier.keccakSegments-1]! := by
     intro d eq
     change xs[1]!.cells=some d at eq
     exact (oldSeg g (by simp) d (basis.symm.trans eq)).ne

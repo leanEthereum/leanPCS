@@ -3,8 +3,8 @@ module
 public import VerifierCircuit.Proof.FinishUReadySumcheck
 public import VerifierCircuit.Proof.FinishUReadySizes
 public import VerifierCircuit.Proof.BusGkrUSlots
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
-public import LeanPCS.Spec.VerifierCircuit.Universal.Walk
+public import Spec.VerifierCircuit.Universal.Bus
+public import Spec.VerifierCircuit.Universal.Walk
 import Batteries.Control.Lemmas
 
 /-! # Readiness of the out-of-domain sample and the bus GKR of a range
@@ -14,14 +14,14 @@ bus GKR at a depth that is data keep the builder ready for the finisher and boun
 selectors.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (GkrSlots)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (GkrSlots)
 
 /-- A modification of the transcript that keeps its sponge keeps the builder. -/
 theorem ReadyWalk.modify {s : Builder} {t : Transcript} (f : Transcript → Transcript) (h : (f t).sponge = t.sponge) :

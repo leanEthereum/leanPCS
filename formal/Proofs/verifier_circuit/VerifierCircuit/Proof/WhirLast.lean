@@ -3,13 +3,14 @@ module
 public import VerifierCircuit.Proof.WhirLevel
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem Checked.ofPartial {α : Type} {s : Builder} {f : Build α} {B : α → Builder → Prop}
     {P : (Word → UInt64) → α → Prop} (alloc : PartialReplay s f B)

@@ -2,8 +2,8 @@ module
 
 public import Test.Fast.Pi2Proofs
 public import Chain.Eval.Check
-public import LeanPCS.Spec.Inner.Deployment
-import LeanPCS.Fast.Copy
+public import Spec.Inner.Deployment
+import Fast.Copy
 
 /-!
 # π1's recorder and the chain's evaluated check compiled with the fast forms

@@ -12,15 +12,17 @@ the shuffle's rows, which hold every `σ`, `ord` and denominator of the copy arg
 `g` reads on the honest stream the claims on `C1`, `C2` and `F` at their committed words (`claimOn`, **`CoreFacts`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
-open LeanPCS.Security.Pi1 (Input Root)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit (Circuit)
+open Security.Pi1 (Input Root)
 
 /-- The permutation `g` in `Id`. -/
 abbrev permOf (g : KeccakState → KeccakState) : KeccakState → Id KeccakState := fun x ↦ pure (g x)
@@ -36,12 +38,12 @@ def alphaAt (g : KeccakState → KeccakState) (s : Setup) (c : Circuit) (w : Arr
 /-- **A claim on a commitment** at a point has the root's two scalars, the point, and the words' value there. -/
 def claimOn {shape : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed shape) (point : List E) : Claim E :=
   ⟨rootHalves (Spec.LeanPcs.digestBytes com.commitment.root), point,
-    Spec.Verifier.multilinearEval (com.words.toList.map ofK) point⟩
+    LeanVM.Protocol.Verifier.multilinearEval (com.words.toList.map ofK) point⟩
 
 /-- **The honest run at a function.** At every permutation `g`, for the setup of the circuit at a root of `F` and a
 witness of the circuit for the input, if the honest `α` at `g` is not a pole, the stream is made, and the verifier at
 `g` reads on it one claim on each of `C1`, `C2` and `F` at one point, each at its committed words. -/
-def CoreFacts (p : Spec.LeanIsa.LeanIsaProgram) (c : Circuit) (bytecode : List UInt64) (shape : Bytes) : Prop :=
+def CoreFacts (p : LeanVM.Semantics.LeanIsaProgram) (c : Circuit) (bytecode : List UInt64) (shape : Bytes) : Prop :=
   ∀ (g : KeccakState → KeccakState) (root : Root) (s : Setup) (iv : Bytes) (i : Input) (w : Array UInt64),
     Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s →
     VerifierCircuit.Statement.satisfied p c i w →

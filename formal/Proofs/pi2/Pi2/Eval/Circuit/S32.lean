@@ -1,8 +1,8 @@
 module
 
 public import Pi2.Eval.Circuit.Rounds
-public import LeanPCS.Spec.Pi2.Compile.Builder
-public import LeanPCS.Spec.Pi2.Compile.Keccak
+public import Spec.Pi2.Compile.Builder
+public import Spec.Pi2.Compile.Keccak
 
 /-!
 # `Pi2.Circuit.S32`: the definitions of the evaluated checks

@@ -19,16 +19,19 @@ program). So the run before the point of each opening makes at most `2^33` calls
 adversary (`pre0_cost`, `mid0_cost` and the same for the other openings).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Game
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Pi1.Proof.FiatShamir Security
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.Honest
+open Pi1.Proof.FiatShamir Security
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
   Security.Pi1
-open LeanPCS.Spec.Transcript (KeccakChannel)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.Pi1 (KeccakChannel)
+open Spec.VerifierCircuit (Circuit)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 open LeanPcs.Sound.Calls (blocks blocks_mono)
 open Pi2.Sound (Calls calls_map_iff calls_bind)
@@ -41,7 +44,7 @@ open PcsUse.Honest (CostE costE_bind costE_bind_always costE_lift costE_mono cos
 
 /-- The calls of a commitment and an opening at the shapes of `16` to `32` variables. -/
 theorem costs_le {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) :
-    openCost Spec.Prover.grindTries ⟨n, 1⟩ ≤ 19 * 2 ^ 27 ∧ commitCost ⟨n, 1⟩ ≤ 5 * 2 ^ 27 := by
+    openCost LeanVM.Prover.grindTries ⟨n, 1⟩ ≤ 19 * 2 ^ 27 ∧ commitCost ⟨n, 1⟩ ≤ 5 * 2 ^ 27 := by
   interval_cases n <;> exact ⟨by decide +kernel, by decide +kernel⟩
 
 /-- **A commitment of a stack of at most `32` variables makes at most `5 · 2^27` calls.** -/
@@ -51,7 +54,7 @@ theorem commit_le {L : Layout} {g : ℕ} (hv : (stackShape L g).Valid) (hg : L.s
 
 /-- **An opening of a stack of at most `32` variables makes at most `19 · 2^27` calls.** -/
 theorem open_le {L : Layout} {g : ℕ} (hv : (stackShape L g).Valid) (hg : L.stacks.getD g 0 ≤ 32) :
-    openCost Spec.Prover.grindTries (stackShape L g) ≤ 19 * 2 ^ 27 :=
+    openCost LeanVM.Prover.grindTries (stackShape L g) ≤ 19 * 2 ^ 27 :=
   (costs_le hv.1 hg).1
 
 /-! ## The chain -/

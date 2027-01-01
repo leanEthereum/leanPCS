@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.KeccakRecording
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The layer combination retains a wire separated from the challenge. -/
 theorem ReplayFor.layerCombine_wire {I : Builder → Prop} [KeccakSteps I]

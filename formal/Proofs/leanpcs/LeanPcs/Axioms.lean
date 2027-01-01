@@ -2,42 +2,36 @@
 module
 
 import LeanPcs
-import LeanPcs.CleanField
-import LeanPcs.Common.Defs
-import LeanPcs.Common.DigestBytes
-import LeanPcs.Common.FieldBridge
-import LeanPcs.Common.FieldBridgeK
-import LeanPcs.Common.FieldLaws
-import LeanPcs.Common.FieldModulus
-import LeanPcs.Common.Fold
-import LeanPcs.Common.Game2
-import LeanPcs.Common.Indiff
-import LeanPcs.Common.Indiff2.Bound
-import LeanPcs.Common.Interactive
-import LeanPcs.Common.KBits
-import LeanPcs.Common.Keccak
+import LeanVM.Parameters.CleanField
+import LeanPcs.Sponge320
+import Common.DigestBytes
+import Common.FieldBridge
+import Common.FieldBridgeK
+import Common.FieldLaws
+import Common.FieldModulus
+import Common.Fold
+import Common.Game2
+import Common.Indiff
+import Common.Indiff2.Bound
+import LeanPcs.Interactive
+import Common.KBits
 import LeanPcs.Protocol.Rpm.Lanes
-import LeanPcs.Common.Lemmas
-import LeanPcs.Common.MonadMorphism
-import LeanPcs.Common.Prob
-import LeanPcs.Common.Probability
-import LeanPcs.Common.QueryCost
-import LeanPcs.Common.RandomPermutation
-import LeanPcs.Common.RandomPermutationEager
-import LeanPcs.Common.RomComm
-import LeanPcs.Common.SimDefs
-import LeanPcs.Common.Sponge
-import LeanPcs.Common.Sponge320
-import LeanPcs.Common.Transfer
-import LeanPcs.Common.TwoHash.Defs
-import LeanPcs.Common.TwoHash.Indiff.Games
-import LeanPcs.Common.TwoHash.Indiff.Main
-import LeanPcs.Common.TwoHash.Indiff.PermFlag
-import LeanPcs.Common.TwoHash.Indiff.PermFun
-import LeanPcs.Common.TwoHash.Indiff.Projections
-import LeanPcs.Common.TwoHash.Indiff.Support
-import LeanPcs.Common.TwoHash.Sponge
-import LeanPcs.Common.Weight
+import Common.Lemmas
+import Common.MonadMorphism
+import Common.Prob
+import Common.Probability
+import Common.QueryCost
+import Common.RandomPermutation
+import LeanPcs.RandomPermutationEager
+import Common.RomComm
+import Common.SimDefs
+import Common.Transfer
+import Common.TwoHash.Defs
+import Common.TwoHash.Indiff.Games
+import Common.TwoHash.Indiff.Main
+import Common.TwoHash.Indiff.Support
+import Common.TwoHash.Sponge
+import LeanPcs.Weight
 import LeanPcs.Complete.Cost
 import LeanPcs.Complete.CostCalls
 import LeanPcs.Complete.CostProgram
@@ -60,29 +54,29 @@ import LeanPcs.Complete.ZkRefusalEmbed
 import LeanPcs.Complete.ZkRefusalLazy
 import LeanPcs.Complete.ZkTheorem
 import LeanPcs.Complete.ZkUnfold
-import LeanPcs.Facts.Lanes
-import LeanPcs.Facts.Verifier
+import LeanVM.Facts.Lanes
+import LeanVM.Facts.Verifier
 import LeanPcs.Field
-import LeanPcs.Generated
-import LeanPcs.Generator
-import LeanPcs.GetElemDecide
+import LeanVM.Generated
+import LeanVM.Parameters.Generator
+import LeanVM.GetElemDecide
 import LeanPcs.Kit
 import LeanPcs.Ladder
-import LeanPcs.MulN
-import LeanPcs.MulNBits
-import LeanPcs.MulNPoly
+import LeanVM.Parameters.MulN
+import LeanVM.Parameters.MulNBits
+import LeanVM.Parameters.MulNPoly
 import LeanPcs.Natural
 import LeanPcs.OpenPruned
 import LeanPcs.Params.Check
 import LeanPcs.Params.Deployed
 import LeanPcs.Params.Table
-import LeanPcs.PohligHellman
-import LeanPcs.PowN
-import LeanPcs.Protocol.Compile.Cost
+import LeanVM.Parameters.PohligHellman
+import LeanVM.Parameters.PowN
+public import LeanPcs.Protocol.Compile.Rom.Bridge
+public import LeanPcs.Protocol.WithHash
+public import LeanVM.Protocol.Compile.Cost
 import LeanPcs.Protocol.Compile.Prog
 import LeanPcs.Protocol.Compile.Prover
-import LeanPcs.Protocol.Compile.Rom.Bridge
-import LeanPcs.Protocol.Compile.Rom.Complete
 import LeanPcs.Protocol.Compile.Rom.Encoding
 import LeanPcs.Protocol.Compile.Rom.Extract
 import LeanPcs.Protocol.Compile.Rom.Final
@@ -93,95 +87,102 @@ import LeanPcs.Protocol.Compile.Rom.RunBind
 import LeanPcs.Protocol.Compile.Rom.RunC
 import LeanPcs.Protocol.Compile.Rom.SoundG
 import LeanPcs.Protocol.Compile.Rom.Step
-import LeanPcs.Protocol.Compile.Spec
-import LeanPcs.Protocol.Compile.SpecRules.Basic
-import LeanPcs.Protocol.Compile.SpecRules.Bind
-import LeanPcs.Protocol.Compile.SpecRules.Cert
+public import LeanVM.Protocol.Compile.Spec
+public import LeanVM.Protocol.Compile.SpecRules.Basic
+public import Mathlib.Tactic.GCongr
+public import LeanVM.Protocol.Compile.SpecRules.Bind
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import LeanVM.Protocol.Compile.SpecRules.Cert
 import LeanPcs.Protocol.Compile.SpecRules.Grind
-import LeanPcs.Protocol.Compile.SpecRules.Leaves
-import LeanPcs.Protocol.EndToEnd.Candidates
-import LeanPcs.Protocol.EndToEnd.Claims
-import LeanPcs.Protocol.EndToEnd.Complete.Gkr
-import LeanPcs.Protocol.EndToEnd.Complete.Sumcheck
-import LeanPcs.Protocol.EndToEnd.Complete.TableMath
-import LeanPcs.Protocol.EndToEnd.Front.LayoutArith
-import LeanPcs.Protocol.EndToEnd.Front.LayoutStack
-import LeanPcs.Protocol.EndToEnd.Front.RingWeight
-import LeanPcs.Protocol.EndToEnd.Front.StackAt
-import LeanPcs.Protocol.EndToEnd.Sound.Moves
+public import Mathlib.Algebra.BigOperators.Ring.Finset
+public import LeanVM.Protocol.Compile.SpecRules.Leaves
+import LeanVM.Protocol.EndToEnd.Candidates
+import LeanVM.Protocol.EndToEnd.Claims
+import LeanVM.Protocol.EndToEnd.Complete.Gkr
+import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
+import LeanVM.Protocol.EndToEnd.Complete.TableMath
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Protocol.EndToEnd.Front.LayoutStack
+public import LeanVM.Protocol.ToArkLib.Whir.Ood
+public import LeanVM.Protocol.Whir.Sound.Prob
+public import Mathlib.RingTheory.SimpleRing.Principal
+public import Mathlib.Data.Set.Card
+public import LeanVM.Protocol.EndToEnd.Front.OodBind
+import LeanVM.Protocol.EndToEnd.Sound.Moves
 import LeanPcs.Protocol.EndToEnd.Sound.Transport
-import LeanPcs.Protocol.Errors
-import LeanPcs.Protocol.ExperimentBridge
-import LeanPcs.Protocol.ExperimentRpm
-import LeanPcs.Protocol.ExperimentVcv
-import LeanPcs.Protocol.Field
-import LeanPcs.Protocol.FieldOracle
+import LeanVM.Protocol.Errors
+import LeanVM.Protocol.ExperimentBridge
+import LeanVM.Protocol.ExperimentRpm
+import LeanVM.Protocol.ExperimentVcv
+import LeanVM.Protocol.Field
+import LeanVM.Protocol.FieldOracle
 import LeanPcs.Protocol.HashKit
-import LeanPcs.Protocol.Keccak.Bits
-import LeanPcs.Protocol.Keccak.Linear
-import LeanPcs.Protocol.Keccak.Multilinear
-import LeanPcs.Protocol.KeccakHash
-import LeanPcs.Protocol.OpenPruned
-import LeanPcs.Protocol.OpenWithHash
+import LeanVM.Protocol.Keccak.Bits
+import LeanVM.Protocol.Keccak.Linear
+import LeanVM.Protocol.Keccak.Multilinear
+import LeanVM.Protocol.KeccakHash
+public import LeanPcs.Protocol.OpenWithHash
+public import Spec.Prover.Run
+public import LeanVM.Semantics.Lemmas
+public import Mathlib.Logic.Equiv.PartialEquiv
+public import Mathlib.Tactic.Continuity
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.NormNum
+public import LeanVM.Protocol.OpenPruned
+public import LeanVM.Facts.LanesOf
 import LeanPcs.Protocol.OpenWithHashC
-import LeanPcs.Protocol.RingFields
-import LeanPcs.Protocol.RingMap
-import LeanPcs.Protocol.RingVerifier
+import LeanVM.Protocol.RingFields
+import LeanVM.Protocol.RingMap
+import LeanVM.Protocol.RingVerifier
 import LeanPcs.Protocol.Rpm.CostBase
 import LeanPcs.Protocol.Rpm.Discipline
-import LeanPcs.Protocol.Rpm.Duplex
 import LeanPcs.Protocol.Rpm.Game
 import LeanPcs.Protocol.Rpm.Generic
 import LeanPcs.Protocol.Rpm.Kit
 import LeanPcs.Protocol.Rpm.KitTransfer
 import LeanPcs.Protocol.Rpm.RomRelabel
 import LeanPcs.Protocol.Rpm.RpmRelabel
-import LeanPcs.Protocol.ToArkLib.FrobeniusMap
-import LeanPcs.Protocol.ToArkLib.Whir.Counting
-import LeanPcs.Protocol.ToArkLib.Whir.Fold
+import LeanVM.Protocol.ToArkLib.FrobeniusMap
+import LeanVM.Protocol.ToArkLib.Whir.Counting
+import LeanVM.Protocol.ToArkLib.Whir.Fold
 import LeanPcs.Protocol.ToArkLib.Whir.FoldInterleaved
-import LeanPcs.Protocol.ToArkLib.Whir.Interleaved
+import LeanVM.Protocol.ToArkLib.Whir.Interleaved
 import LeanPcs.Protocol.ToArkLib.Whir.JohnsonCount
-import LeanPcs.Protocol.ToArkLib.Whir.Ood
 import LeanPcs.Protocol.ToClean.ComponentPolynomial
-import LeanPcs.Protocol.ToCompPoly.BitProductTable
-import LeanPcs.Protocol.ToCompPoly.Multilinear
-import LeanPcs.Protocol.ToCompPoly.PowerBatching
+import LeanVM.Protocol.ToCompPoly.BitProductTable
+import LeanVM.Protocol.ToCompPoly.Multilinear
+import LeanVM.Protocol.ToCompPoly.PowerBatching
 import LeanPcs.Protocol.ToVCVio.Rom.FreshEvent
 import LeanPcs.Protocol.ToVCVio.Rom.LoggedOracle
 import LeanPcs.Protocol.ToVCVio.Rom.Potential
-import LeanPcs.Protocol.Verifier.Cost
-import LeanPcs.Protocol.Verifier.EqKernel
-import LeanPcs.Protocol.Whir.ColumnWeight
-import LeanPcs.Protocol.Whir.Complete.Encoding
+import LeanVM.Protocol.Verifier.Cost
+import LeanVM.Protocol.Verifier.EqKernel
+import LeanVM.Protocol.Whir.ColumnWeight
+import LeanVM.Protocol.Whir.Complete.Encoding
 import LeanPcs.Protocol.Whir.Complete.Levels
-import LeanPcs.Protocol.Whir.Complete.Opening
-import LeanPcs.Protocol.Whir.Complete.Rounds
-import LeanPcs.Protocol.Whir.Complete.Script
-import LeanPcs.Protocol.Whir.Complete.Tables
-import LeanPcs.Protocol.Whir.NovelBasis
-import LeanPcs.Protocol.Whir.NovelCode
-import LeanPcs.Protocol.Whir.NovelSpan
+import LeanVM.Protocol.Whir.Complete.Opening
+import LeanVM.Protocol.Whir.Complete.Rounds
+import LeanVM.Protocol.Whir.Complete.Script
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.NovelBasis
+import LeanVM.Protocol.Whir.NovelCode
+import LeanVM.Protocol.Whir.NovelSpan
 import LeanPcs.Protocol.Whir.Params.Cert
 import LeanPcs.Protocol.Whir.Params.Deployed
 import LeanPcs.Protocol.Whir.Params.Unique
-import LeanPcs.Protocol.Whir.Sound.Candidates
+import LeanVM.Protocol.Whir.Sound.Candidates
 import LeanPcs.Protocol.Whir.Sound.Descent
 import LeanPcs.Protocol.Whir.Sound.FoldRound
-import LeanPcs.Protocol.Whir.Sound.Lanes
-import LeanPcs.Protocol.Whir.Sound.Novel
-import LeanPcs.Protocol.Whir.Sound.Prob
-import LeanPcs.Protocol.Whir.Sound.Queries
+import LeanVM.Protocol.Whir.Sound.Lanes
+import LeanVM.Protocol.Whir.Sound.Queries
 import LeanPcs.Protocol.Whir.Sound.Spec
-import LeanPcs.Protocol.Whir.Sound.Sumcheck
+import LeanVM.Protocol.Whir.Sound.Sumcheck
 import LeanPcs.Protocol.Whir.Sound.Tuple
 import LeanPcs.Protocol.Whir.Sound.Weights
-import LeanPcs.Protocol.Whir.Subspace
-import LeanPcs.Protocol.Whir.SubspaceAt
-import LeanPcs.Protocol.WithHash
+import LeanVM.Protocol.Whir.Subspace
+import LeanVM.Protocol.Whir.SubspaceAt
 import LeanPcs.RomCalls
 import LeanPcs.RpmCalls
-import LeanPcs.Semantics.Lemmas
 import LeanPcs.Sound.AnyProgram
 import LeanPcs.Sound.Bound
 import LeanPcs.Sound.Break
@@ -210,19 +211,17 @@ import LeanPcs.Sound.VerifierDuplex
 import LeanPcs.Sound.VerifierPack
 import LeanPcs.Sound.VerifierReal
 import LeanPcs.Sound.VerifierRun
-import LeanPcs.ToMathlib.Array
+import LeanVM.ToMathlib.Array
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Nat
-import LeanPcs.WhirProver.Keccak.Reduction
-import LeanPcs.WhirProver.Mle
+import LeanVM.Prover.Mle
 import LeanPcs.WhirProver.Ntt
 import LeanPcs.WhirProver.WeightTable
-import LeanPcs.WhirProver.WhirTables
+import LeanVM.Prover.WhirTables
 import LeanPcs.WithHash
 import LeanPcs.Zk.Alg.Bad
 import LeanPcs.Zk.Alg.BadConds
-import LeanPcs.Zk.Alg.BadCount
 import LeanPcs.Zk.Alg.Cancel
 import LeanPcs.Zk.Alg.Conds
 import LeanPcs.Zk.Alg.Count
@@ -297,7 +296,6 @@ import LeanPcs.Zk.Masked.Step.RunIdealChoice
 import LeanPcs.Zk.Masked.Step.RunIdealDefs
 import LeanPcs.Zk.Masked.Step.RunIdealDriver
 import LeanPcs.Zk.Masked.Step.RunIdealHit
-import LeanPcs.Zk.Masked.Step.RunIdealInv
 import LeanPcs.Zk.Masked.Step.RunIdealOpening
 import LeanPcs.Zk.Masked.Step.RunIdealOpeningCoins
 import LeanPcs.Zk.Masked.Step.RunIdealOpeningStep
@@ -307,7 +305,6 @@ import LeanPcs.Zk.Masked.Step.RunIdealStart
 import LeanPcs.Zk.Masked.Step.RunIdealSteps
 import LeanPcs.Zk.Masked.Step.Strategy
 import LeanPcs.Zk.Masked.Stop.IdealEvent
-import LeanPcs.Zk.Masked.Stop.LazyWalk
 import LeanPcs.Zk.Masked.Stop.Real
 import LeanPcs.Zk.Masked.Transfer
 import LeanPcs.Zk.Masked.WithHash

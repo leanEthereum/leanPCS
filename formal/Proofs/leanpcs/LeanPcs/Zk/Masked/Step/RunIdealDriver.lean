@@ -4,7 +4,7 @@ public import LeanPcs.Zk.Masked.Step.RunIdealOpening
 public import LeanPcs.Zk.Masked.Step.RunIdealOpeningCoins
 public import LeanPcs.Zk.Masked.Step.RunIdealPlant
 public import LeanPcs.Zk.Masked.Step.RunIdealStart
-public import LeanPcs.Protocol.Compile.Rom.Complete
+public import LeanVM.Protocol.Compile.Rom.Complete
 public import LeanPcs.Zk.Step.RunIdealDriver
 
 /-!
@@ -38,8 +38,6 @@ every nonce of a search asks `π` at one input and the search fails as its first
   (`opening_moves_cost`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs.Zk Security
@@ -48,9 +46,12 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
-open LeanPCS.Spec.Prover (prodRound grindTries)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  LeanPcs.Protocol.Rpm
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (prodRound grindTries)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Zk.Calls (cost_bind cost_pure)
 open OracleComp OracleSpec
@@ -212,7 +213,7 @@ variable {A : Type} (fallback : History → Nat × List Nat)
 
 /-- The rows of an opening of a missing commitment stop the driver. -/
 theorem driveLazy_rows_none (fuel : Nat) (opened : List (List K)) (i : Nat) (ps : List Nat)
-    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List Tree)
     (front back : Bytes) (heard : History) (h : trees[i]? = none) :
     (driveLazy lazyOps fuel fallback (.rows opened)).run
         ⟨.query i ps k', sp, trees, front, back, heard, true, false, false⟩ =
@@ -236,7 +237,7 @@ from drivers that have stopped or await rows, the move stops both. -/
 theorem stepLe_of_ready (q : Move Word) (hq : ∀ opened, q ≠ .rows opened) {M r : Nat}
     {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache} (hinv : HInv M r d d' s c)
     (h : ∀ (program : VerifierProgram (List E)) (sp sp' : Sponge)
-      (trees trees' : List (Tree × Nat))
+      (trees trees' : List Tree)
       (front back front' back' : Bytes) (heard : History) (failed' : Bool),
       HInv M r ⟨program, sp, trees, front, back, heard, false, false, false⟩
         ⟨program, sp', trees', front', back', heard, false, false, failed'⟩ s c →
@@ -334,33 +335,33 @@ theorem stepLe_commit (word : Word) {M r : Nat} {d d' : LazyDriver (List E)} {s 
   obtain ⟨-, -, -, -, hg, ht⟩ := hinv.agree
   dsimp only at hg ht
   cases program with
-  | commit height width row k =>
+  | commit height width k =>
     have hmv : True ∧ MovesOk k := Or.resolve_left hinv.moves Bool.false_ne_true
-    have hbd : height ≤ lazyCosts.height ∧ row ≤ width ∧ width ≤ lazyCosts.width ∧
+    have hbd : height ≤ lazyCosts.height ∧ width ≤ lazyCosts.width ∧
         lazyCosts.commit height ≤ r ∧
           Calls.PCost lazyCosts (fun _ ↦ True) k (r - lazyCosts.commit height) :=
       Or.resolve_left hinv.budget Bool.false_ne_true
     have hc2 : 2 ≤ lazyCosts.commit height := by
       show 2 ≤ 2 ^ height * 2 + 2
       omega
-    have hcr := hbd.2.2.2.1
+    have hcr := hbd.2.2.1
     rw [driveLazy_commit]
     show StepLe M r _ (pure ((), LazyDriver.hear
-      ⟨k, sp', trees' ++ [((⟨height, word, #[]⟩ : Tree), row)], front', back', heard, false,
+      ⟨k, sp', trees' ++ [(⟨height, word, #[]⟩ : Tree)], front', back', heard, false,
         false, failed'⟩ (.commit word) ())) s c
     refine stepLe_bind_piFree (buildTreeH_permCost height word) fun tree htree c₁ hc₁ ↦ ?_
     have hth := height_of_mem_support_buildTreeH height word tree htree
-    have hheights : (trees ++ [(tree, row)]).map (·.1.height) =
-        (trees' ++ [((⟨height, word, #[]⟩ : Tree), row)]).map (·.1.height) := by
+    have hheights : (trees ++ [tree]).map (·.height) =
+        (trees' ++ [(⟨height, word, #[]⟩ : Tree)]).map (·.height) := by
       rw [List.map_append, List.map_append, ht]
-      exact congrArg (fun h ↦ trees'.map (·.1.height) ++ [h]) hth
+      exact congrArg (fun h ↦ trees'.map (·.height) ++ [h]) hth
     refine stepLe_absorb (hinv.sz.sameF hc₁) (hinv.fresh.sameF hc₁) hinv.pending
       (by omega) _ _ fun sp₀ s₁ c₂ hsz₁ hfr₁ hlen₁ hgr₁ ↦ ?_
     refine stepLe_absorb hsz₁ hfr₁ hlen₁ (by omega) _ _
       fun sp₁ s₂ c₃ hsz₂ hfr₂ hlen₂ hgr₂ ↦ ?_
     exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, (hgr₂.trans hgr₁).trans hg, hheights⟩, rfl,
       hlen₂, hsz₂, hfr₂, Or.inr hmv.2,
-      Or.inr (hbd.2.2.2.2.mono (fun _ h ↦ h) (by omega))⟩ le_rfl
+      Or.inr (hbd.2.2.2.mono (fun _ h ↦ h) (by omega))⟩ le_rfl
   | _ => exact stepLe_stop hinv rfl rfl
 
 /-- **An opening asked**: the positions named, by both drivers alike. -/
@@ -381,12 +382,11 @@ theorem stepLe_query {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : 
           ((getElem?_of_heights ht i).1 htr)]
       exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
         hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
-    | some tr =>
-      obtain ⟨tree, row⟩ := tr
-      obtain ⟨⟨tree', row'⟩, htr', hh'⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
+    | some tree =>
+      obtain ⟨tree', htr', hh'⟩ := (getElem?_of_heights ht i).2 tree htr
       have hh'' : tree'.height = tree.height := hh'
-      rw [driveLazy_query_some _ _ i ps k sp trees front back heard tree row htr,
-        driveIdeal_query_some fb i ps k sp' trees' front' back' heard failed' tree' row'
+      rw [driveLazy_query_some _ _ i ps k sp trees front back heard tree htr,
+        driveIdeal_query_some fb i ps k sp' trees' front' back' heard failed' tree'
           htr', hh'']
       exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
         hinv.fresh, hinv.moves, hinv.budget⟩ le_rfl
@@ -423,11 +423,10 @@ theorem stepLe_rows (opened : List (List K)) {M r : Nat} {d d' : LazyDriver (Lis
               ((getElem?_of_heights ht i).1 htr)]
           exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
             hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
-        | some tr =>
-          obtain ⟨tree, row⟩ := tr
-          obtain ⟨⟨tree', row'⟩, htr', -⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
-          rw [driveLazy_rows _ _ opened i ps k sp trees front back heard tree row htr,
-            driveIdeal_rows fb opened i ps k sp' trees' front' back' heard failed' tree' row'
+        | some tree =>
+          obtain ⟨tree', htr', -⟩ := (getElem?_of_heights ht i).2 tree htr
+          rw [driveLazy_rows _ _ opened i ps k sp trees front back heard tree htr,
+            driveIdeal_rows fb opened i ps k sp' trees' front' back' heard failed' tree'
               htr']
           refine stepLe_bind_piFree ?_ fun _ _ c₁ hc₁ ↦ stepLe_pure
             ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz.sameF hc₁,
@@ -465,10 +464,10 @@ theorem runS_absorbNonce_silent {s : RomSim} {sp : Sponge} {base : KeccakState}
     {pend : List (E × Nat)} (h : Silent s sp base pend) (x : E) (c : RomCache) :
     runS (absorbNonce lazyOps.perm sp x) s c =
       runS (duplex lazyOps.perm ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩ >>= fun sp₂ ↦
-        pure (F1600.lane sp₂.state 3,
+        pure (LeanVM.Semantics.Keccak.lane sp₂.state 3,
           ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge))) s c := by
   have e : absorbNonce lazyOps.perm sp x = absorb lazyOps.perm sp x dsPowNonce >>= fun sp₁ ↦
-      duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (F1600.lane sp₂.state 3,
+      duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (LeanVM.Semantics.Keccak.lane sp₂.state 3,
         ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := rfl
   rw [e, runS_bind, runS_absorb_silent h, pure_bind]
 
@@ -480,7 +479,7 @@ theorem runS_absorbNonce_hit {s : RomSim} {sp : Sponge} {base : KeccakState}
       (state320Equiv (duplexInput ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩)) =
         some (state320Equiv u)) :
     runS (absorbNonce lazyOps.perm sp x) s c =
-      pure (((F1600.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s), c) := by
+      pure (((LeanVM.Semantics.Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s), c) := by
   rw [runS_absorbNonce_silent h, runS_bind, runS_duplex_hit _ c hy, pure_bind, runS_pure,
     state320Equiv.symm_apply_apply]
 
@@ -493,10 +492,10 @@ theorem runS_absorbNonce_full {sp : Sponge} (hfull : sp.pending.length = rateSca
         runS (absorbNonce lazyOps.perm sp x) w.1.2 w.2 := by
   have e : absorbNonce lazyOps.perm sp x = duplex lazyOps.perm sp >>= fun sp₀ ↦
       duplex lazyOps.perm ⟨sp₀.state, sp₀.pending ++ [(x, dsPowNonce)], sp₀.ground⟩ >>=
-        fun sp₂ ↦ pure (F1600.lane sp₂.state 3,
+        fun sp₂ ↦ pure (LeanVM.Semantics.Keccak.lane sp₂.state 3,
           ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := by
     have e1 : absorbNonce lazyOps.perm sp x = absorb lazyOps.perm sp x dsPowNonce >>= fun sp₁ ↦
-        duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (F1600.lane sp₂.state 3,
+        duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (LeanVM.Semantics.Keccak.lane sp₂.state 3,
           ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := rfl
     have e2 : absorb lazyOps.perm sp x dsPowNonce = duplex lazyOps.perm sp >>= fun sponge ↦
         pure { sponge with pending := sponge.pending ++ [(x, dsPowNonce)] } := by
@@ -515,19 +514,19 @@ theorem runS_absorbNonce_full {sp : Sponge} (hfull : sp.pending.length = rateSca
 
 /-- A step of the nonce search. -/
 theorem searchM_succ (bits : Nat) (sp : Sponge) (n count : Nat) :
-    Spec.Prover.searchM lazyOps.perm bits sp n (count + 1) =
-      absorbNonce lazyOps.perm sp (Spec.Prover.nonceOf n) >>= fun r ↦
-        if powOk bits r.1 then pure (some (Spec.Prover.nonceOf n))
-        else Spec.Prover.searchM lazyOps.perm bits sp (n + 1) count := by
-  rw [Spec.Prover.searchM]
+    LeanVM.Prover.searchM lazyOps.perm bits sp n (count + 1) =
+      absorbNonce lazyOps.perm sp (LeanVM.Prover.nonceOf n) >>= fun r ↦
+        if powOk bits r.1 then pure (some (LeanVM.Prover.nonceOf n))
+        else LeanVM.Prover.searchM lazyOps.perm bits sp (n + 1) count := by
+  rw [LeanVM.Prover.searchM]
 
 /-- **A search from a sponge whose queue is full**: the queue is permuted, and the search runs
 from the states that the call leaves. -/
 theorem runS_searchM_full {sp : Sponge} (hfull : sp.pending.length = rateScalars)
     (bits n count : Nat) (s : RomSim) (c : RomCache) :
-    runS (Spec.Prover.searchM lazyOps.perm bits sp n (count + 1)) s c =
+    runS (LeanVM.Prover.searchM lazyOps.perm bits sp n (count + 1)) s c =
       runS (duplex lazyOps.perm sp) s c >>= fun w ↦
-        runS (Spec.Prover.searchM lazyOps.perm bits sp n (count + 1)) w.1.2 w.2 := by
+        runS (LeanVM.Prover.searchM lazyOps.perm bits sp n (count + 1)) w.1.2 w.2 := by
   simp only [searchM_succ, runS_bind]
   rw [runS_absorbNonce_full hfull, bind_assoc]
 
@@ -549,36 +548,36 @@ theorem search_le (bits : Nat) (hbits : bits ≤ 64) (sp : Sponge) (base : Kecca
         Sz T s' c' → Silent s' sp base pend →
         Common.forwardLookup s'.edges (nonceIn base pend sp.ground m) = some (state320Equiv u) →
         FreshAll s' c' u →
-        Pr{let b ← Kr (some (Spec.Prover.nonceOf m)) s' c'}[b] ≤
+        Pr{let b ← Kr (some (LeanVM.Prover.nonceOf m)) s' c'}[b] ≤
           Pr{let b ← Gi (challengeOf u)}[b] + ε) →
-      Pr{let b ← runS (Spec.Prover.searchM lazyOps.perm bits sp n count) s c >>=
+      Pr{let b ← runS (LeanVM.Prover.searchM lazyOps.perm bits sp n count) s c >>=
           fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤
         Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + count * callErr T + Rom.missProb bits ^ count := by
   intro count
   induction count with
   | zero =>
     intro n M s c _ _ _ _ _ _
-    have e : Spec.Prover.searchM lazyOps.perm bits sp n 0 = pure none := rfl
+    have e : LeanVM.Prover.searchM lazyOps.perm bits sp n 0 = pure none := rfl
     rw [e, runS_pure, pure_bind, pow_zero]
     exact (prEvent_le_one _).trans le_add_self
   | succ count ih =>
     intro n M s c hn hM hs hq hfr hpass
     have hx : FreshF s c (state320Equiv (duplexInput
-        ⟨base, pend ++ [(Spec.Prover.nonceOf n, dsPowNonce)], sp.ground⟩)) :=
+        ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], sp.ground⟩)) :=
       hfr n le_rfl (by omega)
     rw [searchM_succ, runS_bind, runS_absorbNonce_silent hq, runS_bind]
     simp only [bind_assoc, runS_pure, pure_bind]
     refine (duplex_le hs hx
-      (fun sp₂ s' c' ↦ runS (if powOk bits (F1600.lane sp₂.state 3) = true then
-          pure (some (Spec.Prover.nonceOf n))
-        else Spec.Prover.searchM lazyOps.perm bits sp (n + 1) count) s' c' >>=
+      (fun sp₂ s' c' ↦ runS (if powOk bits (LeanVM.Semantics.Keccak.lane sp₂.state 3) = true then
+          pure (some (LeanVM.Prover.nonceOf n))
+        else LeanVM.Prover.searchM lazyOps.perm bits sp (n + 1) count) s' c' >>=
           fun w ↦ Kr w.1.1 w.1.2 w.2)
-      (fun u ↦ if powOk bits (F1600.lane u 3) = true then Pr{let b ← Gi (challengeOf u)}[b]
+      (fun u ↦ if powOk bits (LeanVM.Semantics.Keccak.lane u 3) = true then Pr{let b ← Gi (challengeOf u)}[b]
         else Pr{let b ← ($ᵗ E) >>= Gi}[b] +
           (count * callErr T + Rom.missProb bits ^ count)) ε
       fun u s' c' hpost ↦ ?_).trans ?_
     · dsimp only
-      by_cases hp : powOk bits (F1600.lane u 3) = true
+      by_cases hp : powOk bits (LeanVM.Semantics.Keccak.lane u 3) = true
       · simp only [hp, ↓reduceIte]
         rw [runS_pure, pure_bind]
         exact hpass n u s' c' le_rfl (by omega) (hpost.sz.mono (by omega)) (hq.ext hpost.ext)
@@ -612,19 +611,19 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
     (hpass : ∀ (x : E) (u : KeccakState) (s' : RomSim) (c' : RomCache),
       Sz (M + 1 + fuel) s' c' → FreshAll s' c' u →
       runS (absorbNonce lazyOps.perm sp x) s' c' =
-        pure (((F1600.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
+        pure (((LeanVM.Semantics.Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
       Pr{let b ← Kr (some x) s' c'}[b] ≤ Pr{let b ← Gi (challengeOf u)}[b] + ε) :
-    Pr{let b ← runS (LeanPcs.Protocol.findNonceBelow lazyOps.perm bits sp fuel) s c >>=
+    Pr{let b ← runS (findNonceBelow lazyOps.perm bits sp fuel) s c >>=
         fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤
       Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + fuel * callErr (M + 1 + fuel) +
         Rom.missProb bits ^ fuel + callErr M := by
-  show Pr{let b ← runS (Spec.Prover.searchM lazyOps.perm bits sp 0 fuel) s c >>=
+  show Pr{let b ← runS (LeanVM.Prover.searchM lazyOps.perm bits sp 0 fuel) s c >>=
     fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤ _
   by_cases hfull : sp.pending.length = rateScalars
   · obtain ⟨f', rfl⟩ : ∃ f', fuel = f' + 1 := ⟨fuel - 1, by omega⟩
     rw [runS_searchM_full hfull, bind_assoc]
     refine (duplex_le hs hfr.freshF_duplexInput
-      (fun _ s' c' ↦ runS (Spec.Prover.searchM lazyOps.perm bits sp 0 (f' + 1)) s' c' >>=
+      (fun _ s' c' ↦ runS (LeanVM.Prover.searchM lazyOps.perm bits sp 0 (f' + 1)) s' c' >>=
         fun w ↦ Kr w.1.1 w.1.2 w.2) (fun _ ↦ 0)
       (Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + ((f' + 1 : ℕ) : ℝ≥0∞) * callErr (M + 1 + (f' + 1)) +
         Rom.missProb bits ^ (f' + 1)) fun u s' c' hpost ↦ ?_).trans ?_
@@ -633,7 +632,7 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
         (f' + 1) 0 (M + 1) s' c' (by omega) (by omega) hpost.sz
         (Or.inr ⟨hfull, hpost.held, rfl⟩)
         (fun m _ _ ↦ SpFresh.freshF_duplexInput
-          (sp := ⟨u, [] ++ [(Spec.Prover.nonceOf m, dsPowNonce)], sp.ground⟩)
+          (sp := ⟨u, [] ++ [(LeanVM.Prover.nonceOf m, dsPowNonce)], sp.ground⟩)
           hpost.freshAll')
         fun m u' s'' c'' _ _ hsz hq hl hfa ↦
           hpass _ u' s'' c'' hsz hfa (runS_absorbNonce_hit hq _ c'' hl)
@@ -641,14 +640,14 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
   · have hlt : sp.pending.length < rateScalars := lt_of_le_of_ne hlen hfull
     exact (search_le bits hbits sp sp.state sp.pending hlt Kr Gi ε (M + 1 + fuel) fuel 0 M s c
       (by omega) (by omega) hs (Or.inl ⟨hfull, rfl, rfl⟩)
-      (fun m _ _ ↦ (hfr.append (Spec.Prover.nonceOf m, dsPowNonce)).freshF_duplexInput)
+      (fun m _ _ ↦ (hfr.append (LeanVM.Prover.nonceOf m, dsPowNonce)).freshF_duplexInput)
       fun m u' s'' c'' _ _ hsz hq hl hfa ↦
         hpass _ u' s'' c'' hsz hfa (runS_absorbNonce_hit hq _ c'' hl)).trans le_self_add
 
 /-- **A proof-of-work search, then a computation, against a uniform challenge**: from a found
 nonce, absorbed again with no new call to a state `u`, the computation against the ideal one at
 the challenge of `u`. A search that finds no nonce is paid by the error. -/
-theorem stepLe_search {α : Type} (bits : Nat) (hb : bits ≤ Spec.Verifier.Whir.queryGrindingBits) {M r : Nat}
+theorem stepLe_search {α : Type} (bits : Nat) (hb : bits ≤ LeanVM.Parameters.Whir.queryGrindingBits) {M r : Nat}
     {s : RomSim} {c : RomCache} {sp : Sponge} (hs : Sz M s c) (hfr : SpFresh s c sp)
     (hlen : sp.pending.length ≤ rateScalars) (hr : 2 * grindTries + 2 ≤ r)
     {f : Option E → OracleComp LSpec (α × LazyDriver (List E))}
@@ -656,10 +655,10 @@ theorem stepLe_search {α : Type} (bits : Nat) (hb : bits ≤ Spec.Verifier.Whir
     (h : ∀ (x : E) (u : KeccakState) (s' : RomSim) (c' : RomCache),
       Sz (M + 1 + grindTries) s' c' → FreshAll s' c' u →
       runS (absorbNonce lazyOps.perm sp x) s' c' =
-        pure (((F1600.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
+        pure (((LeanVM.Semantics.Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
       StepLe (M + 1 + grindTries) (r - (2 * grindTries + 2)) (f (some x)) (Y (challengeOf u))
         s' c') :
-    StepLe M r (LeanPcs.Protocol.findNonceBelow lazyOps.perm bits sp grindTries >>= f)
+    StepLe M r (findNonceBelow lazyOps.perm bits sp grindTries >>= f)
       (($ᵗ E) >>= Y) s c := by
   intro F G hFG
   rw [runS_bind, bind_assoc, bind_assoc]
@@ -764,18 +763,18 @@ theorem driverLeIdeal : DriverLeIdeal :=
 verification on the zero-knowledge ladder, ended at the first fold challenge of level `0` in `K`,
 grinds within `queryGrindingBits` and costs at most the levels' costs; the ladder is crude
 (`Calls.Crude`). -/
-theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
-    {first : Level} {rest' : List Level} (hl : ladder (n + 2) logInvRate = some (first :: rest'))
+theorem opening_moves_cost {n : Nat} (hvalid : L.Valid n)
+    {first : Level} {rest' : List Level} (hl : Spec.LeanPcs.ladder (n + 2) = some (first :: rest'))
     (pt : List E) (v : E) :
-    LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True (fun _ ↦ True)
+    EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True (fun _ ↦ True)
         (fun _ ↦ False)
-        (stopInK 0 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v)) ∧
+        (stopInK 0 LeanVM.Parameters.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v)) ∧
       Calls.PCost lazyCosts (fun _ ↦ True)
-        (stopInK 0 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v))
+        (stopInK 0 LeanVM.Parameters.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v))
         ((first :: rest').length * Calls.levelCost lazyCosts) ∧
       Calls.Crude (first :: rest') := by
   have hq : ∀ level ∈ first :: rest',
-      level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Spec.Verifier.Whir.queryGrindingBits := by
+      level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ LeanVM.Parameters.Whir.queryGrindingBits := by
     obtain ⟨f2, r2, hl2, -, -, -, hq2⟩ := LeanPcs.Complete.exists_ladder hvalid.zk.1
     have e : some (first :: rest') = some (f2 :: r2) := hl.symm.trans hl2
     injection e with e
@@ -788,12 +787,12 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
     rw [e]
     exact hcr3
   have hn : n + 2 ≤ 32 := by
-    have := hvalid.zk.1.2.1
+    have := hvalid.zk.1.2
     unfold Spec.LeanPcs.maxVariables at this
     exact this
-  refine ⟨moves_stopInK _ 0 Spec.Verifier.Whir.initialFold
-    (LeanPcs.Complete.moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl
-      (first :: rest') hq (n + 2) pt v), Calls.pCost_stopInK _ 0 Spec.Verifier.Whir.initialFold _ ?_, hcr⟩
+  refine ⟨moves_stopInK _ 0 LeanVM.Parameters.Whir.initialFold
+    (LeanPcs.Complete.moves_verifyWhir (B := LeanVM.Parameters.Whir.queryGrindingBits) le_rfl
+      (first :: rest') hq (n + 2) pt v), Calls.pCost_stopInK _ 0 LeanVM.Parameters.Whir.initialFold _ ?_, hcr⟩
   refine Calls.verifyWhir_cost (c := lazyCosts) ?_ (fun _ _ _ ↦ le_rfl) le_rfl
     (first :: rest') _ _ _ hn (fun l hm ↦ ⟨(hcr.2 l hm).1, (hcr.2 l hm).2.1⟩)
     (fun l hm ↦ ?_)
@@ -808,28 +807,27 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
 round message's two scalars, and the driver holds the planted tree, the sponge on the seed and
 no history. -/
 theorem openDriver_read_read {choice : EnvChoice L} {first : Level} {rest' : List Level}
-    (hl' : zkLevels choice.n choice.logInvRate = first :: rest')
-    (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold) (levels : Array (Array Digest320))
+    (hl' : zkLevels choice.n = first :: rest')
+    (hfold : first.whir.fold = LeanVM.Parameters.Whir.initialFold) (levels : Array (Array Digest320))
     (p : Vector E choice.n) (v : E) (seed : KeccakState) (c0 : E) :
     ∃ (k₁ k₂ : E → VerifierProgram (List E)),
-      stopInK 0 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest')
+      stopInK 0 LeanVM.Parameters.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest')
         (choice.n + 2) (L.point p).toList v) = .read k₁ ∧ k₁ c0 = .read k₂ ∧
-      openDriver L choice.n choice.logInvRate levels p v seed =
+      openDriver L choice.n levels p v seed =
         ⟨.read k₁, ⟨seed, [], none⟩,
-          [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-            (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
+          [⟨zkHeight choice.n, fun _ ↦ [], levels⟩],
           [], [], [], false, false, false⟩ := by
   unfold openDriver
   rw [hl']
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
-  obtain rfl : fold = Spec.Verifier.Whir.initialFold := hfold
+  obtain rfl : fold = LeanVM.Parameters.Whir.initialFold := hfold
   exact ⟨_, _, rfl, rfl, rfl⟩
 
 /-- **The second scalar sent at a program that reads**, one scalar waiting: it joins the queue,
 with no call. -/
 theorem driveLazy_send_second {A : Type} (fuel : Nat) (fallback : History → Nat × List Nat)
     (x : E) (e : E × Nat) (k' : E → VerifierProgram A) (state : KeccakState)
-    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) :
+    (trees : List Tree) (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback (.send x)).run
         ⟨.read k', ⟨state, [e], none⟩, trees, front, back, heard, false, false, false⟩ =
       (pure ((), LazyDriver.hear ⟨k' x, ⟨state, [e, (x, dsObserve)], none⟩, trees,
@@ -843,29 +841,28 @@ challenge of level `0` in `K`, keeps its moves and its budget. The script first 
 round message's two scalars, absorbed with no call; the sponge then holds the second, at which
 the start is fresh. -/
 theorem opening_le_idealDriver {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
+    (hvalid : L.Valid choice.n) {N : Nat} (s : RomSim) (cch : RomCache)
     (levels : Array (Array Digest320)) (p : Vector E choice.n) (v : E) (seed : KeccakState)
     (table : Vector K (2 ^ (choice.n + 2))) (hs : Sized3 N s cch)
     (hfresh : FreshStartAt s cch seed
       ((prodRound (level0Fold (L.point p).toList table [])).getD 2 0))
     (Ev : History → Prop) :
-    Pr{let w ← runS (((tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-          choice.logInvRate (L.point p).toList table).interp
+    Pr{let w ← runS (((tableMoves (zkLevels choice.n) (choice.n + 2) (L.point p).toList table).interp
             (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
-          (openDriver L choice.n choice.logInvRate levels p v seed)) s cch}[
+          (openDriver L choice.n levels p v seed)) s cch}[
         Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
-      Pr{let w ← ((tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-          choice.logInvRate (L.point p).toList table).interp (driveIdeal fun _ ↦ (0, []))).run
-          (openDriver L choice.n choice.logInvRate levels p v seed)}[Ev w.2.heard] +
+      Pr{let w ← ((tableMoves (zkLevels choice.n) (choice.n + 2) (L.point p).toList table).interp
+          (driveIdeal fun _ ↦ (0, []))).run
+          (openDriver L choice.n levels p v seed)}[Ev w.2.heard] +
         ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
   obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid.zk
-  have hl' : zkLevels choice.n choice.logInvRate = first :: rest' := by
+  have hl' : zkLevels choice.n = first :: rest' := by
     simp only [zkLevels, hl, Option.getD_some]
   obtain ⟨hM, hC, hcr⟩ := opening_moves_cost hvalid hl (L.point p).toList v
   set c0 := (prodRound (level0Fold (L.point p).toList table [])).headD 0 with hc0
   set c2 := (prodRound (level0Fold (L.point p).toList table [])).getD 2 0 with hc2
   -- the script and the program: two scalars sent, two scalars read
-  obtain ⟨k, hk⟩ := tableMoves_eq_send_send (logInvRate := choice.logInvRate) first rest'
+  obtain ⟨k, hk⟩ := tableMoves_eq_send_send first rest'
     hfold (L.point p).toList table
   rw [← hc0, ← hc2] at hk
   obtain ⟨k₁, k₂, hV, hR, hshape⟩ := openDriver_read_read hl' hfold levels p v seed c0
@@ -891,13 +888,11 @@ theorem opening_le_idealDriver {choice : EnvChoice L}
   rw [hR, driveLazy_send_second, pure_bind, driveIdeal_send_first, pure_bind]
   have h := driverLeIdeal N (2 ^ 81) (k ())
     (LazyDriver.hear ⟨k₂ c2, ⟨seed, [(c0, dsObserve), (c2, dsObserve)], none⟩,
-      [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
+      [⟨zkHeight choice.n, fun _ ↦ [], levels⟩],
       [] ++ c0.toBytes ++ c2.toBytes, [], [] ++ [⟨.send c0, ()⟩], false, false, false⟩
       (.send c2) ())
     (LazyDriver.hear ⟨k₂ c2, ⟨seed, [], none⟩,
-      [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
+      [⟨zkHeight choice.n, fun _ ↦ [], levels⟩],
       [], [], [] ++ [⟨.send c0, ()⟩], false, false, false⟩ (.send c2) ())
     s cch Ev ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl
     (Nat.le_of_ble_eq_true rfl) hs hfresh (Or.inr hM3)

@@ -10,13 +10,13 @@ last round, the tail after the rounds before is the tail of the run's first two 
 run's, and the tail's prover sends the run's messages (`last_facts`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Rounds (Op)
 open Pi2.Chain (Words)
 

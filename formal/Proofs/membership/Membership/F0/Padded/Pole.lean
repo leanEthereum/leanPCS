@@ -3,8 +3,6 @@ module
 
 public import Membership.F0.Padded.Deployed
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -27,7 +25,7 @@ its `V` cell. A cell is **good** (`Good`) when the term owning its edge, if any,
 
 namespace Membership.F0.PaddedDeployed
 
-open Spec.Membership ChiClosed ChiWiring PaddedCircuit Finset Membership.F1 LeanPcs.Field
+open Spec.Membership ChiClosed ChiWiring PaddedCircuit Finset Membership.F1 LeanPcs.Field LeanVM.Parameters
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

@@ -4,7 +4,7 @@ public import VerifierCircuit.Proof.ComposePinsUSizesOrder
 public import VerifierCircuit.Proof.ComposePinsUSizesInput
 import VerifierCircuit.Proof.ComposePinsUSizesSelect
 import LeanPcs.Field
-import LeanPcs.Generator
+import LeanVM.Parameters.Generator
 import Batteries.Control.Lemmas
 import Mathlib.Data.List.SplitBy
 
@@ -15,22 +15,23 @@ import Mathlib.Data.List.SplitBy
 where `x^T` is a constant, so the check keeps the reach. The block powers and the one-hot of the bus depth are marked.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem gen_inv_ne_zero : gen⁻¹ ≠ 0 :=
-  inv_ne_zero fun h => LeanPcs.Generator.g_ne_zero (LeanPcs.Field.ofK_injective (h.trans LeanPcs.Field.ofK_zero.symm))
+  inv_ne_zero fun h => LeanVM.Parameters.g_ne_zero (LeanVM.Parameters.ofK_injective (h.trans
+                                                                                      LeanVM.Parameters.ofK_zero.symm))
 
 private theorem gen_inv_ne_one : gen⁻¹ ≠ 1 := by
   rw [Ne,inv_eq_one]
   intro h
   have g1 : g ≠ 1 := by decide
-  exact g1 (LeanPcs.Field.ofK_injective (h.trans LeanPcs.Field.ofK_one.symm))
+  exact g1 (LeanVM.Parameters.ofK_injective (h.trans LeanVM.Parameters.ofK_one.symm))
 
 /-- A lifted option keeps the builder. -/
 theorem Ends.option {ok : Builder → Prop} {α : Type} {s : Builder} (o : Option α) :
@@ -219,7 +220,7 @@ private theorem option_steps {α : Type} (o : Option α) : BSteps old s₀ s (li
 
 /-- `Stacking.new` of one-hots with marked entries keeps the reach. The one-hot of the bus depth and the powers of the
 checked blocks are marked, and each kappa has its least value below its value. -/
-theorem stackingU_steps {memory : OneHot} {heights : List OneHot} (l : Spec.Verifier.Layout)
+theorem stackingU_steps {memory : OneHot} {heights : List OneHot} (l : LeanVM.Protocol.Verifier.Layout)
     (hm : memory.low ≤ memory.value ∧ Marks (Late s₀.parent.size) s memory.entries)
     (hh : ∀ o ∈ heights, o.low ≤ o.value ∧ Marks (Late s₀.parent.size) s o.entries) :
     BSteps old s₀ s (Stacking.new memory heights l) fun t st =>
@@ -251,7 +252,7 @@ theorem stackingU_steps {memory : OneHot} {heights : List OneHot} (l : Spec.Veri
     exact mapM_next _ _ _ _ run
   refine BSteps.bind (option_steps _) fun u9 qkeccak le9 hq => ?_
   have hqk : Marked (Late s₀.parent.size) u9 qkeccak.power := by
-    cases found : byColumn[Spec.Verifier.qkeccak]? with
+    cases found : byColumn[LeanVM.Protocol.Verifier.qkeccak]? with
     | none => simp [found] at hq
     | some column =>
       have e : column = some qkeccak := by simpa [found] using hq
@@ -267,7 +268,7 @@ theorem stackingU_steps {memory : OneHot} {heights : List OneHot} (l : Spec.Veri
       exact BSteps.pure fun b hb => by
         cases Option.mem_def.mp hb
         exact (hs _ (fromStack _ mem _ rfl)).grow (by omega)
-    · cases Spec.Verifier.keccakSlot y.2 with
+    · cases LeanVM.Protocol.Verifier.keccakSlot y.2 with
       | none => exact BSteps.pure fun b hb => by cases hb
       | some slot =>
         simp only [Option.mapM,map_eq_pure_bind,bind_assoc,pure_bind]

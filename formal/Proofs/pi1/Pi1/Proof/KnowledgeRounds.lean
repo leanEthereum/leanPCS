@@ -18,15 +18,15 @@ tail's true start, and in the tail the tail's `Won`. `post` turns into the next 
 (**`pre_post`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi2.Rounds
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi2.Rounds
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain (Words)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 /-- The first `n` challenges of a list, padded with zeros. -/
 def pad (n : ℕ) (c : List E) : List E := (List.range n).map (c.getD · 0)

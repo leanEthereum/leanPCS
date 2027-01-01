@@ -6,12 +6,12 @@ import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WalkPublic
 public import VerifierCircuit.Proof.BusTablePhase
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def PartialStage {α : Type} (s : Builder) (t : Transcript) (f : Walk α) (P : α → Builder → Prop) :=
   PartialReplay s (f.run t) (fun (a,u) b => Ready u b ∧ P a b)

@@ -16,8 +16,6 @@ import Pi2.Complete.Algebra
 either fold from π1's graph facts, π1's honest prover's facts and the witness check.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete

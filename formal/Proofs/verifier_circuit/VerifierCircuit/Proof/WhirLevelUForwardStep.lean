@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirLevelUKeptOpen
 public import VerifierCircuit.Proof.WhirLevelUQueries
 public import VerifierCircuit.Proof.BusGkrUStock
 
-open LeanPCS
-
 /-! # A level before the last level of a class from an accepting stock step
 
 The head of the level (`levelHead_step`) replays the stock step up to its query openings, and the opening and the end
@@ -17,8 +15,11 @@ of the level (`levelTail_forward`) replay the openings (`levelStep_forward`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- A stock run keeps its roots as a prefix. -/
 theorem stockRun_roots {α : Type} (p : VerifierProgram α) {y : α} {q' : VerifierProgramState} :
@@ -28,7 +29,7 @@ theorem stockRun_roots {α : Type} (p : VerifierProgram α) {y : α} {q' : Verif
   | fail => intro q h; cases h
   | read k ih =>
     intro q h
-    simp only [stockRun, Spec.Verifier.Compile.run] at h
+    simp only [stockRun, LeanVM.Protocol.Compile.run] at h
     split at h
     · rename_i x rest _ _
       generalize absorb (m := Id) keccakF1600 q.sponge x dsObserve = sp at h
@@ -36,13 +37,13 @@ theorem stockRun_roots {α : Type} (p : VerifierProgram α) {y : α} {q' : Verif
     · cases h
   | sample k ih =>
     intro q h
-    simp only [stockRun, Spec.Verifier.Compile.run] at h
+    simp only [stockRun, LeanVM.Protocol.Compile.run] at h
     generalize squeeze (m := Id) keccakF1600 q.sponge = sp at h
     obtain ⟨c, sp⟩ := sp
     exact (ih c _ h :)
   | grind n k ih =>
     intro q h
-    simp only [stockRun, Spec.Verifier.Compile.run] at h
+    simp only [stockRun, LeanVM.Protocol.Compile.run] at h
     split at h
     · rename_i x rest _ _
       generalize absorbNonce (m := Id) keccakF1600 q.sponge x = r at h
@@ -52,9 +53,9 @@ theorem stockRun_roots {α : Type} (p : VerifierProgram α) {y : α} {q' : Verif
       · exact (ih _ h :)
       · cases h
     · cases h
-  | commit h' w r k ih =>
+  | commit h' w k ih =>
     intro q h
-    simp only [stockRun, Spec.Verifier.Compile.run] at h
+    simp only [stockRun, LeanVM.Protocol.Compile.run] at h
     split at h
     · rename_i d rest _ _
       generalize absorb (m := Id) keccakF1600 q.sponge (digestHalves d).1 dsObserve = sp at h
@@ -63,10 +64,10 @@ theorem stockRun_roots {α : Type} (p : VerifierProgram α) {y : α} {q' : Verif
     · cases h
   | query i ps k ih =>
     intro q h
-    simp only [stockRun, Spec.Verifier.Compile.run] at h
+    simp only [stockRun, LeanVM.Protocol.Compile.run] at h
     split at h
     · rename_i root height width row _
-      generalize openWith (m := Id) keccakF1600 root height width row ps q.proof = o at h
+      generalize openWith (m := Id) keccakF1600 root height width ps q.proof = o at h
       dsimp only [bind, Id.run] at h
       split at h
       · exact (ih _ _ h :)
@@ -106,7 +107,7 @@ theorem oodLength {ladder : Ladder} {top : Config} (htop : ladder.top = some top
 the level, the variables and the height of its tree, its query count, which is positive. -/
 theorem levelNumbers {ladder : Ladder} {top : Config} (htop : ladder.top = some top) (shape : LadderShape ladder)
     {k : Nat} {slot : Level} (hslot : ladder.levels[k]? = some slot) {c : Config} (hc : c ∈ ladder.configs.flatten)
-    (hkc : k < c.folds.length) {l : Spec.Verifier.Whir.Level} (hl : c.levels[k]? = some l) :
+    (hkc : k < c.folds.length) {l : LeanVM.Parameters.Whir.Level} (hl : c.levels[k]? = some l) :
     top.folds[k]? = some l.fold ∧ c.folds[k]! = l.fold ∧ (top.folds.take k).sum = (c.folds.take k).sum ∧
       classMu c k = c.logN - ((c.folds.take k).sum + l.fold) ∧ classHeight c k = classMu c k + l.logInvRate ∧
       c.queries[k]! = l.queries ∧ 0 < l.queries ∧ 2 ≤ classMu c k ∧ 0 < classHeight c k ∧
@@ -162,7 +163,7 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder) (node : Nat → Nat → Digest256)
       (leafAt : Nat → List K), ((state.level Universal.Merkle.openings pool ladder k).run t).run s =
         some ((r, u), b) ∧ Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = true ∧
-      PrefixU s t b u (prunedBytes node leafAt (classHeight c k) (classRow c lanes k) xs) ∧
+      PrefixU s t b u (prunedBytes node leafAt (classHeight c k) xs) ∧
       (∀ x ∈ xs, x < 2 ^ classHeight c k) ∧
       (∃ rowWords positions, rowWords.value = classRow c lanes k ∧ positions.length = slot.queries.length ∧
         LevelOpened pool r.2 ⟨k, state.root, slot.height, slot.active⟩ rowWords positions (classLeaf c k)
@@ -260,12 +261,12 @@ theorem levelStep_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     (hb : FoldShapeBound top.logN ladder.rounds.length (ladderSlots ladder) state s)
     (hfolds : state.folds.length = (top.folds.take k).sum) (pool : Universal.Merkle.Pool) {ss ss' : WhirState}
     (hm : ∀ w, Agrees w s → LevelMatchU w c lanes k state ss q.roots) (hk : k + 1 < c.folds.length)
-    {l next : Spec.Verifier.Whir.Level} (hl : c.levels[k]? = some l)
+    {l next : LeanVM.Parameters.Whir.Level} (hl : c.levels[k]? = some l)
     (stock : stockRun (stockStep c.logN k l next ss) q = some (ss', q')) :
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder) (node : Nat → Nat → Digest256)
       (leafAt : Nat → List K) (xs : List Nat), ((state.level Universal.Merkle.openings pool ladder k).run t).run s =
         some ((r, u), b) ∧ Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = true ∧
-      PrefixU s t b u (prunedBytes node leafAt (classHeight c k) (classRow c lanes k) xs) ∧
+      PrefixU s t b u (prunedBytes node leafAt (classHeight c k) xs) ∧
       xs.length = c.queries[k]! ∧ (∀ x ∈ xs, x < 2 ^ classHeight c k) ∧
       ∃ rowWords positions, rowWords.value = classRow c lanes k ∧ positions.length = slot.queries.length ∧
         LevelOpened pool r.2 ⟨k, state.root, slot.height, slot.active⟩ rowWords positions (classLeaf c k)
@@ -293,7 +294,7 @@ theorem levelStep_forward (queries : QueriesForward) (merkle : OpenForward) {s :
   obtain ⟨words, q₇, hc₇, h₁⟩ := stockRun_bind_some h₁
   obtain rfl : q₇ = q' := (Prod.mk.inj (Option.some.inj h₁)).2
   have headRun : stockRun (do
-      let r ← Spec.Verifier.sumcheck ss.claim 3 (List.replicate l.fold none)
+      let r ← LeanVM.Protocol.Verifier.sumcheck ss.claim 3 (List.replicate l.fold none)
       let n ← stockNext (levelHeight (classMu c k) next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold) (classMu c k)
       let xs ← sampleQueriesFrom (classHeight c k) c.queries[k]! n.2.2
       let lam ← VerifierProgram.sampleChallenge

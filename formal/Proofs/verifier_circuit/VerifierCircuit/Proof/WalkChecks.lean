@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.FinishAssert
 public import VerifierCircuit.Proof.WalkReplay
 public import VerifierCircuit.Proof.WalkSumcheck
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem valBound_grow {v : Val} {s b : Builder} (h : ValBound v s) (size : s.values.size ≤ b.values.size) :
     ValBound v b := fun d hd i hi => Nat.lt_of_lt_of_le (h d hd i hi) size

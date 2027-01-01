@@ -12,13 +12,11 @@ product it requires nonzero, and the claim after (`quotientPost`), on `E` (`quot
 replay simulates it (`Sim.quotientClaim`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Contract
 
-open Spec Spec.Pi2 Base.Evm Spec.Field
+open Spec Spec.Pi2 Base.Evm LeanVM.Parameters
 
 /-- `quotient_claim` before its inversion, on `E`. -/
 def quotientPre (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) : QPre E :=
@@ -48,11 +46,11 @@ def quotientPost (w : Array E) (t den cDen : E) (q : QPre E) : Spec.Pi2.Claim :=
   let invY1 := invP1 * q.z
   let invZ := invP1 * q.y1
   let wInvs := ((List.range mm).reverse.foldl (fun (acc : List E) l ↦ (1 + at! w l) * acc.headD 0 :: acc) [invZ])
-  let z0 := q.tz * invY1
-  let z1 := q.tz * q.z * invY2
+  let z0 := q.cH * invY2
+  let z1 := q.cH * invY1
   let value := extension.2 * t * q.cH * q.n1 * invP4
   let u := (List.range mm).map fun l ↦ 1 + wInvs.getD l 0 + wInvs.getD (l + 1) 0
-  (padded (u ++ [z0, z1, extension.1.1, extension.1.2]) (stackVars mm).2.1, value)
+  (padded (u ++ [z0, z1, 1 + extension.1.1, 1 + extension.1.2]) (stackVars mm).2.1, value)
 
 theorem quotientClaim_eq (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) :
     quotientClaim (m := Id) w alpha t sigmaT den cDen num1 =
@@ -162,11 +160,9 @@ theorem quotientPostR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {t den
     simp only [List.length_cons, List.length_nil, List.length_reverse, List.length_range]
     omega
   apply Holds.bind
-  refine (C.mul_is htz hinvY1).weaken fun z0 hz0 ↦ ?_
+  refine (C.mul_is hcH hinvY2).weaken fun z0 hz0 ↦ ?_
   apply Holds.bind
-  refine (C.mul_is htz hz).weaken fun tzz htzz ↦ ?_
-  apply Holds.bind
-  refine (C.mul_is htzz hinvY2).weaken fun z1 hz1 ↦ ?_
+  refine (C.mul_is hcH hinvY1).weaken fun z1 hz1 ↦ ?_
   apply Holds.bind
   refine (C.cnst_is _).weaken fun sc hsc ↦ ?_
   apply Holds.bind

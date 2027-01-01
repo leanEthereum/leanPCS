@@ -13,14 +13,14 @@ level before. The levels keep the classes (`levelU_frontClasses`) and an empty q
 after the levels keep them from an empty queue (`lastU_frontClasses`), and the close of the pool reads no front word.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
 attribute [local instance] growthInvariant
 
 /-- A guard goes on where its condition holds. -/
@@ -56,8 +56,8 @@ activity words and the height entries after entry 0 of the ladder are words of t
 or several heights of at least two bits, and the Merkle openings keep an empty queue. -/
 theorem verifyWhirU_frontClasses {merkle : Openings} {bound : merkle.Pool → Builder → Prop}
     {walk : Builder → Word → Prop} (h : OpeningsClasses merkle bound walk)
-    (opens : ∀ pool tree positions rowWords leafWords fold,
-      EmptyQueueKept (merkle.open pool tree positions rowWords leafWords fold))
+    (opens : ∀ pool tree positions rowWords fold,
+      EmptyQueueKept (merkle.open pool tree positions rowWords fold))
     (opening : Universal.Opening) {s : Builder} {tr : Transcript} (hs : ForestReady s)
     (empty : tr.sponge.pending = []) (clear : tr.sponge.ground = none) (front : FrontClasses s tr)
     (basis : ∀ p, KeepsPorts (opening.basis p)) (quiet : ∀ p, Pins.Quietly (opening.basis p))

@@ -18,14 +18,12 @@ set `Bad H m` of at most `b` digests, `H` the answers before it and `m` its mess
 probability at most `Q · b / 2^320 + Q² / 2^508`.
 
 The proof moves the game to the two random oracles of leanPCS's transfer (`LeanPcs.pcsKit`,
-`detRun_le_romGame`, at the cost `rpmError Q = Q² / 2^508`), where the indifferentiability
+`detRun_le_romGame`, at the cost `LeanVM.rpmError Q = Q² / 2^508`), where the indifferentiability
 simulator answers the adversary's calls: a query that completes a sponge path of a message `m` is
 answered with `m`'s random-oracle answer, fresh, since the cache holds only the answers of the
 paths before (`SpongeKit.CacheInv`). Each of the `Q` steps costs `b / 2^320` (`prEvent_stepBad_le`,
 `prEvent_simRun_le`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 
@@ -36,15 +34,15 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Protocol
 
 /-! ## The answers of a transcript -/
 
 /-- **The hash answers a transcript of permutation queries holds**: its evaluations
 (`LeanPcs.pcsEvaluations`), the newest first. -/
-def answersOf (T : PermutationTranscript) : Bytes → Option Digest320 :=
+def answersOf (T : LeanVM.PermutationTranscript) : Bytes → Option Digest320 :=
   lookupEval (pcsEvaluations T)
 
 /-- An evaluation list: messages with their digests, the newest first (`LeanPcs.pcsEvaluations`). -/
@@ -57,7 +55,7 @@ abbrev BadSet : Type := Evals → Bytes → Digest320 → Prop
 gets the answer `d`, and it had none before and `d` is in the bad set `Bad H m d` of the answers
 before it (`LeanPcs.pcsEvaluations`) and the message, or it had another. -/
 def FreshBad (Bad : BadSet)
-    (T : PermutationTranscript) : Prop :=
+    (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ t < T.length, ∃ m d, answersOf (T.take (t + 1)) m = some d ∧
     ((answersOf (T.take t) m = none ∧ Bad (pcsEvaluations (T.take t)) m d) ∨
       ∃ d₀, answersOf (T.take t) m = some d₀ ∧ d₀ ≠ d)
@@ -81,11 +79,11 @@ def simEvals (σ : SimSt) : Evals :=
 def simAnswers (σ : SimSt) : Bytes → Option Digest320 := lookupEval (simEvals σ)
 
 /-- The answers of a transcript are those of the simulator's state replayed from it. -/
-theorem answersOf_eq (T : PermutationTranscript) :
+theorem answersOf_eq (T : LeanVM.PermutationTranscript) :
     answersOf T = simAnswers (Common.replay pcsKit.iv (T.map pcsKit.entryTo)) := rfl
 
 /-- The evaluations of a transcript are those of the simulator's state replayed from it. -/
-theorem pcsEvaluations_eq (T : PermutationTranscript) :
+theorem pcsEvaluations_eq (T : LeanVM.PermutationTranscript) :
     pcsEvaluations T = simEvals (Common.replay pcsKit.iv (T.map pcsKit.entryTo)) := rfl
 
 /-- **A step brings a new answer in the bad set, or changes an answer**: replayed from the
@@ -369,16 +367,16 @@ theorem simRun_query_bind {α : Type} (q : Common.PermutationQuery KeccakState)
     (s : (SimSt × SimLog) × Hfs.QueryCache) :
     simRun (liftM ((Common.permutationOracleSpec KeccakState).query q) >>= k) s =
       (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad
-        (mapQ pcsKit.state q)).run s.1.1)).run s.2 >>= fun v ↦
-          simRun (k (pcsKit.state.symm v.1.1)) ((v.1.2, s.1.2 ++ [(mapQ pcsKit.state q, v.1.1)]),
+        (LeanVM.RpmVcv.mapQ pcsKit.state q)).run s.1.1)).run s.2 >>= fun v ↦
+          simRun (k (pcsKit.state.symm v.1.1)) ((v.1.2, s.1.2 ++ [(LeanVM.RpmVcv.mapQ pcsKit.state q, v.1.1)]),
             v.2) := by
   unfold simRun
   simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
     id_map, SpongeKit.relP, bind_map_left, StateT.run_bind]
   rw [Common.foldRO_run]
-  have e : (Common.advImplLog2 (Msg := Bytes) pcsKit.pad (.inr (.inr (mapQ pcsKit.state q)))).run s.1 =
-      (fun z ↦ (z.1, (z.2, s.1.2 ++ [(mapQ pcsKit.state q, z.1)]))) <$>
-        (Common.simulator2 (Msg := Bytes) pcsKit.pad (mapQ pcsKit.state q)).run s.1.1 := rfl
+  have e : (Common.advImplLog2 (Msg := Bytes) pcsKit.pad (.inr (.inr (LeanVM.RpmVcv.mapQ pcsKit.state q)))).run s.1 =
+      (fun z ↦ (z.1, (z.2, s.1.2 ++ [(LeanVM.RpmVcv.mapQ pcsKit.state q, z.1)]))) <$>
+        (Common.simulator2 (Msg := Bytes) pcsKit.pad (LeanVM.RpmVcv.mapQ pcsKit.state q)).run s.1.1 := rfl
   rw [e, simulateQ_map, StateT.run_map, bind_map_left, bind_map_left]
 
 /-- **A step of the replay adds at most one path.** -/
@@ -487,7 +485,7 @@ theorem prEvent_simRun_step_le (Step : SimSt → SpQuery × SpSt → Prop) {ε :
     obtain ⟨hQ, hk⟩ := hA
     rw [simRun_query_bind]
     refine (prEvent_bind_le_prEvent_add_of_support _ _
-      (fun v ↦ Step s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) * ε)
+      (fun v ↦ Step s.1.1 (LeanVM.RpmVcv.mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) * ε)
       fun v hv hnot ↦ ?_).trans ?_
     · have hs' := simInv_step hs _ hv
       refine (prEvent_mono_of_support _ _ _ fun w hw hbad ↦ ?_).trans
@@ -593,22 +591,22 @@ theorem romGame_recordPerm {α : Type} (A : OracleComp (Common.permutationOracle
 
 open Classical in
 /-- **An event of the simulator's log, for a deterministic adversary**: bounded by `β` on the simulated run of every
-adversary of at most `Q` queries, it has probability at most `β + rpmError Q` on the adversary's logged run, in the
-random-permutation model. -/
-theorem prEvent_detRun_le_of_simRun (P : PermutationTranscript → Prop) {β : ℝ≥0∞} {Q : ℕ} {α : Type}
+adversary of at most `Q` queries, it has probability at most `β + LeanVM.rpmError Q` on the adversary's logged run,
+in the random-permutation model. -/
+theorem prEvent_detRun_le_of_simRun (P : LeanVM.PermutationTranscript → Prop) {β : ℝ≥0∞} {Q : ℕ} {α : Type}
     {A : OracleComp (Common.permutationOracleSpec KeccakState) α} (hA : A.IsTotalQueryBound Q)
     (h : Pr{let w ← simRun A ((Common.SimState.init pcsKit.iv, []), ∅)}[P (w.2.1.2.map pcsKit.entryOf)] ≤ β) :
-    Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[P p.2.2] ≤ β + rpmError Q := by
+    Pr{let p ← (simulateQ LeanVM.RpmVcv.loggedPermDet A).run ([], [])}[P p.2.2] ≤ β + LeanVM.rpmError Q := by
   have hA' : ((simulateQ recordPerm A).run []).IsTotalQueryBound Q := by
     have h := isTotalQueryBound_recordPerm (fun a ↦ (pure a : OracleComp PermSpec α)) A [] Q
       (by simpa using hA)
     rw [← isTotalQueryBound_map_iff _ Prod.fst]
     simpa [map_eq_bind_pure_comp] using h
   have e : pcsDetRun ((simulateQ recordPerm A).run []) noPost =
-      (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ loggedPermDet A).run ([], []) := by
+      (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ LeanVM.RpmVcv.loggedPermDet A).run ([], []) := by
     rw [pcsDetRun, loggedPermDet_recordPerm A [] []]
     simp [noPost]
-  have h1 : Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[P p.2.2] =
+  have h1 : Pr{let p ← (simulateQ LeanVM.RpmVcv.loggedPermDet A).run ([], [])}[P p.2.2] =
       Pr{let z ← pcsDetRun ((simulateQ recordPerm A).run []) noPost}[P z.1.2] := by
     rw [e, prEvent_map]
   have h2 := pcsKit.detRun_le_romGame pcsKit_laws ((simulateQ recordPerm A).run []) noPost
@@ -622,9 +620,9 @@ theorem prEvent_detRun_le_of_simRun (P : PermutationTranscript → Prop) {β : �
 /-- The bound `Q · b / 2^k + Q² / 2^508` of `Rat`, read in `ℝ≥0∞`. -/
 theorem ofReal_freshBound (k Q b : ℕ) :
     ENNReal.ofReal ((((Q : ℚ) * b / 2 ^ k + (Q : ℚ) ^ 2 / 2 ^ 508 : ℚ)) : ℝ) =
-      Q * ((b : ℝ≥0∞) / 2 ^ k) + rpmError Q := by
+      Q * ((b : ℝ≥0∞) / 2 ^ k) + LeanVM.rpmError Q := by
   rw [Rpm.ofReal_ratCast_add (by positivity) (by positivity), Rpm.ofReal_ratCast_div_two_pow,
-    Rpm.ofReal_ratCast_div_two_pow, rpmError]
+    Rpm.ofReal_ratCast_div_two_pow, LeanVM.rpmError]
   have hm : ENNReal.ofReal (((Q : ℚ) * b : ℚ) : ℝ) = (Q : ℝ≥0∞) * b := by
     rw [← Nat.cast_mul, Rpm.ofReal_ratCast_natCast, Nat.cast_mul]
   have hp : ENNReal.ofReal (((Q : ℚ) ^ 2 : ℚ) : ℝ) = (Q : ℝ≥0∞) ^ 2 := by
@@ -637,7 +635,7 @@ open Classical in
 adversary of at most `Q` queries, it holds of a recorded game's transcript of at most `Q` calls with probability at
 most `Q · b / 2^k + Q² / 2^508`. -/
 theorem Pr_recorded_le_of_simRun {α : Type} (G : Rpm.Comp α) {Q : ℕ}
-    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) (P : PermutationTranscript → Prop) (k : ℕ) {b : ℕ}
+    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) (P : LeanVM.PermutationTranscript → Prop) (k : ℕ) {b : ℕ}
     (h : ∀ A : OracleComp (Common.permutationOracleSpec KeccakState) α, A.IsTotalQueryBound Q →
       Pr{let w ← simRun A ((Common.SimState.init pcsKit.iv, []), ∅)}[P (w.2.1.2.map pcsKit.entryOf)] ≤
         Q * ((b : ℝ≥0∞) / 2 ^ k)) :
@@ -645,16 +643,16 @@ theorem Pr_recorded_le_of_simRun {α : Type} (G : Rpm.Comp α) {Q : ℕ}
       (Q : ℚ) * b / 2 ^ k + (Q : ℚ) ^ 2 / 2 ^ 508 := by
   rw [Rpm.Pr_run_le_iff _ _ (by positivity), ofReal_freshBound]
   have h1 : Rpm.toOracleComp (Security.Frame.recorded G) =
-      (fun p ↦ (p.1, transcriptOfVcv p.2)) <$>
+      (fun p ↦ (p.1, LeanVM.transcriptOfVcv p.2)) <$>
         (simulateQ Common.loggedOracles (Rpm.toOracleComp G)).run [] :=
-    toOracleComp_run_interp_recordQuery G [] [] rfl
-  have hl := congrArg (fun X ↦ Pr{let w ← X}[P w.2.2]) (logged_run (Rpm.toOracleComp G) [] [])
-  simp only [prEvent_map, permutationQueriesVcv_nil] at hl
+    LeanVM.toOracleComp_run_interp_recordQuery G [] [] rfl
+  have hl := congrArg (fun X ↦ Pr{let w ← X}[P w.2.2]) (LeanVM.logged_run (Rpm.toOracleComp G) [] [])
+  simp only [prEvent_map, LeanVM.permutationQueriesVcv_nil] at hl
   rw [h1, Common.runWithRandomPermutation_map, prEvent_map, Common.runWithRandomPermutation,
     StateT.run'_eq, prEvent_map]
   simp only [commitQueries_transcriptOfVcv]
   rw [hl]
-  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ pure p) (fun y ↦ P y.2.2)
+  obtain ⟨A, hA, hle⟩ := LeanVM.RpmVcv.exists_det_rpm (fun p ↦ pure p) (fun y ↦ P y.2.2)
     ((Rpm.queryCostAtMost_permutationCallCost_iff G Q).1 hG)
   simp only [bind_pure] at hle
   exact hle.trans (prEvent_detRun_le_of_simRun P hA (h A hA))

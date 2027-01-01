@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelUForwardStep
 
-open LeanPCS
-
 /-! # The last level of a class from an accepting stock run
 
 The head of the last level (`levelHead_last`) replays the stock last level up to its query openings: the fold rounds,
@@ -15,8 +13,11 @@ the residual and the first query sample, and the query slots. The opening and th
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- The last level of the class `c` up to its opening: the fold rounds, the residual with the grind and the first
 query sample, no next commitment, the query slots and no batching challenge. -/
@@ -32,7 +33,7 @@ theorem levelHead_last (queries : QueriesForward) {s : Builder} {t : Transcript}
     (positive : 0 < c.queries[k]!) (deep : 0 < classHeight c k ∧ classHeight c k ≤ 64) :
     ForwardU s t (levelHead state slot count)
       (do
-        let r ← Spec.Verifier.sumcheck x 3 (List.replicate count none)
+        let r ← LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none)
         let y ← stockResidual (2 ^ classMu c k / 4)
         let xs ← sampleQueriesFrom (classHeight c k) c.queries[k]! y.2
         Pure.pure (r, y, xs))
@@ -46,7 +47,9 @@ theorem levelHead_last (queries : QueriesForward) {s : Builder} {t : Transcript}
   have notNext : ¬ k + 1 < c.folds.length := by omega
   unfold levelHead
   have rounds := levelRounds_forward t clear count hclaim named hfolds hact act1
-  refine ForwardU.ofStockEq (p := (Spec.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y => Pure.pure y)
+  refine ForwardU.ofStockEq (p := (LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y =>
+                                                                                                              Pure.pure
+                                                                                                                  y)
       >>= fun r => stockResidual (2 ^ classMu c k / 4) >>= fun yl =>
       Pure.pure (((), List.replicate slot.ood.length (0 : E)), (0 : E), yl.2) >>= fun n =>
       sampleQueriesFrom (classHeight c k) c.queries[k]! n.2.2 >>= fun xs => Pure.pure () >>= fun _ =>
@@ -155,12 +158,12 @@ theorem levelLast_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     (hb : FoldShapeBound top.logN ladder.rounds.length (ladderSlots ladder) state s)
     (hfolds : state.folds.length = (top.folds.take k).sum) (pool : Universal.Merkle.Pool) {ss : WhirState}
     {last : LastRead} (hm : ∀ w, Agrees w s → LevelMatchU w c lanes k state ss q.roots)
-    (hk : k + 1 = c.folds.length) {l : Spec.Verifier.Whir.Level} (hl : c.levels[k]? = some l)
+    (hk : k + 1 = c.folds.length) {l : LeanVM.Parameters.Whir.Level} (hl : c.levels[k]? = some l)
     (stock : stockRun (stockLastHead c.logN k l ss) q = some (last, q')) :
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder) (node : Nat → Nat → Digest256)
       (leafAt : Nat → List K), ((state.level Universal.Merkle.openings pool ladder k).run t).run s =
         some ((r, u), b) ∧ Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = true ∧
-      PrefixU s t b u (prunedBytes node leafAt (classHeight c k) (classRow c lanes k) last.queries) ∧
+      PrefixU s t b u (prunedBytes node leafAt (classHeight c k) last.queries) ∧
       last.queries.length = c.queries[k]! ∧ (∀ x ∈ last.queries, x < 2 ^ classHeight c k) ∧
       (∃ rowWords positions, rowWords.value = classRow c lanes k ∧ positions.length = slot.queries.length ∧
         LevelOpened pool r.2 ⟨k, state.root, slot.height, slot.active⟩ rowWords positions (classLeaf c k)
@@ -188,7 +191,7 @@ theorem levelLast_forward (queries : QueriesForward) (merkle : OpenForward) {s :
   have four : 4 * (2 ^ classMu c k / 4) = 2 ^ classMu c k :=
     Nat.mul_div_cancel' (by simpa using Nat.pow_dvd_pow 2 mu2)
   have headRun : stockRun (do
-      let r ← Spec.Verifier.sumcheck ss.claim 3 (List.replicate l.fold none)
+      let r ← LeanVM.Protocol.Verifier.sumcheck ss.claim 3 (List.replicate l.fold none)
       let y ← stockResidual (2 ^ classMu c k / 4)
       let xs ← sampleQueriesFrom (classHeight c k) c.queries[k]! y.2
       Pure.pure (r, y, xs)) q = some (((alphas, claim), (folded, first), xs), q₃) := by

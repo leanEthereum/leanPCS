@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishReplayPrimitives
 public import VerifierCircuit.Proof.KeccakURecordsPhase
 
-open LeanPCS
-
 /-! # The Keccak reduction at a height that is data keeps the finisher readiness
 
 The records of the reduction specialize to the finisher family. The switched sumcheck needs its own fact in that family
@@ -13,9 +11,11 @@ The records of the reduction specialize to the finisher family. The switched sum
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
-open LeanPCS.Spec.Verifier (keccakBits keccakInputWords)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
+open LeanVM.Protocol.Verifier (keccakBits keccakInputWords)
 
 /-- `SwitchedRecords` in the finisher family. The switched sumcheck keeps the finisher readiness. -/
 structure SwitchedFinishRecords : Prop where

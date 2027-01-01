@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.StackUBasis
 public import VerifierCircuit.Proof.ComposeBasis
 public import VerifierCircuit.Proof.WhirLevelURecordsSteps
 
-open LeanPCS
-
 /-! # The basis of the stacked opening
 
 The walk of a range builds the basis of the stacked opening from the placements, the ring weight, the batch scales, the
@@ -20,14 +18,16 @@ zero (`stackBasis_forward`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The basis of the stacked opening at the stack point `x`, as the walk builds it. It is the batch by `scales` of the
 ring weight on q_keccak, the weights of the kept claims and the out-of-domain weight. -/
 def stackBasis (placements : Placements) (weight : Weight) (scales : List Val) (claims : List ColumnClaim)
     (ood : Weight) : Weight := fun x => do
   let shared ← placements.atStack x
-  let first ← (← placements.above Spec.Verifier.qkeccak shared).mul (← weight x)
+  let first ← (← placements.above LeanVM.Protocol.Verifier.qkeccak shared).mul (← weight x)
   dot scales ([first] ++ (← placements.onStack claims shared) ++ [← ood x])
 
 /-- The stacked basis is the dot product of the scales with the parts of the basis, the basis of `stackBatchU`. -/

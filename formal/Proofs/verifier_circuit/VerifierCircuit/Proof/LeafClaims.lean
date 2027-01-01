@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.ComposeSerializePool
 public import VerifierCircuit.Proof.PoolKept
 
-open LeanPCS
-
 /-!
 # The claims of one opening of the hash pool
 
@@ -24,7 +22,11 @@ of the value model with no unit holds the claims that an opening adds, and `Open
 
 namespace VerifierCircuit.Proof.LeafClaims
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit HashPool
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit HashPool
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The record of a claim in the shuffle of the pool. Its first operand holds the first three words of the digest, and
 its second operand the last word, the index word and the level word. -/

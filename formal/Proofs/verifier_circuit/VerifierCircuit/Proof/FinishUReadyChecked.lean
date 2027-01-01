@@ -3,8 +3,8 @@ module
 public import VerifierCircuit.Proof.FinishCheckedReplay
 public import VerifierCircuit.Proof.FinishMultilinearInputs
 public import VerifierCircuit.Proof.KeccakUSponge
-public import LeanPCS.Spec.VerifierCircuit.Universal.RingSwitch
-public import LeanPCS.Spec.VerifierCircuit.Walk
+public import Spec.VerifierCircuit.Universal.RingSwitch
+public import Spec.VerifierCircuit.Walk
 public import VerifierCircuit.Proof.RingSwitchBounds
 public import VerifierCircuit.Proof.KeccakWindowBounds
 import Batteries.Control.Lemmas
@@ -16,14 +16,14 @@ The ring switch then bounds its target and gives the ring weight of bounded coef
 their weights and values. A run of the Keccak claims ends with a sample, so it retains no challenge.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (keccakBits keccakInputWords)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (keccakBits keccakInputWords)
 
 private theorem checkedPolyEval {s : Builder} (hs : Allocated s) (xs : List Val) (hx : ListBound xs s) (r : Val)
     (hr : ValBound r s) : CheckedReplay s (polyEval xs r) ValBound :=
@@ -42,7 +42,7 @@ theorem ringTarget_ready {s : Builder} {slices f g : List Val} (hz : ListBound s
     CheckedReplay.step (checkedRules.ringTarget @checkedPolyEval h.allocated slices f g hz hf hg)
 
 /-- The window weights of bounded words are bounded and there are `n` of them. -/
-theorem weightsOf_ready {s : Builder} (windows : Nat → List Spec.Verifier.Window) {ws : List Val}
+theorem weightsOf_ready {s : Builder} (windows : Nat → List LeanVM.Protocol.Verifier.Window) {ws : List Val}
     (hw : ListBound ws s) (n : Nat) :
     ReadyStep s (KeccakGkr.weightsOf windows ws n) (fun ys b => ListBound ys b ∧ ys.length = n) :=
   StateStep.of_ready fun h =>
@@ -72,8 +72,9 @@ theorem keccakClaims_ready (s t) {out ins : List Val} (ho : ListBound out s) (hi
   unfold keccakClaims KeccakGkr.outputWeights
   refine (samples_ready s t _).bind fun rs u b sb hr => ?_
   refine (ReadyWalk.liftBuild (eqKernel_ready hr)).bind fun ws v d bd hw => ?_
-  have ha : ListBound (ws.take Spec.Verifier.keccakOutputWords) d := fun x hx => hw x (List.mem_of_mem_take hx)
-  have hb : ListBound ((ws.drop Spec.Verifier.keccakInputBase).take keccakInputWords) d :=
+  have ha : ListBound (ws.take LeanVM.Protocol.Verifier.keccakOutputWords) d := fun x hx => hw x (List.mem_of_mem_take
+                                                                                                   hx)
+  have hb : ListBound ((ws.drop LeanVM.Protocol.Verifier.keccakInputBase).take keccakInputWords) d :=
     fun x hx => hw x (List.mem_of_mem_drop (List.mem_of_mem_take hx))
   refine (ReadyWalk.liftBuild (weightsOf_ready _ ha _)).bind fun os w e de hos => ?_
   refine (ReadyWalk.liftBuild (dot_ready (listBound_grow ha de) (listBound_grow ho (by omega)))).bind
@@ -109,7 +110,8 @@ theorem sample_grounds : SpongeRuns Transcript.sample (fun _ => True) (·.ground
 theorem keccakClaims_ground (out ins : List Val) :
     SpongeRuns (keccakClaims out ins) (fun _ => True) (·.ground = none) := by
   unfold keccakClaims Transcript.samples
-  rw [show Spec.Verifier.keccakWordBits = (Spec.Verifier.keccakWordBits - 1) + 1 by decide, List.range_succ_eq_map,
+  rw [show LeanVM.Protocol.Verifier.keccakWordBits = (LeanVM.Protocol.Verifier.keccakWordBits - 1) + 1 by decide,
+                                                                                                           List.range_succ_eq_map,
     List.mapM_cons]
   refine (sample_grounds.bind fun _ => (SpongeRuns.mapM (fun _ => sample_grounds.imp (fun _ _ => trivial)
     fun _ h => h) _).bind fun _ => SpongeRuns.pure _ _).bind fun _ => ?_

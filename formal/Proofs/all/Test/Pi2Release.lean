@@ -1,7 +1,7 @@
 module
 
 public import Test.Fast.Chain
-public import LeanPCS.Spec.Inner.Release
+public import Spec.Inner.Release
 
 /-!
 # π2's instance on π1 at the released roots
@@ -9,8 +9,6 @@ public import LeanPCS.Spec.Inner.Release
 The instance that `pi2-release-check` and `pi2-differential` evaluate, compiled with the fast forms
 (`Test/Fast/Chain.lean`). `Test/Pi2ReleaseTerm.lean` shows by `rfl` that it is the instance of the end theorems.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

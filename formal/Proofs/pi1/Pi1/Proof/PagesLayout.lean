@@ -12,8 +12,6 @@ overflow table has a page of at least eight packs (`three_le_log_forCalls`), and
 (**`le_tableCalls_forCalls`**). The tables hold at most the raw lanes' calls (`tableCalls_le_calls`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof

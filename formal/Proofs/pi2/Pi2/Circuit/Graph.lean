@@ -2,7 +2,7 @@ module
 
 public import Pi2.Circuit.Sponge
 public import Pi2.Circuit.Pack
-public import LeanPCS.Spec.Pi2.Compile
+public import Spec.Pi2.Compile
 public import Pi2.Circuit.XSem
 public import Pi2.Eval.Circuit.Graph
 
@@ -24,13 +24,11 @@ state bits the last instance's outputs. `nodes_ok` proves every live node holds 
 nodes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile
 
 /-! ## Bytes of bits -/
 

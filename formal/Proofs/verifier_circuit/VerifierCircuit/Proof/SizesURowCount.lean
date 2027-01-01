@@ -4,11 +4,9 @@ public import VerifierCircuit.Proof.SizesUBase
 public import VerifierCircuit.Proof.FinishRows
 public import VerifierCircuit.Proof.BusLayoutRows
 public import VerifierCircuit.Proof.SwitchChecked
-public import LeanPCS.Spec.VerifierCircuit.Universal.Shape
+public import Spec.VerifierCircuit.Universal.Shape
 import LeanPcs.Field
 public import VerifierCircuit.Proof.MerkleCap
-
-open LeanPCS
 
 /-! # The row count at a height that is data
 
@@ -22,7 +20,11 @@ A satisfying assignment of `Universal.rowCount` reads the count as a number `n` 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem value_checked {s : Builder} (hs : Allocated s) (v : Val) :
     Checked s v.value (fun _ _ => True) (fun _ _ => True) := by
@@ -113,7 +115,7 @@ theorem rowPrefix_cut {w : Word → UInt64} (base : Base w) {ids : List Word} (o
   have small := rowPrefix_lt base ok (n := k) (by omega) (by omega)
   cases wordBit w ids k
   · simp [bitE]
-  · simp only [bitE, ite_true, one_mul, eOfNat, K.ofBits_two_pow_add small, LeanPcs.Field.ofK_add]
+  · simp only [bitE, ite_true, one_mul, eOfNat, K.ofBits_two_pow_add small, LeanVM.Parameters.ofK_add]
     rw [add_comm (ofK _) (ofK _), add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
 /-- The low part `pack(bits[..H]) + top x^h [h < H]` reads as the bits below `h`. -/

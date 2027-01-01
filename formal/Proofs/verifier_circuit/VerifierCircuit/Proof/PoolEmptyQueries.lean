@@ -13,13 +13,13 @@ tree height `height` that the one-hot reads, and each slot whose query mask read
 `mux mask_j (slot j) slot0` with the mask zero (`slotsOf_value`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 -- `KeptRun` stays folded, so that a term of it is not applied to its implicit arguments.
 attribute [local irreducible] KeptRun

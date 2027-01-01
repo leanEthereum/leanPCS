@@ -3,7 +3,7 @@ module
 
 public import Mldsa.Fips.NttZq
 public import Mldsa.Ntt.Pointwise
-public import LeanPCS.Spec.Mldsa.Fips204.Verify
+public import Spec.Mldsa.Fips204.Verify
 
 /-!
 # `Mldsa.Ntt`'s NTT is FIPS 204's
@@ -20,8 +20,6 @@ closed form (`Mldsa.Fips.NttZq`), the twiddles equal (`zetas_cast`):
   by row, so `Mldsa.Ntt.w_eq_wApprox` (the pointwise check) gives FIPS's `w'_approx`; `wApprox_eq_of_castP`: an integer
   vector congruent to it mod `q` is it mod `q`.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! leanPCS by this crate (`lean_pcs_prover` with its zero lanes told, codewords kept or not, openings borrowed or
-//! owned) against `lean_pcs_prover` on the whole stack: `lean_pcs_verifier` accepts every opening and rejects changed
+//! leanPCS by this crate (`::lean_pcs` with its zero lanes told, codewords kept or not, openings borrowed or
+//! owned) against `::lean_pcs` on the whole stack: its verifier accepts every opening and rejects changed
 //! ones, and the commitments and bytes are the same (its grinds take the least nonce).
 
 use super::*;
@@ -29,11 +29,11 @@ fn whole(words: &[F64], n: usize) -> Vec<F64> {
     w
 }
 
-/// leanPCS's own prover on the same words and point: its claim and its proof.
-fn reference_proof(words: &[F64], n: usize, point: &[F192]) -> (lean_pcs_verifier::PcsClaim, Vec<u8>) {
-    let committed = lean_pcs_prover::commit(whole(words, n));
+/// leanPCS's dense prover, without options, on the same words and point: its claim and its proof.
+fn reference_proof(words: &[F64], n: usize, point: &[F192]) -> (::lean_pcs::LeanPcsClaim, Vec<u8>) {
+    let committed = ::lean_pcs::commit(whole(words, n).iter().map(|w| w.0).collect());
     let point: Vec<E> = point.iter().map(|&x| E::from(x)).collect();
-    lean_pcs_prover::open(committed, &point)
+    ::lean_pcs::open(committed, &point)
 }
 
 /// Commitments to whole and partial stacks (a zero lane inside), opened at a point, borrowed and owned, with the
@@ -201,7 +201,7 @@ fn the_root_changes_with_any_word() {
     assert_ne!(a.root, b.root);
 }
 
-/// Interior all-zero lanes (as π2's `Q` has four slots of them), told as zero lanes and not encoded: the root and every
+/// Interior all-zero lanes (as π2's `Q` has two slots of them), told as zero lanes and not encoded: the root and every
 /// proof, borrowed or owned, from the kept codeword or encoded again, from moved or
 /// fresh words, are leanPCS's own prover's on the whole stack.
 #[test]
@@ -230,6 +230,7 @@ fn zero_lanes_left_out_change_no_proof() {
             shapes: &[],
             keep_codeword: keep,
             parts: if keep { 1 } else { 4 },
+            first_lane: 0,
         };
         let committed = commit_fresh(fresh, &options);
         assert_eq!(&committed.open_once(&claims[2]), &want[2], "once, fresh (kept: {keep})");
@@ -276,6 +277,7 @@ fn run_shaped_lanes_parts_and_words_apart_change_no_proof() {
             shapes: &shapes,
             keep_codeword: keep,
             parts,
+            first_lane: 0,
         };
         let committed = commit_leading_with(full.clone(), n, &options);
         let claim = committed.claim(p.clone(), evaluate(&full, &p));

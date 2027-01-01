@@ -1,7 +1,7 @@
 module
 
-public import LeanPCS.Spec.Pi1.Domain
-public import LeanPCS.Spec.Membership.Domain
+public import Spec.Pi1.Domain
+public import Spec.Membership.Domain
 
 /-!
 # The tags' basis
@@ -10,8 +10,6 @@ The tags' Cantor basis is the additive transform's (`tagBasis_eq`), a long kerne
 has a module of its own, so that a change in π1's statement or in the proofs before `WitnessFixed` does not run it
 again.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

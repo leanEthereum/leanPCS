@@ -7,8 +7,6 @@ import Batteries.Control.Lemmas
 import Mathlib.Data.List.ReduceOption
 import Mathlib.Data.List.TakeWhile
 
-open LeanPCS
-
 /-! # The structural facts of the stacking of the universal circuit
 
 A run of `Stacking.new` has a stack one-hot and a depth one-hot whose largest values lie between 1 and 31, each kappa at
@@ -21,8 +19,12 @@ the least and the largest class of the range of a capacity (`capacity_stacking_i
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout buildLayout tableLogFloors tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout tableLogFloors tables)
 
 attribute [local instance] lexOrd
 
@@ -164,10 +166,10 @@ theorem next_kappas (sources : List (Option Source)) :
 
 /-- A column outside the slots of q_keccak keeps the block that the columns hand it. -/
 theorem columns_kept {f : Option Block × Nat → Build (Option Block)}
-    (hf : ∀ x, Spec.Verifier.keccakSlot x.2 = none → f x = pure x.1) :
+    (hf : ∀ x, LeanVM.Protocol.Verifier.keccakSlot x.2 = none → f x = pure x.1) :
     ∀ (xs : List (Option Block × Nat)) {s t : Builder} {columns : List (Option Block)},
       (xs.mapM f).run s = some (columns, t) →
-      List.Forall₂ (fun x column => Spec.Verifier.keccakSlot x.2 = none → column = x.1) xs columns
+      List.Forall₂ (fun x column => LeanVM.Protocol.Verifier.keccakSlot x.2 = none → column = x.1) xs columns
   | [], _, _, _, built => by cases built; exact .nil
   | x :: xs, _, _, _, built => by
     rw [List.mapM_cons] at built
@@ -219,8 +221,8 @@ private theorem columnKappaSources_drop (lb : Nat) :
 
 /-- Each source of a bus block other than the state block is the source of a column in the stack. -/
 theorem blockSources_stacked (lb : Nat) :
-    ∀ k ∈ blockKappaSources lb, k = (0, 0) ∨ k ∈ (columnKappaSources lb).reduceOption := by
-  have tables : ∀ table ∈ Spec.Verifier.tables,
+    ∀ k ∈ blockKappaSources lb, k = (0, 0) ∨ k = (0, 1) ∨ k ∈ (columnKappaSources lb).reduceOption := by
+  have tables : ∀ table ∈ LeanVM.Protocol.Verifier.tables,
       ((2 + table.opcode, 0) : Source) ∈ ((columnKappaSources 0).drop 6).reduceOption := by decide +kernel
   have stacked : ∀ k ∈ ((columnKappaSources 0).drop 6).reduceOption, k ∈ (columnKappaSources lb).reduceOption :=
     fun k h => by
@@ -260,7 +262,7 @@ private theorem kappas_of_fits {b m k : Nat} {hs : List Nat} (fits : stackTotal 
 theorem built_fits {code : List K} {m : Nat} {rows : List Nat} {lc : Layout}
     (built : buildLayout code m rows = some lc) : stackTotal lc.logBytecode m lc.tableLogHeights ≤ 2 ^ lc.stackLog := by
   obtain ⟨_, -, -, -, -, -, -, -, -, stack, -, bytecode, -⟩ := buildLayout_parts built
-  have total : lc.stackLog = max Spec.Verifier.Whir.minLogStack
+  have total : lc.stackLog = max LeanVM.Parameters.Whir.minLogStack
       (log2Ceil (stackTotal lc.logBytecode m lc.tableLogHeights)) := by
     rw [stack, bytecode, (placementsOf_stack _ _ _).1, stackTotal_groups]
     rfl
@@ -366,7 +368,7 @@ window, the push blocks of the tables, the stack of the least class within the s
 class at most the stack log. -/
 theorem capacity_stacking_inputs {code : List K} {capacity : Nat} {r : Range} {l : Layout}
     (hc : Range.ofCapacity code capacity = some r) (hr : r.layout code = some l) :
-    (Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack) ∧
+    (LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack) ∧
       l.push.length = (tables.map (·.flushes.push.length)).sum ∧
       stackTotal l.logBytecode r.low.logMemory r.low.tableLogHeights ≤ 2 ^ l.stackLog ∧
       ∀ source ∈ (columnKappaSources l.logBytecode).reduceOption,
@@ -404,7 +406,7 @@ tuple, one-hots of the single values 16 for the memory and 10 for each table, an
 blocks of the stock layout of that class. -/
 theorem stacking_facts_guard : ∃ (code : List K) (lc l : Layout) (memory : OneHot) (heights : List OneHot),
     buildLayout code 16 (List.replicate 6 (2 ^ 10)) = some lc ∧ l.stackLog = 27 ∧
-    (Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack) ∧
+    (LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack) ∧
     l.push.length = (tables.map (·.flushes.push.length)).sum ∧
     stackTotal l.logBytecode memory.low (heights.map (·.low)) ≤ 2 ^ l.stackLog ∧
     ∀ source ∈ (columnKappaSources l.logBytecode).reduceOption,
@@ -412,7 +414,7 @@ theorem stacking_facts_guard : ∃ (code : List K) (lc l : Layout) (memory : One
   have built : (buildLayout (List.replicate 16 (0 : K)) 16 (List.replicate 6 (2 ^ 10))).isSome := by decide +kernel
   obtain ⟨lc, hlc⟩ := Option.isSome_iff_exists.mp built
   obtain ⟨logLength, hlog, -, -, -, -, -, -, heights, -, -, bytecode, buses⟩ := buildLayout_parts hlc
-  have four : Spec.Verifier.log2Strict (List.replicate 16 (0 : K)).length = some 4 := by decide +kernel
+  have four : LeanVM.Protocol.Verifier.log2Strict (List.replicate 16 (0 : K)).length = some 4 := by decide +kernel
   rw [four, Option.some_inj] at hlog
   subst hlog
   have ten : lc.tableLogHeights = List.replicate 6 10 := by rw [heights]; decide +kernel
@@ -427,6 +429,6 @@ theorem stacking_facts_guard : ∃ (code : List K) (lc l : Layout) (memory : One
     simp only [bytecode, stackTotal_groups, stackGroups]
     decide
   refine ⟨_, lc, { lc with stackLog := 27 }, single 16, List.replicate 6 (single 10), hlc, rfl,
-    ⟨show 16 ≤ 27 by decide, show 27 ≤ 30 by decide⟩, pushLength, fits, kappas_of_fits fits⟩
+    ⟨show 16 ≤ 27 by decide, show 27 ≤ 32 by decide⟩, pushLength, fits, kappas_of_fits fits⟩
 
 end VerifierCircuit.Proof

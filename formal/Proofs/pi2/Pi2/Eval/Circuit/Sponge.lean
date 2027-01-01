@@ -11,8 +11,6 @@ The definitions of `Pi2.Circuit.Sponge` that `pi1-witness-check` evaluates, with
 (which stay in `Pi2.Circuit.Sponge`), so that the runner compiles no proof module.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit

@@ -12,13 +12,11 @@ coefficient an `E` constant times a power of `γ` (`Pi2.Piop.FormulaPoly`), and 
 `natDegree_pushG_le`, `eval_pushG`): the degree of the round of `γ` (`Pi2.Sound.Bad`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 Polynomial
+open LeanVM.Parameters Spec.Pi2 Polynomial
 
 /-! ## Only the powers a formula takes -/
 

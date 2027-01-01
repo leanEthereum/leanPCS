@@ -26,13 +26,11 @@ fails; it depends on the points `t` alone (not on `s`, `α` or the witness). Wit
   (`prob_bad_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open Polynomial Spec.Field LeanPcs.Field
+open Polynomial LeanVM.Parameters LeanPcs.Field
 
 section Vanish
 

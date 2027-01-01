@@ -3,18 +3,18 @@ module
 public import VerifierCircuit.Proof.KeccakClaims
 public import VerifierCircuit.Proof.BusRaw
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem sumProducts_reads {α : Type} (w : Word → UInt64) (h : BaseWords w) (xs : List α) (f g : α → Val) :
     Reads w (xs.foldlM (fun a x => do a.add (← (f x).mul (g x))) (.constant 0))
-      (fun v => eval w v = Spec.Verifier.sumE (xs.map (fun x => eval w (f x) * eval w (g x)))) := by
-  unfold Spec.Verifier.sumE
+      (fun v => eval w v = LeanVM.Protocol.Verifier.sumE (xs.map (fun x => eval w (f x) * eval w (g x)))) := by
+  unfold LeanVM.Protocol.Verifier.sumE
   rw [List.foldl_map]
   apply (Reads.fold w (fun a x => do a.add (← (f x).mul (g x))) (eval w) (fun a x => a + eval w (f x) * eval w (g x)) ?_
       xs (.constant 0)).imp
@@ -24,7 +24,7 @@ theorem sumProducts_reads {α : Type} (w : Word → UInt64) (h : BaseWords w) (x
   exact fun y => Emits.reads (add_emits w h.oneExt a y)
 
 def rowValuesDense (weights scale : List E) : List E :=
-  (List.range 64).map fun k => Spec.Verifier.sumE (((scale.take (weights.length/64)).zipIdx).map fun (s,i) =>
+  (List.range 64).map fun k => LeanVM.Protocol.Verifier.sumE (((scale.take (weights.length/64)).zipIdx).map fun (s,i) =>
     s * weights.getD (64*i+k) 0)
 
 theorem denseRow_stock (w : Word → UInt64) (h : BaseWords w) (weights scale : List Val) :
@@ -40,19 +40,19 @@ theorem denseRow_stock (w : Word → UInt64) (h : BaseWords w) (weights scale : 
 def shiftValue (w : Word → UInt64) (p : Val × Nat) : E × Nat := (eval w p.1,p.2)
 
 def shiftCols (scale : List E) : List E :=
-  (List.range 5).map fun x => Spec.Verifier.sumE ((List.range 5).map fun y => scale.getD (x+5*y) 0)
+  (List.range 5).map fun x => LeanVM.Protocol.Verifier.sumE ((List.range 5).map fun y => scale.getD (x+5*y) 0)
 
 def shiftPair (lanes scale cols : List E) (l : Nat) : List (E × Nat) :=
-  let lane := lanes.getD (Spec.Keccak.keccakPi l) 0
-  let rho := Spec.Keccak.keccakRho[l]!
+  let lane := lanes.getD (LeanVM.Parameters.keccakPi l) 0
+  let rho := LeanVM.Parameters.keccakRho[l]!
   [(lane * (scale.getD l 0 + cols.getD ((l+4)%5) 0),rho),(lane * cols.getD ((l+1)%5) 0,rho+1)]
 
 def positionShifts (lanes scale : List E) : List (E × Nat) :=
   (List.range 25).flatMap (shiftPair lanes scale (shiftCols scale))
 
 def shiftStep (lanes scale cols : List Val) (a : Array (Val × Nat)) (l : Nat) : Build (Array (Val × Nat)) := do
-  let lane := lanes[Spec.Keccak.keccakPi l]!
-  let rho := Spec.Keccak.keccakRho[l]!
+  let lane := lanes[LeanVM.Parameters.keccakPi l]!
+  let rho := LeanVM.Parameters.keccakRho[l]!
   let x ← lane.mul (← scale[l]!.add cols[(l+4)%5]!)
   let y ← lane.mul cols[(l+1)%5]!
   return (a.push (x,rho)).push (y,rho+1)
@@ -61,9 +61,9 @@ private theorem shift_step (w : Word → UInt64) (h : BaseWords w) (lanes scale 
     (a : Array (Val × Nat)) (l : Nat) : Reads w (shiftStep lanes scale cols a l) (fun b =>
     b.toList.map (shiftValue w) = a.toList.map (shiftValue w) ++
         shiftPair (lanes.map (eval w)) (scale.map (eval w)) (cols.map (eval w)) l) := by
-  let lane := lanes[Spec.Keccak.keccakPi l]!
+  let lane := lanes[LeanVM.Parameters.keccakPi l]!
   let read := fun (b : Array (Val × Nat)) => b.toList.map (shiftValue w)
-  let out := fun (x y : E) => read a ++ [(x,Spec.Keccak.keccakRho[l]!),(y,Spec.Keccak.keccakRho[l]!+1)]
+  let out := fun (x y : E) => read a ++ [(x,LeanVM.Parameters.keccakRho[l]!),(y,LeanVM.Parameters.keccakRho[l]!+1)]
   let x := scale[l]!
   let c := cols[(l+4)%5]!
   let d := cols[(l+1)%5]!
@@ -116,7 +116,7 @@ theorem shifts_stock (w : Word → UInt64) (h : BaseWords w) (lanes scale : List
   simpa only [positionShifts,hc,col,List.map_map,Function.comp_def,eval_getElem!,shiftCols] using hx
 
 def rowValuesShifted (terms : List (E × Nat)) (zs : List E) : List E :=
-  (List.range 64).map fun k => Spec.Verifier.sumE (terms.map fun (c,s) => c * zs.getD ((k+s)%64) 0)
+  (List.range 64).map fun k => LeanVM.Protocol.Verifier.sumE (terms.map fun (c,s) => c * zs.getD ((k+s)%64) 0)
 
 theorem transposedRow_reads (w : Word → UInt64) (h : BaseWords w) (lanes pt zs scale : List Val) :
     Reads w ((Weights.transposed lanes pt zs).row scale) (fun ys => ys.map (eval w) =

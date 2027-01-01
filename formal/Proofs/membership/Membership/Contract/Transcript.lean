@@ -19,13 +19,11 @@ and the `wide` node its second, the rate's bytes `40 .. 64` (`V_wide`); the stre
 verifier's (`leafOK`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Contract
 
-open Spec Spec.Evm Spec.Membership Spec.Field LeanPcs.Protocol Base.Evm Program Formula
+open Spec Spec.Evm Spec.Membership LeanVM.Parameters LeanPcs.Protocol Base.Evm Program Formula LeanVM.Protocol
 
 /-! ## The verifier's transcript -/
 
@@ -102,7 +100,7 @@ theorem length_sampleTwo_state (c : Chain) : (Id.run (c.sampleTwoWith keccakPerm
 def St (d : Bytes) (k : Nat) : Bytes := ((vals Data.graph d).getD k (.word 0)).state
 
 /-- A hash node's word is its 40 bytes' last 32. -/
-theorem W_shake {k : Nat} {S : Spec.Keccak.KeccakState} (h : (vals Data.graph d).getD k (.word 0) = .shake S) :
+theorem W_shake {k : Nat} {S : LeanVM.Semantics.KeccakState} (h : (vals Data.graph d).getD k (.word 0) = .shake S) :
     W d k = beNat ((St d k).drop 8) := by
   rw [W_def, wordAt, h, toWord_shake, St, h]
 
@@ -166,19 +164,6 @@ theorem V_scalar {k o : Nat} (h : nodesL[k]? = some (.calldata o 24)) (ho : o + 
     V d k = scalarAt d o := by
   rw [V_calldata h, bytesAt_eq (by omega), toE_calldata24 (by simp [hlen]; omega)]
   rfl
-
-theorem V_rootFst {k o : Nat} (h : nodesL[k]? = some (.calldata o 16)) (ho : o + 40 ≤ 274) :
-    V d k = (rootAt d o).1 := by
-  show _ = (rootHalves ((d.drop o).take 40)).1
-  rw [V_calldata h, bytesAt_eq (by omega),
-      ← toE_calldata16 (r := (d.drop o).take 40) (by simp [hlen]; omega), List.take_take]
-  rfl
-
-theorem V_rootSnd {k o : Nat} (h : nodesL[k]? = some (.calldata (o + 16) 24)) (ho : o + 40 ≤ 274) :
-    V d k = (rootAt d o).2 := by
-  rw [V_calldata h, bytesAt_eq (by omega), toE_calldata24 (by simp [hlen]; omega)]
-  simp only [rootAt, rootHalves, List.drop_take, List.drop_drop, List.take_take]
-  congr 2
 
 theorem V_word {k i : Nat} (h : nodesL[k]? = some (.calldata (34 + 8 * i) 8)) (hi : i < 5) :
     V d k = ofK ((stmtOf d).words.getD i 0) := by

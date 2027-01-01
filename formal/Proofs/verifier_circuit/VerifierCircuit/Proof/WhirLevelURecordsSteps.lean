@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.FinishPoolPorts
 public import VerifierCircuit.Proof.WhirRunsLevel
 public import VerifierCircuit.Proof.BusGkrURecords
 
-open LeanPCS
-
 /-! # The records of the steps of a level of a range
 
 The records direction of the level loop takes the query slots and the Merkle opening of a level as hypotheses
@@ -21,8 +19,12 @@ its step records from both cursors and ends with a clear sponge (`switched_clean
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 theorem liftM_some {α : Type} (a : α) : (liftM (some a) : Walk α) = pure a := rfl
 
@@ -54,16 +56,15 @@ query slot. -/
 structure OpenRecords : Prop where
   records : ∀ {s : Builder} {t : Transcript}, Allocated s → s.constants[(0 : UInt64)]? = some 0 →
     ∀ (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot)
-      (leafWords : Nat) (fold : List Word → Build Val),
+      (fold : List Word → Build Val),
       ListBound queries s → queries ≠ [] → Bounded tree.root s → ValBound tree.active s →
       OneHotBound tree.height s → OneHotBound rowWords s → LeafClaims.InK tree.active →
       (∀ x ∈ tree.height.entries, LeafClaims.InK x) → tree.number < 2 ^ 31 → tree.height.entries ≠ [] →
-      tree.height.high < 64 → tree.height.value ≤ 64 → 0 < rowWords.high → rowWords.high ≤ leafWords →
-      rowWords.value ≤ leafWords →
+      tree.height.high < 64 → tree.height.value ≤ 64 → 0 < rowWords.high →
       (∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
-        (∀ i ∈ ws, i < q.values.size) → ws.length = leafWords →
+        (∀ i ∈ ws, i < q.values.size) → ws.length = rowWords.high →
         Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) →
-      ∃ r u b, ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s = some ((r, u), b) ∧
+      ∃ r u b, ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = some ((r, u), b) ∧
         Allocated b ∧ s.values.size ≤ b.values.size ∧ u.sponge = t.sponge ∧
         b.constants[(0 : UInt64)]? = some 0 ∧
         LeafClaims.Appended { pool with nodes := r.2.nodes } r.2 tree rowWords queries queries.length b ∧

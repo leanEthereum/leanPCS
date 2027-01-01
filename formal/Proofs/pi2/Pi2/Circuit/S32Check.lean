@@ -16,13 +16,12 @@ pushes at the lanes ρπ sends there; the χ rows' cells round 23's pushes and �
 (`s32_inst_keccakF`), the χ rows push `keccakF1600` of the state the θ rows hold.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Keccak LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field LeanVM.Protocol.KeccakGkr
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-! ## Soundness -/
 

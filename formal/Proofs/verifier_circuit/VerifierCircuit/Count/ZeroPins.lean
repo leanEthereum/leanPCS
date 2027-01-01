@@ -12,13 +12,13 @@ quiet steps keep it, and a join keeps it when the class of word 0 meets word 0 o
 `ZeroSafe` is the premise of one assertion that keeps it, beside `Pins.AssertSafe` that keeps the pin separation.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Proof
+open LeanVM.Parameters Spec.VerifierCircuit Proof
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def ZeroPins (s : Builder) : Prop :=
   ∀ (k : UInt64) (i : Word), s.constants[k]? = some i → root s.parent i = 0 → k = 0
@@ -50,7 +50,7 @@ def Compatible (s : Builder) (x y : Word) : Prop :=
   (root s.parent y = 0 → root s.parent x = 0 ∨ Pins.Plain s x)
 
 theorem ZeroPins.join {s t : Builder} {x y : Word} (hs : ZeroPins s)
-    (run : (LeanPCS.Spec.VerifierCircuit.join x y).run s = some ((),t)) (ok : Compatible s x y) :
+    (run : (Spec.VerifierCircuit.join x y).run s = some ((),t)) (ok : Compatible s x y) :
     ZeroPins t := by
   intro k i hit z
   have pin : s.constants[k]? = some i := by
@@ -126,7 +126,7 @@ private theorem ZeroPlan.compatible {s : Builder} {x y : Word} {rest : List (Wor
 
 private theorem ZeroPlan.tail {s t : Builder} {x y : Word} {rest : List (Word × Word)}
     (zero : s.constants[(0 : UInt64)]? = some 0) (plan : ZeroPlan s ((x,y) :: rest))
-    (run : (LeanPCS.Spec.VerifierCircuit.join x y).run s = some ((),t)) : ZeroPlan t rest := by
+    (run : (Spec.VerifierCircuit.join x y).run s = some ((),t)) : ZeroPlan t rest := by
   have r := Pins.root_join run
   have cs : t.constants = s.constants := by change some _ = some _ at run; cases run; rfl
   have moved (u : Word) : root t.parent u = root s.parent u ∨
@@ -189,7 +189,7 @@ theorem ZeroPins.joinAll {pairs : List (Word × Word)} {s t : Builder} (hs : Zer
     let m := max (root s.parent x) (root s.parent y)
     let n := min (root s.parent x) (root s.parent y)
     let u : Builder := {s with parent := s.parent.set! m n}
-    have he : (LeanPCS.Spec.VerifierCircuit.join x y).run s = some ((),u) := rfl
+    have he : (Spec.VerifierCircuit.join x y).run s = some ((),u) := rfl
     have tail : (Pins.joinAll rest).run u = some ((),t) := by
       simpa [Pins.joinAll,List.forIn_cons,bind_assoc,he] using run
     exact ih (hs.join he (plan.compatible zero)) zero (plan.tail zero he) tail
@@ -207,7 +207,7 @@ private theorem SidePlan.compatible {s : Builder} {x y : Word} {rest : List (Wor
 
 private theorem SidePlan.tail {s t : Builder} {x y : Word} {rest : List (Word × Word)} {side : Nat → Word}
     (zero : s.constants[(0 : UInt64)]? = some 0) (plan : SidePlan s ((x,y) :: rest) side)
-    (run : (LeanPCS.Spec.VerifierCircuit.join x y).run s = some ((),t)) : SidePlan t rest (fun n => side (n+1)) := by
+    (run : (Spec.VerifierCircuit.join x y).run s = some ((),t)) : SidePlan t rest (fun n => side (n+1)) := by
   have r := Pins.root_join run
   have cs : t.constants = s.constants := by change some _ = some _ at run; cases run; rfl
   have moved (u : Word) : root t.parent u = root s.parent u ∧ root s.parent u ≠ root s.parent x ∧
@@ -284,7 +284,7 @@ theorem ZeroPins.joinAll_side {pairs : List (Word × Word)} {side : Nat → Word
     let m := max (root s.parent x) (root s.parent y)
     let n := min (root s.parent x) (root s.parent y)
     let u : Builder := {s with parent := s.parent.set! m n}
-    have he : (LeanPCS.Spec.VerifierCircuit.join x y).run s = some ((),u) := rfl
+    have he : (Spec.VerifierCircuit.join x y).run s = some ((),u) := rfl
     have tail : (Pins.joinAll rest).run u = some ((),t) := by
       simpa [Pins.joinAll,List.forIn_cons,bind_assoc,he] using run
     exact ih (hs.join he (plan.compatible zero)) zero (plan.tail zero he) tail

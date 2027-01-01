@@ -20,14 +20,14 @@ the lanes `L_T` (`inLT`): the lanes `a = 0` of the groups `0 … 24`, the partne
 claim and for no data with a row moved.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
+open LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Field LeanVM.Protocol
+  LeanVM.Protocol.EndToEnd
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanVM.Protocol.Whir
+  LeanVM.Protocol.Whir.Complete
 open Membership.Zk.W
 
 noncomputable section
@@ -310,9 +310,9 @@ theorem exists_cells_cancelling {R : ℕ} (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
 
 /-! ## Moving a row that is not opened -/
 
-/-- **The words of a row that `T`'s masks move**: words `31, 33, …, 63` of the row, those of the
-lanes `a = 0` of the groups `16, 15, …, 0` (a row holds the lanes in reverse order). -/
-def tBlock (row : List K) : List K := (List.range 17).map fun k ↦ row.getD (31 + 2 * k) 0
+/-- **The words of a row that `T`'s masks move**: words `0, 2, …, 32` of the row, the lanes `a = 0`
+of the groups `0, 1, …, 16`. -/
+def tBlock (row : List K) : List K := (List.range 17).map fun k ↦ row.getD (2 * k) 0
 
 /-- **`T`'s cells moving a row that is not opened**: under the conditions `TConds` at the points
 of the rows at `Q` and at a position `π` that is not in `Q`, for every `τ` there are `κ`-masks
@@ -327,7 +327,7 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
       ∀ Δ : Vector K (2 ^ (d + 1 + 7)),
         (∀ x h u, cell Δ x h u = tCells (fun _ _ _ _ ↦ 0) (fun _ _ _ _ ↦ 0) A x h u) →
         ViewVanishes (d + 1 + 7) R (List.ofFn (tPointFn c₁ c₂ q)) (List.ofFn α) Q Δ ∧
-          tBlock (Spec.Prover.stackWordFast (d + 1 + 7) R Δ.toArray π) = List.ofFn τ := by
+          tBlock (LeanVM.Prover.stackWordFast (d + 1 + 7) R 64 Δ.toArray π) = List.ofFn τ := by
   classical
   set D0 : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K := fun _ _ _ _ ↦ 0 with hD0
   have hyπ := ofBits_ne_of_ne hR hπ hQπ
@@ -336,11 +336,10 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
   have hmemπ : K.ofBits π ∈ rowPoints (π :: Q) := ⟨π, List.mem_cons_self, rfl⟩
   have hneQ : ∀ y ∈ rowPoints (inRange (2 ^ (d + 1 + 1 + R)) Q), y ≠ K.ofBits π :=
     fun y ⟨q, hq, hy⟩ ↦ hy ▸ hyπ q (List.mem_filter.1 hq).1
-  have hu64 : ∀ u : Fin 6 → Bool, bitsToNat u < 64 := fun u ↦ by simpa using bitsToNat_lt u
   have hc := hN.c2ne _ hmemπ
   let tv : (Fin 6 → Bool) → K := fun u ↦
     if h : u 0 = false ∧ bitsToNat u ≤ 32 then
-      τ ⟨(32 - bitsToNat u) / 2, by omega⟩ * (cTwo d (K.ofBits π))⁻¹
+      τ ⟨bitsToNat u / 2, by have := h.2; omega⟩ * (cTwo d (K.ofBits π))⁻¹
     else 0
   obtain ⟨lam, hlam0, hlam⟩ := spanLT hN (-(∑ u, algebraMap K E (tv u) * cubeEq α u))
   let T : (Fin 6 → Bool) → K → K := fun u y ↦ if y = K.ofBits π then tv u + lam u else 0
@@ -375,19 +374,17 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
     · rw [hrow0, zero_add, hArow u y (hmemQ y hy)]
       simp only [T, hneQ y hy, ↓reduceIte, mul_zero]
     · simp [hdsAt]
-  · refine block_stackWordFast he R Δ hπ 31 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
-    have hs : 64 - 1 - (31 + 2 * k) = 32 - 2 * k := by omega
-    have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (31 + 2 * k)).testBit b) = 32 - 2 * k := by
-      rw [hs]; exact nat_bits_lt64 _ (by omega)
-    have hu0 : (64 - 1 - (31 + 2 * k)).testBit (0 : Fin 6) = false := by
-      rw [hs]; simp only [Fin.val_zero, Nat.testBit_zero]; simp; omega
+  · refine block_stackWordFast he R Δ hπ (2 * ·) (fun k _ ↦ by omega) τ fun ⟨k, hk⟩ ↦ ?_
+    have hnat : bitsToNat (fun b : Fin 6 ↦ (2 * k).testBit b) = 2 * k := nat_bits_lt64 _ (by omega)
+    have hu0 : (2 * k).testBit (0 : Fin 6) = false := by
+      simp only [Fin.val_zero, Nat.testBit_zero, decide_eq_false_iff_not]; omega
     rw [laneAt_tCells D0 D0 A Δ hcell, hrow0, zero_add, hArow _ _ hmemπ]
-    have hl : lam (fun b : Fin 6 ↦ (64 - 1 - (31 + 2 * k)).testBit b) = 0 :=
+    have hl : lam (fun b : Fin 6 ↦ (2 * k).testBit b) = 0 :=
       hlam0 _ fun h ↦ by simp_all
     simp only [T, ↓reduceIte, hl, add_zero, tv]
     rw [dite_eq_left ⟨hu0, by rw [hnat]; omega⟩]
-    have hidx : (⟨(32 - bitsToNat fun b : Fin 6 ↦ (64 - 1 - (31 + 2 * k)).testBit b) / 2,
-        by rw [hnat]; omega⟩ : Fin 17) = ⟨k, hk⟩ := Fin.ext (by simp only [hnat]; omega)
+    have hidx : (⟨(bitsToNat fun b : Fin 6 ↦ (2 * k).testBit b) / 2, by rw [hnat]; omega⟩ : Fin 17) =
+        ⟨k, hk⟩ := Fin.ext (by simp only [hnat]; omega)
     rw [hidx]
     field_simp
 

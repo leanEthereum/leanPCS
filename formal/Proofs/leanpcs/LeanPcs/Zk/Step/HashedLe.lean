@@ -17,16 +17,16 @@ What the count of the queries of `H` of the logged Merkle-lazy world (`hashed_le
 * `lazyCosts`, `DriverOk`, `StepOk`, `lazyProve_budget`: the costs of the Merkle-lazy opening's moves.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open LeanPCS.Spec.Prover (Script grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (grindTries)
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
@@ -104,7 +104,7 @@ theorem cost_toRSpec_adv (t : ZSpec.Domain) :
   · exact Common.isWeightBound_map _
       (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl (hKey data))))
   · exact Common.isWeightBound_map _ (Common.isWeightBound_query
-      (spec := RSpec) _ (.inr (.inr (Rpm.mapQ state320Equiv q))))
+      (spec := RSpec) _ (.inr (.inr (LeanVM.RpmVcv.mapQ state320Equiv q))))
 
 /-- The simulator's rooted answer makes at most one query of `H`. -/
 theorem cost_rootedAnswer2 (β : List (Common.DigestBytes320 × Common.KRest320))

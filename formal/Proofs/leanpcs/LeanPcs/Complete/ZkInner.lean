@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Complete.ZkUnfold
-import LeanPcs.Common.QueryCost
+import Common.QueryCost
 
 /-!
 # After the choice: the statement's event, a refusal, or a failed grind
@@ -14,20 +14,21 @@ first parts; on every path the runs are the runs in `Id` at a function that agre
 final edges (`lazy_evalK`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace LeanPcs.Complete
 
-open LeanPCS.Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open LeanPCS.Spec.LeanPcs.Prover (Committed)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.Verifier
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Rpm
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open Spec.LeanPcs.Prover (Committed)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -59,24 +60,24 @@ private theorem pr_lazy_pure_zero {α : Type} (a : α) (E : Common.PermutationEd
 
 /-- **A commitment of the zero-knowledge layout holds the table of its masks**, and is the
 commitment to it, on a valid shape, for every permutation in `Id`. -/
-theorem zkCommit_table (π : KeccakState → Id KeccakState) {n logInvRate : ℕ}
-    (hs : Shape.Valid ⟨n + 2, logInvRate⟩) (data : Vector K (2 ^ n))
-    (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2, logInvRate⟩)
-    (h : Prover.Zk.commit (M := Id) π logInvRate data masks = some c) :
-    ∃ m, Prover.commit (M := Id) π ⟨n + 2, logInvRate⟩ (Zk.table data m) = some c ∧
+theorem zkCommit_table (π : KeccakState → Id KeccakState) {n : ℕ}
+    (hs : Shape.Valid ⟨n + 2⟩) (data : Vector K (2 ^ n))
+    (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2⟩)
+    (h : Prover.Zk.commit (M := Id) π data masks = some c) :
+    ∃ m, Prover.commit (M := Id) π ⟨n + 2⟩ (Zk.table data m) = some c ∧
       c.words = Zk.table data m := by
-  have hc := zkCommit_some π logInvRate data masks c h
+  have hc := zkCommit_some π data masks c h
   obtain ⟨first, rest, hl, -⟩ := exists_ladder hs
   refine ⟨masks, hc, ?_⟩
   have hc' := hc
-  rw [commit_eq (shape := ⟨n + 2, logInvRate⟩) π hl] at hc'
+  rw [commit_eq (shape := ⟨n + 2⟩) π hl] at hc'
   obtain rfl := Option.some.inj hc'
   rfl
 
 /-- **The claim on a table at `Zk.point p` is the value of the data at `p`**, for data of at
 least `2^5` words. -/
-theorem claimAt_table {n logInvRate : ℕ} (hn : 5 ≤ n) (data : Vector K (2 ^ n))
-    (m : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2, logInvRate⟩)
+theorem claimAt_table {n : ℕ} (hn : 5 ≤ n) (data : Vector K (2 ^ n))
+    (m : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2⟩)
     (hw : c.words = Zk.table data m) (p : Vector E n) :
     (c.claimAt (Zk.point p)).value = multilinearEval (data.toList.map ofK) p.toList := by
   change multilinearEval (c.words.toList.map ofK) (Zk.point p).toList = _
@@ -87,8 +88,8 @@ theorem claimAt_table {n logInvRate : ℕ} (hn : 5 ≤ n) (data : Vector K (2 ^ 
 
 section Cases
 
-variable {n logInvRate : ℕ} (hs : Shape.Valid ⟨n + 2, logInvRate⟩) (data : Vector K (2 ^ n))
-  (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
+variable {n : ℕ} (hs : Shape.Valid ⟨n + 2⟩) (data : Vector K (2 ^ n))
+  (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2⟩) (p : Vector E n)
   (r : Option Proof × Hints) (E : Common.PermutationEdges KeccakState)
 
 include hs in
@@ -96,11 +97,11 @@ include hs in
 being the commitment and the opening in `Id` at every function of later edges. -/
 theorem zk_honest_false (hr : r.1 = none)
     (key : ∀ E5 : Common.PermutationEdges KeccakState, Ext E E5 →
-      Prover.Zk.commit (M := Id) (gOf E5) logInvRate data masks = some c ∧
+      Prover.Zk.commit (M := Id) (gOf E5) data masks = some c ∧
         proveLog (M := Id) (gOf E5) c (Zk.point p) grindTries = r) :
     Pr{let z ← (simulateQ Common.lazyRandomPermutationOracles
-        ((fun v ↦ ((⟨n + 2, logInvRate⟩ : Shape), v)) <$>
-          honestM ⟨⟨n + 2, logInvRate⟩, c.words, Zk.point p, r.2⟩)).run' E}[
+        ((fun v ↦ ((⟨n + 2⟩ : Shape), v)) <$>
+          honestM ⟨⟨n + 2⟩, c.words, Zk.point p, r.2⟩)).run' E}[
       z.1.Valid ∧ z.2 = false] = 1 := by
   rw [pr_lazy_map]
   refine prEvent_eq_one_of_forall_mem_support _ _ fun b hb ↦ ?_
@@ -117,12 +118,12 @@ theorem zk_honest_false (hr : r.1 = none)
   exact ⟨hs, rfl⟩
 
 include hs in
-/-- **With an opening, the statement's event is a refusal**: the verifier's fold challenges are
-made, and either one of level `0` lies in `K`, or the verifier accepts and the claim is the
-value of the data at the point. -/
+/-- **With an opening, the statement's event is a refusal**: the verifier accepts the opening, and
+either a fold challenge of level `0` lies in `K`, or the claim is the value of the data at the
+point. -/
 theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
     (key : ∀ E5 : Common.PermutationEdges KeccakState, Ext E E5 →
-      Prover.Zk.commit (M := Id) (gOf E5) logInvRate data masks = some c ∧
+      Prover.Zk.commit (M := Id) (gOf E5) data masks = some c ∧
         proveLog (M := Id) (gOf E5) c (Zk.point p) grindTries = r) :
     Pr{let x ← (simulateQ Common.lazyRandomPermutationOracles
         (sTail c p (some proof) >>= fun acc ↦ pure (true, acc, decide
@@ -137,7 +138,7 @@ theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
   -- In `Id` at a function of later edges, the verifier makes its fold challenges on the table.
   have hfolds : ∀ E6 : Common.PermutationEdges KeccakState, Ext r5.2 E6 →
       ∃ m folds, c.words = Zk.table data m ∧
-        verifyFoldsWith (M := Id) (gOf E6) ⟨n + 2, logInvRate⟩ c.commitment
+        verifyFoldsWith (M := Id) (gOf E6) ⟨n + 2⟩ c.commitment
           (c.claimAt (Zk.point p)) proof = some folds := by
     intro E6 h6
     obtain ⟨hc, hp⟩ := key E6 (hext5.trans h6)
@@ -151,17 +152,17 @@ theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
       hprove
     exact ⟨m, folds, hw, hf⟩
   have hv := lazy_evalK _ (gOf r5.2) E r5 hr5 (gOf_agrees r5.2)
-  rw [evalK_verifyFoldsWith] at hv
+  rw [evalK_goodOpening, goodOpening_id (gOf r5.2) (n := n + 2) c.commitment (c.claimAt (Zk.point p)) proof] at hv
   obtain ⟨-, folds, -, hf⟩ := hfolds r5.2 (Ext.refl _)
-  rw [hf] at hv
+  rw [hf, Option.map_some] at hv
   rw [← hv]
-  dsimp only
-  cases hok : foldsOk folds
+  cases (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x
   · -- A fold challenge of level `0` in `K`: a refusal.
-    simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
+    simp only [Option.some.injEq, Bool.false_eq_true, ↓reduceIte, pure_bind]
     exact le_of_le_of_eq (prEvent_le_one _) (pr_lazy_pure_one _ _ _ ⟨rfl, rfl⟩).symm
   · -- The verifier accepts on every path, and the claim is the data's value.
-    simp only [↓reduceIte, bind_pure_comp]
+    rw [ite_eq_left rfl]
+    simp only [bind_pure_comp]
     refine le_of_eq_of_le ?_ bot_le
     rw [pr_lazy_map]
     refine prEvent_eq_zero_of_forall_mem_support _ _ fun b hb ↦ ?_
@@ -171,9 +172,9 @@ theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
     obtain ⟨m, folds', hw, hf'⟩ := hfolds z.2 h6
     have hz1 := lazy_evalK _ (gOf z.2) r5.2 z hz (gOf_agrees z.2)
     rw [evalK_verifyWith] at hz1
-    have hacc : Spec.LeanPcs.verifyWith (M := Id) (gOf z.2) ⟨n + 2, logInvRate⟩ c.commitment
+    have hacc : Spec.LeanPcs.verifyWith (M := Id) (gOf z.2) ⟨n + 2⟩ c.commitment
         (c.claimAt (Zk.point p)) proof = true := by
-      change (verifyFoldsWith (M := Id) (gOf z.2) ⟨n + 2, logInvRate⟩ c.commitment
+      change (verifyFoldsWith (M := Id) (gOf z.2) ⟨n + 2⟩ c.commitment
         (c.claimAt (Zk.point p)) proof).isSome = true
       rw [hf']
       rfl
@@ -187,7 +188,7 @@ end Cases
 /-- **After the choice, the statement's event is a refusal or a false of the honest side**, on an
 admitted layout, from edges and a budget below `2^254`. -/
 theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
-    (hV : ZkValid choice.n choice.logInvRate) (rest : ℕ)
+    (hV : ZkValid choice.n) (rest : ℕ)
     (hnext : ∀ commitment, (choice.choosePoint commitment).QueryCostAtMost
       Rpm.permutationCallCost rest)
     (E1 : Common.PermutationEdges KeccakState) (hE1 : E1.length + rest ≤ Q) (hQ : Q < 2 ^ 254) :
@@ -208,7 +209,7 @@ theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
   rw [hE]
   -- The commitment.
   refine lazy_bind_le_add _ _ _ _ _ _ _ E1 fun r2 hr2 ↦ ?_
-  have hq := qc_simulate (qc_zkCommit choice.logInvRate choice.data r1.1)
+  have hq := qc_simulate (qc_zkCommit choice.data r1.1)
   obtain ⟨hext2, hlen2⟩ := ext_of_support hq E1 (by omega) r2 hr2
   rcases r2 with ⟨o, E2⟩
   dsimp only at hext2 hlen2
@@ -228,7 +229,7 @@ theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
       have hext4 := fwdOnly_ext (fwdOnly_simulate _) r3.2 r4 hr4
       -- The runs in `Id` at a function that agrees with later edges `E5`.
       have key : ∀ E5 : Common.PermutationEdges KeccakState, Ext r4.2 E5 →
-          Prover.Zk.commit (M := Id) (gOf E5) choice.logInvRate choice.data r1.1 = some c ∧
+          Prover.Zk.commit (M := Id) (gOf E5) choice.data r1.1 = some c ∧
             proveLog (M := Id) (gOf E5) c (Zk.point r3.1) grindTries = r4.1 := by
         intro E5 h5
         have hg4 : ∀ x y, Common.forwardLookup r4.2 x = some y → gOf E5 x = y :=

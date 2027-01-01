@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.SizesUAnnouncedPlaceSim
 public import VerifierCircuit.Proof.SizesUAnnounced
 
-open LeanPCS
-
 /-! # The ladder of the counts reads only the values of the builder
 
 A run of `ladderOf` reads only the values and the constants of the builder (`ladderOf_sim`), as the runs of
@@ -15,8 +13,10 @@ A run of `ladderOf` reads only the values and the constants of the builder (`lad
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 
 attribute [local instance 2000] simActions stateSimActions
 attribute [local irreducible] simActions stateSimActions

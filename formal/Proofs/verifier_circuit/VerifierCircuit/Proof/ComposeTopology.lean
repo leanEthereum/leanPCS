@@ -1,15 +1,15 @@
 module
 
 public import VerifierCircuit.Proof.FinishTopology
-public import LeanPCS.Spec.VerifierCircuit.Walk
-
-open LeanPCS
+public import Spec.VerifierCircuit.Walk
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Both successful executions have the same geometry and their results satisfy the stated relation. -/
 def SameRuns {α β : Type} (f : Build α) (g : Build β) (R : α → β → Prop) : Prop :=

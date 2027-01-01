@@ -14,17 +14,17 @@ records (`stackBatchU_partial`, `stackBatchU_stage`) and replays it (`stackBatch
 `stockBatch_whir` turns the stock batch into the stacked opening.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The batch at the end of `Universal.walk`. `parts x` gives the stacked weights at the point `x`. -/
 def stackBatchU (values : List Val) (parts : List Val → Build (List Val)) : Walk (Val × Weight) := do
-  guard (values.length ≤ Spec.Verifier.maxStackedClaims)
+  guard (values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims)
   let scales ← powers (← Transcript.sample) values.length
   let target ← dot scales values
   return (target, fun x => do dot scales (← parts x))
@@ -35,7 +35,7 @@ def BatchReadsAtU (w : Word → UInt64) (N n : Nat) (q : Val × Weight) (d : E �
 
 theorem KeepsUnits.stackBatchU (values : List Val) (parts : List Val → Build (List Val)) :
     KeepsUnits (VerifierCircuit.Proof.stackBatchU values parts) := by
-  by_cases ok : values.length ≤ Spec.Verifier.maxStackedClaims
+  by_cases ok : values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims
   · simp only [VerifierCircuit.Proof.stackBatchU, ok, guard_true, pure_bind]
     exact KeepsUnits.sample.bind fun _ => (KeepsUnits.lift _).bind fun _ => (KeepsUnits.lift _).bind fun _ =>
       KeepsUnits.pure _
@@ -44,7 +44,7 @@ theorem KeepsUnits.stackBatchU (values : List Val) (parts : List Val → Build (
     simp [VerifierCircuit.Proof.stackBatchU, ok, Option.failure_eq_none] at run
 
 private theorem stackBatchU_relWhen (w : Word → UInt64) (h : BaseWords w) (n : Nat) (C : List Val → Prop)
-    (values : List Val) (parts : List Val → Build (List Val)) (ds : List Spec.Verifier.StackClaim)
+    (values : List Val) (parts : List Val → Build (List Val)) (ds : List LeanVM.Protocol.Verifier.StackClaim)
     (hv : values.map (eval w) = ds.map Prod.snd)
     (hp : ∀ xs y, PointReads w xs y → y.length = n → C xs →
       Reads w (parts xs) (fun vs => vs.map (eval w) = ds.map (·.1 y))) :
@@ -52,22 +52,22 @@ private theorem stackBatchU_relWhen (w : Word → UInt64) (h : BaseWords w) (n :
       ∀ xs y, PointReads w xs y → y.length = n → C xs → Reads w (q.2 xs) (fun v => eval w v = d.2 y)) := by
   have len : values.length = ds.length := by simpa using congrArg List.length hv
   unfold stackBatchU stockBatch
-  by_cases ok : values.length ≤ Spec.Verifier.maxStackedClaims
+  by_cases ok : values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims
   · simp only [len] at ok ⊢
     simp only [ok, guard_true, pure_bind, VerifierProgram.require, ite_true]
     apply (sample_stock w h.zero h.one).bindRel
     intro r
     apply (WalkReads.lift (powers_reads w h r ds.length)).bindRel
-      (k := fun scales => pure (Spec.Verifier.dot scales (ds.map Prod.snd),
-        fun x => Spec.Verifier.dot scales (ds.map (·.1 x))))
+      (k := fun scales => pure (LeanVM.Protocol.Verifier.dot scales (ds.map Prod.snd),
+        fun x => LeanVM.Protocol.Verifier.dot scales (ds.map (·.1 x))))
     intro scales
     have dot := dot_reads w h scales values
     rw [hv] at dot
     apply (WalkReads.lift dot).bindRel
-      (k := fun v => pure (v, fun x => Spec.Verifier.dot (scales.map (eval w)) (ds.map (·.1 x))))
+      (k := fun v => pure (v, fun x => LeanVM.Protocol.Verifier.dot (scales.map (eval w)) (ds.map (·.1 x))))
     intro v
     refine WalkRel.ret ⟨rfl, fun xs y hy hl hc => ?_⟩
-    exact Reads.calc (v := List.map (eval w)) (Spec.Verifier.dot (scales.map (eval w))) (hp xs y hy hl hc)
+    exact Reads.calc (v := List.map (eval w)) (LeanVM.Protocol.Verifier.dot (scales.map (eval w))) (hp xs y hy hl hc)
       fun vs => dot_reads w h scales vs
   · intro t
     constructor
@@ -76,7 +76,7 @@ private theorem stackBatchU_relWhen (w : Word → UInt64) (h : BaseWords w) (n :
 
 /-- The extract direction of the batch at the point length `N` at which the opening calls the basis. -/
 theorem stackBatchU_stockAt (w : Word → UInt64) (h : BaseWords w) (N n : Nat) (values : List Val)
-    (parts : List Val → Build (List Val)) (ds : List Spec.Verifier.StackClaim)
+    (parts : List Val → Build (List Val)) (ds : List LeanVM.Protocol.Verifier.StackClaim)
     (hv : values.map (eval w) = ds.map Prod.snd)
     (hp : ∀ xs y, PointReads w xs y → y.length = n → xs.length = N →
       Reads w (parts xs) (fun vs => vs.map (eval w) = ds.map (·.1 y))) :
@@ -85,7 +85,7 @@ theorem stackBatchU_stockAt (w : Word → UInt64) (h : BaseWords w) (N n : Nat) 
 
 theorem stackBatchU_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (values : List Val)
     (parts : List Val → Build (List Val)) (hc : ListBound values s)
-    (len : values.length ≤ Spec.Verifier.maxStackedClaims) :
+    (len : values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims) :
     Stage s t (stackBatchU values parts) (fun q b => ValBound q.1 b) := by
   simp only [stackBatchU, len, guard_true, pure_bind]
   apply (sample_stage hs ht.1).bind
@@ -96,13 +96,13 @@ theorem stackBatchU_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht 
   exact fun _ _ _ he _ hz hy => Stage.pure he hz hy
 
 private theorem stackBatchU_forwardWith {s : Builder} (t : Transcript) (values : List Val)
-    (parts : List Val → Build (List Val)) (ds : List Spec.Verifier.StackClaim) (hc : ListBound values s)
+    (parts : List Val → Build (List Val)) (ds : List LeanVM.Protocol.Verifier.StackClaim) (hc : ListBound values s)
     (hv : ∀ w, Agrees w s → values.map (eval w) = ds.map Prod.snd)
     {R : (Word → UInt64) → Val × Weight → E × (List E → E) → Prop}
     (rel : ∀ w, BaseWords w → Agrees w s → WalkRel w (stackBatchU values parts) (stockBatch ds) (R w)) :
     ForwardU s t (stackBatchU values parts) (stockBatch ds) (fun q b => ValBound q.1 b) R := by
   refine Forward.toU ?_ (KeepsUnits.stackBatchU values parts)
-  by_cases ok : values.length ≤ Spec.Verifier.maxStackedClaims
+  by_cases ok : values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims
   · apply Forward.ofCursor
     · simp only [stackBatchU, ok, guard_true, pure_bind]
       apply KeepsCursor.bind sample_keepsCursor
@@ -120,7 +120,7 @@ private theorem stackBatchU_forwardWith {s : Builder} (t : Transcript) (values :
 
 /-- The replay of the batch at the point length `N` at which the opening calls the basis. -/
 theorem stackBatchU_forwardAt {s : Builder} (t : Transcript) (N n : Nat) (values : List Val)
-    (parts : List Val → Build (List Val)) (ds : List Spec.Verifier.StackClaim) (hc : ListBound values s)
+    (parts : List Val → Build (List Val)) (ds : List LeanVM.Protocol.Verifier.StackClaim) (hc : ListBound values s)
     (hv : ∀ w, Agrees w s → values.map (eval w) = ds.map Prod.snd)
     (hp : ∀ w, Agrees w s → ∀ xs y, PointReads w xs y → y.length = n → xs.length = N →
       Reads w (parts xs) (fun vs => vs.map (eval w) = ds.map (·.1 y))) :

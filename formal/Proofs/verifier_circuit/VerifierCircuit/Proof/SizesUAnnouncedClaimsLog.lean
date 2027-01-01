@@ -3,11 +3,9 @@ module
 public import VerifierCircuit.Proof.SizesUAnnouncedClaims
 public import VerifierCircuit.Proof.WhirLevelULadderActiveStack
 import LeanPcs.Field
-import LeanPcs.Generator
+import LeanVM.Parameters.Generator
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.SizesUAnnouncedRecordsLog
-
-open LeanPCS
 
 /-! # Constant stack one-hots and constant products
 
@@ -20,7 +18,11 @@ nonzero where they are constants is a constant only where each factor is (`produ
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem booleans_cells (vs : List Bool) :
     BuildReturns (booleans vs) (fun bs => ∀ b ∈ bs, b.cells.isSome) := by

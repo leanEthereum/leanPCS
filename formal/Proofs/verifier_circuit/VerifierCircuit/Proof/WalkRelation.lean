@@ -4,12 +4,12 @@ import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WalkStack
 public import VerifierCircuit.Proof.BusRaw
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def WalkRaw {α : Type} (w : Word → UInt64) (f : Walk α) := ∀ t, RawAction w (f.run t)
 

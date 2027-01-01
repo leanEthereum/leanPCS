@@ -9,13 +9,13 @@ On the recorder, each function of `packed_chi` that π1's verifier calls (`Spec.
 verifier's on `E`. The weights at the row point are related field by field.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Transcript Spec.Field Spec.Record Spec.Pi1 Spec.Pi1.Generic
+open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1 Spec.Pi1.Generic
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable {env : Env}
 

@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.BusOffsets
 import LeanPcs.Field
 import Mathlib.Data.List.SplitBy
 
-open LeanPCS
-
 /-! # The layout of blocks by their kappas
 
 `Order.layOut` lays blocks of `2^kappa` words end to end, largest first. It keeps the order. Its total power reads as
@@ -18,8 +16,10 @@ of the values (`layOut_offsets`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open Spec.Verifier (gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (gpow)
 
 attribute [local instance] lexOrd
 
@@ -114,10 +114,10 @@ private theorem sum_groups (f : Source → Nat) {kappas : List Source} {groups :
     simp only [Function.comp_apply, List.map_replicate, sum_replicate]
 
 private theorem stackOffsets_length (sizes : List Nat) :
-    (Spec.Verifier.stackOffsets sizes).1.length = sizes.length := by
+    (LeanVM.Protocol.Verifier.stackOffsets sizes).1.length = sizes.length := by
   suffices h : ∀ (order : List Nat) (acc : List Nat × Nat), (order.foldl (fun (acc : List Nat × Nat) i =>
       (acc.1.set i acc.2, acc.2 + 2 ^ sizes.getD i 0)) acc).1.length = acc.1.length by
-    unfold Spec.Verifier.stackOffsets
+    unfold LeanVM.Protocol.Verifier.stackOffsets
     rw [h, List.length_replicate]
   intro order
   induction order with
@@ -217,7 +217,7 @@ theorem layOut_offsets {s : Builder} (hs : Allocated s) (kappas : List Source) {
         (kappas.map fun k => 2 ^ value k).sum ≤ r.2.high ∧
         eval w r.2.power = gpow ((kappas.map fun k => 2 ^ value k).sum) ∧
         r.1.map (fun block => eval w block.power) =
-          (Spec.Verifier.stackOffsets (kappas.map value)).1.map gpow) := by
+          (LeanVM.Protocol.Verifier.stackOffsets (kappas.map value)).1.map gpow) := by
   unfold Order.layOut
   refine Ordered.get ?_
   refine Ordered.seq (Ordered.option hs ho _) fun sizes t o ht st hk hob hsizes => ?_
@@ -244,7 +244,8 @@ theorem layOut_offsets {s : Builder} (hs : Allocated s) (kappas : List Source) {
         v.values.size ≤ t.values.size)
       (fun w value pre powers => List.Forall₂ (fun x span => eval w span = gpow (x.2 * 2 ^ value x.1)) groups spans →
         powers.toList.map (eval w) = (List.range (groupStart (groups.map fun x => (x.2, value x.1)) pre.length)).map
-          fun i => gpow ((Spec.Verifier.stackOffsets (groupSizes (groups.map fun x => (x.2, value x.1)))).1.getD i 0))
+          fun i => gpow ((LeanVM.Protocol.Verifier.stackOffsets (groupSizes (groups.map fun x => (x.2, value
+                                                                                                   x.1)))).1.getD i 0))
       hv hob3 ⟨rfl, by simp, Nat.le_refl _⟩ (fun _ _ _ _ => by simp [groupStart])
       fun pre x rest powers q o4 hxs hq hk4 hob4 ⟨hsize, hpb, vq⟩ => ?_)
     fun powers r o5 hr vr hk5 hob5 ⟨hsize, hpb, _⟩ => ?_
@@ -387,7 +388,7 @@ theorem layOut_offsets {s : Builder} (hs : Allocated s) (kappas : List Source) {
     rw [full]
     apply List.ext_getElem (by simp [stackOffsets_length])
     intro i h1 h2
-    have inside : i < (Spec.Verifier.stackOffsets (kappas.map value)).1.length := by
+    have inside : i < (LeanVM.Protocol.Verifier.stackOffsets (kappas.map value)).1.length := by
       simpa [stackOffsets_length] using h1
     simp only [List.getElem_map, List.getElem_range]
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem inside, Option.getD_some]

@@ -1,16 +1,18 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Merkle
-public import LeanPcs.Protocol.OpenPruned
+public import Spec.VerifierCircuit.Merkle
+public import LeanVM.Protocol.OpenPruned
 public import VerifierCircuit.Proof.MerklePruned
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile LeanPcs.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem eraseDups_sublist : ∀ l : List ℕ, l.eraseDups.Sublist l
   | [] => .slnil
@@ -53,23 +55,23 @@ private theorem takeDigestBack_reads {bytes rest : Bytes} {d : Digest256}
     obtain ⟨hl, rfl⟩ := takeBytesBack_eq_some hb
     exact ⟨pre, rfl, hl, fun r => by rw [takeBytesBack_append r hl]; rfl⟩
 
-theorem readLeaves_reads (width row : ℕ) : ∀ (qs : List ℕ) (acc : List (ℕ × List K))
+theorem readLeaves_reads (width : ℕ) : ∀ (qs : List ℕ) (acc : List (ℕ × List K))
     (bytes : Bytes) {leaves : List (ℕ × List K)} {rest : Bytes},
-    readLeaves width row qs acc bytes = some (leaves, rest) →
+    readLeaves width qs acc bytes = some (leaves, rest) →
     leaves.map (·.1) = acc.map (·.1) ++ qs ∧ ∃ pre, bytes = rest ++ pre ∧
-      pre.length = 8 * row * qs.length ∧
-      ∀ r, readLeaves width row qs acc (r ++ pre) = some (leaves, r)
+      pre.length = 8 * width * qs.length ∧
+      ∀ r, readLeaves width qs acc (r ++ pre) = some (leaves, r)
   | [], acc, bytes, leaves, rest, h => by
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨by simp, [], by simp, rfl, fun r => by rw [List.append_nil]; rfl⟩
   | q :: qs, acc, bytes, leaves, rest, h => by
     unfold readLeaves at h
     rw [List.foldlM_cons] at h
-    rcases hw : takeRowBack row bytes with _ | ⟨ws, b0⟩
+    rcases hw : takeRowBack width bytes with _ | ⟨ws, b0⟩
     · simp [hw] at h
     simp only [hw, Option.map_some, bind, Option.bind_some] at h
     obtain ⟨p0, rfl, hl0, hr0⟩ := takeRowBack_reads hw
-    obtain ⟨hidx, p1, rfl, hl1, hr1⟩ := readLeaves_reads width row qs _ _ h
+    obtain ⟨hidx, p1, rfl, hl1, hr1⟩ := readLeaves_reads width qs _ _ h
     refine ⟨by simp [hidx], p1 ++ p0, by simp, by simp [hl0, hl1, Nat.mul_succ], fun r => ?_⟩
     unfold readLeaves
     rw [List.foldlM_cons, ← List.append_assoc]
@@ -185,12 +187,12 @@ theorem climbLevels_reads : ∀ (height : ℕ) (nodes : List (ℕ × Digest256))
       rw [List.mapM_pure, hr1]
       rfl
 
-theorem forIn_rows {leaf row : ℕ}
+theorem forIn_rows {width : ℕ}
     {f : ℕ → Bytes × Array (ℕ × List K) → Walk (ForInStep (Bytes × Array (ℕ × List K)))}
-    (hf : ∀ q st ws tail, takeRowBack row st.1 = some (ws, tail) →
-      f q st = pure (.yield (tail, st.2.push (q, List.replicate (leaf - row) 0 ++ ws)))) :
+    (hf : ∀ q st ws tail, takeRowBack width st.1 = some (ws, tail) →
+      f q st = pure (.yield (tail, st.2.push (q, ws)))) :
     ∀ (qs : List ℕ) (rows : Array (ℕ × List K)) (bytes : Bytes) {leaves : List (ℕ × List K)}
-      {rest : Bytes}, readLeaves leaf row qs rows.toList bytes = some (leaves, rest) →
+      {rest : Bytes}, readLeaves width qs rows.toList bytes = some (leaves, rest) →
     forIn qs (bytes, rows) f = pure (rest, leaves.toArray)
   | [], rows, bytes, leaves, rest, h => by
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
@@ -198,7 +200,7 @@ theorem forIn_rows {leaf row : ℕ}
   | q :: qs, rows, bytes, leaves, rest, h => by
     unfold readLeaves at h
     rw [List.foldlM_cons] at h
-    rcases hw : takeRowBack row bytes with _ | ⟨ws, b0⟩
+    rcases hw : takeRowBack width bytes with _ | ⟨ws, b0⟩
     · simp [hw] at h
     simp only [hw, Option.map_some, bind, Option.bind_some] at h
     rw [List.forIn_cons, hf q (bytes, rows) ws b0 hw, pure_bind]
@@ -220,12 +222,12 @@ theorem run_mapM {α β : Type} {f : α → Walk β} {g : α → β} (t : Transc
 
 /-- The circuit reader of the Merkle paths returns the openings of the stock reader. It reads the
 same bytes from the back of the proof and does not change the builder. -/
-theorem readPaths_stock {s : Builder} {t : Transcript} (sorted : List Nat) (height row leaf : Nat)
-    (hsorted : sorted.Pairwise (· ≤ ·)) {root : Spec.Keccak.Digest256} {rest back : Spec.Verifier.Compile.Bytes}
-    {openings : List Spec.Verifier.Compile.Opening} (hproof : t.cursor.proof = rest ++ back)
-    (hopen : Id.run (Spec.Verifier.Compile.openWith (m := Id) Spec.Keccak.keccakF1600 root height leaf row sorted
+theorem readPaths_stock {s : Builder} {t : Transcript} (sorted : List Nat) (height width : Nat)
+    (hsorted : sorted.Pairwise (· ≤ ·)) {root : LeanVM.Protocol.Digest256} {rest back : LeanVM.Protocol.Compile.Bytes}
+    {openings : List LeanVM.Protocol.Compile.Opening} (hproof : t.cursor.proof = rest ++ back)
+    (hopen : Id.run (LeanVM.Protocol.Compile.openWith (m := Id) LeanVM.Semantics.keccakF1600 root height width sorted
       (rest ++ back)) = some (openings, rest)) :
-    ((Merkle.readPaths sorted height row leaf).run t).run s =
+    ((Merkle.readPaths sorted height width).run t).run s =
       some ((openings, { t with cursor := { t.cursor with proof := rest } }), s) := by
   have hD : distinctPositions sorted = sorted.eraseDups :=
     List.mergeSort_of_pairwise ((hsorted.sublist (eraseDups_sublist sorted)).imp decide_eq_true)
@@ -243,8 +245,8 @@ theorem readPaths_stock {s : Builder} {t : Transcript} (sorted : List Nat) (heig
   swap
   · cases hopen
   cases hopen
-  obtain ⟨hidx, p1, hmid, hl1, hr1⟩ := readLeaves_reads leaf row _ _ _
-    (show readLeaves leaf row sorted.eraseDups [] (rest ++ back) = some (leaves, mid) from hD ▸ hl)
+  obtain ⟨hidx, p1, hmid, hl1, hr1⟩ := readLeaves_reads width _ _ _
+    (show readLeaves width sorted.eraseDups [] (rest ++ back) = some (leaves, mid) from hD ▸ hl)
   have hnodes : List.map (fun x : ℕ × Digest256 => x.1)
       (List.map (fun x => (x.1, merkleLeafDigestWith (m := Id) keccakF1600 x.2)) leaves) =
       sorted.eraseDups := by
@@ -261,7 +263,7 @@ theorem readPaths_stock {s : Builder} {t : Transcript} (sorted : List Nat) (heig
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
     Nat.add_sub_cancel, Nat.div_one, List.forIn_pure_yield_eq_foldl, pure_bind]
   rw [foldl_siblingBytes, List.length_range']
-  have hread : (Transcript.read .back (8 * row * sorted.eraseDups.length +
+  have hread : (Transcript.read .back (8 * width * sorted.eraseDups.length +
       siblingBytes height sorted.eraseDups)).run t =
       pure (p2 ++ p1, { t with cursor := { t.cursor with proof := rest } }) := by
     rw [← hl1, ← hl2, Nat.add_comm, ← List.length_append]

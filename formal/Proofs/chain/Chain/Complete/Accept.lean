@@ -21,8 +21,6 @@ openings are accepted (`pi2_openings_accepted`). At a function for the permutati
 frame unless its `α` is degenerate (`honest_accepts`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -31,7 +29,7 @@ namespace Chain.Complete
 
 section
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open Security.Recursion
 
 /-! ## The frame's bytes -/
@@ -113,13 +111,12 @@ theorem proveWitness_some {inst : Instance} {claim reads : Bytes} {w : Array K} 
   · simp at h
 
 /-- **An honest opening of a claim that holds is accepted** on π2's claim bytes. -/
-theorem verify_honest {n : ℕ} (hv : (⟨n, Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) {words : Vector K (2 ^ n)}
-    {c : Spec.LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩}
-    (hc : Id.run (Spec.LeanPcs.Prover.commit π ⟨n, Frame.logInvRate⟩ words) = some c) (pt : List E) (hlen : pt.length =
-      n)
+theorem verify_honest {n : ℕ} (hv : (⟨n⟩ : Spec.LeanPcs.Shape).Valid) {words : Vector K (2 ^ n)}
+    {c : Spec.LeanPcs.Prover.Committed ⟨n⟩}
+    (hc : Id.run (Spec.LeanPcs.Prover.commit π ⟨n⟩ words) = some c) (pt : List E) (hlen : pt.length = n)
     (value : E) (hval : value = (c.claimAt (Membership.toPoint n pt)).value) {op : Bytes}
     (hp : Id.run (Spec.LeanPcs.Prover.prove π c (Membership.toPoint n pt)) = some op) :
-    Id.run (Spec.LeanPcs.verifyBytesWith π Frame.logInvRate
+    Id.run (Spec.LeanPcs.verifyBytesWith π
       (claimBytesOf (Spec.LeanPcs.digestBytes c.commitment.root) (pt, value)) op) = true := by
   subst hlen
   obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove π hv words hc _ hp
@@ -131,7 +128,7 @@ theorem verify_honest {n : ℕ} (hv : (⟨n, Frame.logInvRate⟩ : Spec.LeanPcs.
   rw [Pi2.Sound.claimBytesOf_eq (LeanPcs.digestBytes_length _), LeanPcs.digestOfBytes_digestBytes]
   rw [PcsUse.verifyBytesWith_claimBytes π hv]
   simp only [Spec.LeanPcs.verifyWith]
-  show (Spec.LeanPcs.verifyFoldsWith (M := Id) π ⟨pt.length, Frame.logInvRate⟩ c.commitment
+  show (Spec.LeanPcs.verifyFoldsWith (M := Id) π ⟨pt.length⟩ c.commitment
     ⟨⟨pt.toArray, by simp⟩, value⟩ op).isSome = true
   rw [hf]
   rfl
@@ -167,31 +164,31 @@ theorem eq_of_flatten_eq {k : ℕ} (hk : 0 < k) :
 /-! ## The honest frame -/
 
 /-- A claim at a list's point is the words' multilinear extension there. -/
-theorem claimAt_value {n : ℕ} (c : Spec.LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩) (pt : List E)
+theorem claimAt_value {n : ℕ} (c : Spec.LeanPcs.Prover.Committed ⟨n⟩) (pt : List E)
     (h : pt.length = n) :
     (c.claimAt (Membership.toPoint n pt)).value =
-      Spec.Verifier.multilinearEval (c.words.toList.map ofK) pt := by
+      LeanVM.Protocol.Verifier.multilinearEval (c.words.toList.map ofK) pt := by
   subst h
   unfold Spec.LeanPcs.Prover.Committed.claimAt
   rw [PcsUse.Honest.toPoint_eq]
   rfl
 
-/-- A shape of `n` variables, `16 ≤ n ≤ 32`, at leanPCS's rate, is valid. -/
-theorem shape_valid {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) : (⟨n, Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid :=
-  ⟨h1, h2, by simp [Frame.logInvRate], by simp [Frame.logInvRate]⟩
+/-- A shape of `n` variables, `16 ≤ n ≤ 32`, is valid. -/
+theorem shape_valid {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) : (⟨n⟩ : Spec.LeanPcs.Shape).Valid :=
+  ⟨h1, h2⟩
 
 /-- **π2's three stacked shapes are valid** (`W`'s, `Q`'s, the setup's) at an instance with `Facts`. -/
 theorem stackShapes_valid {inst : Instance} (hf : Pi2.Sound.Facts inst) :
-    (⟨(stackVars inst.circuit.logN).1, Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid ∧
-      (⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid ∧
-      (⟨(stackVars inst.circuit.logN).2.2, Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
+    (⟨(stackVars inst.circuit.logN).1⟩ : Spec.LeanPcs.Shape).Valid ∧
+      (⟨(stackVars inst.circuit.logN).2.1⟩ : Spec.LeanPcs.Shape).Valid ∧
+      (⟨(stackVars inst.circuit.logN).2.2⟩ : Spec.LeanPcs.Shape).Valid := by
   have := hf.logN_le
   refine ⟨shape_valid ?_ ?_, shape_valid ?_ ?_, shape_valid ?_ ?_⟩
   all_goals simp only [stackVars, minLogStack]; omega
 
 /-- **A claim at a 40-byte root and a point of a valid shape's length is well-formed.** -/
 theorem wellFormed_claimBytesOf {root : Bytes} {c : Spec.Pi2.Claim} {n : ℕ} (hr : root.length = 40)
-    (hn : c.1.length = n) (hv : (⟨n, Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) :
+    (hn : c.1.length = n) (hv : (⟨n⟩ : Spec.LeanPcs.Shape).Valid) :
     Frame.wellFormed (claimBytesOf root c) = true := by
   subst hn
   rw [Pi2.Sound.claimBytesOf_eq hr]
@@ -229,7 +226,7 @@ accepted by leanPCS's verifier at `π`; the block proves `pcs_statement` of thei
 theorem blockProves_of_accepted {L : List (Bytes × Bytes)} (h1 : 1 ≤ L.length)
     (hk : L.length ≤ Frame.maxPcsClaimsPerStatement)
     (hL : ∀ o ∈ L, Frame.wellFormed o.1 = true ∧
-      Id.run (Spec.LeanPcs.verifyBytesWith π Frame.logInvRate o.1 o.2) = true) :
+      Id.run (Spec.LeanPcs.verifyBytesWith π o.1 o.2) = true) :
     Id.run (Frame.blockProvesWith π (fun c ↦ pure (Frame.pcsStatement c)) (Frame.pcsStatement (L.map Prod.fst))
       L) = true := by
   have hwf : (L.map Prod.fst).all Frame.wellFormed = true := List.all_eq_true.mpr fun c hc ↦ by
@@ -254,7 +251,7 @@ theorem pi2_openings_accepted {inst : Instance} (hf : Pi2.Sound.Facts inst) {cla
     ∀ o ∈ [(claimBytesOf reduced.witnessRoot reduced.witness, pw),
         (claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) reduced.setup, ps),
         (claimBytesOf reduced.quotientRoot reduced.quotient, pq)],
-      Frame.wellFormed o.1 = true ∧ Id.run (Spec.LeanPcs.verifyBytesWith π Frame.logInvRate o.1 o.2) = true := by
+      Frame.wellFormed o.1 = true ∧ Id.run (Spec.LeanPcs.verifyBytesWith π o.1 o.2) = true := by
   obtain ⟨hwr, hqr, -, hwl, hwv, hsl, hsv, hql, hqv⟩ := hc
   obtain ⟨⟨ww, hwc⟩, ⟨qw, hqc⟩⟩ := streamWith_commits π hstr
   obtain ⟨hvw, hvq, hvs⟩ := stackShapes_valid hf
@@ -278,9 +275,13 @@ end Honest
 
 end
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup statementOf)
+open Security.Recursion (Setup statementOf)
 
 /-! ## The frame's bytes -/
 
@@ -407,7 +408,7 @@ theorem honest_accepts {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.
     {claim : Frame.ResolvedClaim} (hcf : ClaimFacts claim) {proof : Pi1.Proof}
     (hgraph : (T.graph st.fixed).run (T.iv st.fixed) claim.msg proof.stream = some (proof.openings.toList.map Prod.fst))
     (hop1 : ∀ o ∈ proof.openings.toList, Frame.wellFormed o.1 = true ∧
-      Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate o.1 o.2) = true)
+      Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) o.1 o.2) = true)
     {pi2 : Spec.Pi2.Proof}
     (h2 : Id.run (Spec.Pi2.proveWith (m := Id) g (T.instanceAt st) (T.planAt st.fixed) claim.bytes proof.stream) =
       some pi2) :

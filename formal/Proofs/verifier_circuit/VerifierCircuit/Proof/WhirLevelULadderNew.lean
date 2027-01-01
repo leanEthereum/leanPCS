@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirLevelULadderTable
 public import VerifierCircuit.Proof.WhirOpeningUPoolFits
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The ladder of a grid of configs
 
 `Ladder.new` checks that the configs form a grid of the stack logs and the rates, whose folds are a prefix of the folds
@@ -19,8 +17,10 @@ satisfying assignment reads the ladder as the config that the one-hots select (`
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
 
 theorem eval_entry {w : Word → UInt64} {o : OneHot} {v k : Nat} {x : Val} (h : OneHotReads w o v)
     (hx : o.entries[k]? = some x) : eval w x = if k = v - o.low then 1 else 0 := by
@@ -86,7 +86,7 @@ theorem heightsAt_next {n a b k j : Nat} (hb : b < j) : heightsAt n a b k j = he
 theorem Ladder.new_checked {s : Builder} (hs : Allocated s) {stack rate lanes : OneHot} (hst : OneHotBound stack s)
     (hra : OneHotBound rate s) (hla : OneHotBound lanes s) {configs : List (List Config)}
     (stock : ∀ c ∈ configs.flatten, ∃ r, c.logInvRates.head? = some r ∧
-      Spec.Verifier.Whir.ladder c.logN r = some c.levels) :
+      LeanVM.Parameters.Whir.ladder c.logN r = some c.levels) :
     Checked s (Ladder.new stack rate lanes configs)
       (fun ladder b => LadderCells ladder b ∧ LadderShape ladder ∧ ladder.stack = stack ∧ ladder.rate = rate ∧
         ladder.lanes = lanes ∧ ladder.configs = configs)
@@ -159,7 +159,7 @@ theorem Ladder.new_checked {s : Builder} (hs : Allocated s) {stack rate lanes : 
     simp only at e₁ e₂
     rw [e₂, Option.some.injEq] at hr₀
     have := admissible_of_ladder hl₀
-    unfold Spec.Verifier.Whir.Admissible Spec.Verifier.Whir.minLogStack at this
+    unfold LeanVM.Parameters.Whir.Admissible LeanVM.Parameters.Whir.minLogStack at this
     omega
   let n := stack.entries.length + rate.entries.length - 1
   refine Checked.seq (Checked.loop _ _ _
@@ -249,7 +249,7 @@ theorem Ladder.new_checked {s : Builder} (hs : Allocated s) {stack rate lanes : 
     subst e
     exact ⟨ry.1, ry.2 top htop⟩
   have levelAt : ∀ slot ∈ levels, ∃ i, levels[i]? = some slot := fun slot h => List.mem_iff_getElem?.mp h
-  have stockOf : ∀ c ∈ configs.flatten, ∃ r, Spec.Verifier.Whir.ladder c.logN r = some c.levels :=
+  have stockOf : ∀ c ∈ configs.flatten, ∃ r, LeanVM.Parameters.Whir.ladder c.logN r = some c.levels :=
     fun c hc => (stock c hc).imp fun _ h => h.2
   have topHas : ∀ c ∈ configs.flatten, c.folds <+: top.folds ∧ c.logN ≤ top.logN := by
     intro c hc

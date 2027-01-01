@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.WalkForwardReads
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 abbrev NamedValue {α β : Type} (s : Builder) (v : (Word → UInt64) → α → β) (a : α) (x : β) :=
   ∀ w, Agrees w s → v w a=x
@@ -41,7 +41,7 @@ private theorem liftedVal {s : Builder} {t : Transcript} {f : Build Val} {y : E}
 
 private theorem sumF {s : Builder} {t : Transcript} {vs : List Val} {xs : List E} (h : ListBound vs s)
     (eq : NamedValue s (fun w => List.map (eval w)) vs xs) :
-    Forward s t (liftM (sum vs)) (pure (Spec.Verifier.sumE xs)) ValBound (fun w a y => eval w a=y) :=
+    Forward s t (liftM (sum vs)) (pure (LeanVM.Protocol.Verifier.sumE xs)) ValBound (fun w a y => eval w a=y) :=
   liftedVal (fun hs => sum_replay hs vs h) (fun w base hw => (sum_reads w base vs).imp fun _ h =>
       h.trans (congrArg _ (eq w hw)))
 
@@ -70,7 +70,8 @@ private theorem consBound {a : Val} {xs : List Val} {s : Builder} (head : ValBou
 theorem sumcheckRoundPoly_forward {s : Builder} (t : Transcript) (count : Nat) {claim : Val} {x : E}
     (hc : ValBound claim s) (ec : NamedValue s eval claim x) (factor : Option Val) (factor' : Option E)
     (hf : ∀ r ∈ factor, ValBound r s) (ef : NamedValue s (fun w => Option.map (eval w)) factor factor') :
-    Forward s t (Transcript.sumcheckRoundPoly count claim factor) (Spec.Verifier.sumcheckRoundPoly count x factor')
+    Forward s t (Transcript.sumcheckRoundPoly count claim factor) (LeanVM.Protocol.Verifier.sumcheckRoundPoly count x
+                                                                    factor')
       ListBound (fun w a y => a.map (eval w)=y) := by
   cases factor with
   | none =>
@@ -110,7 +111,7 @@ theorem sumcheck_forward {s : Builder} (t : Transcript) (count : Nat) {c : Val} 
     (hc : ValBound c s) (ec : NamedValue s eval c x) (eqs : List (Option Val)) (es : List (Option E))
     (bounds : ∀ o ∈ eqs, ∀ r ∈ o, ValBound r s)
     (names : NamedValue s (fun w => List.map (Option.map (eval w))) eqs es) :
-    Forward s t (sumcheck c count eqs) (Spec.Verifier.sumcheck x count es)
+    Forward s t (sumcheck c count eqs) (LeanVM.Protocol.Verifier.sumcheck x count es)
       (fun (pt,y) b => ListBound pt b ∧ ValBound y b)
       (fun w (pt,y) stock => (pt.map (eval w),eval w y)=stock) := by
   induction eqs generalizing s t c x es with
@@ -126,12 +127,14 @@ theorem sumcheck_forward {s : Builder} (t : Transcript) (count : Nat) {c : Val} 
     have head : NamedValue s (fun w => Option.map (eval w)) eq eq' := fun w hw => (List.cons.inj (names w hw)).1
     have tail : NamedValue s (fun w => List.map (Option.map (eval
         w))) eqs es' := fun w hw => (List.cons.inj (names w hw)).2
-    rw [sumcheck_cons,Spec.Verifier.sumcheck]
+    rw [sumcheck_cons,LeanVM.Protocol.Verifier.sumcheck]
     apply (sumcheckRoundPoly_forward t count hc ec eq eq' (bounds eq (by simp)) head).bind
     intro cs u b ys sb bc vc
     apply (sample_forward b u).bind
     intro r v d r' bd br vr
-    have value : Forward d v (liftM (polyEval cs r)) (pure (Spec.Verifier.polyEval ys r')) ValBound (fun w a z =>
+    have value : Forward d v (liftM (polyEval cs r)) (pure (LeanVM.Protocol.Verifier.polyEval ys r')) ValBound (fun w a
+                                                                                                                     z
+                                                                                                                         =>
         eval w a=z) :=
       liftedVal (fun hs => polyEval_replay hs cs (listBound_grow bc bd.size) r br)
         (fun w base hw => (polyEval_reads w base cs r).imp fun _ h =>

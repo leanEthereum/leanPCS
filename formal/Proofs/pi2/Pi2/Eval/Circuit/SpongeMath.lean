@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Eval.Circuit.Rounds
-public import LeanPCS.Spec.Bytes
+public import Spec.Bytes
 
 /-!
 # `Pi2.Circuit.SpongeMath`: the definitions of the evaluated checks
@@ -15,7 +15,7 @@ The definitions of `Pi2.Circuit.SpongeMath` that `pi1-witness-check` evaluates, 
 namespace Pi2.Circuit
 
 -- Bit `i` of a byte string, as the circuit's messages hold them: `Spec.bitOf`.
-export LeanPCS.Spec (bitOf)
+export Spec (bitOf)
 
 end Pi2.Circuit
 

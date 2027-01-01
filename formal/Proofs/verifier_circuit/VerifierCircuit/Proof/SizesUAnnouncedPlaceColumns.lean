@@ -7,11 +7,9 @@ import VerifierCircuit.Proof.SizesUBlocksBus
 import VerifierCircuit.Proof.SizesUStacking
 import Mathlib.Data.List.ReduceOption
 
-open LeanPCS
-
 /-! # The one-hots, the totals and the columns of a stacking with its parts
 
-Each one-hot of a stacking with the parts of `StackingParts` has an entry (`kappas_entries`), the push side has three
+Each one-hot of a stacking with the parts of `StackingParts` has an entry (`kappas_entries`), the push side has four
 framework blocks before its tables (`pushFramework`) and the count side has none (`countFramework`). The private
 lemmas give the totals of blocks laid out and the stacked and slot blocks of the columns, for `newFits_of_parts`.
 -/
@@ -20,8 +18,12 @@ lemmas give the totals of blocks laid out and the stacked and slot blocks of the
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout gpow keccakSlot opKeccak qkeccak qkeccakSlotBits tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout gpow keccakSlot opKeccak qkeccak qkeccakSlotBits tables)
 
 attribute [local instance] lexOrd
 
@@ -42,10 +44,10 @@ theorem kappas_entries {memory : OneHot} {heights : List OneHot} {l : Layout} {s
       exact memoryEntries
     · exact heightsEntries size (List.mem_of_getElem? hsize)
 
-/-- The push side of a stacking with its parts has three framework blocks before the blocks of its tables. -/
+/-- The push side of a stacking with its parts has four framework blocks before the blocks of its tables. -/
 theorem pushFramework {memory : OneHot} {heights : List OneHot} {l : Layout} {st : Stacking}
     (parts : StackingParts memory heights l st) (push : l.push.length = (tables.map (·.flushes.push.length)).sum) :
-    st.sides[0].length - l.push.length = 3 := by
+    st.sides[0].length - l.push.length = 4 := by
   obtain ⟨_, laid, -⟩ := parts.push
   have := congrArg List.length laid.1
   rw [push, pushSources, List.length_map] at this
@@ -188,9 +190,9 @@ theorem kappas_between {memory : OneHot} {heights : List OneHot} {l : Layout} {s
 
 /-- The slot of a column of `q_keccak` is below `2^qkeccakSlotBits`. -/
 theorem keccakSlot_lt {c slot : Nat} (h : keccakSlot c = some slot) : slot < 2 ^ qkeccakSlotBits := by
-  have : Spec.Verifier.qkeccakSlots + Spec.Verifier.qkeccakSpare = 2 ^ qkeccakSlotBits ∧
+  have : LeanVM.Protocol.Verifier.qkeccakSlots + LeanVM.Protocol.Verifier.qkeccakSpare = 2 ^ qkeccakSlotBits ∧
       25 ≤ 2 ^ qkeccakSlotBits := by decide
-  unfold keccakSlot Spec.Verifier.keccakSlotOf at h
+  unfold keccakSlot LeanVM.Protocol.Verifier.keccakSlotOf at h
   split_ifs at h <;> cases h <;> omega
 
 private theorem columnSource_qkeccak (b : Nat) :

@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.FinishFrontCoverage
 public import VerifierCircuit.Proof.WalkSwitchLeaves
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The transcript of the empty proof
 
 The empty proof has no byte. A read then takes no byte and leaves none, and a switched step puts back the cursor and
@@ -18,7 +16,9 @@ left (`emptyCursorRules`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The transcript reads and has no proof byte left. -/
 def EmptyCursor (_ : Builder) (t : Transcript) : Prop := t.reads = true ∧ t.cursor.proof = []

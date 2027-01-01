@@ -14,8 +14,6 @@ The block fold's tail after `Q`'s commitment, run (`runC_tailQ_block`) and as a 
 record (`alwaysR_after0_block`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -26,11 +24,15 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open PcsUse (Always)
-open LeanPCS.Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open Security.Frame (recorded)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
@@ -122,11 +124,15 @@ theorem always_recorded_tailQ_block (inst : Instance) (hf : inst.spec.fold = .bl
 
 end
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open PcsUse (Always)
-open LeanPCS.Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open Security.Frame (recorded)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)

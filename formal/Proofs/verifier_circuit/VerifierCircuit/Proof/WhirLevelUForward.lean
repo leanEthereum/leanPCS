@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.WhirLevelU
 public import VerifierCircuit.Proof.WalkSwitchForward
 public import VerifierCircuit.Proof.PoolForwardRead
 
-open LeanPCS
-
 /-! # The WHIR level loop from an accepting stock run
 
 The replay direction of `levelsAndLast`. From an accepting stock opening of the class `c` that the ladder reads, the
@@ -22,8 +20,11 @@ The query slots and the Merkle opening of a level enter as hypotheses (`QueriesF
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- A run of `f` continues as a run of `g`. -/
 theorem walk_bind_run {α β : Type} {f : Walk α} {g : α → Walk β} {t u : Transcript} {s b : Builder}
@@ -62,13 +63,13 @@ last `row`, and leaves `rest` (`openWith_labelled`). `node` labels the tree, eac
 its row, and `bytes` are `rest` followed by the pruned bytes of the labelling. -/
 structure StockOpened (t : HashPool.Tree) (width row : Nat) (node : Nat → Nat → Digest256) (bytes rest : Bytes)
     (openings : List Compile.Opening) : Prop where
-  accepted : Id.run (openWith (m := Id) keccakF1600 t.root t.height width row t.positions bytes) =
+  accepted : Id.run (openWith (m := Id) keccakF1600 t.root t.height width t.positions bytes) =
     some (openings, rest)
   shape : ∀ q ∈ t.positions, ∃ words : List K, words.length = row ∧
     t.leafAt q = List.replicate (width - row) 0 ++ words
   labelled : Labelled t node
   openings : openings = t.positions.map fun q => ⟨q, t.leafAt q, pathAt node t.height q⟩
-  bytes : bytes = rest ++ prunedBytes node t.leafAt t.height row t.positions
+  bytes : bytes = rest ++ prunedBytes node t.leafAt t.height t.positions
 
 /-- The query slots of a level in the replay direction (`queriesU_forward` and `queriesU_forward_off` with
 `sampleQueriesFrom`). Where the masks read `count` queries in a tree of height `height`, the slots replay the stock
@@ -123,7 +124,7 @@ structure OpenForward : Prop where
       (∀ i ∈ ws, i < q.values.size) → ws.length = leafWords →
       Replay q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0 ∧
         ∀ w, Agrees w b → eval w v = F w (ws.map w))) →
-    ∃ r b, ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s =
+    ∃ r b, ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s =
         some ((r, { t with cursor := { t.cursor with proof := rest } }), b) ∧
       Allocated b ∧ s.values.size ≤ b.values.size ∧ (∀ i < s.values.size, b.values[i]! = s.values[i]!) ∧
       (∀ w, Agrees w b → Holds w s → Holds w b) ∧
@@ -151,7 +152,7 @@ structure OpenForward : Prop where
       (∀ i ∈ ws, i < q.values.size) → ws.length = leafWords →
       Replay q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0 ∧
         ∀ w, Agrees w b → eval w v = F w (ws.map w))) →
-    ∃ r b, ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s = some ((r, t), b) ∧
+    ∃ r b, ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = some ((r, t), b) ∧
       Allocated b ∧ s.values.size ≤ b.values.size ∧ (∀ i < s.values.size, b.values[i]! = s.values[i]!) ∧
       (∀ w, Agrees w b → Holds w s → Holds w b) ∧
       b.constants[(0 : UInt64)]? = some 0 ∧ LeafClaims.Appended pool r.2 tree rowWords queries queries.length b ∧
@@ -202,7 +203,7 @@ def LevelsAndLastForward : Prop :=
             (∀ i part tree, parts[i]? = some part → part.trees = [tree] → Labelled tree (node i) ∧
               tree.positions ≠ [] ∧ (∀ x ∈ tree.positions, x < 2 ^ tree.height) ∧
               (∃ xs : List Nat, xs.length = c.queries[i]! ∧ ∀ x, x ∈ tree.positions ↔ x ∈ xs) ∧
-              backs.getD i [] = prunedBytes (node i) tree.leafAt tree.height (classRow c lanes i) tree.positions) ∧
+              backs.getD i [] = prunedBytes (node i) tree.leafAt tree.height tree.positions) ∧
             (r.2.nodes.toList.map HashPool.nodeModel).Perm
               ((parts.flatMap (·.trees)).flatMap fun tree => HashPool.treeNodes tree (node tree.number))
 

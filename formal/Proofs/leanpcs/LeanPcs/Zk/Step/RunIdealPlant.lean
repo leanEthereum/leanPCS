@@ -16,15 +16,13 @@ the simulator that is not of the layout.
   leaves its input answered.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost cost_bind cost_pure blocks)
 open OracleComp OracleSpec

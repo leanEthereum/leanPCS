@@ -4,8 +4,6 @@ module
 public import Pi1.Rounds.ColumnMle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -25,7 +23,7 @@ The rounds' errors are counts of bad challenges over `|E| = 2^192`:
 
 namespace Pi1.Rounds
 
-open Spec.Field OracleComp Finset LeanPcs.Field
+open LeanVM.Parameters OracleComp Finset LeanPcs.Field
 open scoped ENNReal
 
 /-! ## Counting challenges -/

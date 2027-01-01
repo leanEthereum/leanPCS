@@ -3,17 +3,17 @@ module
 public import LeanPcs.Zk.WithHash
 public import LeanPcs.Zk.Stop.Defs
 public import LeanPcs.Zk.Lanes320
-public import LeanPcs.Common.Probability
-public import LeanPcs.Common.QueryCost
+public import Common.Probability
+public import Common.QueryCost
 
 /-!
 # The zero-knowledge real world in the two-oracle random-oracle model
 
 The real world of `Security.LeanPcs.ZeroKnowledge` (`realWorld`) is a game of the two-oracle transfer of
-leanPCS's hash (`LeanPcs.Common.transfer2_320`) whose adversary part is the whole game: the
+leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
-hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
-SHAKE256-320 of its own (`Prover.Zk.commitH`, `Prover.Zk.proveH`), and every other call of `π`
+hashing (the leaves and nodes of its trees and of the verifier's run inside the opening) a call of
+SHAKE256-320 of its own (`Prover.Zk.commitH`, `zkProveStopH`), and every other call of `π`
 (the claim's seed, the duplex, the grinds, the distinguisher's) a call of
 `π`. The transfer's random oracle `H` takes an input with the suffix byte of its padding, so a
 call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SHAKE's suffix byte.
@@ -27,7 +27,7 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
   `realWorldStopWith`, `zkGame`: the same with the stopped opening, and `zkAdversary`, `zkGame` on
   bytes, the transfer's adversary.
 * `romWorld`: hybrid `H1`, the transfer's random-oracle world: `zkAdversary` with the
-  indifferentiability simulator (`LeanPcs.Common.advS2`) answering its calls of `π` and `π⁻¹`, against two
+  indifferentiability simulator (`Common.advS2`) answering its calls of `π` and `π⁻¹`, against two
   independent random oracles, `H` for SHAKE256-320 and `F` for the simulator's other answers.
 * `RealCloseRom`: the real world and `romWorld` output `true` with probabilities within
   `(Q + 2^82)² / 2^508`, both ways, for a distinguisher of at most `Q` calls. It is proved in
@@ -35,21 +35,20 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
   `HonestCalls`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open LeanPCS.Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
 open LeanPcs.Natural (shake256_320With_natural)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol Common LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier LeanVM.Protocol
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -61,9 +60,9 @@ def realWorldWith {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
     (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α)
     (distinguisher : ZeroKnowledgeDistinguisher) : m Bool := do
   let choice ← lift distinguisher
-  if ZkValid choice.n choice.logInvRate then
+  if ZkValid choice.n then
     let masks ← lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← Prover.Zk.commitH H choice.logInvRate choice.data masks with
+    match ← Prover.Zk.commitH H choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
@@ -81,7 +80,6 @@ theorem realWorld_eq_with (distinguisher : ZeroKnowledgeDistinguisher) :
 
 section Defs
 
-open LeanPCS.Spec.Prover (Script)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
@@ -90,34 +88,34 @@ variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakS
 end at the first fold challenge of level `0` in `K`. -/
 def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
     (fuel : Nat) : M (Option Proof) := do
-  let some levels := ladder shape.n shape.logInvRate | pure none
+  let some levels := Spec.LeanPcs.ladder shape.n | pure none
   let claim := committed.claimAt point
-  let seed ← claimSeedWith π shape committed.commitment claim
+  let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
   let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
   let prover := proveWhir levels shape.n committed.words.toArray point.toList
-  runFromH H π fuel (stopInK 0 Spec.Verifier.Whir.initialFold verifier)
-    (some (stopScript 0 Spec.Verifier.Whir.initialFold prover)) ⟨seed, [], none⟩
-    [(committed.tree, shape.lanes)]
+  runFromH H π fuel (stopInK 0 LeanVM.Parameters.Whir.initialFold verifier)
+    (some (stopScript 0 LeanVM.Parameters.Whir.initialFold prover)) ⟨seed, [], none⟩
+    [committed.tree]
 
 /-- **`Prover.Zk.proveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
-def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
+def zkProveStopH {n : Nat} (committed : Committed ⟨n + 2⟩) (p : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
   if !Spec.LeanPcs.Zk.hides p then return none
   let point := Spec.LeanPcs.Zk.point p
   let some proof ← proveStopH H π committed point fuel | pure none
-  let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
+  let some folds ← verifyFoldsH H π ⟨n + 2⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 /-- **The real world with the stopped opening**, its tree hash and permutation given, as
 `realWorldWith`. -/
 def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
     (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
   let choice ← lift distinguisher
-  if ZkValid choice.n choice.logInvRate then
+  if ZkValid choice.n then
     let masks ← lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← Prover.Zk.commitH H choice.logInvRate choice.data masks with
+    match ← Prover.Zk.commitH H choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
@@ -177,7 +175,7 @@ theorem proveStopH_natural {shape : Shape} (committed : Committed shape) (point 
   · exact hpure _
 
 /-- A monad morphism commutes with the stopped opening in the layout. -/
-theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' + 2, logInvRate⟩)
+theorem zkProveStopH_natural {n' : Nat} (committed : Committed ⟨n' + 2⟩)
     (p : Vector E n') (fuel : Nat) :
     φ (zkProveStopH H π committed p fuel) =
       zkProveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by
@@ -213,7 +211,6 @@ theorem realWorldStopWith_natural (lift : ∀ {α : Type}, Rpm.Comp α → m α)
   · exact hpure _
 
 end NaturalStop
-
 
 /-- **The game's oracles on lanes**: coins, SHAKE256-320 on bytes, `π` and `π⁻¹`. -/
 abbrev ZSpec := unifSpec + ((Bytes →ₒ Digest320) + Common.permutationOracleSpec KeccakState)
@@ -258,30 +255,30 @@ theorem hKey_injective : Function.Injective hKey := fun _ _ h ↦ List.append_ca
 
 @[simp] theorem hKey_inj {a b : Bytes} : hKey a = hKey b ↔ a = b := hKey_injective.eq_iff
 
-/-- The adversary's oracles in `LeanPcs.Common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/
+/-- The adversary's oracles in `Common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/
 abbrev RSpec := Common.dSpec Bytes Common.DigestBytes320 Common.KState320
 
-/-- The two random oracles of `LeanPcs.Common`, on bytes, with coins. -/
+/-- The two random oracles of `Common`, on bytes, with coins. -/
 abbrev HFSpec := unifSpec + Common.hfSpec Bytes Common.DigestBytes320 Common.KState320
 
-/-- The two random oracles of `LeanPcs.Common`, on bytes: the hash and the permutation calls. -/
+/-- The two random oracles of `Common`, on bytes: the hash and the permutation calls. -/
 abbrev HFS := Common.hfSpec Bytes Common.DigestBytes320 Common.KState320
 
-/-- `ZSpec`'s queries on `LeanPcs.Common`'s byte oracles: a call of SHAKE256-320 is the hash on the data
+/-- `ZSpec`'s queries on `Common`'s byte oracles: a call of SHAKE256-320 is the hash on the data
 with SHAKE's suffix byte (`hKey`), and a digest and a state are read on lanes. -/
 def toRSpec : QueryImpl ZSpec (OracleComp RSpec)
   | .inl n => liftM (RSpec.query (.inl n))
   | .inr (.inl data) => digest320Equiv.symm <$>
       (liftM (RSpec.query (.inr (.inl (hKey data)))) : OracleComp RSpec Common.DigestBytes320)
   | .inr (.inr q) => state320Equiv.symm <$>
-      (liftM (RSpec.query (.inr (.inr (mapQ state320Equiv q)))) :
+      (liftM (RSpec.query (.inr (.inr (LeanVM.RpmVcv.mapQ state320Equiv q)))) :
         OracleComp RSpec Common.KState320)
 
 /-- **The transfer's adversary**: the whole real world with the stopped opening, on bytes. -/
 def zkAdversary (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp RSpec Bool :=
   simulateQ toRSpec (zkGame distinguisher)
 
-/-- The game's oracles in `LeanPcs.Common`'s two-oracle model, on bytes. -/
+/-- The game's oracles in `Common`'s two-oracle model, on bytes. -/
 abbrev D2Spec := Common.dSpec2 Bytes Common.DigestBytes320 Common.KState320
 
 /-- **The transfer game** of the real world: nothing before, the whole game as the adversary,
@@ -290,7 +287,7 @@ def zkTransferGame (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp D2S
   Common.rpmGame2 (pure ()) (fun _ ↦ zkAdversary distinguisher) (fun _ a ↦ pure a)
 
 /-- **Hybrid `H1`**: the real world in the two-oracle random-oracle model. The transfer's adversary
-runs with the indifferentiability simulator (`LeanPcs.Common.simulator2`) answering its calls of `π` and
+runs with the indifferentiability simulator (`Common.simulator2`) answering its calls of `π` and
 `π⁻¹`; its Merkle hashing is the random oracle `H`, on the data with SHAKE's suffix byte; the
 simulator answers from `H` at the end of a padded sponge path and from the random function `F`
 elsewhere. -/
@@ -310,11 +307,11 @@ def zCost : ZSpec.Domain → Nat
 most `2^81` permutation calls, and so does `prove`, the stopped opening, a call of SHAKE256-320
 counted by the blocks of its padded message. -/
 structure HonestCalls : Prop where
-  commit : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (data : Vector K (2 ^ n))
+  commit : ∀ (n : Nat), ZkValid n → ∀ (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))),
-    Common.QueryCostAtMost (Prover.Zk.commitH callH logInvRate data masks) zCost (2 ^ 81)
-  prove : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
-    ∀ (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n),
+    Common.QueryCostAtMost (Prover.Zk.commitH callH data masks) zCost (2 ^ 81)
+  prove : ∀ (n : Nat), ZkValid n →
+    ∀ (committed : Prover.Committed ⟨n + 2⟩) (p : Vector E n),
     Common.QueryCostAtMost (zkProveStopH callH callPi committed p grindTries) zCost (2 ^ 81)
 
 /-! ## Costs through the pieces -/
@@ -401,12 +398,12 @@ theorem zkGame_cost (calls : HonestCalls) {distinguisher : ZeroKnowledgeDistingu
   · next hvalid =>
     refine liftZ_liftCoins_bind_cost _ _ _ fun masks _ ↦ ?_
     refine (cost_bind_of_support (b := rest + 2 ^ 81)
-      (calls.commit _ _ hvalid choice.data masks) fun c hc ↦ ?_).mono (by omega)
+      (calls.commit _ hvalid choice.data masks) fun c hc ↦ ?_).mono (by omega)
     rcases c with _ | committed
     · trivial
     · refine liftZ_bind_cost _ rest (2 ^ 81) _ (hrest committed.commitment) _
         fun ⟨p, decide⟩ left hleft ↦ ?_
-      refine ((calls.prove _ _ hvalid committed p).bind
+      refine ((calls.prove _ hvalid committed p).bind
         (b := left) fun proof ↦ liftZ_cost _ _ (hleft proof)).mono (by omega)
   · trivial
 
@@ -432,7 +429,7 @@ theorem cost_toRSpec (t : ZSpec.Domain) :
   · exact Common.isWeightBound_map _
       (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl (hKey data))))
   · exact Common.isWeightBound_map _ (Common.isWeightBound_query
-      (spec := RSpec) _ (.inr (.inr (mapQ state320Equiv q))))
+      (spec := RSpec) _ (.inr (.inr (LeanVM.RpmVcv.mapQ state320Equiv q))))
 
 /-- A query of the adversary costs as much in the transfer game. -/
 theorem cost_advEmbed (t : RSpec.Domain) :
@@ -495,7 +492,7 @@ theorem toOracleComp_realWorld (distinguisher : ZeroKnowledgeDistinguisher) :
   rw [hL, hH, hF, hS]
   simp only [Rpm.toOracleComp_queryPermutation]
 
-/-- The real world of `LeanPcs.Common`'s two-oracle model: `H` the sponge over the lazily sampled
+/-- The real world of `Common`'s two-oracle model: `H` the sponge over the lazily sampled
 permutation, `π`, `π⁻¹` and `F = π` the permutation. -/
 noncomputable abbrev RR :
     QueryImpl D2Spec (StateT (Common.PermutationEdges Common.KState320) ProbComp) :=
@@ -510,12 +507,12 @@ open LeanPcs.Protocol.Rpm in
 lanes. -/
 theorem relabel {α : Type} (X : OracleComp ZSpec α)
     (s : Common.PermutationEdges Common.KState320) :
-    Prod.map id (logMap state320Equiv.symm) <$>
+    Prod.map id (LeanVM.RpmVcv.logMap state320Equiv.symm) <$>
         (simulateQ (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) X).run s =ᵈ
       (simulateQ (Common.lazyRandomPermutationOracles ∘ₛ toModel) X).run
-        (logMap state320Equiv.symm s) := by
+        (LeanVM.RpmVcv.logMap state320Equiv.symm s) := by
   refine Common.map_run_simulateQ_evalDistEq_of_inv _ _ (fun _ ↦ True)
-    (logMap state320Equiv.symm) (fun _ _ _ _ _ ↦ trivial) (fun t s' _ ↦ ?_) X s trivial
+    (LeanVM.RpmVcv.logMap state320Equiv.symm) (fun _ _ _ _ _ ↦ trivial) (fun t s' _ ↦ ?_) X s trivial
   rcases t with n | data | q
   · simp [toRSpec, toModel, Common.advEmbed, Common.toOne, Common.realImpl,
       Common.lazyRandomPermutationOracles]
@@ -527,6 +524,7 @@ theorem relabel {α : Type} (X : OracleComp ZSpec α)
         fun x ↦ Common.lazyRandomPermutation (S := KeccakState) (.forward x) := by
       funext x
       simp [Common.queryPermutation, Common.lazyRandomPermutationOracles]
+      congr
     have hr : (Common.lazyRandomPermutationOracles ∘ₛ toModel) (.inr (.inl data)) =
         shake256_320With (fun x ↦ Common.lazyRandomPermutation (S := KeccakState) (.forward x))
           data := by
@@ -534,16 +532,18 @@ theorem relabel {α : Type} (X : OracleComp ZSpec α)
       exact shake256_320With_natural (fun x ↦ simulateQ Common.lazyRandomPermutationOracles x)
         (fun _ ↦ simulateQ_pure _ _) (fun _ _ ↦ simulateQ_bind _ _ _) _ data
     rw [hl, hr, ← pcsHashWith_shake, pcsHashWith_eq_kit]
-    exact (StRel.map (StRel.map (absorbAll_rel _ _ (fun y ↦ fwd_rel_equiv state320Equiv y) _ _)
+    exact (LeanVM.RpmVcv.StRel.map (LeanVM.RpmVcv.StRel.map (absorbAll_rel _ _ (fun y ↦ fwd_rel_equiv state320Equiv y)
+      _ _)
       _) _) s'
   · have hl : (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) (.inr (.inr q)) =
-        state320Equiv.symm <$> Common.lazyRandomPermutation (mapQ state320Equiv q) := by
+        state320Equiv.symm <$> Common.lazyRandomPermutation (LeanVM.RpmVcv.mapQ state320Equiv q) := by
       simp [toRSpec, Common.advEmbed, Common.toOne, Common.realImpl]
     have hr : (Common.lazyRandomPermutationOracles ∘ₛ toModel) (.inr (.inr q)) =
         Common.lazyRandomPermutation q := by
       simp [toModel, Common.lazyRandomPermutationOracles]
+      congr
     rw [hl, hr, StateT.run_map, Functor.map_map]
-    exact lazyPerm_relabel state320Equiv q s'
+    exact LeanVM.RpmVcv.lazyPerm_relabel state320Equiv q s'
 
 /-- **The real world with the stopped opening is the transfer game's real world**, in
 distribution. -/
@@ -555,7 +555,7 @@ theorem zkGame_evalDistEq (distinguisher : ZeroKnowledgeDistinguisher) :
     ← QueryImpl.simulateQ_compose]
   simp only [simulateQ_pure, pure_bind, bind_pure, zkAdversary, ← QueryImpl.simulateQ_compose]
   have h := (relabel (zkGame distinguisher) []).map Prod.fst
-  rw [show LeanPcs.Protocol.Rpm.logMap state320Equiv.symm [] = [] from rfl] at h
+  rw [show LeanVM.RpmVcv.logMap state320Equiv.symm [] = [] from rfl] at h
   simp only [Functor.map_map] at h
   simpa [StateT.run'_eq] using h.symm
 

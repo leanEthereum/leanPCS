@@ -31,13 +31,13 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            formal/LeanPCS/Spec/.lake
-            formal/LeanPCS/Security/.lake
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/LeanPCS/Spec/lean-toolchain', 'formal/LeanPCS/Spec/lake-manifest.json', 'formal/LeanPCS/Spec/lakefile.toml', 'formal/LeanPCS/Security/lean-toolchain', 'formal/LeanPCS/Security/lake-manifest.json', 'formal/LeanPCS/Security/lakefile.toml') }}-${{ hashFiles('formal/LeanPCS/Spec/**/*.lean', 'formal/LeanPCS/Security/**/*.lean') }}
-          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/LeanPCS/Spec/lean-toolchain', 'formal/LeanPCS/Spec/lake-manifest.json', 'formal/LeanPCS/Spec/lakefile.toml', 'formal/LeanPCS/Security/lean-toolchain', 'formal/LeanPCS/Security/lake-manifest.json', 'formal/LeanPCS/Security/lakefile.toml') }}-
+            formal/Spec/.lake
+            formal/Security/.lake
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Spec/lean-toolchain', 'formal/Spec/lake-manifest.json', 'formal/Spec/lakefile.toml', 'formal/Security/lean-toolchain', 'formal/Security/lake-manifest.json', 'formal/Security/lakefile.toml') }}-${{ hashFiles('formal/Spec/**/*.lean', 'formal/Security/**/*.lean') }}
+          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Spec/lean-toolchain', 'formal/Spec/lake-manifest.json', 'formal/Spec/lakefile.toml', 'formal/Security/lean-toolchain', 'formal/Security/lake-manifest.json', 'formal/Security/lakefile.toml') }}-
       - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
-          lake-package-directory: formal/LeanPCS/Spec
+          lake-package-directory: formal/Spec
           auto-config: false
           build: false
           test: false
@@ -52,8 +52,8 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            formal/LeanPCS/Spec/.lake
-            formal/LeanPCS/Security/.lake
+            formal/Spec/.lake
+            formal/Security/.lake
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   formalization:
@@ -65,8 +65,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            formal/LeanPCS/Spec/.lake
-            formal/LeanPCS/Security/.lake
+            formal/Spec/.lake
+            formal/Security/.lake
             formal/Proofs/*/.lake
             formal/tools/.lake
             formal/.packages/*
@@ -113,8 +113,8 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            formal/LeanPCS/Spec/.lake
-            formal/LeanPCS/Security/.lake
+            formal/Spec/.lake
+            formal/Security/.lake
             formal/Proofs/*/.lake
             formal/tools/.lake
             formal/.packages/*

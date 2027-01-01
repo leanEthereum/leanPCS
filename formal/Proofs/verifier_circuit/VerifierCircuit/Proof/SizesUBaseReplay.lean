@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.SizesUBase
 public import VerifierCircuit.Proof.FinishRowCheck
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # The honest recording of a one-hot
 
 `HonestBuild s f B` says that the run of `f` from `s` exists, keeps the cells of `s` and leaves an honest builder. It is
@@ -17,7 +15,11 @@ the form of `rowCount_replay`. At a value in its interval, `OneHot.new` has an h
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The run of `f` from `s` exists, keeps the cells of `s`, leaves an honest builder and bounds its result by `B`. -/
 def HonestBuild {α : Type} (s : Builder) (f : Build α) (B : α → Builder → Prop) : Prop :=
@@ -229,8 +231,8 @@ theorem oneHot_new_replay {s : Builder} (hs : Allocated s) (h : Honest s) {low h
       refine map_of_forall₂ ((named w hw).imp fun c i e => ?_)
       rw [Function.comp_apply, ofWord_eval w (base_reads law.allocated hw).1, e]
       cases c
-      · exact LeanPcs.Field.ofK_zero
-      · exact LeanPcs.Field.ofK_one
+      · exact LeanVM.Parameters.ofK_zero
+      · exact LeanVM.Parameters.ofK_one
     refine HonestBuild.bind (B := fun bits t => ListBound bits t ∧
         ∀ w, Agrees w t → bits.map (eval w) = bs.map fun c => if c then 1 else 0)
       ⟨_, b, run, law.allocated, wb, law.size, fun _ => law.agrees, bound, point⟩

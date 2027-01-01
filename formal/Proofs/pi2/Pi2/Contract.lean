@@ -14,8 +14,6 @@ instance's verifier view and seed (`Deployed`), no inner claim, and the setup ro
 `contract_is_verifier` is the statement at the deployment.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Contract

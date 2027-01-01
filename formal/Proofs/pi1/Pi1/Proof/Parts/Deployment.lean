@@ -17,19 +17,20 @@ public import VerifierCircuit.Statement
   before each opening.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec Spec.Field Spec.Pi1 Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec LeanVM.Parameters Spec.Pi1 Security Security.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 /-- **π1's recording refines its verifier.** At every permutation, the recorded graph of π1's verifier at the layout
 accepts only with the claims of the verifier. -/
 def RecordRefines (layout : Layout) : Prop :=
-  ∀ (σ : Spec.Keccak.KeccakState → Spec.Keccak.KeccakState) (iv publicInput stream : Bytes) (claims : List Bytes),
+  ∀ (σ : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState) (iv publicInput stream : Bytes) (claims : List
+                                                                                                        Bytes),
     Id.run ((Spec.Inner.record layout).runWith (fun x ↦ pure (σ x)) iv publicInput stream) = some claims →
       Id.run (claimsWith (fun x ↦ pure (σ x)) layout iv publicInput stream) = some claims
 
@@ -39,7 +40,7 @@ is its words, the verifier reading is `claimsWith` at its layout, and the record
 graph at its layout. The IV is the setup's (`Setup::new`) over the permutation. -/
 structure IsPi1 (m : Protocol) (c : Circuit) (bytecode : List UInt64) (shape : Bytes) : Prop where
   wellFormed : WellFormed c
-  program : bytecode.map K.ofLane = LeanIsa.bytecodeWords m.program
+  program : bytecode.map K.ofLane = LeanVM.bytecodeWords m.program
   setup : ∀ root : Root, ∃ s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s ∧
     SetupFits s ∧ m.fixedShape = stackShape s.layout f ∧
     (∀ x (h : x < 2 ^ m.fixedShape.n), m.fixedWords[x] = s.fixed.getD x 0) ∧
@@ -62,13 +63,14 @@ structure SizesFit (s : Setup) (shape : Bytes) : Prop where
 
 /-- **The generator replays** each input in scope. Its witness satisfies the circuit. -/
 def Replays (m : Protocol) (cap : Capacity) (c : Circuit) : Prop :=
-  ∀ i u, InScope m (i, u) → ∃ c' w, buildAt (LeanIsa.bytecodeWords m.program) cap i u = some (c', w) ∧
+  ∀ i u, InScope m (i, u) → ∃ c' w, buildAt (LeanVM.bytecodeWords m.program) cap i u = some (c', w) ∧
     VerifierCircuit.Statement.satisfied m.program c i w
 
 /-- **π1's recording is complete.** At every permutation, the recorded graph of π1's verifier at the layout accepts
 with the claims of the verifier. -/
 def RecordComplete (layout : Layout) : Prop :=
-  ∀ (σ : Spec.Keccak.KeccakState → Spec.Keccak.KeccakState) (iv publicInput stream : Bytes) (claims : List Bytes),
+  ∀ (σ : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState) (iv publicInput stream : Bytes) (claims : List
+                                                                                                        Bytes),
     Id.run (claimsWith (fun x ↦ pure (σ x)) layout iv publicInput stream) = some claims →
       Id.run ((Spec.Inner.record layout).runWith (fun x ↦ pure (σ x)) iv publicInput stream) = some claims
 

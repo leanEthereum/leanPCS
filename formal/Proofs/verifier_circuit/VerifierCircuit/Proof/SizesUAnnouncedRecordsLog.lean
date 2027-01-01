@@ -3,9 +3,7 @@ module
 public import VerifierCircuit.Proof.SizesULogReplay
 public import VerifierCircuit.Proof.WhirRunsMerkle
 import LeanPcs.Field
-import LeanPcs.Generator
-
-open LeanPCS
+import LeanVM.Parameters.Generator
 
 /-! # The recording of the stack log and the lanes at any hints
 
@@ -18,9 +16,13 @@ are constants. A power that is a constant has the power of its exponent as offse
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (gpow committedLanes)
-open LeanPCS.Spec.Verifier.Whir (minLogStack maxLogStack initialFold)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (gpow committedLanes)
+open LeanVM.Parameters.Whir (minLogStack maxLogStack initialFold)
 
 section
 variable {α β : Type} {s : Builder} {P : α → Builder → Prop}
@@ -66,7 +68,8 @@ private theorem records_mapM (f : β → Build α) (B : α → Builder → Prop)
 end
 
 theorem gen_inv_ne_zero : gen⁻¹ ≠ 0 :=
-  inv_ne_zero fun h => LeanPcs.Generator.g_ne_zero (LeanPcs.Field.ofK_injective (h.trans LeanPcs.Field.ofK_zero.symm))
+  inv_ne_zero fun h => LeanVM.Parameters.g_ne_zero (LeanVM.Parameters.ofK_injective (h.trans
+                                                                                      LeanVM.Parameters.ofK_zero.symm))
 
 /-- A product with a constant other than 0 has no cells only where the factor has none. -/
 theorem mul_constant_cells (a : Val) {c : E} (nonzero : c ≠ 0) :

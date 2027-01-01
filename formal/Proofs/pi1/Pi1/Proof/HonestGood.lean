@@ -17,13 +17,13 @@ each copy cycle carries one value and the shuffle matches its halves (`globalIde
 challenges are good (**`good_honest`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable (s : Setup) (S : ℕ → ℕ → E) (α ζ γ : E)
 

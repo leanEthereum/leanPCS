@@ -14,13 +14,13 @@ output, since the carry selects between a power with cells and an older one. In 
 the first candidate, a new alone gate output or the constant 1, and then the power of the block is alone or a constant.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {σ α β : Type} {old : List Word} {s₀ s : Builder} {p : σ} {R : Builder → α → σ → Prop}
@@ -85,7 +85,7 @@ def Bit (s : Builder) (b : Val) : Prop := b = .constant 0 ∨ ∃ w, b = Val.ofW
 
 /-- The factor `1 + b (x^(2^k) + 1)` of a zero is the constant 1, and that of a hint bit is a new alone gate output. -/
 private theorem factor_run {bit m f : Val} {k : Nat} {s u t : Builder} (hb : Bit s bit)
-    (hm : (bit.mul (.constant (Spec.Verifier.gpow (2 ^ k) + 1))).run s = some (m,u))
+    (hm : (bit.mul (.constant (LeanVM.Protocol.Verifier.gpow (2 ^ k) + 1))).run s = some (m,u))
     (ha : ((Val.constant 1).add m).run u = some (f,t)) (st : PinState s) :
     Quiet s t ∧ (bit = .constant 0 ∧ f = .constant 1 ∨ GateOut s.parent.size t f) := by
   have q1 := Val.mul_quiet _ _ hm st.size
@@ -134,7 +134,8 @@ private theorem mul_ones {n : Nat} {a b v : Val} {s t : Builder} (run : (a.mul b
 private theorem powers_fold {n : Nat} : ∀ {xs : List (Val × Nat)} {acc v : Val} {s t : Builder},
     (∀ x ∈ xs, Bit s x.1) → n ≤ s.parent.size → (acc = .constant 1 ∨ GateOut n s acc) →
     (xs.foldlM (fun (power : Val) (x : Val × Nat) => do
-      power.mul (← (Val.constant 1).add (← x.1.mul (.constant (Spec.Verifier.gpow (2 ^ x.2) + 1))))) acc).run s =
+      power.mul (← (Val.constant 1).add (← x.1.mul (.constant (LeanVM.Protocol.Verifier.gpow (2 ^ x.2) + 1)))))
+          acc).run s =
       some (v,t) → PinState s →
     Quiet s t ∧ (v = .constant 1 ∨ GateOut n t v) ∧ (GateOut n s acc ∨ (∃ x ∈ xs, x.1 ≠ .constant 0) → GateOut n t v)
   | [], _, _, _, _, _, _, ha, hrun, _ => by
@@ -510,8 +511,8 @@ theorem group_steps (cube : Nat) (run : List Block) (top : Nat) (le : s₀.paren
     have nz : ∃ b ∈ high, b ≠ .constant 0 := by
       have lv := lowValue _ _ hk
       rw [Nat.shiftLeft_eq] at lt4
-      have big := Nat.le_mul_of_pos_left (2 ^ (kappa.oneHot.value + Spec.Keccak.log2Ceil (first :: tail).length))
-        (Nat.succ_pos (first.index >>> kappa.oneHot.value >>> Spec.Keccak.log2Ceil (first :: tail).length))
+      have big := Nat.le_mul_of_pos_left (2 ^ (kappa.oneHot.value + LeanVM.log2Ceil (first :: tail).length))
+        (Nat.succ_pos (first.index >>> kappa.oneHot.value >>> LeanVM.log2Ceil (first :: tail).length))
       have exp := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp (Nat.lt_of_le_of_lt big lt4)
       obtain ⟨h0,m0⟩ : ∃ h, h ∈ hsh := ⟨hsh[0]'(by omega),List.getElem_mem _⟩
       obtain ⟨w,rfl,-⟩ := wh h0 m0

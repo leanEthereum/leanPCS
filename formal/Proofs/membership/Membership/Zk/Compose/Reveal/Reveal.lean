@@ -32,13 +32,11 @@ The membership proof reveals `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ
 of the uniform distribution is uniform (`map_uniform_of_card_fiber`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 open LeanPcs.ZkAlg (combo combo_apply)
 
 section Fibers

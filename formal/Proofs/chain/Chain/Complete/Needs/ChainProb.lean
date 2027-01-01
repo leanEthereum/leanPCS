@@ -17,8 +17,6 @@ The degenerate `α`s are at most `2^26` (`card_alphaBad_le`). `ChainFold` is wha
 `chainValues` gives it at the values fold.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -29,9 +27,9 @@ section
 
 open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 open Security.Recursion
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw mergeE)
 
 /-- **The degenerate `α`s are at most `2^26`** at `2^24` positions and public terms at most. -/
@@ -47,7 +45,7 @@ theorem card_alphaBad_le {c : Circuit} (h24 : c.logN ≤ 24) (hj : c.publicTerms
   have := (List.length_filter_le (fun t : PublicTerm ↦ !t.value.isZero) c.publicTerms).trans hj
   omega
 
-theorem HitV.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hV : HitV T c) : HitV T'
+theorem HitV.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hV : HitV T c) : HitV T'
     c :=
   let ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0, h1, h3, h0', hch, hv⟩ := hV
   ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0.mono h, h1.mono h, h3.mono h, h0'.mono h, hch.mono h,
@@ -57,16 +55,16 @@ end
 
 open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
-open LeanPcs (PermutationTranscript)
+open Security.Recursion (Setup)
+open LeanVM (PermutationTranscript)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw mergeE)
 
 variable (T : Target)
 
 theorem preR_error {e : NOut} {s : Stop} (hs : e.stop = some s) (hv : s ≠ .verify)
-    (R : LeanPcs.PermutationTranscript) : PreR T (.error e) R := by
+    (R : LeanVM.PermutationTranscript) : PreR T (.error e) R := by
   refine ⟨fun e' he' ⟨_, h⟩ ↦ ?_, fun b hb ↦ by cases hb⟩
   cases he'
   rcases h with h | ⟨h, -⟩
@@ -74,7 +72,7 @@ theorem preR_error {e : NOut} {s : Stop} (hs : e.stop = some s) (hv : s ≠ .ver
   · rw [hs] at h
     cases h
 
-theorem preR_ok {b : B0} {R Rc : LeanPcs.PermutationTranscript} (hp : PreOk b) (hcf : ClaimFacts b.claim)
+theorem preR_ok {b : B0} {R Rc : LeanVM.PermutationTranscript} (hp : PreOk b) (hcf : ClaimFacts b.claim)
     (hpre : Rc <+: R) (hc : Pi2.Sound.CommitFacts T.shape T.words b.setup.fixed Rc) : PreR T (.ok b) R := by
   refine ⟨fun _ he ↦ (by cases he), fun _ hb ↦ ?_⟩
   cases hb
@@ -132,13 +130,13 @@ structure ChainFold (F : Fold) where
   add_le : add ≤ 2
   card : ∀ T : Target, (∀ s, (Pi2.Complete.alphaBad (T.circuitAt s)).card ≤ 2 ^ 26) →
     ∀ (H : PcsUse.Evals) (m : Bytes), Fintype.card {e // rBad T H m e} ≤ 2 ^ exp + (mul * H.length + add)
-  after : ∀ T : Target, T.fold = F → Deployed T → WitnessNonzero T → ∀ (b : B0) (R : LeanPcs.PermutationTranscript),
+  after : ∀ T : Target, T.fold = F → Deployed T → WitnessNonzero T → ∀ (b : B0) (R : LeanVM.PermutationTranscript),
     PreR T (.ok b) R → AlwaysR (after0 T b) fun r R' ↦
       ChainEv (mergeE r) → PcsUse.CapBad (R ++ R') ∨ FreshBad (rBad T) (R ++ R')
 
 /-- D8t's chain after π1's proof. A chain event is a capacity collision or
 a fresh bad answer of the record. -/
-theorem alwaysR_after0_values (hF : T.fold = .values) (hd : Deployed T) (b : B0) (R : LeanPcs.PermutationTranscript)
+theorem alwaysR_after0_values (hF : T.fold = .values) (hd : Deployed T) (b : B0) (R : LeanVM.PermutationTranscript)
     (hb : PreR T (.ok b) R) :
     AlwaysR (after0 T b) fun r R' ↦
       ChainEv (mergeE r) → PcsUse.CapBad (R ++ R') ∨ FreshBad (rBad T) (R ++ R') := by

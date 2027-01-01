@@ -15,13 +15,13 @@ The one-hot entries, masks and span powers stay in the base field. Each first li
 from an input or allocated by a gate. The three layouts keep this property for every block.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private abbrev BaseList (vs : List Val) := ∀ v ∈ vs, PlacementPower v
 
@@ -122,7 +122,7 @@ private theorem base_power {o : OneHot} (ho : BaseList o.entries) (n : Nat) :
     Ends (fun _ => True) s (Universal.power o n) (fun _ => PlacementPower) := by
   refine base_select ho fun v m => ?_
   obtain ⟨i,_,rfl⟩ := List.mem_map.mp m
-  exact ⟨⟨_,(LeanPcs.Field.ofK_pow g _).symm⟩,fun _ h => nomatch h⟩
+  exact ⟨⟨_,(LeanVM.Parameters.ofK_pow g _).symm⟩,fun _ h => nomatch h⟩
 
 end
 
@@ -247,7 +247,8 @@ end
 
 private theorem checked_base {st : Stacking} {cols : List (Option Block)}
     (source : ∀ c ∈ cols, ∀ b ∈ c, PlacementPower b.power)
-    (columns : List.Forall₂ (fun x c => c = x.1 ∨ (Spec.Verifier.keccakSlot x.2).isSome) cols.zipIdx st.columns)
+    (columns : List.Forall₂ (fun x c => c = x.1 ∨ (LeanVM.Protocol.Verifier.keccakSlot x.2).isSome) cols.zipIdx
+                                         st.columns)
     (push : ∀ b ∈ st.sides[0], PlacementPower b.power) (count : ∀ b ∈ st.sides[1], PlacementPower b.power) :
     ∀ r ∈ checkedRuns st, ∀ b ∈ r, PlacementPower b.power := by
   intro r hr b hb
@@ -271,7 +272,7 @@ private theorem checked_base {st : Stacking} {cols : List (Option Block)}
 
 /-- Each block checked by placements has a base-field power with first word different from 0
 when it has cells, provided the entries of the input one-hots do. -/
-theorem stackingU_base {s t : Builder} {memory : OneHot} {heights : List OneHot} {l : Spec.Verifier.Layout}
+theorem stackingU_base {s t : Builder} {memory : OneHot} {heights : List OneHot} {l : LeanVM.Protocol.Verifier.Layout}
     {st : Stacking} (run : (Stacking.new memory heights l).run s = some (st,t)) (ps : PinState s)
     (hm : ∀ x ∈ memory.entries, PlacementPower x) (hh : ∀ o ∈ heights, ∀ x ∈ o.entries, PlacementPower x) :
     ∀ r ∈ checkedRuns st, ∀ b ∈ r, PlacementPower b.power := by
@@ -310,12 +311,13 @@ theorem stackingU_base {s t : Builder} {memory : OneHot} {heights : List OneHot}
     · rename_i b e
       cases step; exact .inl e.symm
     · rename_i e
-      cases h : Spec.Verifier.keccakSlot x.2 with
+      cases h : LeanVM.Protocol.Verifier.keccakSlot x.2 with
       | none => rw [h] at step; cases step; exact .inl e.symm
       | some _ => exact .inr rfl
 
 /-- Counts use the checked blocks of their stacking unchanged. -/
-theorem countsU_power {s t : Builder} {memory rate : OneHot} {heights : List OneHot} {l : Spec.Verifier.Layout}
+theorem countsU_power {s t : Builder} {memory rate : OneHot} {heights : List OneHot} {l :
+                                                                                       LeanVM.Protocol.Verifier.Layout}
     {c : Counts} (run : (Counts.new memory heights rate l).run s = some (c,t)) (ps : PinState s)
     (hm : ∀ x ∈ memory.entries, PlacementPower x) (hh : ∀ o ∈ heights, ∀ x ∈ o.entries, PlacementPower x) :
     ∀ r ∈ checkedRuns c.stacking, ∀ b ∈ r, PlacementPower b.power := by

@@ -15,13 +15,15 @@ As a polynomial in `v` the weighted sum has the coefficient `Σ_p u^p r_(p, j, l
 (`card_v_le`). **`transitionSound`** counts the pairs.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Pi1.Statement Finset Polynomial LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Pi1.Statement Finset Polynomial LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 variable (packs : Packs) (c1 : Trace)
 

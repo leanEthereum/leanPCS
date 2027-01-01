@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.SizesUBase
 
-open LeanPCS
-
 /-! # The readings of the stacked claims and the placements of a range
 
 A point of the circuit has the largest length of the range. It reads as the point of the class followed by zeros
@@ -18,8 +16,10 @@ carry. The stacking reads as the stock placements by the powers of its blocks (`
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement Layout BusLayout busLayout gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement Layout BusLayout busLayout gpow)
 
 attribute [local instance] lexOrd
 
@@ -38,17 +38,17 @@ def WeightReadsAtU (w : Word → UInt64) (N n : Nat) (f : Weight) (g : List E �
   ∀ xs y, PointReads w xs y → y.length = n → xs.length = N → Reads w (f xs) (fun v => eval w v = g y)
 
 /-- A stacked claim of the circuit reads as a stock stacked claim of a stack of `n` variables. -/
-def StackReadsU (w : Word → UInt64) (n : Nat) (c : StackClaim) (d : Spec.Verifier.StackClaim) : Prop :=
+def StackReadsU (w : Word → UInt64) (n : Nat) (c : StackClaim) (d : LeanVM.Protocol.Verifier.StackClaim) : Prop :=
   WeightReadsU w n c.1 d.1 ∧ eval w c.2 = d.2
 
 /-- A column claim of the circuit reads as a stock column claim: the same column and value, and its point followed by
 zeros. -/
-def ClaimReads (w : Word → UInt64) (c : ColumnClaim) (d : Spec.Verifier.ColumnClaim) : Prop :=
+def ClaimReads (w : Word → UInt64) (c : ColumnClaim) (d : LeanVM.Protocol.Verifier.ColumnClaim) : Prop :=
   c.column = d.column ∧ PointReads w c.point d.point ∧ eval w c.value = d.value
 
 /-- The stock bus layout of side `side` (push, pull, count) of the class `l`, as the stock verifier builds it. -/
 def stockSide (l : Layout) (side : Nat) : BusLayout :=
-  let framework := [0, l.logMemory, l.logBytecode]
+  let framework := [0, 1, l.logMemory, l.logBytecode]
   match side with
   | 0 => busLayout framework l.push
   | 1 => busLayout framework l.pull
@@ -64,12 +64,12 @@ def BlockReads (w : Word → UInt64) (value : Source → Nat) (block : Block) (p
 `2^(size + width)`. -/
 def PlaceReads (w : Word → UInt64) (value : Source → Nat) (groups : List Group) : Place → Placement → Prop
   | .fixed bits kappa, p => value kappa = p.variableCount ∧
-    bits.map (eval w) = Spec.Verifier.selectorPoint p.index bits.length
+    bits.map (eval w) = LeanVM.Protocol.Verifier.selectorPoint p.index bits.length
   | .grouped g kappa window carry, p => value kappa = p.variableCount ∧
     ∃ (group : Group) (c : Fin 2) (U W : Nat), groups[g]? = some group ∧ group.high[c] ≠ [] ∧
       eval w carry = (if c = 1 then 1 else 0) ∧
-      group.high[c].map (eval w) = Spec.Verifier.selectorPoint U group.high[c].length ∧
-      window.map (eval w) = Spec.Verifier.selectorPoint W window.length ∧ W < 2 ^ window.length ∧
+      group.high[c].map (eval w) = LeanVM.Protocol.Verifier.selectorPoint U group.high[c].length ∧
+      window.map (eval w) = LeanVM.Protocol.Verifier.selectorPoint W window.length ∧ W < 2 ^ window.length ∧
       value group.kappa + group.width = p.variableCount + window.length ∧
       2 ^ (p.variableCount + window.length) ∣ U ∧ p.index = U + W * 2 ^ p.variableCount
 

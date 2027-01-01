@@ -13,16 +13,16 @@ an R1CS on blocks of `2^17` bits, its constant position, the input and output po
 port) and completeness (`gen`, `holds_gen`, `in_gen`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Lv42.Parameters
 
 namespace KeccakVm
 
-open Spec.Field Spec.Keccak
-open LeanPcs.Protocol Lv42.Protocol CompPoly CPoly
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open Lv42.Protocol CompPoly CPoly LeanVM.Protocol
 open Lv42.Parameters.Flock (kSkip)
 
 /-! ## The Keccak-f block -/

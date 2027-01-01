@@ -6,16 +6,17 @@ import VerifierCircuit.Proof.WhirLevel
 import VerifierCircuit.Proof.WhirPad
 import Mathlib.Tactic.Ring
 
-open LeanPCS
-
 /-! # A level before the last level of the class against the stock step -/
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- A run that adds roots and reads no back bytes, then the rest. -/
 private theorem BackRunU.bindRoots {α β : Type} {w : Word → UInt64} {t u v : Transcript} {roots added : Roots}
@@ -29,10 +30,10 @@ first sample. -/
 private theorem stockNext_bind {β : Type} (height width row mu depth count : Nat) (positive : 0 < count)
     (rest : List E → E → List Nat → VerifierProgram β) :
     (do
-      VerifierProgram.readCommitment height width row
+      VerifierProgram.readCommitment height width
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
-      VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
       let queries ← sampleQueries depth count
       rest oodPoint oodValue queries : VerifierProgram β) =
       stockNext height width row mu >>= fun next =>
@@ -43,8 +44,8 @@ private theorem stockNext_bind {β : Type} (height width row mu depth count : Na
 
 /-- The powers of `b` under a mask of `m` ones, then `e` zeros. -/
 private theorem powers_ones (b : E) (m e : Nat) :
-    List.zipWith (· * ·) (Spec.Verifier.powers b (m + e)) (ones (m + e) m) =
-      Spec.Verifier.powers b m ++ List.replicate e 0 := by
+    List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers b (m + e)) (ones (m + e) m) =
+      LeanVM.Protocol.Verifier.powers b m ++ List.replicate e 0 := by
   have mask : ones (m + e) m = List.replicate m 1 ++ List.replicate e 0 := by
     simp only [ones, List.range_add, List.map_append, List.map_map]
     congr 1
@@ -74,7 +75,7 @@ openings of the leaves `leaf`, read as the stock step from the stock state `ss`.
 reads as the stock state after the step. -/
 theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {lanes k muTop : Nat}
     {st st' : FoldState} {slot : Level} {t u₁ u₂ u₃ u₄ u v : Transcript} {ss : WhirState} {roots : Roots}
-    {l next : Spec.Verifier.Whir.Level} {back : Bytes} {claim₁ value₁ first lambda : Val} {root₁ : Digest}
+    {l next : LeanVM.Parameters.Whir.Level} {back : Bytes} {claim₁ value₁ first lambda : Val} {root₁ : Digest}
     {pt res ood₁ positions values : List Val} {xs extra : List Nat} {leaf : Nat → List K}
     (hl : c.levels[k]? = some l) (hn : c.levels[k + 1]? = some next)
     (hm : LevelMatchU w c lanes k st ss roots)
@@ -99,13 +100,14 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
     (hvals : values.map (eval w) = (xs ++ extra).map fun q =>
       foldRow (if k = 0 then (leaf q).reverse.map ofK else extRow (leaf q)) (pt.map (eval w)))
     (claim : eval w st'.claim = eval w claim₁ + eval w lambda * (eval w value₁ + eval w lambda *
-      Spec.Verifier.dot (List.zipWith (· * ·) (Spec.Verifier.powers (eval w lambda) positions.length)
+      LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda)
+                                                           positions.length)
         (slot.queries.map (eval w))) (values.map (eval w))))
     (glued₀ : lambda = .constant 0 → st'.glued = st.glued)
     (glued : lambda ≠ .constant 0 → ∃ normalized weights,
       st'.glued = st.glued ++ [⟨(st.folds ++ pt).length, lambda, ood₁, normalized, weights⟩] ∧
       SlotCoords w muTop positions normalized ∧ weights.length = min positions.length slot.queries.length ∧
-      weights.map (eval w) = List.zipWith (· * ·) (Spec.Verifier.powers (eval w lambda) positions.length)
+      weights.map (eval w) = List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
         (slot.queries.map (eval w)))
     (folds : st'.folds = st.folds ++ pt) (root : st'.root = root₁)
     (residualSum : st'.residual.map (eval w) = List.zipWith (· + ·) (st.residual.map (eval w))
@@ -116,7 +118,7 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
   have hlen : (ss.alphas ++ pt.map (eval w)).length = (st.folds ++ pt).length := by
     rw [hm.alphas, ← List.map_append, List.length_map]
   have hmu : c.logN - (ss.alphas ++ pt.map (eval w)).length = classMu c k := by omega
-  have hrate : ∀ (i : Nat) (level : Spec.Verifier.Whir.Level), c.levels[i]? = some level →
+  have hrate : ∀ (i : Nat) (level : LeanVM.Parameters.Whir.Level), c.levels[i]? = some level →
       c.logInvRates[i]! = level.logInvRate := fun i level h => by
     rw [Config.logInvRates, List.getElem!_eq_getElem?_getD, List.getElem?_map, h]
     rfl
@@ -147,15 +149,16 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
   case mt =>
     have hextra : positions.length = xs.length + extra.length := by
       simpa using congrArg List.length hpos
-    have hweights : List.zipWith (· * ·) (Spec.Verifier.powers (eval w lambda) positions.length)
+    have hweights : List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
         (slot.queries.map (eval w)) =
-        Spec.Verifier.powers (eval w lambda) xs.length ++ List.replicate extra.length 0 := by
+        LeanVM.Protocol.Verifier.powers (eval w lambda) xs.length ++ List.replicate extra.length 0 := by
       rw [hmask, ← hslots, hextra, powers_ones]
-    have hbatch : Spec.Verifier.dot (List.zipWith (· * ·) (Spec.Verifier.powers (eval w lambda) positions.length)
+    have hbatch : LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda)
+                                                                       positions.length)
         (slot.queries.map (eval w))) (values.map (eval w)) =
         sumE (List.zipWith (fun row queryWeight => queryWeight *
           foldRow (if k = 0 then row.reverse.map ofK else extRow row) (pt.map (eval w)))
-          (xs.map leaf) (Spec.Verifier.powers (eval w lambda) xs.length)) := by
+          (xs.map leaf) (LeanVM.Protocol.Verifier.powers (eval w lambda) xs.length)) := by
       rw [hweights, hvals, List.map_append, dot_append_zeros _ _ _ _ (by simp [powers_length]), ← dot_map,
         List.map_map]
       rfl

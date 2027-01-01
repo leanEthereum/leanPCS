@@ -1,9 +1,9 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Membership.Half
+public import Spec.Membership.Half
 public import Membership.F1.Cantor
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Base.Ntt.Basis
 
 /-!
@@ -18,8 +18,6 @@ kernel evaluation), so `point` is injective below `2^36` (`point_injOn`). On it:
   `R' × Fin 4` by number, `(y, role) ↦ 4 · rowIdx y + role` (`idx`, `cellE`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
@@ -28,7 +26,7 @@ namespace Membership.F0
 
 open Base.Ntt
 
-open Spec.Membership Spec.Field LeanPcs.Field
+open Spec.Membership LeanVM.Parameters LeanPcs.Field
 open Membership.F1 (Cell)
 
 /-! ## The basis -/

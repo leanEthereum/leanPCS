@@ -9,14 +9,16 @@ The size gadget keeps the units, the first level of a stock ladder folds `initia
 runs over the active front words of the sizes, the root and the rest of the walk with the root appended to the roots.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout)
 
 /-- The size gadget keeps the units, since its rejection changes only the cursor. -/
 theorem KeepsUnits.readAnnounced (l : Layout) (r : Universal.Range) : KeepsUnits (Universal.readAnnounced l r) := by
@@ -31,39 +33,40 @@ theorem KeepsUnits.readAnnounced (l : Layout) (r : Universal.Range) : KeepsUnits
   · exact reject.bind fun _ => KeepsUnits.pure _
 
 /-- The first level of a stock ladder folds `initialFold` variables. -/
-theorem ladder_head_fold {k r : Nat} {a : Spec.Verifier.Whir.Level} {as : List Spec.Verifier.Whir.Level}
-    (h : Spec.Verifier.Whir.ladder k r = some (a :: as)) : a.fold = Spec.Verifier.Whir.initialFold := by
-  unfold Spec.Verifier.Whir.ladder at h
+theorem ladder_head_fold {k r : Nat} {a : LeanVM.Parameters.Whir.Level} {as : List LeanVM.Parameters.Whir.Level} (h :
+                                                                                                                   LeanVM.Parameters.Whir.ladder k r = some (a :: as)) : a.fold = LeanVM.Parameters.Whir.initialFold := by
+  unfold LeanVM.Parameters.Whir.ladder at h
   split_ifs at h
   dsimp only at h
   split_ifs at h with equal
   have levels := Option.some.inj h
   revert equal levels
-  generalize (Spec.Verifier.Whir.queryTable.getD (r - 1) []).getD (k - Spec.Verifier.Whir.minLogStack) [] = queries
+  generalize (LeanVM.Parameters.Whir.queryTable.getD (r - 1) []).getD (k - LeanVM.Parameters.Whir.minLogStack) [] =
+      queries
   intro equal levels
   cases queries with
-  | nil => simp [Spec.Verifier.Whir.ladderShape] at equal
+  | nil => simp [LeanVM.Parameters.Whir.ladderShape] at equal
   | cons q qs =>
-    simp only [Spec.Verifier.Whir.ladderShape, List.zipWith_cons_cons, List.cons.injEq] at levels
+    simp only [LeanVM.Parameters.Whir.ladderShape, List.zipWith_cons_cons, List.cons.injEq] at levels
     rw [← levels.1]
 
 /-- The stock front runs over the active front words from the sizes, the read of the root with no unit and the rest
 from the out-of-domain sample on. The root joins the roots. -/
 theorem stockFront_root {β : Type} {w : Word → UInt64} {t u v x : Transcript} {code : List K} {lc : Layout}
     {rate : Nat} {ds : List Word} {e : Digest256 × Nat × Nat × Nat} {hs : List E}
-    {tail : Layout → Nat → Spec.Verifier.StackClaim → VerifierProgram β} {b : β}
-    (sizes : FrontRun w t u (Spec.Verifier.readAnnouncedSizes code) (lc, rate)) (units : v.units = t.units)
+    {tail : Layout → Nat → LeanVM.Protocol.Verifier.StackClaim → VerifierProgram β} {b : β}
+    (sizes : FrontRun w t u (LeanVM.Protocol.Verifier.readAnnouncedSizes code) (lc, rate)) (units : v.units = t.units)
     (front : v.front.toList = u.front.toList ++ ds)
-    (root : ∀ rest roots log, stockRun (Spec.Verifier.commitStack lc.stackLog rate lc.stackLanes)
+    (root : ∀ rest roots log, stockRun (LeanVM.Protocol.Verifier.commitStack lc.stackLog rate lc.stackLanes)
       (stockState w u (frontBytes w ds ++ rest) roots log) =
         some ((), stockState w v rest (roots ++ [e]) {log with scalars := log.scalars ++ hs}))
-    (last : FrontRunU w v x (Spec.Verifier.readOod lc.stackLog >>= tail lc rate) b) :
+    (last : FrontRunU w v x (LeanVM.Protocol.Verifier.readOod lc.stackLog >>= tail lc rate) b) :
     ∃ cells units scalars, x.front.toList = t.front.toList ++ cells ∧ x.units.toList = t.units.toList ++ units ∧
       (∀ y ∈ units, t.front.size ≤ y.1 ∧ y.2.1 ≤ x.front.size) ∧ ∀ rest roots log,
         stockRun (do
-            let (layout, rate) ← Spec.Verifier.readAnnouncedSizes code
-            Spec.Verifier.commitStack layout.stackLog rate layout.stackLanes
-            tail layout rate (← Spec.Verifier.readOod layout.stackLog))
+            let (layout, rate) ← LeanVM.Protocol.Verifier.readAnnouncedSizes code
+            LeanVM.Protocol.Verifier.commitStack layout.stackLog rate layout.stackLanes
+            tail layout rate (← LeanVM.Protocol.Verifier.readOod layout.stackLog))
           (stockState w t (frontBytes w (activeWords w units t.front.size cells) ++ rest) roots log) =
         some (b, stockState w x rest (roots ++ [e]) {log with scalars := log.scalars ++ scalars}) := by
   obtain ⟨xs, as, hu, hp⟩ := sizes

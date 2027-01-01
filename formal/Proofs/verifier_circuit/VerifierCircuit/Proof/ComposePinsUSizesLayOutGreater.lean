@@ -11,13 +11,13 @@ one-hot of the other, so it is the constant 0, the constant 1 or has cells. `lay
 from one recorded comparison and its sum with 1, so the two are never both the constant 0.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] lexOrd
 

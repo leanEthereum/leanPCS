@@ -1,9 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.WalkOffsetRounds
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
-
-open LeanPCS
+public import Spec.VerifierCircuit.Universal.Bus
 
 /-! # The count of the claims of the bus
 
@@ -14,7 +12,9 @@ Each run of the bus of a range returns the three memory claims and the two count
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem nextScalars_length (n : Nat) : WalkReturns (Transcript.nextScalars n) (·.length = n) := by
   have each (xs : List Nat) : WalkReturns (xs.mapM fun _ => Transcript.nextScalar) (·.length = xs.length) := by
@@ -26,9 +26,9 @@ theorem nextScalars_length (n : Nat) : WalkReturns (Transcript.nextScalars n) (�
   unfold Transcript.nextScalars
   simpa using each (List.range n)
 
-theorem verifyBusBalanceU_count (l : Spec.Verifier.Layout) (counts : Universal.Counts)
-    (placements : Universal.Placements) (rows : List (List Val)) :
-    WalkReturns (Universal.verifyBusBalance l counts placements rows) (fun bus => bus.claims.length = 5) := by
+theorem verifyBusBalanceU_count (l : LeanVM.Protocol.Verifier.Layout) (counts : Universal.Counts)
+    (placements : Universal.Placements) (rows : List (List Val)) (input : Digest) :
+    WalkReturns (Universal.verifyBusBalance l counts placements rows input) (fun bus => bus.claims.length = 5) := by
   unfold Universal.verifyBusBalance
   iterate 7 refine WalkReturns.skip _ fun _ => ?_
   refine (nextScalars_length 3).bind fun memory three => ?_

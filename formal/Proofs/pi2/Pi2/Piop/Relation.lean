@@ -23,13 +23,11 @@ The rounds, as the soundness proof composes them (each a count of bad challenges
   `Θ = X v₀ + Y A(v)` (`block_theta`) and the same identity (`block_identity`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 Polynomial
+open LeanVM.Parameters Spec.Pi2 Polynomial
 
 variable (c : Circuit) (sigma : Nat → Nat) (scalars : Array E) (wP : E[X])
 

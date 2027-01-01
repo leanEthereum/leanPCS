@@ -13,13 +13,15 @@ encoding. Their bytes are the active front words of the walk and a rest, and the
 walk reads runs over the rest to the end of the proof (the twin of `OpeningPhases.extract`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The raw tokens of the pool encoding are the active front words of the walk and a rest, and the stock opening of
 each boundary that the walk reads runs over the rest to the end of the proof (the twin of `OpeningExtraction`). -/
@@ -90,9 +92,9 @@ theorem recordedOpeningU_extract {l r code i u f o} {cap : Nat}
     obtain rfl : cells = cells' := List.append_cancel_left (frontEq.symm.trans frontEq')
     obtain rfl : units = units' := List.append_cancel_left (unitsEq.symm.trans unitsEq')
     obtain ⟨log,stock⟩ := run [] mid.read
-    have stockOpening : cut.opening = Spec.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
+    have stockOpening : cut.opening = LeanVM.Protocol.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
         ⟨eval w f.result.opening.target,[],[]⟩ := by
-      rw [StockBoundary.opening,Spec.Verifier.verifyWhir,ladder,entry.target,← logN,← headFold_eq]
+      rw [StockBoundary.opening,LeanVM.Protocol.Verifier.verifyWhir,ladder,entry.target,← logN,← headFold_eq]
       rfl
     have start : mid = stockState w f.transcript (frontBytes w (activeWords w units f.transcript.front.size cells) ++
         [] ++ serializeTokens trees.flatten) [(f.result.opening.root.map w,classHeight c 0,classLeaf c 0,lanes)]

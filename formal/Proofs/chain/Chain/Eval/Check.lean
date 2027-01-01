@@ -10,8 +10,6 @@ public import Pi2.Eval.Complete.Witness.Check
 is the target's check (`Chain.Complete.witnessCheck_eq`). The module imports no proof, so a runner compiles it.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Eval

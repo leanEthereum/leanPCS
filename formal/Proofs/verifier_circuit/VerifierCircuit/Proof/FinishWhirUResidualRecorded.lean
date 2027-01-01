@@ -12,20 +12,20 @@ the levels of WHIR on the pool, the residual entries have allocated cells with p
 (`recordedU_residualCells`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Security.Pi1 (Input)
+open Security.Pi1 (Input)
 attribute [local instance] growthInvariant
 
 /-- After the levels of WHIR on the pool, the residual entries of each front recording of the range of a capacity have
 allocated cells with pairwise different first limbs. -/
-theorem recordedU_residualCells : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
+theorem recordedU_residualCells : ∀ {code : List K} {cap : Nat} {r : Range} {l : LeanVM.Protocol.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU},
     recordedFrontU l r code i u f → ResidualCells Universal.Merkle.openings f.result.opening := by
   intro code cap r l _ hr i u f front

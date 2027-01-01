@@ -17,13 +17,11 @@ import Base.Facts
 (`Pi2.Piop.pushPoly_eval_t`), so the entry is `num(x) / Z_V(x)`, `num = D h + w (α + σ) + P (α + X)` (`qValues_getD`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound LeanPcs.Common
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Common
 open Base.Ntt (chain_getD iterate_betaAt cantorUpTo)
 
 /-- **The numerator** `num = D h + w (α + σ) + P (α + X)` of `q`. -/

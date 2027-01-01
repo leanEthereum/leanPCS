@@ -4,13 +4,15 @@ public import VerifierCircuit.Proof.FinishOperations
 import Batteries.Control.Lemmas
 import Std.Data.TreeMap.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Keccak
+open Spec.VerifierCircuit LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- A cell outside the gate list survives both gate optimizations. -/
 def CoveredWord (s : Builder) (i : Word) := i ∈ externalSlots s.circuit ∨ ∃ k : UInt64, s.constants[k]? = some i

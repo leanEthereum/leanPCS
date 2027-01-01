@@ -14,8 +14,6 @@ goes to `envOps` (`toE_lazyCommit`, `toE_lazyProve`): a Merkle-lazy commitment o
 the game's calls in an environment is the game's, read as an environment's.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -24,10 +22,11 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open LeanPCS.Spec.Prover (Script)
-open LeanPcs.Protocol (findNonceBelow)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open LeanPcs.Natural (claimSeedWith_natural arrayMapM_natural absorb_natural
   squeeze_natural absorbNonce_natural findNonceBelow_natural)
@@ -75,9 +74,9 @@ theorem plantLevels_natural (height : Nat) :
 
 include hhash hlift hnote in
 /-- **A monad morphism commutes with the Merkle-lazy commitment.** -/
-theorem lazyCommit_natural {k : Nat} (pick : Pick k) (logInvRate : Nat)
+theorem lazyCommit_natural {k : Nat} (pick : Pick k)
     (masks : Vector K (2 ^ (k + 2))) :
-    φ (lazyCommit ops₁ pick logInvRate masks) = lazyCommit ops₂ pick logInvRate masks := by
+    φ (lazyCommit ops₁ pick masks) = lazyCommit ops₂ pick masks := by
   simp only [lazyCommit]
   split
   · exact hpure _
@@ -135,10 +134,10 @@ theorem driveLazy_natural (fuel : Nat) (fallback : History → Nat × List Nat) 
     · exact hpure _
 
 /-- **A monad morphism commutes with the Merkle-lazy opening.** -/
-theorem lazyProve_natural {k : Nat} (pick : Pick k) (logInvRate : Nat)
+theorem lazyProve_natural {k : Nat} (pick : Pick k)
     (committed : LazyCommitted k) (p : Vector E k) (value : E) :
-    φ (lazyProve L ops₁ pick logInvRate committed p value) =
-      lazyProve L ops₂ pick logInvRate committed p value := by
+    φ (lazyProve L ops₁ pick committed p value) =
+      lazyProve L ops₂ pick committed p value := by
   simp only [lazyProve]
   split
   · exact hpure _
@@ -169,20 +168,24 @@ theorem toE_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleComp
 
 /-- **A Merkle-lazy commitment run with the game's calls in an environment** is the game's, read
 as an environment's. -/
-theorem toE_lazyCommit {k : Nat} (pick : Pick k) (logInvRate : Nat)
+theorem toE_lazyCommit {k : Nat} (pick : Pick k)
     (masks : Vector K (2 ^ (k + 2))) :
-    toE (lazyCommit lazyOps pick logInvRate masks) = lazyCommit envOps pick logInvRate masks :=
+    toE (lazyCommit lazyOps pick masks) = lazyCommit envOps pick masks :=
   lazyCommit_natural (fun x ↦ toE x) toE_pure toE_bind lazyOps envOps
     (funext toE_lazyOps_hash) toE_lazyOps_lift toE_lazyOps_note pick logInvRate masks
+    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program
+    toE_lazyOps_note pick masks
 
 /-- **A Merkle-lazy opening run with the game's calls in an environment** is the game's, read as
 an environment's. -/
-theorem toE_lazyProve {k : Nat} (pick : Pick k) (logInvRate : Nat) (committed : LazyCommitted k)
+theorem toE_lazyProve {k : Nat} (pick : Pick k) (committed : LazyCommitted k)
     (p : Vector E k) (value : E) :
-    toE (lazyProve L lazyOps pick logInvRate committed p value) =
-      lazyProve L envOps pick logInvRate committed p value :=
+    toE (lazyProve L lazyOps pick committed p value) =
+      lazyProve L envOps pick committed p value :=
   lazyProve_natural (fun x ↦ toE x) toE_pure toE_bind lazyOps envOps
     (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_program pick logInvRate committed p value
+    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program
+    toE_lazyOps_note pick committed p value
 
 end LeanPcs.Zk.Masked
 

@@ -10,8 +10,6 @@ This file generalizes `Pi2.Sound.ChainEnd` to a target. At circuits of `2^(foldL
 of π2's verifier's chain falls in its bad set with probability at most `chainBound Q` (`needsChain`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 /- The enumerations of the byte vectors must never be unfolded by unification. -/
@@ -21,11 +19,13 @@ open Security
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop Pi2.Sound
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
 open PcsUse.Chain (ncard_mono ncard_or_le ncard_exists_mem_le cost_bind cost_map)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Security.Pi1 (Budget FrameAdversary)
+open LeanVM (PermutationTranscript)
+open Security.Pi1 (Budget FrameAdversary)
 
 variable {T : Target}
 

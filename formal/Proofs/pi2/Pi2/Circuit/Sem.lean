@@ -1,7 +1,7 @@
 module
 
-public import LeanPCS.Spec.Pi2.Layout
-public import LeanPcs.Common.FieldLaws
+public import Spec.Pi2.Layout
+public import Common.FieldLaws
 public import Pi2.Eval.Circuit.Sem
 
 /-!
@@ -16,13 +16,11 @@ every pull inside equals the push meant for it), read on `K`, where every word o
 lives; what the ports' pushes equal (the public side) is the PIOP's.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2
+open LeanVM.Parameters Spec.Pi2
 
 namespace Lay
 

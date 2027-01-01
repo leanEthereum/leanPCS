@@ -33,8 +33,6 @@ All of it is stated at a chain kit (`ChainKit`: the statement a label names and 
 `Plain.Soundness.plainKit`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
@@ -45,9 +43,9 @@ namespace Membership.Soundness
 open PcsUse.Chain (card_filter_mono card_filter_or card_filter_false card_exists_le)
 open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad card_chalOf_mem_le card_stateBad_le)
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (Evals BadSet)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 
 /-! ## Reading the evaluations -/
 
@@ -188,7 +186,7 @@ variable {bad₁ : Statement → kit.WWords → E → Prop} {bad₂ : Statement 
   (h₃ : ∀ st W α T s stream, (Finset.univ.filter (bad₃t st W α T s stream)).card ≤ b₃)
   (h₄ : ∀ st W α T s stream, (Finset.univ.filter (bad₃r st W α T s stream)).card ≤ b₄)
 
-open LeanPCS.Security.Membership (listW listT)
+open Security.Membership (listW listT)
 
 include h₁ in
 theorem card_badA (H : Evals) (x : Bytes) : (Finset.univ.filter (BadA kit bad₁ H x)).card ≤ listW * b₁ := by
@@ -271,7 +269,7 @@ theorem card_wideBad_le (L : PcsUse.Rate.RateEvals) (m : Bytes) :
   have hi1 : (St.image fun c ↦ [c]).card ≤ listW * (listT * b₃) := Finset.card_image_le.trans hSt
   have hi2 : ((Finset.univ ×ˢ Sr).image fun p : E × E ↦ [p.1, p.2]).card ≤ 2 ^ 192 * (listW * (listT * b₄)) := by
     refine Finset.card_image_le.trans ?_
-    rw [Finset.card_product, Finset.card_univ, Spec.Field.E.card]
+    rw [Finset.card_product, Finset.card_univ, LeanVM.Parameters.E.card]
     exact Nat.mul_le_mul_left _ hSr
   refine (card_filter_mono (q := fun a ↦ PcsUse.Rate.chalsOf 1 a ∈ St.image (fun c ↦ [c]) ∨
       PcsUse.Rate.chalsOf 2 a ∈ (Finset.univ ×ˢ Sr).image fun p : E × E ↦ [p.1, p.2])

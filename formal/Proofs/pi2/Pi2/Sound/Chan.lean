@@ -14,13 +14,11 @@ a channel is a chain of hashes (`chainWith`, its rates) over the segments of the
 (`runC_runBlocks`), its result there when every block fits.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi2
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec.Pi2
 
 section Chan
 

@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.PoolValues
 
-open LeanPCS
-
 /-!
 # The chain argument of the hash pool
 
@@ -25,8 +23,12 @@ node of a path is the taken claim (`Pool.Balanced.give_eq_take`), and no free cl
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.Keccak
-open LeanPcs.Protocol.Compile (distinctPositions mem_distinctPositions)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile (distinctPositions mem_distinctPositions)
 
 variable {L I : Type} {e : Encoding L I} {p : Pool L I}
 

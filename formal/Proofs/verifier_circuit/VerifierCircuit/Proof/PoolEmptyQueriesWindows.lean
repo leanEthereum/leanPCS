@@ -12,13 +12,13 @@ reads as the bits of the integer of all the bits (`prefixPack_window`). The valu
 loop over the samples keeps the values (`sampleWindows_kept`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 -- `KeptRun` stays folded, so that a term of it is not applied to its implicit arguments.
 attribute [local irreducible] KeptRun

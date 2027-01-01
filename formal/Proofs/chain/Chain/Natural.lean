@@ -15,13 +15,12 @@ commutes with each of the verifier's steps: the reads (`take`, `nextScalar`, …
 `φ`, is the verifier over `φ ∘ π` (`verifyWith_natural`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Natural
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa Pi2.Piop LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Pi2.Piop
+  LeanPcs.Field
 
 section Morphism
 

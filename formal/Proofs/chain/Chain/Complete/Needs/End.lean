@@ -13,8 +13,6 @@ The frame check's calls and those after π1's proof (`checkCalls`, `after0Calls`
 `Q + 2^35` calls (`costN`), and `pre0` has the facts the bounds take (`preFacts_pre0`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -48,7 +46,7 @@ end
 
 open Spec Spec.Pi2
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
   costE_mono costE_bind_always costE_someOr alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw)
@@ -139,7 +137,7 @@ theorem costN (hd : Deployed T) (pre : ExceptT NOut Rpm.Comp B0) (Q : ℕ) (hpre
 /-- The run before π2's prover at `pre0` has the facts the bounds take, given π1's honest prover's facts, a first
 shape valid at leanPCS's rate and `Deployed`. -/
 theorem preFacts_pre0 {d : Deployment} (hm : Pi1Honest d)
-    (hv : T.shape.Valid ∧ T.shape.logInvRate = Frame.logInvRate) (hd : Deployed T) (base : StockProver)
+    (hv : T.shape.Valid ∧ T.shape.logInvRate = LeanPcs.logInvRate) (hd : Deployed T) (base : StockProver)
     (a : Setup → Rpm.Comp (Input × Execution)) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) :
     PreFacts T (pre0 d T base a) Q where
   stop := alwaysE_pre0_stop d T base a

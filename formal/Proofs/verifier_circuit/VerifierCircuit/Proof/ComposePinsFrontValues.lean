@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.ComposePinsFrontRead
 import LeanPcs.Field
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Each value of the list has marked cells. -/
 abbrev Marks (G : Builder → Ext → Prop) (s : Builder) (xs : List Val) : Prop := ∀ v ∈ xs, Marked G s v
@@ -240,24 +240,6 @@ theorem powers_scalers (M : Mark ok G) {base : Val} (hb : Scaler G s base) (coun
     · exact (hd v m).quiet M qa
     · rw [List.mem_singleton] at m; rw [m]; exact hs.quiet M qa
 
-theorem constraints_marked (M : Mark ok G) (table : Spec.Verifier.Table) {cols : List Val} (h : Marks G s cols) :
-    Ends ok s (constraints table cols) fun t vs => Marks G t vs := by
-  unfold constraints
-  split
-  · exact Ends.pure fun _ m => absurd m List.not_mem_nil
-  · dsimp only
-    refine Ends.bind M (Val.mul_quiet _ _) (Ends.mul M (h.get _) (h.get _)) fun u1 p q1 hp => ?_
-    refine Ends.bind M (Val.add_quiet _ _) (Ends.add M ((h.quiet M q1).get _) hp) fun u2 a q2 ha => ?_
-    refine Ends.bind M (Val.add_quiet _ _) (Ends.add M ((h.quiet M (q1.trans q2)).get _) (Marked.constant 1))
-      fun u3 b q3 hb => ?_
-    refine Ends.bind M (Val.mul_quiet _ _) (Ends.mul M ((h.quiet M ((q1.trans q2).trans q3)).get _) hb)
-      fun u4 c q4 hc => Ends.pure ?_
-    intro v m
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at m
-    rcases m with rfl | rfl
-    · exact (ha.quiet M q3).quiet M q4
-    · exact hc
-
 theorem Marks.filterMap {xs : List (Val × Nat)} (h : ∀ p ∈ xs, Marked G s p.1) {f : Val × Nat → Option Val}
     (hf : ∀ x v, f x = some v → v = x.1) : Marks G s (xs.filterMap f) := fun v m => by
   obtain ⟨x,mx,e⟩ := List.mem_filterMap.mp m
@@ -337,7 +319,7 @@ theorem row_marked (M : Mark ok G) {w : KeccakGkr.Weights} {scale : List Val} (h
     have hz := hw.2.2.quiet M ((q.trans q2).trans q3)
     exact Ends.bind M (Val.mul_quiet _ _) (Ends.mul M hc (hz.get _)) fun u4 d q4 hd => Ends.add M (hacc.quiet M q4) hd
 
-theorem weightsOf_marked (M : Mark ok G) (windows : Nat → List Spec.Verifier.Window) {ws : List Val}
+theorem weightsOf_marked (M : Mark ok G) (windows : Nat → List LeanVM.Protocol.Verifier.Window) {ws : List Val}
     (hw : Marks G s ws) (len : Nat) : Ends ok s (KeccakGkr.weightsOf windows ws len) fun t xs => Marks G t xs := by
   unfold KeccakGkr.weightsOf
   refine Ends.bind M (by repeat quiet_step) (Ends.loop M (R := fun t (a : Array Val) => Marks G t a.toList)

@@ -34,7 +34,7 @@ theorem zetas_pair {l j : ℕ} (hl : l < 8) (hj : j < 256) :
     simp
   rw [mul_neg, ← Nat.cast_mul, this, neg_neg]
 
-open LeanPCS.Spec.Mldsa.Fips204 (nInv) in
+open Spec.Mldsa.Fips204 (nInv) in
 /-- `f · 2^8 = 1` in `ZMod q`, `f = 256⁻¹ mod q`. -/
 theorem nInv_mul : (nInv : ZMod q) * 2 ^ 8 = 1 := by
   have h : (nInv * 256 : ℤ) % q = 1 := by decide

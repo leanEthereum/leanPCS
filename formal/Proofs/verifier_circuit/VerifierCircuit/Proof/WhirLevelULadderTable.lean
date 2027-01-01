@@ -1,8 +1,6 @@
 module
 
-public import LeanPCS.Spec.Verifier.Parameters
-
-open LeanPCS
+public import Spec.Verifier.Parameters
 
 /-! # The stock ladders of a range of classes
 
@@ -15,7 +13,7 @@ table over the admissible window proves both.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Verifier.Whir
+open LeanVM.Parameters.Whir
 
 /-- The facts of the stock ladder `levels` at the stack log `logN` and the rate `rate`. Its first level has the rate,
 and it has no more levels than the stack log. Each level has queries, leaves at least two variables, and has a tree
@@ -41,11 +39,11 @@ instance (logN rate topLogN topRate : Nat) (levels top : List Level) :
     Decidable (StockLadderBelow logN rate topLogN topRate levels top) := by
   unfold StockLadderBelow; infer_instance
 
-private theorem window_stock : ∀ logN < 31, ∀ rate < 5, ∀ levels ∈ (ladder logN rate).toList,
+private theorem window_stock : ∀ logN < 33, ∀ rate < 5, ∀ levels ∈ (ladder logN rate).toList,
     StockLadder logN rate levels := by
   decide +kernel
 
-private theorem window_below : ∀ topLogN < 31, ∀ logN ≤ topLogN, ∀ topRate < 5, ∀ rate < 5,
+private theorem window_below : ∀ topLogN < 33, ∀ logN ≤ topLogN, ∀ topRate < 5, ∀ rate < 5,
     ∀ top ∈ (ladder topLogN topRate).toList, ∀ levels ∈ (ladder logN rate).toList,
       StockLadderBelow logN rate topLogN topRate levels top := by
   decide +kernel

@@ -12,13 +12,11 @@ cells, or its pull), read in `K` (`pushesAt_eq`), on a witness polynomial whose 
 A pair of `adapt L` holds exactly the positions of a block's row of its role (`pair_block`, `block_pair`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Polynomial Spec.Field Spec.Pi2 Pi2.Circuit LeanPcs.Field
+open Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Circuit LeanPcs.Field
 open Pi2.Piop (pairAt InPairAt pushesAt Shape InPair omega cantorOK)
 
 variable {L : Layout.Circuit}

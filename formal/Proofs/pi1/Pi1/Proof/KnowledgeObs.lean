@@ -17,15 +17,14 @@ check, and the two agree on the transcript (`doneOf`). The stack weights need th
 point (`readsFit_combine`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir Pi1.Flock
-open LeanPCS.Spec.Transcript (ChannelM)
-open LeanPCS.Spec.Scalar (Channel)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir Pi1.Flock
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM Channel)
 
 section Steps
 

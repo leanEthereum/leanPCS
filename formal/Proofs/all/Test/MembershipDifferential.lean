@@ -1,10 +1,10 @@
 module
 
-public import LeanPCS.Spec.Membership.Prover
+public import Spec.Membership.Prover
 public import Test.Fast.Membership
-public import LeanPCS.Spec.Membership.Contract
-public import LeanPCS.Spec.Membership.Data.Circuit
-public import LeanPCS.Spec.Membership.Data.Layout
+public import Spec.Membership.Contract
+public import Spec.Membership.Data.Circuit
+public import Spec.Membership.Data.Layout
 public import Std.Data.HashMap
 public import Test.Reduction
 public import Test.Common
@@ -33,9 +33,7 @@ v5z_statement_vectors -- VECTORS [--index] [--full]`) and checks the Lean's `Spe
 It prints the counts of each kind and fails if any line disagrees.
 -/
 
-open LeanPCS
-
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
 
 namespace MembershipDifferential
 
@@ -112,7 +110,7 @@ def checkP (t : Array String) : Bool :=
     | none => false
     | some (cs, claims) =>
       ((claims.pcsClaims index cs).zip openings).all fun (claim, opening) ↦
-        Id.run (Spec.LeanPcs.verifyBytesWith perm Frame.logInvRate claim opening)
+        Id.run (Spec.LeanPcs.verifyBytesWith perm claim opening)
   t.getD (at_ + 6) "" == (if accepts then "ACCEPT" else "REJECT")
 
 /-- An `I` line. -/

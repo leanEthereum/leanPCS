@@ -3,7 +3,7 @@ module
 public import Pi2.Complete.Iface
 import Base.Facts
 public import Pi2.Sound.Chan
-public import LeanPCS.Spec.Pi2.Prover
+public import Spec.Pi2.Prover
 
 /-!
 # The honest stream
@@ -13,13 +13,12 @@ public import LeanPCS.Spec.Pi2.Prover
 coefficients and the half row at `x`); its challenges are the chain's (`streamWith_eq`, `streamOf_some`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field Spec.Keccak Spec.Verifier Spec Spec.Pi2 Pi2.Sound LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound LeanPcs.Field
+open LeanVM.Semantics (KeccakState)
 
 section Send
 
@@ -57,9 +56,6 @@ theorem slice_all (a : Bytes) (n : Nat) (h : n = a.length) : slice a 0 n = a := 
 
 /-- The slice from `0` to the length is the whole string. -/
 theorem slice_zero_length (a : Bytes) : slice a 0 a.length = a := slice_all _ _ rfl
-
-/-- An empty range slices to nothing. -/
-theorem slice_same (d : Bytes) (n : Nat) : slice d n n = [] := by simp [slice]
 
 /-- Slicing `a ++ b` past `a`, over `b`'s length, gives `b`. -/
 theorem slice_append_right (a b : Bytes) : slice (a ++ b) a.length (a.length + b.length) = b := by
@@ -162,7 +158,7 @@ theorem foldTail_block {inst : Instance} (hf : inst.spec.fold = .block) (claim r
 /-- **The honest stream in closed form**: the reads, the two commitments, the fold's tail. -/
 def streamOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
     Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) :=
+      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩) :=
   let c := inst.circuit
   let seed := kg g (inst.spec.fold.name ++ inst.iv ++ claim)
   match Id.run (Spec.LeanPcs.Prover.commit (pg g) c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w))) with
@@ -170,8 +166,10 @@ def streamOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
   | some wCom =>
     let st1 := kg g (seed ++ (reads ++ comBytes wCom.commitment))
     let r1 := rg g (seed ++ (reads ++ comBytes wCom.commitment))
-    match Id.run (Spec.LeanPcs.Prover.commit (pg g) ⟨(stackVars c.logN).2.1, Frame.logInvRate⟩
+    match Id.run (Spec.LeanPcs.Prover.commit (pg g) ⟨(stackVars c.logN).2.1⟩
         (stackOf _ (qWordsOf c w (Spec.Chain.challengeOf st1) (Spec.Chain.challengeAt r1 1)))) with
+    match Id.run (Spec.LeanPcs.Prover.commit (pg g) ⟨(stackVars c.logN).2.1⟩
+        (stackOf _ (qWordsOf c w (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)))) with
     | none => none
     | some qCom =>
       let st3 := kg g (st1 ++ comBytes qCom.commitment)

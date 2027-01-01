@@ -1,14 +1,12 @@
 module
 
-public import LeanPCS.Security.Pi1
+public import Security.Pi1
 
 /-!
 # Events on one probability tree
 
 The chain's events split on one probability tree (`splitEvent`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 

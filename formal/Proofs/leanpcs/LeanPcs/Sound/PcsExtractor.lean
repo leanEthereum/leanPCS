@@ -7,7 +7,7 @@ public import LeanPcs.Sound.Rpm.Commit
 # leanPCS's extractor
 
 `pcsExtractor`, the straight-line extractor of `Security.LeanPcs.Extraction`
-(`LeanPCS/Security/LeanPcs.lean`): the extractor on hash answers (`extractOn`,
+(`Security/LeanPcs.lean`): the extractor on hash answers (`extractOn`,
 `LeanPcs.Sound.Extractor`) at the word under the root (`wordUnder`), on the hash evaluations of
 the commit log (`commitEvals`).
 
@@ -19,13 +19,11 @@ a commit log whose hash evaluations are the hash answers of the oracles' log at 
   and the probability of the extractor's event in it (`LeanPcs.Sound.RootHit`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs
 
-open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol
+open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol LeanVM.Protocol
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

@@ -3,24 +3,24 @@
 
   A sponge hash over Keccak-f[1600] as the transfer reads it: the padding, the split of the state
   into digest part, rest of the rate and capacity, and the digest on lanes. The random oracles and
-  the random permutation of `LeanPcs.Common`, on the split states, against those on lane states.
+  the random permutation of `Common`, on the split states, against those on lane states.
 -/
 
 module
 
 public import LeanPcs.Protocol.Rpm.Game
 public import LeanPcs.Protocol.Rpm.Discipline
-import LeanPcs.Common.RomComm
+import Common.RomComm
 import VCVio.EvalDist.Monad.Basic
-
-open LeanPCS
+public import LeanVM.Protocol.Rpm.RomRelabel
+public import LeanVM.Protocol.Rpm.RpmRelabel
 
 @[expose] public section
 
 /-!
 # The transfer's reading of a sponge hash
 
-`LeanPcs.Common`'s two-oracle transfer (`LeanPcs.Common.transfer2`) is stated on states split into a digest part
+`Common`'s two-oracle transfer (`Common.transfer2`) is stated on states split into a digest part
 `Dg`, the rest of the rate `E` and the capacity, for a padding into blocks `Dg × E`. A verifier
 hashes to digests `D` on lanes and permutes lane states (`CallsOf D`). A `SpongeKit D Dg E` holds
 what relates the two: the padding, the bijections of the states and of the digests, the initial
@@ -37,8 +37,10 @@ For a kit `K`:
 -/
 
 namespace LeanPcs.Protocol.Rpm
+open LeanVM.Protocol
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -65,36 +67,22 @@ structure SpongeKit.Laws {D Dg E : Type} [XorOp Dg] [XorOp E] (K : SpongeKit D D
   keep : ∀ x y : KeccakState, (∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]) →
     (K.state x).2 = (K.state y).2 ∧ K.NF (Common.blockTo (K.state y) (K.state x))
 
-/-- The adversary's oracles in `LeanPcs.Common` (coins, the hash, `π` and `π⁻¹`), on split states. -/
+/-- The adversary's oracles in `Common` (coins, the hash, `π` and `π⁻¹`), on split states. -/
 abbrev RSpecOf (Dg E : Type) := Common.dSpec Bytes Dg (Common.SpState Dg E Common.KCap)
 
-/-- The two random oracles of `LeanPcs.Common`, on split states: the hash and the permutation calls. -/
+/-- The two random oracles of `Common`, on split states: the hash and the permutation calls. -/
 abbrev HFSOf (Dg E : Type) := Common.hfSpec Bytes Dg (Common.SpState Dg E Common.KCap)
 
-/-- The two random oracles of `LeanPcs.Common`, on split states, with coins. -/
+/-- The two random oracles of `Common`, on split states, with coins. -/
 abbrev HFSpecOf (Dg E : Type) := unifSpec + HFSOf Dg E
 
-/-- The game's oracles in `LeanPcs.Common`'s two-oracle model, on split states. -/
+/-- The game's oracles in `Common`'s two-oracle model, on split states. -/
 abbrev D2SpecOf (Dg E : Type) := Common.dSpec2 Bytes Dg (Common.SpState Dg E Common.KCap)
 
 /-- A verifier's calls, with coins. -/
 abbrev CSpecOf (D : Type) := unifSpec + CallsOf D
 
 /-! ## Costs, for any oracles -/
-
-theorem hq_eq {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
-    [∀ t : hs.Domain, SampleableType (hs.Range t)] (t : ι) :
-    Common.hq (hs := hs) t = (liftM ((unifSpec + hs).query (.inr t)) : OracleComp _ _) := rfl
-
-theorem isWeightBound_one_of_total {ι : Type} {spec : OracleSpec ι} {α : Type}
-    {oa : OracleComp spec α} {Q : ℕ} (h : oa.IsTotalQueryBound Q) :
-    Common.QueryCostAtMost oa (fun _ ↦ 1) Q := by
-  induction oa using OracleComp.inductionOn generalizing Q with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [isTotalQueryBound_query_bind_iff] at h
-    rw [Common.isWeightBound_query_bind_iff]
-    exact ⟨h.1, fun u ↦ ih u (h.2 u)⟩
 
 /-- Weight bounds through a stateless simulation. -/
 theorem isWeightBound_simulateQ' {ι ι' : Type} {spec : OracleSpec ι} {spec' : OracleSpec ι'}
@@ -118,12 +106,12 @@ variable {D Dg E : Type} [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E]
 
 /-- A permutation query of the adversary, read on split states. -/
 def relP : QueryImpl (Common.permutationOracleSpec KeccakState) (OracleComp (RSpecOf Dg E)) :=
-  fun q ↦ K.state.symm <$> (liftM ((RSpecOf Dg E).query (.inr (.inr (mapQ K.state q)))) :
+  fun q ↦ K.state.symm <$> (liftM ((RSpecOf Dg E).query (.inr (.inr (LeanVM.RpmVcv.mapQ K.state q)))) :
     OracleComp (RSpecOf Dg E) (Common.SpState Dg E Common.KCap))
 
 /-- A permutation query of the adversary, read on split states, recorded in the transcript. -/
 def logRel : QueryImpl (Common.permutationOracleSpec KeccakState)
-    (StateT PermutationTranscript (OracleComp (RSpecOf Dg E))) := fun q ↦
+    (StateT LeanVM.PermutationTranscript (OracleComp (RSpecOf Dg E))) := fun q ↦
   StateT.mk fun T ↦ (fun a ↦ (a, T ++ [(q, a)])) <$> K.relP q
 
 /-- The calls of a verifier, read on split states. -/
@@ -156,8 +144,8 @@ def hashWith {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) 
 lazily sampled permutation, the permutation is itself. -/
 noncomputable def real :
     QueryImpl (CallsOf D) (StateT (Common.PermutationEdges KeccakState) ProbComp)
-  | .inl x => K.hashWith lazyPermutationForward x
-  | .inr s => lazyPermutationForward s
+  | .inl x => K.hashWith LeanVM.lazyPermutationForward x
+  | .inr s => LeanVM.lazyPermutationForward s
 
 /-- **The experiment of a deterministic adversary and a computation**: the adversary against the
 lazily sampled permutation from no edge, then a computation `V` over the calls on its output, the
@@ -165,7 +153,7 @@ hash the kit's sponge over the same permutation. -/
 noncomputable def detRun {α β : Type}
     (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp (CallsOf D) β) : ProbComp (α × β) := do
-  let (z, perms, _) ← (simulateQ loggedPermDet A).run ([], [])
+  let (z, perms, _) ← (simulateQ LeanVM.RpmVcv.loggedPermDet A).run ([], [])
   let v ← (simulateQ K.real (V z)).run' perms
   return (z, v)
 
@@ -269,7 +257,7 @@ theorem step_toRHF (t : (CallsOf D).Domain) (c : (HFSOf Dg E).QueryCache) :
       exact EvalDistEq.rfl
 
 omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] in
-/-- **The verifier's queries read on split states**: against `LeanPcs.Common`'s two random oracles, the
+/-- **The verifier's queries read on split states**: against `Common`'s two random oracles, the
 outputs are those against the two random oracles of the calls, the caches related by `cmap`. -/
 theorem run'_toRHF {β : Type} (V : OracleComp (CallsOf D) β) (c : (HFSOf Dg E).QueryCache) :
     (simulateQ (HFSOf Dg E).romImpl (simulateQ K.toRHF V)).run' c =ᵈ
@@ -318,7 +306,7 @@ theorem step_ofRHF (t : (HFSpecOf Dg E).Domain) (c : (HFSOf Dg E).QueryCache) :
 
 omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] in
 /-- **A computation on the split-state oracles, read on lanes**: against the random oracles of
-the calls (with coins), it is the computation against `LeanPcs.Common`'s two random oracles, the final
+the calls (with coins), it is the computation against `Common`'s two random oracles, the final
 cache read through `cmap`. -/
 theorem run_ofRHF {α : Type} (X : OracleComp (HFSpecOf Dg E) α) (c : (HFSOf Dg E).QueryCache) :
     (simulateQ (CallsOf D).romImpl (simulateQ K.ofRHF X)).run (K.cmap c) =ᵈ
@@ -329,7 +317,7 @@ theorem run_ofRHF {α : Type} (X : OracleComp (HFSpecOf Dg E) α) (c : (HFSOf Dg
 
 /-! ## The real world of the game -/
 
-/-- The real world of `LeanPcs.Common`'s two-oracle model: `H` the sponge over the lazily sampled
+/-- The real world of `Common`'s two-oracle model: `H` the sponge over the lazily sampled
 permutation, `π`, `π⁻¹` and `F = π` the permutation. -/
 noncomputable abbrev RR : QueryImpl (D2SpecOf Dg E)
     (StateT (Common.PermutationEdges (Common.SpState Dg E Common.KCap)) ProbComp) :=
@@ -344,32 +332,33 @@ omit [SampleableType D] in
 theorem RR_hfEmbed_toRHF_F (x : KeccakState) :
     (K.RR ∘ₛ Common.hfEmbed ∘ₛ K.toRHF) (.inr x) =
       K.state.symm <$> Common.lazyRandomPermutation (.forward (K.state x)) := by
-  simp [toRHF, hq_eq, Common.hfEmbed, Common.toOne, Common.realImpl]
+  simp [toRHF, LeanVM.RpmVcv.hq_eq, Common.hfEmbed, Common.toOne, Common.realImpl]
 
 omit [SampleableType D] in
 theorem RR_hfEmbed_toRHF_H (m : Bytes) :
     (K.RR ∘ₛ Common.hfEmbed ∘ₛ K.toRHF) (.inl m) =
       K.digest.symm <$> Common.spongeWith K.pad K.iv
         (fun x ↦ Common.lazyRandomPermutation (.forward x)) m := by
-  simp [toRHF, hq_eq, Common.hfEmbed, Common.toOne, Common.realImpl]
+  simp [toRHF, LeanVM.RpmVcv.hq_eq, Common.hfEmbed, Common.toOne, Common.realImpl]
 
 omit [SampleableType D] in
 /-- **The verifier's queries on split states in the real world are the verifier's queries in the
 random-permutation model**, the permutation's edges read on lanes. -/
 theorem post_relabel {β : Type} (X : OracleComp (CallsOf D) β)
     (s : Common.PermutationEdges (Common.SpState Dg E Common.KCap)) :
-    Prod.map id (logMap K.state.symm) <$>
+    Prod.map id (LeanVM.RpmVcv.logMap K.state.symm) <$>
         (simulateQ (K.RR ∘ₛ Common.hfEmbed ∘ₛ K.toRHF) X).run s =ᵈ
-      (simulateQ K.real X).run (logMap K.state.symm s) := by
-  refine Common.map_run_simulateQ_evalDistEq_of_inv _ _ (fun _ ↦ True) (logMap K.state.symm)
+      (simulateQ K.real X).run (LeanVM.RpmVcv.logMap K.state.symm s) := by
+  refine Common.map_run_simulateQ_evalDistEq_of_inv _ _ (fun _ ↦ True) (LeanVM.RpmVcv.logMap K.state.symm)
     (fun _ _ _ _ _ ↦ trivial) (fun t s' _ ↦ ?_) X s trivial
   rcases t with m | x
   · rw [RR_hfEmbed_toRHF_H]
-    exact (StRel.map (StRel.map (absorbAll_rel _ _ (fun y ↦ fwd_rel_equiv K.state y) _ _) _) _) s'
+    exact (LeanVM.RpmVcv.StRel.map (LeanVM.RpmVcv.StRel.map (absorbAll_rel _ _ (fun y ↦ fwd_rel_equiv K.state y) _ _)
+      _) _) s'
   · rw [RR_hfEmbed_toRHF_F]
     change _ =ᵈ (Common.lazyRandomPermutation (.forward x)).run _
-    have h := lazyPerm_relabel K.state (.forward x) s'
-    simp only [mapQ] at h
+    have h := LeanVM.RpmVcv.lazyPerm_relabel K.state (.forward x) s'
+    simp only [LeanVM.RpmVcv.mapQ] at h
     rw [StateT.run_map, Functor.map_map]
     exact h
 
@@ -377,7 +366,7 @@ omit [SampleableType D] in
 theorem post_relabel' {β : Type} (X : OracleComp (CallsOf D) β)
     (s : Common.PermutationEdges (Common.SpState Dg E Common.KCap)) :
     (simulateQ (K.RR ∘ₛ Common.hfEmbed ∘ₛ K.toRHF) X).run' s =ᵈ
-      (simulateQ K.real X).run' (logMap K.state.symm s) := by
+      (simulateQ K.real X).run' (LeanVM.RpmVcv.logMap K.state.symm s) := by
   have h := (K.post_relabel X s).map Prod.fst
   simp only [Functor.map_map] at h
   simpa [StateT.run'_eq] using h
@@ -386,29 +375,29 @@ omit [SampleableType D] in
 /-- **The adversary on split states with its transcript, in the real world, is the adversary of
 the random-permutation model**, the permutation's edges read on lanes. -/
 theorem adv_relabel {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
-    (s : Common.PermutationEdges (Common.SpState Dg E Common.KCap)) (T : PermutationTranscript) :
-    (fun p ↦ (p.1.1, (logMap K.state.symm p.2, p.1.2))) <$>
+    (s : Common.PermutationEdges (Common.SpState Dg E Common.KCap)) (T : LeanVM.PermutationTranscript) :
+    (fun p ↦ (p.1.1, (LeanVM.RpmVcv.logMap K.state.symm p.2, p.1.2))) <$>
         (simulateQ (K.RR ∘ₛ Common.advEmbed) ((simulateQ K.logRel A).run T)).run s =ᵈ
-      (simulateQ loggedPermDet A).run (logMap K.state.symm s, T) := by
+      (simulateQ LeanVM.RpmVcv.loggedPermDet A).run (LeanVM.RpmVcv.logMap K.state.symm s, T) := by
   induction A using OracleComp.inductionOn generalizing s T with
   | pure a =>
     simp only [simulateQ_pure, StateT.run_pure, map_pure]
     exact EvalDistEq.rfl
   | query_bind q k ih =>
     have hrel : simulateQ (K.RR ∘ₛ Common.advEmbed) (K.relP q) =
-        K.state.symm <$> Common.lazyRandomPermutation (mapQ K.state q) := by
+        K.state.symm <$> Common.lazyRandomPermutation (LeanVM.RpmVcv.mapQ K.state q) := by
       rw [relP, simulateQ_map, simulateQ_spec_query, RR_advEmbed_perm]
-    simp only [StateT.run_bind, simulateQ_bind, simulateQ_spec_query, logRel, loggedPermDet,
-      loggedRandomPermutationOracles, StateT.run_mk, hrel, bind_map_left, map_bind]
-    calc _ =ᵈ ((Common.lazyRandomPermutation (mapQ K.state q)).run s >>= fun a ↦
-            (simulateQ loggedPermDet (k (K.state.symm a.1))).run
-              (logMap K.state.symm a.2, T ++ [(q, K.state.symm a.1)])) :=
+    simp only [StateT.run_bind, simulateQ_bind, simulateQ_spec_query, logRel, LeanVM.RpmVcv.loggedPermDet,
+      LeanVM.loggedRandomPermutationOracles, StateT.run_mk, hrel, bind_map_left, map_bind]
+    calc _ =ᵈ ((Common.lazyRandomPermutation (LeanVM.RpmVcv.mapQ K.state q)).run s >>= fun a ↦
+            (simulateQ LeanVM.RpmVcv.loggedPermDet (k (K.state.symm a.1))).run
+              (LeanVM.RpmVcv.logMap K.state.symm a.2, T ++ [(q, K.state.symm a.1)])) :=
           EvalDistEq.bind_right _ fun a ↦ ih _ _ _
-      _ = ((Prod.map K.state.symm (logMap K.state.symm) <$>
-              (Common.lazyRandomPermutation (mapQ K.state q)).run s) >>=
-            fun a ↦ (simulateQ loggedPermDet (k a.1)).run (a.2, T ++ [(q, a.1)])) := by
+      _ = ((Prod.map K.state.symm (LeanVM.RpmVcv.logMap K.state.symm) <$>
+              (Common.lazyRandomPermutation (LeanVM.RpmVcv.mapQ K.state q)).run s) >>=
+            fun a ↦ (simulateQ LeanVM.RpmVcv.loggedPermDet (k a.1)).run (a.2, T ++ [(q, a.1)])) := by
           rw [bind_map_left]; rfl
-      _ =ᵈ _ := EvalDistEq.bind_left (lazyPerm_relabel K.state q s) _
+      _ =ᵈ _ := EvalDistEq.bind_left (LeanVM.RpmVcv.lazyPerm_relabel K.state q s) _
 
 omit [SampleableType D] in
 theorem realGame2_eq {δ : Type} (X : OracleComp (D2SpecOf Dg E) δ) :

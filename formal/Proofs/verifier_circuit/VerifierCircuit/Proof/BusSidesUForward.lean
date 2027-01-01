@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.BusSidesUBody
 public import VerifierCircuit.Proof.BusSidesURecords
 import VerifierCircuit.Proof.BusBalanceBounds
 
-open LeanPCS
-
 /-! # The bus balance of a range from an accepting stock run
 
 The selectors of a side come from the placements. Their honest recording is the hypothesis `SelectorReplay`, which
@@ -19,9 +17,11 @@ universal bus balance replays the stock bus phase of the class (`verifyBusBalanc
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout BusBlock busBits busBlocks tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout BusBlock busBits busBlocks tables)
+open Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
 
 /-- The honest recording of the bus selectors, which `StackUBus` proves. It is `SelectorRecords` with
 `Replay` in place of `Records`. From placements that satisfy `Inv` at a bounded point of `n` coordinates, the recording
@@ -175,7 +175,8 @@ heights, the placements and the bits of the row counts as those of the class `lc
 the stock bus phase of the class. Its result reads as the stock result, the claims and the point as the stock ones
 followed by zeros. The reason for `reads` is the GKR, whose children read proof bytes only where the transcript reads
 them. The reason for `selectors` and `replay` is the selectors of the sides. The reason for `tops` is the padding
-weights, which need the masked point of each height to have the top height of coordinates. The other hypotheses are
+weights, which need the masked point of each height to have the top height of coordinates. The reason for `hi` and
+`named` is the input fingerprint. The other hypotheses are
 those of `verifyBusBalanceU_at`, with the same reasons. -/
 theorem verifyBusBalanceU_forward {s : Builder} (t : Transcript) (reads : t.reads = true)
     {Inv : Placements → Builder → Prop} {R : (Word → UInt64) → Placements → Prop} {lc : Layout}
@@ -194,8 +195,11 @@ theorem verifyBusBalanceU_forward {s : Builder} (t : Transcript) (reads : t.read
       OneHotAt w counts.memory lc.logMemory ∧ R w placements ∧
       List.Forall₂ (OneHotAt w) counts.heights lc.tableLogHeights ∧
       rows.map (List.map (eval w)) = List.zipWith (fun o n => (List.range (o.high + 1)).map (rowBit n))
-        counts.heights ns) :
-    ForwardU s t (Universal.verifyBusBalance l counts placements rows) (Spec.Verifier.verifyBusBalance lc)
+        counts.heights ns)
+    (input : Digest) (digest : LeanVM.Protocol.Digest256) (hi : Bounded input s)
+    (named : ∀ w, Agrees w s → input.map w = digest) :
+    ForwardU s t (Universal.verifyBusBalance l counts placements rows input)
+      (LeanVM.Protocol.Verifier.verifyBusBalance lc digest)
       (fun b s => BusBound b s ∧ b.forms.toList.map Array.size = List.replicate tables.length 3 ∧ b.totals.length = 3)
       BusMatchesU := by
   obtain ⟨-, -, -, known, bits⟩ := classes _ fun _ _ => rfl

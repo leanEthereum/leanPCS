@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.StackUWeight
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The allocation of the weights of the placements
 
 What the places of a cube share at a bounded point and the weight of a bounded place extend an allocated builder and
@@ -16,7 +14,9 @@ are bounded (`atCube_partial`, `weight_partial`). Where the lookups succeed at a
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] lexOrd
 

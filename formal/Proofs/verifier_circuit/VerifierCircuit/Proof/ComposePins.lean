@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.ComposePinsCore
 public import VerifierCircuit.Proof.FinishErasedOrigins
 import Std.Data.TreeMap.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins

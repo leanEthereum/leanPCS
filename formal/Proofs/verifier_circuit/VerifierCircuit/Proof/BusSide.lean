@@ -4,16 +4,16 @@ public import VerifierCircuit.Proof.BusBlocks
 public import VerifierCircuit.Proof.BusTableWeights
 import Mathlib.Data.List.Forall2
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 abbrev FormGrid := Array (Array SymForm)
-abbrev StockGrid := List (List Spec.Verifier.Form)
+abbrev StockGrid := List (List LeanVM.Protocol.Verifier.Form)
 
 def GridMatches (w : Word → UInt64) (fs : FormGrid) (gs : StockGrid) :=
   List.Forall₂ (fun (row : Array SymForm) row' => List.Forall₂ (FormMatches w) row.toList row') fs.toList gs
@@ -32,7 +32,8 @@ private theorem paired_set {α β : Type} {R : α → β → Prop} {xs : List α
   | nil => exact .nil
   | cons h tail ih => cases i with | zero => exact .cons ab tail | succ i => exact .cons h (ih i)
 
-private theorem empty_match (w : Word → UInt64) : FormMatches w ({} : SymForm) ({} : Spec.Verifier.Form) := fun _ => rfl
+private theorem empty_match (w : Word → UInt64) : FormMatches w ({} : SymForm) ({} : LeanVM.Protocol.Verifier.Form) :=
+    fun _ => rfl
 
 theorem grid_row {w : Word → UInt64} {fs : FormGrid} {gs : StockGrid} (rel : GridMatches w fs gs) (i : Nat) :
     List.Forall₂ (FormMatches w) fs[i]!.toList gs[i]! := by
@@ -45,7 +46,7 @@ theorem grid_get {w : Word → UInt64} {fs : FormGrid} {gs : StockGrid}
   simpa only [Array.getElem!_toList] using atCell
 
 theorem grid_write {w : Word → UInt64} {fs : FormGrid} {gs : StockGrid} (rel : GridMatches w fs gs)
-    (i j : Nat) (a : SymForm) (f : Spec.Verifier.Form → Spec.Verifier.Form)
+    (i j : Nat) (a : SymForm) (f : LeanVM.Protocol.Verifier.Form → LeanVM.Protocol.Verifier.Form)
     (val : FormMatches w a (f gs[i]![j]!)) :
     GridMatches w (fs.modify i (·.set! j a)) (gs.modify i (fun row => row.modify j f)) := by
   have row := paired_get rel (.nil : List.Forall₂ (FormMatches w) [] []) i
@@ -57,7 +58,7 @@ theorem grid_write {w : Word → UInt64} {fs : FormGrid} {gs : StockGrid} (rel :
 
 theorem emptyGrid_stock (w : Word → UInt64) (n m : Nat) :
     GridMatches w (Array.replicate n (Array.replicate m ({} : SymForm)))
-      (List.replicate n (List.replicate m ({} : Spec.Verifier.Form))) := by
+      (List.replicate n (List.replicate m ({} : LeanVM.Protocol.Verifier.Form))) := by
   have go {α β : Type} {R : α → β → Prop} {x : α} {y : β} (h : R x y) (n : Nat) :
       List.Forall₂ R (List.replicate n x) (List.replicate n y) := by
     induction n with | zero => exact .nil | succ n ih => exact .cons h ih
@@ -69,7 +70,7 @@ theorem emptyGrid_stock (w : Word → UInt64) (n m : Nat) :
 
 /-- Every recorder grid has an extensional stock representative before an update. -/
 theorem grid_model (w : Word → UInt64) (fs : FormGrid) : ∃ gs, GridMatches w fs gs := by
-  let repr := fun f : SymForm => (⟨f.toList.map fun (m,c) => (m,eval w c)⟩ : Spec.Verifier.Form)
+  let repr := fun f : SymForm => (⟨f.toList.map fun (m,c) => (m,eval w c)⟩ : LeanVM.Protocol.Verifier.Form)
   have cell (f : SymForm) : FormMatches w f (repr f) := by
     intro col
     simp only [repr,formValue,form_evaluate_terms,List.map_map,Function.comp_def]
@@ -104,41 +105,41 @@ theorem Reads.foldRel {α β γ : Type} {w : Word → UInt64} (f : β → α →
     · exact fun a ha => ih tail a (g c x) ha
 
 def sideBlock (ws pads : List Val) (shift : Val) (side : Nat)
-    (state : FormGrid × Val) (p : Val × Spec.Verifier.BusBlock) : Build (FormGrid × Val) := do
+    (state : FormGrid × Val) (p : Val × LeanVM.Protocol.Verifier.BusBlock) : Build (FormGrid × Val) := do
   let (selector,block) := p
   let form ← blockFormCells block ws shift
   let f ← state.1[block.owner]![side]!.addTerms form.toList selector
   let forms := state.1.modify block.owner (·.set! side f)
-  let row := Spec.Verifier.tables[block.owner]!.padding.map Val.constant
+  let row := LeanVM.Protocol.Verifier.tables[block.owner]!.padding.map Val.constant
   let selected ← selector.mul pads[block.owner]!
   let pad ← state.2.add (← selected.mul (← (← form.evaluate row).add (.constant 1)))
   return (forms,pad)
 
 def stockSideBlock (ws : List E) (shift : E) (side : Nat) (point : List E)
-    (state : StockGrid × E) (p : E × Spec.Verifier.BusBlock) :=
+    (state : StockGrid × E) (p : E × LeanVM.Protocol.Verifier.BusBlock) :=
   let (selector,block) := p
-  let form := Spec.Verifier.blockForm block ws shift
-  let padding := (Spec.Verifier.tables.getD block.owner default).padding
+  let form := LeanVM.Protocol.Verifier.blockForm block ws shift
+  let padding := (LeanVM.Protocol.Verifier.tables.getD block.owner default).padding
   (state.1.modify block.owner (fun row => row.modify side (fun f => f.addScaled form selector)),
-   state.2 + selector * Spec.Verifier.paddingWeight (point.take block.logRows) block.rows *
+   state.2 + selector * LeanVM.Protocol.Verifier.paddingWeight (point.take block.logRows) block.rows *
        (form.evaluate (padding.getD · 0) + 1))
 
 def SideMatches (w : Word → UInt64) (a : FormGrid × Val) (b : StockGrid × E) :=
   GridMatches w a.1 b.1 ∧ eval w a.2 = b.2
 
 theorem sideBlock_stock (w : Word → UInt64) (h : BaseWords w) (ws pads : List Val) (shift selector : Val)
-    (side : Nat) (pt : List E) (block : Spec.Verifier.BusBlock) (a : FormGrid × Val) (b : StockGrid × E)
+    (side : Nat) (pt : List E) (block : LeanVM.Protocol.Verifier.BusBlock) (a : FormGrid × Val) (b : StockGrid × E)
     (hab : SideMatches w a b)
-    (pad : eval w pads[block.owner]! = Spec.Verifier.paddingWeight (pt.take block.logRows) block.rows) :
+    (pad : eval w pads[block.owner]! = LeanVM.Protocol.Verifier.paddingWeight (pt.take block.logRows) block.rows) :
     Reads w (sideBlock ws pads shift side a (selector,block)) (fun out =>
       SideMatches w out (stockSideBlock (ws.map (eval w)) (eval w shift) side pt b (eval w selector,block))) := by
   let i := block.owner
-  let sf := Spec.Verifier.blockForm block (ws.map (eval w)) (eval w shift)
-  let row := Spec.Verifier.tables[i]!.padding.map Val.constant
+  let sf := LeanVM.Protocol.Verifier.blockForm block (ws.map (eval w)) (eval w shift)
+  let row := LeanVM.Protocol.Verifier.tables[i]!.padding.map Val.constant
   let col := ((row.map (eval w)).getD · 0)
   let grid := fun f => a.1.modify i (·.set! side f)
   let old := a.1[i]![side]!
-  have cw : col = ((Spec.Verifier.tables.getD i default).padding.getD · 0) := by
+  have cw : col = ((LeanVM.Protocol.Verifier.tables.getD i default).padding.getD · 0) := by
     funext j; simp [col,row,List.map_map,Function.comp_def,List.getD]
   have read (form : SymForm) (f : SymForm) :
       Reads w (do let sc ← selector.mul pads[i]!; let v ← form.evaluate row
@@ -181,21 +182,21 @@ theorem sideBlock_stock (w : Word → UInt64) (h : BaseWords w) (ws pads : List 
     · simpa only [stockSideBlock,hab.2,pad,formEq,cw,i] using hp
   · exact fun _ _ hf ho => ho hf
 
-def sideTerms (blocks : List Spec.Verifier.BusBlock) (ts ws pads : List Val) (shift : Val) (side : Nat)
+def sideTerms (blocks : List LeanVM.Protocol.Verifier.BusBlock) (ts ws pads : List Val) (shift : Val) (side : Nat)
     (fs : FormGrid) : Build (FormGrid × Val) :=
   (ts.zip blocks).foldlM (sideBlock ws pads shift side) (fs,.constant 0)
 
-def sideTableValues (blocks : List Spec.Verifier.BusBlock) (ts ws : List E) (shift : E) (side : Nat)
+def sideTableValues (blocks : List LeanVM.Protocol.Verifier.BusBlock) (ts ws : List E) (shift : E) (side : Nat)
     (pt : List E) (fs : StockGrid) :=
   (ts.zip blocks).foldl (stockSideBlock ws shift side pt) (fs,0)
 
-theorem sideTerms_stock (w : Word → UInt64) (h : BaseWords w) (blocks : List Spec.Verifier.BusBlock)
+theorem sideTerms_stock (w : Word → UInt64) (h : BaseWords w) (blocks : List LeanVM.Protocol.Verifier.BusBlock)
     (ts ws pads : List Val) (shift : Val) (side : Nat) (pt : List E) (fs : FormGrid) (gs : StockGrid)
     (rel : GridMatches w fs gs) (pad : ∀ b ∈ blocks, eval w pads[b.owner]! =
-      Spec.Verifier.paddingWeight (pt.take b.logRows) b.rows) :
+      LeanVM.Protocol.Verifier.paddingWeight (pt.take b.logRows) b.rows) :
     Reads w (sideTerms blocks ts ws pads shift side fs) (fun out => SideMatches w out
       (sideTableValues blocks (ts.map (eval w)) (ws.map (eval w)) (eval w shift) side pt gs)) := by
-  let step := fun p (x : Val × Spec.Verifier.BusBlock) =>
+  let step := fun p (x : Val × LeanVM.Protocol.Verifier.BusBlock) =>
     stockSideBlock (ws.map (eval w)) (eval w shift) side pt p (eval w x.1,x.2)
   have eq : (ts.map (eval w)).zip blocks = (ts.zip blocks).map (fun (x,b) => (eval w x,b)) := by
     clear pad
@@ -215,10 +216,10 @@ theorem total_reads (w : Word → UInt64) (h : BaseWords w) (fs ts : List Val)
     Reads w (do let ones ← (← sum (fs++ts)).add (.constant 1)
                 pure (grid,← (← (← tree.add known).add ones).add pad))
       (fun p => p.1 = grid ∧ eval w p.2 = eval w tree+eval w known+
-        (Spec.Verifier.sumE ((fs++ts).map (eval w))+1)+eval w pad) := by
+        (LeanVM.Protocol.Verifier.sumE ((fs++ts).map (eval w))+1)+eval w pad) := by
   let out := fun (p : FormGrid × Val) => (p.1,eval w p.2)
   suffices result : Reads w _ (fun p => out p = (grid,eval w tree+eval w known+
-      (Spec.Verifier.sumE ((fs++ts).map (eval w))+1)+eval w pad)) by
+      (LeanVM.Protocol.Verifier.sumE ((fs++ts).map (eval w))+1)+eval w pad)) by
     exact result.imp fun _ hp => ⟨congrArg Prod.fst hp,congrArg Prod.snd hp⟩
   apply Reads.calc (v := eval w) (fun a => (grid,eval w tree+eval w known+(a+1)+eval w pad)) (sum_reads w h (fs++ts))
   intro a

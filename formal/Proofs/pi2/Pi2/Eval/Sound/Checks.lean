@@ -1,8 +1,8 @@
 module
 
 public import Pi2.Eval.Sound.Circuit.Check
-public import LeanPCS.Spec.Pi2.Verifier
-public import LeanPCS.Spec.Pi2.VerifierSpec
+public import Spec.Pi2.Verifier
+public import Spec.Pi2.VerifierSpec
 
 /-!
 # The block fold's evaluated condition
@@ -10,8 +10,6 @@ public import LeanPCS.Spec.Pi2.VerifierSpec
 `blockCheck`: the block fold's condition on a circuit's view, a part of the evaluated checks. The module has no proof,
 so that the runner of the checks compiles no proof module.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

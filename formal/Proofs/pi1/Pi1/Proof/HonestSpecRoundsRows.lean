@@ -13,13 +13,13 @@ prover finds the table's joint sum (`find?_zip_map`), whose columns at the full 
 (`chi_value`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds Pi1.Statement
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## The verifier's slot weights -/
 

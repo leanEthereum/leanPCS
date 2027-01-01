@@ -19,13 +19,11 @@ recognized by its `c²` slot reading itself (`isBit`, `isBit_sq`). Every check o
 these.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-! ## Linear forms -/
 

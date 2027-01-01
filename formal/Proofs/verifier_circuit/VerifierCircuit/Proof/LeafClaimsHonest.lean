@@ -11,8 +11,6 @@ import Batteries.Control.Lemmas
 import VerifierCircuit.Proof.FinishRecording
 import Mathlib.Data.List.Chain
 
-open LeanPCS
-
 /-!
 # The honest recording of one opening of the hash pool
 
@@ -28,7 +26,11 @@ direction of each step thus needs no proof that the step succeeds, and `opening_
 
 namespace VerifierCircuit.Proof.LeafClaims
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- Each run of `f` from `s` keeps the allocation and the values of `s` and gives `B`. Each assignment that agrees with
 the end values and satisfies the start state and `pre` satisfies the end state and `P`. -/
@@ -300,11 +302,11 @@ private theorem leaf_lanes (w : Word → UInt64) {leaf : List K} {ws : List Word
 
 open HonestRuns in
 /-- The words of a leaf read as its lanes where the leaf is zero before its last `row` words. -/
-private theorem leaf_runs {s : Builder} (hs : Allocated s) (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot)
+private theorem leaf_runs {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot)
     (leafWords row : ℕ) {pre : (Word → UInt64) → Prop} (hrow : OneHotBound rowWords s)
     (hleaf : ∃ words : List K, words.length = row ∧ path.leaf = List.replicate (leafWords - row) 0 ++ words)
     (hpre : ∀ w, Agrees w s → pre w → OneHotReads w rowWords row) :
-    HonestRuns s (Universal.Merkle.leaf path rowWords leafWords) (fun ws t => ∀ i ∈ ws, i < t.values.size)
+    HonestRuns s (Universal.Merkle.leaf path rowWords) (fun ws t => ∀ i ∈ ws, i < t.values.size)
       (fun w ws => ws.map w = path.leaf.map K.lane) pre := by
   unfold Universal.Merkle.leaf
   refine (guard hs).seq fun _ t₀ ht₀ kt₀ hhigh => ?_
@@ -437,10 +439,10 @@ private theorem entry_runs {s : Builder} (hs : Allocated s) (zero : s.constants[
       (e.repeat = true → valPair w before = (eOfNat e.path.leafIndex, F w (e.path.leaf.map K.lane)))) :
     HonestRuns s (do
         let index ← Word.free e.path.leafIndex.toUInt64
-        let row ← Universal.Merkle.leaf e.path rowWords leafWords
+        let row ← Universal.Merkle.leaf e.path rowWords
         assertEqIf r (.ofWord index) before.1
         let value ← mux r before.2 (← fold row)
-        let pool ← p.give ⟨← Merkle.hash row, .ofWord index, ← (← (Val.constant 1).add r).mul leafLevel⟩
+        let pool ← p.give ⟨← hashPrefix row rowWords, .ofWord index, ← (← (Val.constant 1).add r).mul leafLevel⟩
         return (pool, (Val.ofWord index, value), rows ++ [(Val.ofWord index, value)], cells ++ [(index, row, r)]))
       (fun out t => out.1.takes = p.takes ∧ out.1.openings = p.openings ∧ out.2.2.1 = rows ++ [out.2.1] ∧
         PackedBound out.2.1 t ∧ t.constants[(0 : UInt64)]? = some 0)
@@ -560,10 +562,10 @@ private theorem loop_runs {s : Builder} (hs : Allocated s) (zero : s.constants[(
     (level : K) {pre₀ pre : (Word → UInt64) → Prop} (body : LoopState → Val × Universal.Merkle.Entry → Build LoopState)
     (hbody : ∀ p before rows cells r e, body (p, before, rows, cells) (r, e) = do
       let index ← Word.free e.path.leafIndex.toUInt64
-      let row ← Universal.Merkle.leaf e.path rowWords leafWords
+      let row ← Universal.Merkle.leaf e.path rowWords
       assertEqIf r (.ofWord index) before.1
       let value ← mux r before.2 (← fold row)
-      let pool ← p.give ⟨← Merkle.hash row, .ofWord index, ← (← (Val.constant 1).add r).mul leafLevel⟩
+      let pool ← p.give ⟨← hashPrefix row rowWords, .ofWord index, ← (← (Val.constant 1).add r).mul leafLevel⟩
       return (pool, (Val.ofWord index, value), rows ++ [(Val.ofWord index, value)], cells ++ [(index, row, r)]))
     (hids : ∀ i ∈ ids, i < s.values.size) (hlen : ids.length = entries.length - 1)
     (hbits : ∀ w, Agrees w s → ids.map w = (entries.drop 1).map fun e => if e.repeat then 1 else 0)
@@ -761,7 +763,7 @@ private theorem opening_runs {s : Builder} (hs : Allocated s) (zero : s.constant
       (∀ i ∈ ws, i < q.values.size) →
       Honestly q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)
         (fun w v => eval w v = F w (ws.map w)) pre) :
-    HonestRuns s (Universal.Merkle.opening pool tree queries entries rowWords leafWords fold) (fun _ _ => True)
+    HonestRuns s (Universal.Merkle.opening pool tree queries entries rowWords fold) (fun _ _ => True)
       (fun w r => EntryReads w pool r.2 tree rowWords active height row leafWords (fun l => F w (l.map K.lane))
           queries r.1 (entries.map fun e => ⟨e.path.leafIndex, e.path.leaf, e.repeat⟩) ∧
         ∀ e ∈ entries, (r.1.map (eval w))[e.slot]? = some (F w (e.path.leaf.map K.lane)))
@@ -849,7 +851,7 @@ private theorem opening_runs {s : Builder} (hs : Allocated s) (zero : s.constant
   have htop' : top = HashPool.Encoding.field.level tree.number 0 ∧ tree.number < 2 ^ 31 := by
     obtain ⟨hb, he⟩ := levels_eq (n := tree.number) (depths := [0]) (levels := [Val.constant (ofK top)])
       (by simp [htop])
-    exact ⟨LeanPcs.Field.ofK_injective (Val.mk.inj (List.cons.inj he).1).2, (hb 0 (List.mem_singleton_self 0)).2⟩
+    exact ⟨LeanVM.Parameters.ofK_injective (Val.mk.inj (List.cons.inj he).1).2, (hb 0 (List.mem_singleton_self 0)).2⟩
   refine ⟨⟨⟨cells, by rw [hov, hop], hcellv⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, htop'.2, ?_⟩, ?_⟩
   · intro x hx
     rw [List.head?_map] at hx
@@ -914,7 +916,7 @@ theorem opening_honest {s : Builder} (hs : Allocated s) (zero : s.constants[(0 :
       (∀ i ∈ ws, i < q.values.size) →
       Honestly q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)
         (fun w v => eval w v = F w (ws.map w)) pre) :
-    Honestly s (Universal.Merkle.opening pool tree queries entries rowWords leafWords fold)
+    Honestly s (Universal.Merkle.opening pool tree queries entries rowWords fold)
       (fun r b => Appended pool r.2 tree rowWords queries entries.length b ∧ ListBound r.1 b ∧
         r.1.length = queries.length ∧ b.constants[(0 : UInt64)]? = some 0)
       (fun w r => EntryReads w pool r.2 tree rowWords active height row leafWords (fun l => F w (l.map K.lane))
@@ -923,7 +925,7 @@ theorem opening_honest {s : Builder} (hs : Allocated s) (zero : s.constants[(0 :
       (fun w => pre w ∧ eval w tree.active = (if active then 1 else 0) ∧ OneHotReads w tree.height height ∧
         OneHotReads w rowWords row ∧ ∀ e ∈ entries, ∀ q ∈ queries[e.slot]?, eval w q = eOfNat e.path.leafIndex) := by
   have hlen : entries.length = queries.length := by simpa using hslots.length_eq
-  have run := opening_records hs zero pool tree queries entries rowWords leafWords fold hq hroot hactive hheight hrow
+  have run := opening_records hs zero pool tree queries entries rowWords fold hq hroot hactive hheight hrow
     kactive kheight hlen hne hnumber hdepth hwords fun ws q hq' sq zq hws =>
       let ⟨a, b, re, hb, kb, hB, _⟩ := hfold ws q hq' sq zq hws
       ⟨a, b, re, hb, kb.size, hB⟩

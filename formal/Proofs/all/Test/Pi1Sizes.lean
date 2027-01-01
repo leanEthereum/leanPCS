@@ -10,14 +10,12 @@ takes, so the hypotheses of `setup_fits` hold together at the deployed bytecode.
 another bytecode size.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Test.Pi1Sizes
 
 open Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 /-- The four cells of the input and the three limbs of the `22` coordinates and of the value. -/
 def publicCircuit : Circuit :=

@@ -6,8 +6,6 @@ import VerifierCircuit.Proof.WhirLevelULadderLevel
 public import VerifierCircuit.Proof.WhirOpeningUKept
 public import VerifierCircuit.Proof.WhirLevelUFacts
 
-open LeanPCS
-
 /-! # The levels and the last part of the opening from an accepting stock run
 
 An induction over the levels from `k` on (`levels_forwardU`) joins the runs of `level_forwardU`. The part after the
@@ -18,8 +16,11 @@ levels (`last_forwardU`) closes the stock run (`levelsAndLast_forward`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- Two lists with pointwise permuted images have permuted flat images. -/
 private theorem perm_flatMap {α β γ : Type} {f : α → List γ} {g : β → List γ} :

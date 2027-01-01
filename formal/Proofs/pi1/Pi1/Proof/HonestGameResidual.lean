@@ -20,15 +20,18 @@ poles (`BadBound`), a choice in scope rejected with no opening refused has proba
 (**`residual_le`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Game
 
 open OracleComp OracleSpec
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Security
+open Security.Pi1
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit (Circuit)
 open PcsUse.Honest (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
   evalAt_fwdF liftId liftId_pure liftId_bind)
 
@@ -72,7 +75,7 @@ def setupF (m : Protocol) : FComp (Option Root) :=
 
 theorem embed_setupF (m : Protocol) : embed (setupF m) = setupC m := by
   unfold setupF setupC
-  rw [LeanPcs.Common.OverPermutation.map_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a)
+  rw [HashSig.OverPermutation.map_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a)
     (fun x f ↦ embed_bind x f),
     LeanPcs.Natural.commit_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x f)]
   have h : (fun x ↦ embed (fwdF x)) = Rpm.queryPermutation := funext embed_fwdF
@@ -82,7 +85,7 @@ theorem evalAt_setupF (g : KeccakState → KeccakState) (m : Protocol) :
     evalAt g (setupF m) =
       pure ((Id.run (Spec.LeanPcs.Prover.commit (M := Id) g m.fixedShape m.fixedWords)).map (·.commitment)) := by
   unfold setupF
-  rw [LeanPcs.Common.OverPermutation.map_natural (fun {_} x ↦ evalAt g x)
+  rw [HashSig.OverPermutation.map_natural (fun {_} x ↦ evalAt g x)
     (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a) (fun x f ↦ evalAt_bind g x f),
     LeanPcs.Natural.commit_natural (fun {_} x ↦ evalAt g x) (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a)
       (fun x f ↦ evalAt_bind g x f)]
@@ -201,9 +204,9 @@ def TailAccepts (m : Protocol) (c : Circuit) (bytecode : List UInt64) (shape : B
 /-- A simulated bind's outcome comes from an outcome of `c`, then one of `f`. -/
 theorem mem_support_sim_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {E : PcsUse.Edges}
     {r : β × PcsUse.Edges}
-    (h : r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp (c >>= f))).run E)) :
-    ∃ p ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E),
-      r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp (f p.1))).run p.2) := by
+    (h : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (c >>= f))).run E)) :
+    ∃ p ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E),
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (f p.1))).run p.2) := by
   simp only [Rpm.toOracleComp_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at h
   exact h
 
@@ -213,19 +216,19 @@ some edges. -/
 theorem expI_tail (hfv : m.fixedShape.Valid) (hfc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 40)
     (hv : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → VerifierProg s)
     (a : Root → Rpm.Comp Choice) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (expI m c bytecode shape wit a))).run [])) :
     ∃ (root : Root) (q : Choice × PcsUse.Edges),
       (Id.run (Spec.LeanPcs.Prover.commit (M := Id) (LeanPcs.Complete.gOf r.2) m.fixedShape m.fixedWords)).map
         (·.commitment) = some root ∧
-      r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (embed (tailG fwdF wit c bytecode shape root q.1)))).run q.2) := by
   rw [expI_eq] at hr
   obtain ⟨p, hp, hr⟩ := mem_support_sim_bind hr
   obtain ⟨-, hlen1⟩ := LeanPcs.Complete.ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
     (setupC_cost m)) [] (by simp only [List.length_nil, zero_add]; omega) p hp
   set g := LeanPcs.Complete.gOf r.2
-  have hg : ∀ x y, LeanPcs.Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
+  have hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
   obtain ⟨cs, hcs⟩ := commit_some_id hfv g m.fixedWords
   rw [← embed_setupF] at hp
   obtain ⟨-, hsev⟩ := bridge g (setupF m) [] p hp
@@ -265,7 +268,7 @@ theorem pole_of_rejected (hacc : TailAccepts m c bytecode shape wit) (hfv : m.fi
     (hfc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 40)
     (hv : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → VerifierProg s)
     (a : Root → Rpm.Comp Choice) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (expI m c bytecode shape wit a))).run []))
     (hs : InScope m r.1.choice) (hf : r.1.verdict = false) (hn : ∀ k, ¬ Refused k r.1) :
     PoleAt wit c bytecode shape (LeanPcs.Complete.gOf r.2) r.1.root r.1.choice := by
@@ -300,7 +303,7 @@ theorem residual_le (hacc : TailAccepts m c bytecode shape wit) (hbad : BadBound
     (fun o ↦ InScope m o.choice ∧ o.verdict = false ∧ ∀ k, ¬ Refused k o)
   have h2 : Pr{let o ← PcsUse.runFrom (expI m c bytecode shape wit a) []}[InScope m o.choice ∧ o.verdict = false ∧
         ∀ k, ¬ Refused k o] ≤
-      Pr{let r ← (simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+      Pr{let r ← (simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (expI m c bytecode shape wit a))).run []}[InScope m r.1.choice ∧
           PoleAt wit c bytecode shape (LeanPcs.Complete.gOf r.2) r.1.root r.1.choice] := by
     unfold PcsUse.runFrom

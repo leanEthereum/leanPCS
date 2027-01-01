@@ -13,13 +13,13 @@ or has no cells. The check of the inverse has a new product, the free inverse or
 count joins only the words of its count with new words and word 0.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {old : List Word} {s₀ u : Builder}

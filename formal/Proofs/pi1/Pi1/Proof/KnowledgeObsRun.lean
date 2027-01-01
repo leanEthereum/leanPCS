@@ -14,15 +14,14 @@ A loop whose steps read the same program is its reads, then a fold of them (`fol
 without a root is its reads, then the transcript (`runRoundsW_replicate`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (ChannelM)
-open LeanPCS.Spec.Scalar (Channel)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM Channel)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

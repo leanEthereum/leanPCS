@@ -21,16 +21,15 @@ In `Id`, `grindRun` on the roots of `runFromLog` says whether `runFromLog` made 
 (`grindRun_runFromLog`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPCS.Spec.Prover (Script grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Prover (Script grindTries)
+open LeanVM.Prover (findNonceBelow)
 
 /-- **What the honest opening hashes**: the digest of the claim's bytes and the roots of the trees
 it builds, in order. -/
@@ -45,7 +44,7 @@ variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 /-- `Prover.runFrom` with the roots of the trees it builds, in order, those built before a
 failed grind included. -/
 def runFromLog (fuel : Nat) {A B : Type} :
-    VerifierProgram A → Option (Script B) → Sponge → List (Prover.Tree × Nat) →
+    VerifierProgram A → Option (Script B) → Sponge → List Prover.Tree →
       M (Option Bytes × List Digest320)
   | .ret _, _, _, _ => pure (some [], [])
   | .fail, _, _, _ => pure (some [], [])
@@ -63,19 +62,19 @@ def runFromLog (fuel : Nat) {A B : Type} :
       let (_, sponge) ← absorbNonce π sp n
       let rest ← runFromLog fuel k (Script.afterGrind S) sponge cs
       pure (rest.1.map (n.toBytes ++ ·), rest.2)
-  | .commit ht _ row k, S, sp, cs => do
+  | .commit ht _ k, S, sp, cs => do
     let tree ← Prover.buildTreeM π ht (Script.wordOf S)
-    let (low, high) := rootScalars tree.root
+    let (low, high) := Spec.LeanPcs.rootScalars tree.root
     let sp0 ← absorb π sp low dsObserve
     let sp1 ← absorb π sp0 high dsObserve
-    let rest ← runFromLog fuel k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
+    let rest ← runFromLog fuel k (Script.afterCommit S) sp1 (cs ++ [tree])
     pure (rest.1.map (low.toBytes ++ high.toBytes ++ ·), tree.root :: rest.2)
   | .query i ps k, S, sp, cs => match cs[i]? with
     | none => pure (some [], [])
-    | some (tree, row) => do
+    | some tree => do
       let rows := ps.map fun x ↦ tree.word (x % 2 ^ tree.height)
       let rest ← runFromLog fuel (k rows) (Script.afterQuery rows S) sp cs
-      pure (rest.1.map (· ++ tree.openingBytes row ps), rest.2)
+      pure (rest.1.map (· ++ tree.openingBytes ps), rest.2)
 
 /-- The sponge's seed from the digest of the claim's bytes (`claimSeedWith`). -/
 def seedOf (digest : Digest320) : M KeccakState :=
@@ -84,7 +83,7 @@ def seedOf (digest : Digest320) : M KeccakState :=
 /-- `Prover.prove` with what it hashes. -/
 def proveLog {shape : Shape} (committed : Prover.Committed shape) (point : Vector E shape.n)
     (fuel : Nat) : M (Option Proof × Hints) :=
-  match ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder shape.n with
   | none => pure (none, ⟨default, []⟩)
   | some levels => do
     let claim := committed.claimAt point
@@ -93,7 +92,7 @@ def proveLog {shape : Shape} (committed : Prover.Committed shape) (point : Vecto
     let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
     let prover := Prover.proveWhir levels shape.n committed.words.toArray point.toList
     let r ← runFromLog π fuel verifier (some prover) ⟨seed, [], none⟩
-      [(committed.tree, shape.lanes)]
+      [committed.tree]
     pure (r.1, ⟨digest, r.2⟩)
 
 /-- **The prover's run with the roots given**: the moves of `Prover.runFrom`, a commitment
@@ -115,8 +114,8 @@ def grindRun (fuel : Nat) {A B : Type} :
     | some n => do
       let (_, sponge) ← absorbNonce π sp n
       grindRun fuel k (Script.afterGrind S) sponge cs roots
-  | .commit ht _ _ k, S, sp, cs, roots => do
-    let (low, high) := rootScalars (roots.headD default)
+  | .commit ht _ k, S, sp, cs, roots => do
+    let (low, high) := Spec.LeanPcs.rootScalars (roots.headD default)
     let sp0 ← absorb π sp low dsObserve
     let sp1 ← absorb π sp0 high dsObserve
     grindRun fuel k (Script.afterCommit S) sp1 (cs ++ [(ht, Script.wordOf S)]) roots.tail
@@ -136,7 +135,7 @@ variable {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M K
 
 /-- **`runFromLog` returns the proof of `Prover.runFrom`.** -/
 theorem fst_runFromLog {A B : Type} (P : VerifierProgram A) :
-    ∀ (S : Option (Script B)) (sp : Sponge) (cs : List (Prover.Tree × Nat)),
+    ∀ (S : Option (Script B)) (sp : Sponge) (cs : List Prover.Tree),
       Prod.fst <$> runFromLog π grindTries P S sp cs = Prover.runFrom π P S sp cs := by
   induction P with
   | ret a => intro S sp cs; simp [runFromLog, Prover.runFrom]
@@ -154,13 +153,13 @@ theorem fst_runFromLog {A B : Type} (P : VerifierProgram A) :
     cases r with
     | none => simp
     | some n => simp only [← ih, map_bind, map_pure, bind_map_left]
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro S sp cs
     simp only [runFromLog, Prover.runFrom, ← ih, map_bind, map_pure, bind_map_left]
   | query i ps k ih =>
     intro S sp cs
     simp only [runFromLog, Prover.runFrom]
-    rcases cs[i]? with _ | ⟨tree, row⟩
+    rcases cs[i]? with _ | tree
     · simp
     · simp only [← ih, map_bind, map_pure, bind_map_left]
 
@@ -168,11 +167,12 @@ theorem fst_runFromLog {A B : Type} (P : VerifierProgram A) :
 theorem fst_proveLog {shape : Shape} (committed : Prover.Committed shape)
     (point : Vector E shape.n) :
     Prod.fst <$> proveLog π committed point grindTries = Prover.prove π committed point := by
-  unfold proveLog Prover.prove
-  cases ladder shape.n shape.logInvRate with
+  rw [prove_eq]
+  unfold proveLog
+  cases Spec.LeanPcs.ladder shape.n with
   | none => simp
   | some levels =>
-    simp only [claimSeedWith, seedOf, ← fst_runFromLog, map_bind, bind_assoc, bind_pure_comp,
+    simp only [Spec.LeanPcs.claimSeedWith, seedOf, ← fst_runFromLog, map_bind, bind_assoc, bind_pure_comp,
       Functor.map_map]
 
 end Fst
@@ -192,7 +192,7 @@ include hpure hbind
 
 /-- A monad morphism commutes with `runFromLog`. -/
 theorem runFromLog_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
-    ∀ (S : Option (Script B)) (sp : Sponge) (cs : List (Prover.Tree × Nat)),
+    ∀ (S : Option (Script B)) (sp : Sponge) (cs : List Prover.Tree),
       φ (runFromLog π fuel P S sp cs) = runFromLog (fun x ↦ φ (π x)) fuel P S sp cs := by
   induction P with
   | ret a => intro S sp cs; exact hpure _
@@ -210,7 +210,7 @@ theorem runFromLog_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
     split
     · exact hpure _
     · simp only [hbind, hpure, absorbNonce_natural φ hpure hbind, ih]
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro S sp cs
     simp only [runFromLog, hbind, buildTreeM_natural φ hpure hbind]
     refine bind_congr fun tree ↦ ?_
@@ -253,7 +253,7 @@ theorem grindRun_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
     split
     · exact hpure _
     · simp only [hbind, absorbNonce_natural φ hpure hbind, ih]
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro S sp cs roots
     simp only [grindRun, hbind, absorb_natural φ hpure hbind, ih]
   | query i ps k ih =>
@@ -271,8 +271,8 @@ end Natural
 permutation in `Id`. -/
 theorem grindRun_runFromLog (π : KeccakState → Id KeccakState) (fuel : Nat) {A B : Type}
     (P : VerifierProgram A) :
-    ∀ (S : Option (Script B)) (sp : Sponge) (cs : List (Prover.Tree × Nat)),
-      grindRun (M := Id) π fuel P S sp (cs.map fun c ↦ (c.1.height, c.1.word))
+    ∀ (S : Option (Script B)) (sp : Sponge) (cs : List Prover.Tree),
+      grindRun (M := Id) π fuel P S sp (cs.map fun c ↦ (c.height, c.word))
           (runFromLog (M := Id) π fuel P S sp cs).2 =
         (runFromLog (M := Id) π fuel P S sp cs).1.isSome := by
   induction P with
@@ -290,16 +290,15 @@ theorem grindRun_runFromLog (π : KeccakState → Id KeccakState) (fuel : Nat) {
     cases (findNonceBelow (m := Id) π bits sp fuel : Option E) with
     | none => rfl
     | some n => exact (ih _ _ cs).trans (Option.isSome_map ..).symm
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro S sp cs
     let tree : Prover.Tree := Prover.buildTreeM (M := Id) π ht (Script.wordOf S)
     have h := ih (Script.afterCommit S)
-      (absorb (m := Id) π (absorb (m := Id) π sp (rootScalars tree.root).1 dsObserve)
-        (rootScalars tree.root).2 dsObserve) (cs ++ [(tree, row)])
+      (absorb (m := Id) π (absorb (m := Id) π sp (Spec.LeanPcs.rootScalars tree.root).1 dsObserve)
+        (Spec.LeanPcs.rootScalars tree.root).2 dsObserve) (cs ++ [tree])
     have hh : tree.height = ht := buildTreeM_height π ht _
     have hw : tree.word = Script.wordOf S := buildTreeM_word π ht _
     rw [List.map_append, List.map_cons, List.map_nil] at h
-    dsimp only at h
     rw [hh, hw] at h
     exact h.trans (Option.isSome_map ..).symm
   | query i ps k ih =>

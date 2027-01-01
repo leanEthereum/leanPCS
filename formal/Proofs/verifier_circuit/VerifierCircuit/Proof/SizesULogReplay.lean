@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.SizesUBaseReplay
 public import VerifierCircuit.Proof.Switch
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # The honest recording of the stack log and the lanes
 
 At the hints of a class, `hints`, `exponentBits`, `logSize` and `lanes` record a run that leaves an honest builder
@@ -18,9 +16,13 @@ hints. Each assignment that agrees with the end builder reads the outputs as the
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (gpow prodE committedLanes)
-open LeanPCS.Spec.Verifier.Whir (minLogStack maxLogStack initialFold)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (gpow prodE committedLanes)
+open LeanVM.Parameters.Whir (minLogStack maxLogStack initialFold)
 
 /-- The hints of the bits of `value` from `start` to `stop` read as these bits. -/
 theorem hints_replay {s : Builder} (hs : Allocated s) (h : Honest s) (value start stop : Nat)
@@ -38,8 +40,8 @@ theorem hints_replay {s : Builder} (hs : Allocated s) (h : Honest s) (value star
     refine map_of_forall₂ ((named w hw).imp fun c i e => ?_)
     rw [Function.comp_apply, ofWord_eval w (base_reads law.allocated hw).1, e]
     cases c
-    · exact LeanPcs.Field.ofK_zero
-    · exact LeanPcs.Field.ofK_one
+    · exact LeanVM.Parameters.ofK_zero
+    · exact LeanVM.Parameters.ofK_one
   have wb : Honest b := by
     intro w hw
     have prev := h w (law.agrees hw)

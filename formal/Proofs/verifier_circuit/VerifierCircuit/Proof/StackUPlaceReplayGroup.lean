@@ -6,8 +6,6 @@ import Mathlib.Tactic.Ring
 import Batteries.Control.Lemmas
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # The honest group of a run of blocks
 
 `Placements.group` records for any hints where its run fits its cube (`group_honestly`). Each check of a candidate bit
@@ -19,8 +17,12 @@ the index of the `j`-th block is `U_c + W 2^v` for the candidate `U_c` and the w
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (gpow prodE)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (gpow prodE)
 
 /-- The index of the `j`-th block of a run from `index` in blocks of `2^v` words is `U_c + W 2^v`. The position
 `start % 2^w + j` gives the window `W` and the carry `c`, and `U_c` holds `start >>> w + c` above them. -/

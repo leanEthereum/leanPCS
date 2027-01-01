@@ -4,12 +4,12 @@ public import VerifierCircuit.Proof.RingSwitchWalk
 public import VerifierCircuit.Proof.WalkFoldAllocation
 public import VerifierCircuit.Proof.WalkRoundAllocation
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Iterated squaring preserves the value bound. -/
 theorem ReplayRules.frobenius8Bound {I : Builder → Prop} (r : ReplayRules I)

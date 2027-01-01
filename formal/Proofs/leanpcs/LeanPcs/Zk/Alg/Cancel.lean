@@ -17,11 +17,9 @@ The masks are built by cells, in two stages.
   `h = 0` of the folded table is zero.
 
 The same construction with no data difference, and one more opened point at which the second stage
-asks any values instead of zero, moves the first `17` words of a row that is not opened
-(`exists_masks_moving_row_of_conds`).
+asks any values instead of zero, moves the last `17` words (the lanes `47 … 63`) of a row that is
+not opened (`exists_masks_moving_row_of_conds`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 
@@ -29,8 +27,9 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.ZkAlg
+open LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Field LeanVM.Protocol LeanVM.Protocol.EndToEnd
+open LeanPcs.ZkAlg LeanVM.Protocol.Whir
+  LeanVM.Protocol.Whir.Complete
 
 noncomputable section
 
@@ -242,9 +241,9 @@ def cellsOf (B A : (Fin 6 → Bool) → (Fin e → Bool) → K) :
 /-- A row whose lanes are zero at its point is zero. -/
 theorem stackWordFast_eq_zero (he : e + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (e + 7))) (π : ℕ)
     (h : ∀ u, laneAt t u (K.ofBits π) = 0) :
-    Spec.Prover.stackWordFast (e + 7) R t.toArray π = List.replicate 64 0 := by
+    LeanVM.Prover.stackWordFast (e + 7) R 64 t.toArray π = List.replicate 64 0 := by
   rw [stackWordFast_eq_laneAt he]
-  simp only [h, ite_self, List.map_const', List.length_range, List.reverse_replicate]
+  simp only [h, ite_self, List.map_const', List.length_range]
 
 /-- **The view vanishes for a table given by cells**: the halves `h = 1` are `B` and the halves
 `h = 0` are `A`, both with a zero combination, the rows are zero on `Q`, and the table is zero on
@@ -344,7 +343,7 @@ theorem dcell_replicate_zero (x : Fin e → Bool) (v : Fin 5 → Bool) :
 /-- **A mask moves a row that is not opened.** Under the conditions `Conds` at the points of the
 rows at `Q` and at a position `π` that is not in `Q`, for every `τ` there are masks `ρ`, zero where
 the layout holds the data, such that the view of the table of zero data and `ρ` vanishes and the
-first `17` words of its row at `π` are `τ`. -/
+last `17` words of its row at `π`, the lanes `47 … 63`, are `τ`. -/
 theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e + 1 + R ≤ 64)
     (p : Vector E (e + 5)) {α : Fin 6 → E} (Q : List ℕ) (π : ℕ)
     (hπ : π < 2 ^ (e + 1 + R)) (hQπ : ∀ q ∈ Q, q < 2 ^ (e + 1 + R) ∧ q ≠ π)
@@ -353,8 +352,8 @@ theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e +
       (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
         ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn α) Q
           (table (Vector.replicate _ 0) ρ) ∧
-        (Spec.Prover.stackWordFast (e + 5 + 2) R
-          (table (Vector.replicate _ 0) ρ).toArray π).take 17 = List.ofFn τ := by
+        (LeanVM.Prover.stackWordFast (e + 5 + 2) R 64
+          (table (Vector.replicate _ 0) ρ).toArray π).drop 47 = List.ofFn τ := by
   classical
   have h64 : (2 : ℕ) ^ (e + 1 + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hR
   have hyπ : ∀ q ∈ Q, K.ofBits q ≠ K.ofBits π := fun q hq h ↦
@@ -364,7 +363,7 @@ theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e +
   have hmemπ : K.ofBits π ∈ rowPoints (π :: Q) := ⟨π, List.mem_cons_self, rfl⟩
   have hneQ : ∀ y ∈ rowPoints Q, y ≠ K.ofBits π := fun y ⟨q, hq, hy⟩ ↦ hy ▸ hyπ q hq
   let tv : (Fin 6 → Bool) → K := fun u ↦
-    if h : 47 ≤ bitsToNat u then τ ⟨63 - bitsToNat u, by have := bitsToNat_lt u; omega⟩ else 0
+    if h : 47 ≤ bitsToNat u then τ ⟨bitsToNat u - 47, by have := bitsToNat_lt u; omega⟩ else 0
   obtain ⟨lam, hlam0, hlam⟩ := hN.blockSpan (-(∑ u, algebraMap K E (tv u) * cubeEq α u))
   let T : (Fin 6 → Bool) → K → K := fun u y ↦ if y = K.ofBits π then tv u + lam u else 0
   have hT : ∀ y ∈ rowPoints (π :: Q), ∑ u, algebraMap K E (T u y) * cubeEq α u = 0 := fun y _ ↦ by
@@ -400,16 +399,15 @@ theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e +
     · rw [hArow u y (hmemQ y hy), hBz, mul_zero, add_zero]
       simp only [T, hneQ y hy, ↓reduceIte]
     · simp only [hBdef, mleK_zero, mul_zero, Finset.sum_const_zero]
-  · show (Spec.Prover.stackWordFast (e + 7) R Δ.toArray π).take 17 = List.ofFn τ
+  · show (LeanVM.Prover.stackWordFast (e + 7) R 64 Δ.toArray π).drop 47 = List.ofFn τ
     rw [stackWordFast_eq_laneAt he]
     refine List.ext_getElem (by simp) fun j h₁ h₂ ↦ ?_
     have hj : j < 17 := by simpa using h₂
-    rw [List.getElem_take, List.getElem_reverse, List.getElem_map, List.getElem_range,
-      List.getElem_ofFn]
-    simp only [List.length_map, List.length_range, hπ, ↓reduceIte]
-    have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - j).testBit b) = 63 - j :=
+    rw [List.getElem_drop, List.getElem_map, List.getElem_range, List.getElem_ofFn]
+    simp only [hπ, ↓reduceIte]
+    have hnat : bitsToNat (fun b : Fin 6 ↦ (47 + j).testBit b) = 47 + j :=
       nat_bits_lt64 _ (by omega)
-    have h47 : 47 ≤ bitsToNat (fun b : Fin 6 ↦ (64 - 1 - j).testBit b) := by rw [hnat]; omega
+    have h47 : 47 ≤ bitsToNat (fun b : Fin 6 ↦ (47 + j).testBit b) := by rw [hnat]; omega
     rw [laneAt, hA', hB', hBz, mul_zero, add_zero, hArow _ _ hmemπ]
     simp only [T, ↓reduceIte, tv, h47, ↓reduceDIte, hlam0 _ h47, add_zero]
     congr 1

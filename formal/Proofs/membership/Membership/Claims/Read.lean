@@ -22,8 +22,6 @@ On `P = params wiring` (`Setup`):
 * the extensions at the claims' points: `witness_mle`, `wiring_mle`, `copy_mle`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
@@ -32,7 +30,7 @@ namespace Membership.Claims
 
 open Base.Ntt
 
-open Spec.Field Spec.Membership QuotientSecurity
+open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Membership.F0 (R' rowE rowIdx idx)
 open Base.Ntt (cB)
 open Membership.F1 (Wiring Cell)

@@ -6,7 +6,7 @@ public import VerifierCircuit.Proof.WhirSteps
 import Mathlib.Algebra.CharP.Two
 import Batteries.Control.Lemmas
 import LeanPcs.Field
-import LeanPcs.Protocol.OpenPruned
+import LeanVM.Protocol.OpenPruned
 
 /-! # Switched steps for each satisfying assignment
 
@@ -17,13 +17,15 @@ selection where the selector evaluates to one or to zero, with an instance for `
 evaluates to one. `switched` reads as `keep` and the sponge before the step where it evaluates to zero.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem select_at_one (a b : E) : 1 * (a + b) + b = a := by
   rw [one_mul, add_assoc, CharTwo.add_self_eq_zero, add_zero]
@@ -478,20 +480,20 @@ private theorem bits_checked {s : Builder} (hs : Allocated s) {i : Word} (hi : i
 
 private theorem pow_of_bits {w : Word → UInt64} (hz : w 0 = 0) {i : Word} {ids : List Word} {n : Nat}
     (hn : n ≤ ids.length) (window : ids.map w = bitValues (w i) 0 ids.length)
-    (zero : ∀ x ∈ (ids.map Val.ofWord).take n, eval w x = 0) : Spec.Verifier.Compile.powOk n (w i) = true := by
+    (zero : ∀ x ∈ (ids.map Val.ofWord).take n, eval w x = 0) : LeanVM.Protocol.Compile.powOk n (w i) = true := by
   refine decide_eq_true (Nat.eq_of_testBit_eq fun k => ?_)
   rw [Nat.testBit_mod_two_pow, Nat.zero_testBit]
   by_cases hk : k < n
   · have hj : k < ids.length := by omega
     have e := zero (Val.ofWord ids[k]) (List.mem_iff_getElem.mpr ⟨k, by simp; omega, by simp⟩)
-    rw [ofWord_eval w hz, ← LeanPcs.Field.ofK_zero] at e
-    have wk : w ids[k] = 0 := congrArg K.lane (LeanPcs.Field.ofK_injective e)
+    rw [ofWord_eval w hz, ← LeanVM.Parameters.ofK_zero] at e
+    have wk : w ids[k] = 0 := congrArg K.lane (LeanVM.Parameters.ofK_injective e)
     have bit := congrArg (·[k]?) window
     simp [bitValues, bitWord, hj, wk] at bit
     simp [hk, bit]
   · simp [hk]
 
-open Spec.Verifier.Compile in
+open LeanVM.Protocol.Compile in
 /-- `grindCheckIf sel n` (the form of `Walked`) is the stock grind where the selector evaluates to one. -/
 theorem grindCheckIf_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) {sel : Val}
     (hsel : ValBound sel s) (n : Nat) :
@@ -535,7 +537,7 @@ theorem grindCheckIf_checked {s : Builder} {t : Transcript} (hs : Allocated s) (
   change (w i, readSponge w p) = absorbNonce (m := Id) keccakF1600 (readSponge w u.sponge) (eval w v) at nonce
   rw [hu] at nonce
   simp only [stockRun, VerifierProgram.grindProofOfWork, show n ≠ 0 from fun h => whole (.inr h), ite_false, stockState,
-    Spec.Verifier.Compile.run, bytes, LeanPcs.Protocol.Compile.takeScalar_toBytes_append, ground, bind, ← nonce,
+    LeanVM.Protocol.Compile.run, bytes, LeanVM.Protocol.Compile.takeScalar_toBytes_append, ground, bind, ← nonce,
     pow, ite_true, sp]
   rfl
 

@@ -19,16 +19,15 @@ the game as a strategy in an environment (`inRom_lazyGame`) applies to it.
 * `M1On`: the bad event `M1` on a log with the planted leaves given apart, and `m1On_of_m1`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

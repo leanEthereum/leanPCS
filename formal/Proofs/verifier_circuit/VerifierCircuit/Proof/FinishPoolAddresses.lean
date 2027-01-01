@@ -10,15 +10,13 @@ from a pool with `PoolReached` are the words of `EncodingWordsPool`, and the tre
 the height bounds of `TreeReads`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit
 open Spec.VerifierCircuit.Universal (PoolEncoding)
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+open Spec.VerifierCircuit.Universal.Merkle
 
 /-- A word with address evidence is allocated and has a compact address. -/
 theorem Reached.address {b : Builder} (hb : ForestReady b) {j : Word} (h : Reached b j) :

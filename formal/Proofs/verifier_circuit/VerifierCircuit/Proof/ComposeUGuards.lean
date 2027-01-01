@@ -5,9 +5,10 @@ public import VerifierCircuit.Proof.BusOffsetsRange
 
 /-! # Guards of the capacity statement
 
-At the deployed capacity `Verifier.Whir.maxLogStack`, `Statement.Admitted` holds for each program of `2^18`
+At the deployed capacity `LeanVM.Parameters.Whir.maxLogStack`, `Statement.Admitted` holds for each program of `2^18`
 instructions, whose bytecode has `2^22` words (`admitted_deployed`). It rejects a capacity above
-`Verifier.Whir.maxLogStack` (`not_admitted_above`) and a capacity below the stack log 19 of the smallest class of such
+`LeanVM.Parameters.Whir.maxLogStack` (`not_admitted_above`) and a capacity below the stack log 19 of the smallest class
+    of such
 a program (`not_admitted_below_floor`). `fits` rejects
 a proof that the stock verifier admits with a stack log above the capacity and accepts a small one (`fits_guard`).
 
@@ -15,28 +16,27 @@ The kernel does not evaluate a stack log through `stackOffsets`, which sorts wit
 come from the closed form of `placementsOf_stack`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.ComposeU
 
-open Spec Field LeanIsa Keccak
-open Spec.Verifier (Layout buildLayout tableLogFloors)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM LeanVM.Arithmetization
+open LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Protocol.Verifier (Layout buildLayout tableLogFloors)
 open VerifierCircuit.Statement (Admitted)
-open LeanPCS.Security.Pi1 (fits)
+open Security.Pi1 (fits)
 
 /-- The stack log of a stock layout in closed form. -/
 private theorem stackLog_closed {code : List K} {m : Nat} {rows : List Nat} {L : Layout}
     (built : buildLayout code m rows = some L) :
-    L.stackLog = max Verifier.Whir.minLogStack (bitLength
+    L.stackLog = max LeanVM.Parameters.Whir.minLogStack (bitLength
       (((stackGroups L.logMemory L.logBytecode L.tableLogHeights).map fun g => g.1 * 2 ^ g.2).sum - 1)) := by
   obtain ⟨_, -, -, -, -, -, -, -, -, stack, memory, bytecode, -⟩ := buildLayout_parts built
   rw [stack, (placementsOf_stack _ _ _).1, memory, bytecode]
 
 /-- `buildLayout` with the stack log in closed form, which the kernel evaluates. -/
 private theorem buildLayout_closed (code : List K) : buildLayout code = fun m rows =>
-    (buildLayout code m rows).map fun L => { L with stackLog := max Verifier.Whir.minLogStack (bitLength
+    (buildLayout code m rows).map fun L => { L with stackLog := max LeanVM.Parameters.Whir.minLogStack (bitLength
       (((stackGroups L.logMemory L.logBytecode L.tableLogHeights).map fun g => g.1 * 2 ^ g.2).sum - 1)) } := by
   funext m rows
   cases built : buildLayout code m rows with
@@ -49,7 +49,7 @@ private theorem floor_layout {p : LeanIsaProgram} (size : p.logSize = 18) :
   have length : (bytecodeWords p).length = 2 ^ 22 := by
     simp only [bytecodeWords, List.length_flatMap, List.length_map, List.length_finRange, size]
     decide
-  have log : Verifier.log2Strict (2 ^ 22) = some 22 := by decide +kernel
+  have log : LeanVM.Protocol.Verifier.log2Strict (2 ^ 22) = some 22 := by decide +kernel
   have exists_layout : ∃ L, buildLayout (bytecodeWords p) minLogMem (tableLogFloors.map (2 ^ ·)) = some L := by
     unfold buildLayout
     rw [length, log]
@@ -61,16 +61,18 @@ private theorem floor_layout {p : LeanIsaProgram} (size : p.logSize = 18) :
   rw [stackLog_closed built, memory, bytecode, heights, ← logLength]
   decide +kernel
 
-/-- At the deployed capacity `Verifier.Whir.maxLogStack`, each program of `2^18` instructions, a bytecode of `2^22`
+/-- At the deployed capacity `LeanVM.Parameters.Whir.maxLogStack`, each program of `2^18` instructions, a bytecode of `2^22`
 words, is admitted. -/
-theorem admitted_deployed (p : LeanIsaProgram) (size : p.logSize = 18) : Admitted p Verifier.Whir.maxLogStack := by
+theorem admitted_deployed (p : LeanIsaProgram) (size : p.logSize = 18) : Admitted p LeanVM.Parameters.Whir.maxLogStack
+    := by
   obtain ⟨L, built, stack⟩ := floor_layout size
   refine ⟨Nat.le_refl _, ?_⟩
   rw [built]
-  simp [stack, Verifier.Whir.maxLogStack]
+  simp [stack, LeanVM.Parameters.Whir.maxLogStack]
 
-/-- No program is admitted at a capacity above `Verifier.Whir.maxLogStack`. -/
-theorem not_admitted_above (p : LeanIsaProgram) : ¬ Admitted p 31 :=
+/-- No program is admitted at a capacity above `LeanVM.Parameters.Whir.maxLogStack`. -/
+theorem not_admitted_above (p : LeanIsaProgram) :
+    ¬ Admitted p (LeanVM.Parameters.Whir.maxLogStack + 1) :=
   fun admitted => absurd admitted.1 (by decide)
 
 /-- A program of `2^18` instructions is not admitted at a capacity below the stack log 19 of its smallest class. -/
@@ -92,13 +94,15 @@ private def single : LeanIsaProgram := ⟨0, by decide, fun _ => .xor 0 0 0⟩
 /-- For a program of one instruction, `fits` at the capacity 27 rejects a proof that announces a memory log of 25,
 which the stock verifier admits with the stack log 28, and accepts a proof that announces the smallest sizes. -/
 theorem fits_guard : ∃ (p : LeanIsaProgram) (wide small : Bytes) (layout : Layout) (rate : Nat),
-    Verifier.announcedLayoutAndRate (bytecodeWords p) wide = some (layout, rate) ∧ layout.stackLog = 28 ∧
+    LeanVM.Protocol.Verifier.announcedLayoutAndRate (bytecodeWords p) wide = some (layout, rate) ∧ layout.stackLog = 28
+        ∧
     fits p 27 wide = false ∧ fits p 27 small = true := by
-  have run : (Verifier.announcedLayoutAndRate (bytecodeWords single) (sizeBytes [25, 1, 1, 1, 1, 1, 512, 1])).map
+  have run : (LeanVM.Protocol.Verifier.announcedLayoutAndRate (bytecodeWords single) (sizeBytes [25, 1, 1, 1, 1, 1,
+                                                                                                  512, 1])).map
         (fun a => (a.1.stackLog, a.2)) = some (28, 1) ∧
       fits single 27 (sizeBytes [25, 1, 1, 1, 1, 1, 512, 1]) = false ∧
       fits single 27 (sizeBytes [1, 1, 1, 1, 1, 1, 512, 1]) = true := by
-    unfold fits Verifier.announcedLayoutAndRate Verifier.readAnnouncedSizes
+    unfold fits LeanVM.Protocol.Verifier.announcedLayoutAndRate LeanVM.Protocol.Verifier.readAnnouncedSizes
     rw [buildLayout_closed]
     decide +kernel
   obtain ⟨announced, wide, small⟩ := run

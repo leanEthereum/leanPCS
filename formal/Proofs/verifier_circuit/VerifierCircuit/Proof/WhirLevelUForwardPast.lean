@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirLevelUForwardStep
 import VerifierCircuit.Proof.WhirLevelUKeptLevel
 
-open LeanPCS
-
 /-! # A level after the last level of a class from an accepting stock run
 
 Where the class does not have the level, each selector of the level reads zero and the stock reads nothing. The head of
@@ -16,8 +14,11 @@ no tree to the pool, and the end of the level keeps the values and the coordinat
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- A walk that replays a pure stock program, then a continuation that replays the empty stock program. The
 continuation has the facts of the walk at the value of the pure program. -/
@@ -200,7 +201,7 @@ theorem levelTail_past (merkle : OpenForward) {s : Builder} {t : Transcript} {q 
   have fold (ws : List Word) (q : Builder) (hq : Allocated q) (zq : q.constants[(0 : UInt64)]? = some 0)
       (sq : s.values.size ≤ q.values.size) (hws : ∀ i ∈ ws, i < q.values.size) (hl : ws.length = 3 * 2 ^ count) :
       Replay q (rowFold k h.eq ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0 ∧
-        ∀ w, Agrees w b → eval w v = Spec.Verifier.dot (h.eq.map (eval w)) (rowLanes k (ws.map w))) := by
+        ∀ w, Agrees w b → eval w v = LeanVM.Protocol.Verifier.dot (h.eq.map (eval w)) (rowLanes k (ws.map w))) := by
     obtain ⟨x, b, run, hb, e, hx, hP⟩ := rowFold_named hq k h.eq (listBound_grow head.eq.1 sq) ws hws (by
       rw [ite_eq_right hk0, head.eq.2, hl])
     have run' : (rowFold k h.eq ws).run q = some (x, b) := run
@@ -216,7 +217,7 @@ theorem levelTail_past (merkle : OpenForward) {s : Builder} {t : Transcript} {q 
   obtain ⟨r, b, run, hb₁, sb, kept, holds, -, app, hrb, hrl, nodes, adds⟩ := merkle.inactive
     (t := { t with cursor := { proof := [] }, reads := false }) pool ⟨k, state.root, slot.height, slot.active⟩
     h.positions ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ (3 * 2 ^ count) (rowFold k h.eq)
-    (fun w ws => Spec.Verifier.dot (h.eq.map (eval w)) (rowLanes k ws)) sync.allocated zero rfl
+    (fun w ws => LeanVM.Protocol.Verifier.dot (h.eq.map (eval w)) (rowLanes k ws)) sync.allocated zero rfl
     head.positions.1 ne hb.root cells.1 cells.2.2.2.1 (fun x hx => by
       obtain rfl := List.mem_singleton.mp hx
       exact constant_bound _ _) kact kh fits entries (by simp [OneHot.high]) (by simp [OneHot.high]) number

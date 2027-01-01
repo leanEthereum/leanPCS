@@ -9,8 +9,6 @@ This file generalizes `Pi2.Sound.Bound` to a target. π2 failing is a leanPCS br
 (`fails_imp`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Target

@@ -28,6 +28,8 @@ challenges are at most `n`.
 -/
 
 namespace LeanPcs.Protocol.Whir.Params
+open LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Params
 
 open NNReal
 
@@ -71,7 +73,13 @@ theorem lineExact_unique {F : Type} [Field F] [Finite F] [DecidableEq F] {κ R :
   have h := ProximityGap.lineExactAgreementBound_unique domain (by simpa using hk) _ hδ
   rwa [Fintype.card_fin, ceil_udRadius hN] at h
 
-namespace Cert
+end
+
+end LeanPcs.Protocol.Whir.Params
+
+namespace LeanVM.Protocol.Whir.Params.Cert
+
+@[expose] public section
 
 variable {c : Cert}
 
@@ -83,11 +91,9 @@ theorem lineExactA (h : c.Valid) {F : Type} [Field F] [Finite F] [DecidableEq F]
   unfold A exc
   unfold Valid at h
   split_ifs at h ⊢ with he
-  · exact lineExact_unique (κ := c.κ) (R := c.R) domain
+  · exact LeanPcs.Protocol.Whir.Params.lineExact_unique (κ := c.κ) (R := c.R) domain
   · exact c.lineExact h domain
-
-end Cert
 
 end
 
-end LeanPcs.Protocol.Whir.Params
+end LeanVM.Protocol.Whir.Params.Cert

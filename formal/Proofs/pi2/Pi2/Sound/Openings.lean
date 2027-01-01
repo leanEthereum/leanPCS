@@ -18,17 +18,19 @@ its chain's calls (`reduceF_cost`). `OpeningsBrokenOut`: an accepted frame with 
 claims) not extracted.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2
-open LeanPCS.Security.Recursion (Setup Adversary)
-open LeanPCS.Security.Frame (recorded)
+open Spec LeanVM.Parameters Spec.Pi2
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup Adversary)
+open Spec LeanVM.Parameters Spec.Pi2
+open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
+open Security.Frame (recorded)
 open PcsUse (Always)
 
 /-- An honest commitment's log is its record. -/
@@ -59,7 +61,11 @@ export PcsUse.Chain (cost_mono cost_bind cost_pure cost_map cost_bind_always)
 
 section Sponges
 
-open Spec.Transcript Spec.Keccak
+open Spec.Pi1 LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open PcsUse (always_map)
 
 /-- A computation's calls at most `n`. -/

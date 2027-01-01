@@ -3,15 +3,15 @@ module
 public import VerifierCircuit.Proof.FinishPublic
 import Mathlib.Tactic.IntervalCases
 public import VerifierCircuit.Statement
-public import LeanPCS.Spec.VerifierCircuit.Serialize
-
-open LeanPCS
+public import Spec.VerifierCircuit.Serialize
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private def encodeValues (xs : List E) := xs.flatMap (fun v => (words v).toList)
 
@@ -41,9 +41,10 @@ theorem public_ports_iff (w : Word → UInt64) (front : List Word) (length : fro
     (value : Ext) (input : Security.Pi1.Input) (p : List E) (v : E) :
     (publicPortList front point value).toArray.map w = Statement.publicWords input p v ↔
     front.map w = (List.range 4).map
-    (fun k => Spec.Keccak.littleEndianLane ((input.toList.drop (8*k)).take 8).reverse 0) ∧
+    (fun k => LeanVM.Protocol.KeccakHash.littleEndianLane ((input.toList.drop (8*k)).take 8).reverse 0) ∧
     point.map (readExt w) = p ∧ readExt w value = v := by
-  let bytes := (List.range 4).map (fun k => Spec.Keccak.littleEndianLane ((input.toList.drop (8*k)).take 8).reverse 0)
+  let bytes := (List.range 4).map (fun k => LeanVM.Protocol.KeccakHash.littleEndianLane ((input.toList.drop (8*k)).take
+                                                                                          8).reverse 0)
   have raw : ((point ++ [value]).flatMap Vector.toList).map w = encodeValues (point.map (readExt w) ++
       [readExt w value]) := by
     have e : (point ++ [value]).map (readExt w) = point.map (readExt w) ++ [readExt w value] := by simp
@@ -97,7 +98,8 @@ theorem bytecodeClaim_reads (e : Encoding) (cells : Array UInt64) (w : Word → 
     induction xs with
     | nil => rfl
     | cons a xs ih => simp [List.mapM_cons,run a (includeAll _ (by simp)),ih (fun x hx => includeAll _ (.tail _ hx))]
-  change (do let p ← e.bytecodePoint.mapM ext; let v ← ext e.bytecodeValue; pure (Spec.Verifier.BytecodeClaim.mk p v)) =
+  change (do let p ← e.bytecodePoint.mapM ext; let v ← ext e.bytecodeValue; pure
+              (LeanVM.Protocol.Verifier.BytecodeClaim.mk p v)) =
       _
   simp [list _ (fun _ hi => List.mem_append_left _ hi),run e.bytecodeValue (by simp)]
 

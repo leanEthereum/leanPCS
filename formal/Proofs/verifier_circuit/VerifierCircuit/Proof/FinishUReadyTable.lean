@@ -10,21 +10,15 @@ The table sumcheck at heights that are data, with its inactive rounds first, its
 builder ready for the finisher and bounds the rows (`RowsBound`), for any hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Table)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts)
-
-/-- The constraints of a table at bounded columns are bounded. -/
-theorem constraints_ready {s : Builder} (t : Table) {vs : List Val} (hv : ListBound vs s) :
-    ReadyStep s (constraints t vs) ListBound :=
-  StateStep.of_ready fun h =>
-    CheckedReplay.step (checkedRules.constraints h.allocated t vs hv)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Table)
+open Spec.VerifierCircuit.Universal (Counts)
 
 private theorem arrayGet {xs : Array Val} {b : Builder} (h : ∀ v ∈ xs.toList, ValBound v b) (i : Nat) :
     ValBound xs[i]! b := by
@@ -37,10 +31,10 @@ private theorem arrayGet {xs : Array Val} {b : Builder} (h : ∀ v ∈ xs.toList
 /-- The table sumcheck at bounded heights, forms, powers, point and target keeps the builder ready and bounds the
 rows. -/
 theorem tableSumcheckU_ready (s : Builder) (t : Transcript) (tables : List Table) {counts : Counts}
-    {busForms : Array (Array SymForm)} {cp fp point : List Val} {target : Val}
-    (hh : ∀ o ∈ counts.heights, OneHotBound o s) (hg : GridBound busForms s) (hc : ListBound cp s)
+    {busForms : Array (Array SymForm)} {fp point : List Val} {target : Val}
+    (hh : ∀ o ∈ counts.heights, OneHotBound o s) (hg : GridBound busForms s)
     (hf : ListBound fp s) (hp : ListBound point s) (ht : ValBound target s) :
-    ReadyWalk s t (Universal.tableSumcheck tables counts busForms cp fp point target) RowsBound := by
+    ReadyWalk s t (Universal.tableSumcheck tables counts busForms fp point target) RowsBound := by
   unfold Universal.tableSumcheck
   dsimp only
   apply (ReadyWalk.liftBuild (StateStep.mapList _ (P := ListBound) (fun h z => listBound_grow h z) fun o m b z =>

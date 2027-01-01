@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.RingSwitchUWindow
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
+public import Spec.VerifierCircuit.Universal.Bus
 
 /-! # The layer slots of the bus GKR at a depth that is data
 
@@ -10,14 +10,14 @@ and the selector of slot `i + 1` as the mask at `2 (i + 1)`, that is `[2 (i + 1)
 recording succeeds for each one-hot with an entry (`gkrSlots_replay`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (GkrSlots)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (GkrSlots)
 
 /-- The slot selectors read as those of the bus depth `d`. The parity selector reads as the parity of `d`, and slot
 `i + 1` is active when `2 (i + 1) < d`. -/

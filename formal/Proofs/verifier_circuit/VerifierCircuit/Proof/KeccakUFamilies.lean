@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WalkSwitchAt
 public import VerifierCircuit.Proof.WalkSwitchSumcheckForward
 public import VerifierCircuit.Proof.WalkForwardOn
 
-open LeanPCS
-
 /-! # The switched sumcheck in the families of the Keccak reduction
 
 The statements of the switched walk give the structures of the reduction. The extract family is `CheckedAtU`
@@ -20,8 +18,10 @@ undoes `spread`. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
 
 private theorem activeOf_cons {α : Type} (b : Bool) (bits : List Bool) (x : α) (xs : List α) :
     activeOf (b :: bits) (x :: xs) = if b then x :: activeOf bits xs else activeOf bits xs := by
@@ -92,7 +92,7 @@ private theorem bits_bool {w : Word → UInt64} {rounds : List (Val × Option Va
 private theorem switchedStock_bits (w : Word → UInt64) (x : E) (count : Nat) {rounds : List (Val × Option Val)}
     {bits : List Bool} (sels : rounds.map (fun r => eval w r.1) = bits.map bitValue) :
     switchedStock x count (stockRounds w rounds) = (do
-      let (pt, y) ← Spec.Verifier.sumcheck x count (activeOf bits (rounds.map fun r => r.2.map (eval w)))
+      let (pt, y) ← LeanVM.Protocol.Verifier.sumcheck x count (activeOf bits (rounds.map fun r => r.2.map (eval w)))
       pure (spread bits pt, y)) := by
   have len : bits.length ≤ (rounds.map fun r => r.2.map (eval w)).length := by
     simpa using (congrArg List.length sels).symm.le
@@ -100,12 +100,12 @@ private theorem switchedStock_bits (w : Word → UInt64) (x : E) (count : Nat) {
 
 /-- The point of a stock sumcheck has one coordinate for each round. -/
 theorem sumcheck_stock_length (count : Nat) (eqs : List (Option E)) {x : E} {σ σ' : VerifierProgramState}
-    {pt : List E} {y : E} (run : stockRun (Spec.Verifier.sumcheck x count eqs) σ = some ((pt, y), σ')) :
+    {pt : List E} {y : E} (run : stockRun (LeanVM.Protocol.Verifier.sumcheck x count eqs) σ = some ((pt, y), σ')) :
     pt.length = eqs.length := by
   induction eqs generalizing x σ pt y with
   | nil => cases run; rfl
   | cons eq eqs ih =>
-    simp only [Spec.Verifier.sumcheck] at run
+    simp only [LeanVM.Protocol.Verifier.sumcheck] at run
     rw [stockRun_bind] at run
     obtain ⟨⟨m, σ₁⟩, -, run⟩ := Option.bind_eq_some_iff.mp run
     dsimp only at run
@@ -122,13 +122,13 @@ coordinates. -/
 private theorem front_unspread {w : Word → UInt64} {t u : Transcript} (bits : List Bool) {x : E} {count : Nat}
     {eqs : List (Option E)} (len : eqs.length = bits.count true) {pt : List E} {y : E}
     (h : FrontRunU w t u (do
-      let (pt, y) ← Spec.Verifier.sumcheck x count eqs
+      let (pt, y) ← LeanVM.Protocol.Verifier.sumcheck x count eqs
       pure (spread bits pt, y)) (pt, y)) :
-    FrontRunU w t u (Spec.Verifier.sumcheck x count eqs) (activeOf bits pt, y) ∧
+    FrontRunU w t u (LeanVM.Protocol.Verifier.sumcheck x count eqs) (activeOf bits pt, y) ∧
       spread bits (activeOf bits pt) = pt := by
   obtain ⟨cells, units, scalars, front, us, inside, stock⟩ := h
   have back (rest : Bytes) (roots : Roots) (log : Read) :
-      stockRun (Spec.Verifier.sumcheck x count eqs)
+      stockRun (LeanVM.Protocol.Verifier.sumcheck x count eqs)
           (stockState w t (frontBytes w (activeWords w units t.front.size cells) ++ rest) roots log) =
         some ((activeOf bits pt, y), stockState w u rest roots {log with scalars := log.scalars ++ scalars}) ∧
       spread bits (activeOf bits pt) = pt := by
@@ -180,7 +180,7 @@ structure SwitchedHonest (Fwd : ∀ {α β : Type}, Builder → Transcript → W
     (∀ r ∈ rounds, ValBound r.1 s ∧ ∀ y ∈ r.2, ValBound y s) → bits.length = rounds.length →
     NamedValue s eval claim x → NamedValue s (fun w rs => rs.map fun r => r.2.map (eval w)) rounds eqs →
     NamedValue s (fun w rs => rs.map fun r => eval w r.1) rounds (bits.map bitValue) →
-    Fwd s t (switchedSumcheck claim count rounds) (Spec.Verifier.sumcheck x count (activeOf bits eqs))
+    Fwd s t (switchedSumcheck claim count rounds) (LeanVM.Protocol.Verifier.sumcheck x count (activeOf bits eqs))
       (fun r b => ListBound r.1 b ∧ ValBound r.2 b ∧ r.1.length = rounds.length)
       (fun w r y => (activeOf bits (r.1.map (eval w)), eval w r.2) = y ∧ ZerosOf bits (r.1.map (eval w)))
 
@@ -238,7 +238,7 @@ theorem switchedSumcheck_active {s : Builder} (t : Transcript) (empty : t.sponge
     (len : bits.length = rounds.length) (ec : NamedValue s eval claim x)
     (ee : NamedValue s (fun w rs => rs.map fun r => r.2.map (eval w)) rounds eqs)
     (es : NamedValue s (fun w rs => rs.map fun r => eval w r.1) rounds (bits.map bitValue)) :
-    ForwardU s t (switchedSumcheck claim count rounds) (Spec.Verifier.sumcheck x count (activeOf bits eqs))
+    ForwardU s t (switchedSumcheck claim count rounds) (LeanVM.Protocol.Verifier.sumcheck x count (activeOf bits eqs))
       (fun r b => ListBound r.1 b ∧ ValBound r.2 b ∧ r.1.length = rounds.length)
       (fun w r y => (activeOf bits (r.1.map (eval w)), eval w r.2) = y ∧ ZerosOf bits (r.1.map (eval w))) := by
   have sels := es (hints s) fun _ _ => rfl
@@ -249,7 +249,7 @@ theorem switchedSumcheck_active {s : Builder} (t : Transcript) (empty : t.sponge
   constructor
   intro q q' y sync run
   have run' : stockRun (do
-      let (pt, y) ← Spec.Verifier.sumcheck x count (activeOf bits eqs)
+      let (pt, y) ← LeanVM.Protocol.Verifier.sumcheck x count (activeOf bits eqs)
       pure (spread bits pt, y)) q = some ((spread bits y.1, y.2), q') := by
     rw [stockRun_bind, run]
     rfl

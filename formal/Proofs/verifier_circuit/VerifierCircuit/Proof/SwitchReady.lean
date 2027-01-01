@@ -12,13 +12,13 @@ then is ready with its output bound, given that the selection of the output is r
 any selector.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem constantBound (v : E) (s : Builder) : ValBound (.constant v) s := fun _ h => nomatch h
 

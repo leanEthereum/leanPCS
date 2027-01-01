@@ -10,12 +10,12 @@ Each layer of the Keccak reduction (`verifyLayerU_units`) and the reduction (`ke
 sumchecks as their switched steps. Their other steps are reads, samples, plain sumchecks and Build steps.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 

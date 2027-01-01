@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Contract.Main
-public import LeanPCS.Spec.Inner.View
+public import Spec.Inner.View
 
 /-!
 # π2's contracts at the deployment are its verifiers
@@ -9,8 +9,6 @@ public import LeanPCS.Spec.Inner.View
 The replay of each fold's verifier against its contract's graph, evaluated in the kernel (`d8t_check`, `s32_check`),
 and so each contract's function is the verifier's on every calldata (`isVerifier`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 

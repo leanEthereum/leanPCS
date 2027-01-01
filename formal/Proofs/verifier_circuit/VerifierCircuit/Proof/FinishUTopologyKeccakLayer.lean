@@ -3,7 +3,7 @@ module
 public import VerifierCircuit.Proof.FinishUTopologyBusSumcheck
 public import VerifierCircuit.Proof.FinishUTopologySizes
 public import VerifierCircuit.Proof.FinishKeccak
-public import LeanPCS.Spec.VerifierCircuit.Universal.Keccak
+public import Spec.VerifierCircuit.Universal.Keccak
 import Batteries.Control.Lemmas
 
 /-! # Topology of a layer of the Keccak reduction of a range
@@ -13,13 +13,13 @@ and its entries, so two one-hots that agree up to their values give one layer (`
 present layer with a switched sumcheck over the step coordinates, and records one topology for any hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The selectors of the rounds over the step coordinates record a topology that the hints do not change. -/
 theorem activeRoundsU_topology (height : OneHot) (start tail : Nat) :

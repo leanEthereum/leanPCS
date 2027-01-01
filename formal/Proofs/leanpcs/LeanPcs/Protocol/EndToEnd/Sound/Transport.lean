@@ -20,12 +20,11 @@ reachability, escape and boundaries are those of the node at the prefix (`reacha
 as a number (`kNat`). Read by leanPCS's soundness (`LeanPcs.Sound.AnyProgram`).
 -/
 
-open LeanPCS
-
 namespace LeanPcs.Protocol.EndToEnd.Sound
+open LeanVM.Protocol
 
-open Spec.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom Spec.Verifier
+open LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Compile.Rom
+  LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -79,7 +78,7 @@ theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
     obtain ⟨rfl, rfl⟩ := split_concat he
     rw [List.concat_eq_append]
     exact VerifierProgram.Reachable.grind (k := k) (ih h'' rfl) (hk' hk)
-  | @commit h ht w r k word hr hk hw ih =>
+  | @commit h ht w k word hr hk hw ih =>
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
@@ -99,15 +98,16 @@ theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
 past it. -/
 theorem esc_drop (hc : commits h₀ = []) {D D' : List Ev → Prop}
     (hD : ∀ h', D (h₀ ++ h') ↔ D' h') :
-    ∀ (h' : List Ev) (q : VerifierProgram Bool), esc D (h₀ ++ h') q = esc D' h' q
+    ∀ (h' : List Ev) (q : VerifierProgram Bool), esc D (h₀ ++ h') q =
+      esc D' h' q
   | h', .sample k => by
-    rw [esc_sample, esc_sample]
+    rw [Rom.esc_sample, Rom.esc_sample]
     congr 1
     refine Finset.sum_congr rfl fun c _ ↦ ?_
     rw [List.append_assoc]
     exact esc_drop hc hD _ _
   | h', .query i ps k => by
-    rw [esc_query, esc_query, answer_append hc]
+    rw [Rom.esc_query, Rom.esc_query, answer_append hc]
     split
     · rw [List.append_assoc]; exact esc_drop hc hD _ _
     · rfl
@@ -128,7 +128,7 @@ theorem esc_drop (hc : commits h₀ = []) {D D' : List Ev → Prop}
     by_cases hd : D' h'
     · simp [hd, (hD h').mpr hd]
     · simp [hd, mt (hD h').mp hd]
-  | h', .commit ht w r k => by
+  | h', .commit ht w k => by
     simp only [esc]
     by_cases hd : D' h'
     · simp [hd, (hD h').mpr hd]
@@ -138,14 +138,15 @@ theorem esc_drop (hc : commits h₀ = []) {D D' : List Ev → Prop}
 theorem boundary_append_of {h h' : List Ev} {e : Ev} (hb : Boundary (h ++ [e])) :
     Boundary (h' ++ [e]) := by
   cases e with
-  | read x => exact boundary_append_read _ _
-  | grind b => exact boundary_append_grind _ _
-  | commit ht w W => exact boundary_append_commit _ _ _ _
-  | sample c => exact absurd hb (not_boundary_append_sample _ _)
-  | query rows => exact absurd hb (not_boundary_append_query _ _)
+  | read x => exact Rom.boundary_append_read _ _
+  | grind b => exact Rom.boundary_append_grind _ _
+  | commit ht w W => exact Rom.boundary_append_commit _ _ _ _
+  | sample c => exact absurd hb (Rom.not_boundary_append_sample _ _)
+  | query rows => exact absurd hb (Rom.not_boundary_append_query _ _)
 
 /-- A boundary past a prefix is a boundary of the rest. -/
-theorem boundary_drop {h' : List Ev} (hb : Boundary (h₀ ++ h')) : Boundary h' := by
+theorem boundary_drop {h' : List Ev} (hb : Boundary (h₀ ++ h')) :
+    Boundary h' := by
   rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
   · trivial
   · rw [List.concat_eq_append] at hb ⊢

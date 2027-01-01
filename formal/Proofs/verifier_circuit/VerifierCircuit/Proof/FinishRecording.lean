@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.FinishPermutation
 public import VerifierCircuit.Proof.ComposeCorrect
 import Std.Data.TreeMap.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

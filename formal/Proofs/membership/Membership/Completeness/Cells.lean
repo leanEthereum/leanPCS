@@ -5,8 +5,6 @@ public import Membership.Completeness.Iface
 public import Membership.Completeness.Cells.Outputs
 public import Membership.Completeness.Cells.Inputs
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -28,9 +26,8 @@ row `r` the drawn `X, Y, C` and `V = Y + C + X C`):
 
 namespace Membership.Completeness
 
-open Spec.Membership Spec.Field Membership.F0 Membership.F0.ChiClosed LeanPcs.Field
-  Membership.F0.PaddedCircuit Membership.F0.ChiBridge Membership.F0.ChiWiring Membership.F0.ChiWords
-  Membership.Completeness.Honest
+open Spec.Membership LeanVM.Parameters Membership.F0 Membership.F0.ChiClosed LeanPcs.Field Membership.F0.PaddedCircuit
+  Membership.F0.ChiBridge Membership.F0.ChiWiring Membership.F0.ChiWords Membership.Completeness.Honest
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
   Spec.Membership.membership Circuit.outputs Circuit.outputsK

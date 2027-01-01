@@ -13,14 +13,16 @@ tail's challenges of a transcript are those of its first rounds, then the draws 
 (`tailChalsOf_append`), read at their positions (`chal_flatten`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (KeccakChannel)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Pi1.Proof.FiatShamir
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (KeccakChannel)
 open Pi1.Proof.Knowledge (tailChalsOf)
 
 section Loop

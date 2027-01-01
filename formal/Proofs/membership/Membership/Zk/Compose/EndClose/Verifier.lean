@@ -18,16 +18,17 @@ prover's inputs, finds the prover's `α` and `s` (`LazyOracle.frozen`, `Complete
   honest stream, `α ∉ alphaBad` and `s ∉ K`, but rarely.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field Security.LeanPcs
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (EdgesLe LSpec PermExt Pick RomCache RomSim chain exists_ext hKey hpPerm lazyImpl plainBase runRom runS
     runS_bind runS_coin runS_pure)
 open Membership.Zk.W (wZkLayout)
@@ -119,8 +120,8 @@ theorem plantLevels_fwd (height : Nat) :
     fImpl_liftCoins, fImpl_hash]
 
 /-- **The Merkle-lazy commitment makes no inverse call.** -/
-theorem lazyCommit_fwd {k : Nat} (pick : Pick k) (logInvRate : Nat) (masks : Vector K (2 ^ (k + 2))) :
-    simulateQ fImpl (lazyCommit fOps pick logInvRate masks) = lazyCommit lazyOps pick logInvRate masks := by
+theorem lazyCommit_fwd {k : Nat} (pick : Pick k) (masks : Vector K (2 ^ (k + 2))) :
+    simulateQ fImpl (lazyCommit fOps pick masks) = lazyCommit lazyOps pick masks := by
   simp only [lazyCommit]
   split
   · exact fImpl_pure _

@@ -4,15 +4,15 @@ public import VerifierCircuit.Proof.KeccakReplay
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WalkStraight
 public import VerifierCircuit.Proof.BusTableWeights
-public import LeanPCS.Spec.VerifierCircuit.Keccak
-
-open LeanPCS
+public import Spec.VerifierCircuit.Keccak
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private def addCarry (s c : Nat) (cs f : Array Val) (a : Array Val) (k : Nat) : Build (Array Val) := do
   let j := (k+s+c)/2

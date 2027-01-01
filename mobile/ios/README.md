@@ -35,13 +35,13 @@ GiB** of the 2.05 GiB limit, at the level-1 commitment of `T`'s opening. The cur
 [`docs/mobile/PHONES.md`](../../docs/mobile/PHONES.md).
 
 On iOS, `prover_alloc` is the global allocator: the system allocator for small allocations, each buffer of 8 MiB or
-more a mapping of its own; the vendored crates' Apple-silicon tuning applies (`crates/upstream/README.md`).
+more a mapping of its own; the Apple-silicon tuning of leanVM's crates applies.
 
 Memory: iOS kills an app whose physical footprint passes its per-app limit (2.05 GiB on an iPhone 13, 3.30 GiB on an
 iPhone 18 Pro). The footprint counts more than Linux's resident set, so the membership prover keeps it down by:
 
 - Apple's kernels have no shared zero page (a read of an untouched page maps a fresh one, counted): the commitment's
-  and the openings' sweeps skip what the lanes' shapes say is zero (`pcs`, `crates/upstream/README.md`).
+  and the openings' sweeps skip what the lanes' shapes say is zero (`pcs`).
 - `prover_alloc::discard` maps fresh pages over the quotient's dead buffers on Apple targets.
 - iOS takes x86's `2^17`-word deep sub-blocks (`L2_WORDS`) for the opening's rebuild of `T`'s rows.
 - `T`'s commitment in four parts on iOS; the level-1 commitment in `T`'s opening holds one coset at a time.

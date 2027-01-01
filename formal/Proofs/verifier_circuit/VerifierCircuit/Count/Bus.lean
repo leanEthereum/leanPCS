@@ -1,8 +1,8 @@
 module
 
 public import VerifierCircuit.Count.Library
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
-public import LeanPCS.Spec.VerifierCircuit.Walk
+public import Spec.VerifierCircuit.Universal.Bus
+public import Spec.VerifierCircuit.Walk
 
 /-!
 # The sizes of the bus phase
@@ -11,14 +11,16 @@ The graded lemmas of the batched GKR of the bus, the bus balance, the table sumc
 claims of the Keccak reduction. The bus phase returns a point with one coordinate for each level of the bus depth.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open Spec.Verifier (Layout Table BusBlock)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout Table BusBlock)
 
 /-! ## The grand product of the bus -/
 
@@ -264,13 +266,13 @@ def blockGates (degree : Nat) (b : BusBlock) : Nat := 2 * termCount b + (1 + ter
 def formsBound (l : Layout) : Nat := ((l.push ++ l.pull ++ l.count).map fun b ↦ 1 + termCount b).sum
 
 /-- The sizes of one bus side without its blocks, with selectors of cost `select` and at most `selectors` entries. -/
-def sideCost (select : Sizes) (selectors : Nat) : Sizes := select + selectors • ⟨6, 0, 0⟩ + ⟨7, 0, 0⟩
+def sideCost (select : Sizes) (selectors : Nat) : Sizes := select + selectors • ⟨6, 0, 0⟩ + ⟨8, 0, 0⟩
 
 /-- The sizes of the bus balance of `l` at a bus depth `depth`, one-hots of at most `width` entries, `heights` tables
 and monomials of at most `degree` columns. -/
 def busBalanceCost (l : Layout) (depth width heights : Nat) (select : Sizes) (selectors degree : Nat) : Sizes :=
   (depth + 1) • ⟨23, 0, 0⟩ + gkrCost ((depth + 1) / 2 - 1) + width • ⟨1, 0, 0⟩ +
-    heights • ⟨width + 12 * depth + 4, 0, 0⟩ + 4 • roundCost 3 + ⟨400, 30, 0⟩ + 3 • sideCost select selectors +
+    heights • ⟨width + 12 * depth + 4, 0, 0⟩ + ⟨261, 11, 0⟩ + 3 • sideCost select selectors +
     ((l.push ++ l.pull ++ l.count).map (blockGates degree)).sum • ⟨1, 0, 0⟩
 
 theorem busMasked_costs (point mask : List Val) {k : Nat} (hk : point.length ≤ k) :
@@ -280,13 +282,15 @@ theorem busMasked_costs (point mask : List Val) {k : Nat} (hk : point.length ≤
   exact Counted.mono (costs_mapM (point.zip mask) fun _ _ ↦ mul_costs _ _) (Sizes.smul_le_smul_right _ this)
     fun _ h ↦ h.1 ▸ this
 
-/-- The fingerprints of the state, memory and bytecode tuples of the bus balance. -/
-theorem fingerprints_costs (weights memory : List Val) (mi bi share pc mc bc : Val) : costs (do
-    let a ← dot (weights.take 3) [.constant Spec.Verifier.sepState, pc, .constant 1]
-    let m ← dot (weights.take 6) ([.constant Spec.Verifier.sepMem, mi, mc] ++ memory)
-    let b ← (← dot (weights.take 3) [.constant Spec.Verifier.sepBytecode, bi, bc]).add share
-    return [a, m, b] : Walk (List Val)) ⟨49, 0, 0⟩ fun r ↦ r.length = 3 :=
+/-- The fingerprints of the state, public input, memory and bytecode tuples of the bus balance. -/
+theorem fingerprints_costs (weights memory inputs : List Val) (mi bi ii value pc ic mc bc : Val) : costs (do
+    let a ← dot (weights.take 3) [.constant LeanVM.Protocol.Verifier.sepState, pc, .constant 1]
+    let i ← dot (weights.take 5) ([.constant LeanVM.Protocol.Verifier.sepMem, ii, ic] ++ inputs)
+    let m ← dot (weights.take 6) ([.constant LeanVM.Protocol.Verifier.sepMem, mi, mc] ++ memory)
+    let b ← (← dot (weights.take 3) [.constant LeanVM.Protocol.Verifier.sepBytecode, bi, bc]).add value
+    return [a, i, m, b] : Walk (List Val)) ⟨69, 0, 0⟩ fun r ↦ r.length = 4 :=
   costs_le (costs_bind (lift_costs (dot_costs _ _ (k := 3) (List.length_take_le ..))) fun _ ↦
+    costs_bind (lift_costs (dot_costs _ _ (k := 5) (List.length_take_le ..))) fun _ ↦
     costs_bind (lift_costs (dot_costs _ _ (k := 6) (List.length_take_le ..))) fun _ ↦
     costs_bind (lift_costs (dot_costs _ _ (k := 3) (List.length_take_le ..))) fun _ ↦
     costs_bind (lift_costs (add_costs _ _)) fun _ ↦ Counted.pure rfl) (by sizes_le)
@@ -295,17 +299,17 @@ theorem fingerprints_costs (weights memory : List Val) (mi bi share pc mc bc : V
 that are `valid`, the selectors of each side cost at most `select`, have at most `selectors` entries and keep the
 placements `valid`. -/
 theorem verifyBusBalance_costs (l : Layout) (counts : Universal.Counts) (placements : Universal.Placements)
-    (rows : List (List Val)) {width degree selectors : Nat} {select : Sizes}
+    (rows : List (List Val)) (input : Digest) {width degree selectors : Nat} {select : Sizes}
     {valid : Universal.Placements → Prop} (hvalid : valid placements) (hblocks : BlocksWithin l degree)
     (hmemory : counts.memory.entries.length ≤ width) (hheights : ∀ h ∈ counts.heights, h.entries.length ≤ width)
     (hselect : ∀ side (point : List Val) (placements : Universal.Placements), valid placements →
       point.length = counts.stacking.depth.high →
       costs ((Universal.Placements.busSelectors side point).run placements) select
         fun r ↦ r.1[0].length ≤ selectors ∧ r.1[1].length ≤ selectors ∧ valid r.2) :
-    costs (Universal.verifyBusBalance l counts placements rows)
+    costs (Universal.verifyBusBalance l counts placements rows input)
       (busBalanceCost l counts.stacking.depth.high width counts.heights.length select selectors degree)
       fun r ↦ r.point.length = counts.stacking.depth.high ∧
-        r.bytecodePoint.length = min l.logBytecode counts.stacking.depth.high + Spec.Verifier.busBits ∧
+        r.bytecodePoint.length = min l.logBytecode counts.stacking.depth.high + LeanVM.Protocol.Verifier.busBits ∧
         (∀ c ∈ r.claims, c.point.length ≤ counts.stacking.depth.high) ∧ FormsWithin (formsBound l) degree r.forms := by
   have hdepth : counts.stacking.depth.entries.length ≤ counts.stacking.depth.high + 1 := by
     unfold OneHot.high; omega
@@ -314,7 +318,8 @@ theorem verifyBusBalance_costs (l : Layout) (counts : Universal.Counts) (placeme
   unfold Universal.verifyBusBalance
   dsimp only
   apply costs_le
-  · apply Counted.bind (samples_costs _); intro weights hweights
+  · apply Counted.bind (samples_costs _); intro slotPoint hslot
+    apply costs_bind (lift_costs (eqKernel_costs slotPoint (Nat.le_of_eq hslot))); intro weights
     apply costs_bind sample_costs; intro beta
     apply Counted.bind (lift_costs (slots_costs _)); intro slots hslots
     apply Counted.bind (Counted.mono (k := gkrCost ((counts.stacking.depth.high + 1) / 2 - 1))
@@ -330,15 +335,11 @@ theorem verifyBusBalance_costs (l : Layout) (counts : Universal.Counts) (placeme
     apply costs_bind (lift_costs (indexMle_costs m hm)); intro mi
     apply costs_bind (lift_costs (indexMle_costs (x.2.1.take l.logBytecode) (k := counts.stacking.depth.high)
       (by simp only [List.length_take]; omega))); intro bi
-    apply costs_bind nextScalar_costs; intro share
-    apply Counted.bind (sumcheck_costs share 3 _); intro y hy
-    simp only [List.length_replicate] at hy
     apply costs_bind nextScalar_costs; intro value
-    apply Counted.bind (lift_costs (eqKernel_costs y.1 (Nat.le_of_eq hy))); intro e he
-    apply costs_bind (lift_costs (dot_costs e weights (k := 2 ^ Spec.Verifier.busBits)
-      (by rw [he, hy]; exact Nat.le_refl _))); intro _
-    apply costs_bind (lift_costs (mul_costs _ _)); intro _
-    apply costs_bind (lift_costs (assertEq_costs _ _)); intro _
+    apply costs_bind (lift_costs (costs_mapM_le (n := ⟨8, 0, 0⟩) (k := 2) _ (by simp) fun ⟨_, _⟩ _ ↦
+      costs_le (costs_bind (add_costs _ _) fun _ ↦ costs_bind (mul_costs _ _) fun _ ↦
+        costs_bind (mul_costs _ _) fun _ ↦ add_costs _ _) (by sizes_le))); intro inputs
+    apply costs_bind (lift_costs (indexMle_costs (x.2.1.take 1) (k := 1) (List.length_take_le _ _))); intro ii
     apply costs_bind (lift_costs (costs_mapM_le (n := ⟨width + 12 * counts.stacking.depth.high + 4, 0, 0⟩)
       (k := counts.heights.length) _ (by simp only [List.length_zip]; omega) ?pad)); intro pads
     case pad =>
@@ -347,8 +348,8 @@ theorem verifyBusBalance_costs (l : Layout) (counts : Universal.Counts) (placeme
       exact costs_le (costs_bind (oneHot_mask_costs z.2) fun mask ↦
         Counted.bind (busMasked_costs x.2.1 mask (Nat.le_of_eq hx)) fun m hm ↦ paddingWeight_costs m z.1 hm)
         (by sizes_le)
-    apply Counted.bind (fingerprints_costs weights memory mi bi share _ _ _); intro p hp
-    apply Counted.bind (fingerprints_costs weights memory mi bi share _ mf bf); intro q hq
+    apply Counted.bind (fingerprints_costs weights memory inputs mi bi ii value _ _ _ _); intro p hp
+    apply Counted.bind (fingerprints_costs weights memory inputs mi bi ii value _ _ mf bf); intro q hq
     apply Counted.bind (costs_le (costs_forIn_sum (n := fun z : (List BusBlock × List Val × List Val × Val) × Nat ↦
         sideCost select selectors + (z.1.1.map (blockGates degree)).sum • ⟨1, 0, 0⟩) _
       (I := fun i (s : Array Val × Array (Array SymForm) × Universal.Placements) ↦
@@ -360,7 +361,7 @@ theorem verifyBusBalance_costs (l : Layout) (counts : Universal.Counts) (placeme
     case sideInit => exact ⟨by simpa using formsWithin_replicate _ degree, hvalid⟩
     case side =>
       intro i z s hz hs
-      have hside : sides[i]? = some z.1.1 ∧ z.1.2.1.length ≤ 3 := by
+      have hside : sides[i]? = some z.1.1 ∧ z.1.2.1.length ≤ 4 := by
         rcases i with _ | _ | _ | i <;> simp at hz <;> subst hz <;> simp [sides, hp, hq]
       obtain ⟨⟨bs, known, ws, shift⟩, side⟩ := z
       dsimp only at hside ⊢
@@ -400,7 +401,7 @@ theorem verifyBusBalance_costs (l : Layout) (counts : Universal.Counts) (placeme
             rw [List.zipIdx_eq_zip_range', List.map_fst_zip (by simp)]
           have hterms : (block.coordinates.zipIdx.map fun c ↦ c.1.terms.length).sum = termCount block := by
             simpa only [termCount, List.map_map, Function.comp_def] using
-              congrArg (fun l : List Spec.Verifier.Form ↦ (l.map (·.terms.length)).sum) hfst
+              congrArg (fun l : List LeanVM.Protocol.Verifier.Form ↦ (l.map (·.terms.length)).sum) hfst
           apply costs_le
           · apply Counted.bind (Counted.mono
               (costs_forIn_sum (n := fun c ↦ 0 + c.1.terms.length • ⟨2, 0, 0⟩) _
@@ -462,24 +463,16 @@ theorem verifyBusBalance_costs (l : Layout) (counts : Universal.Counts) (placeme
       · simp only [sideCost]; sizes_le
     intro s hs
     refine Counted.pure ⟨hx, ?_, fun c hc ↦ ?_, formsWithin_mono hs.1 (Nat.le_of_eq ?_)⟩
-    · simp only [List.length_append, List.length_take, hx, hy]
+    · simp only [List.length_append, List.length_take, hx, hslot]
     · simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hc
       rcases hc with ⟨_, _, rfl⟩ | rfl | rfl
       · exact hm
       · exact hm
       · exact Nat.le_trans (List.length_take_le' _ _) (Nat.le_of_eq hx)
     · simp [sides, grow, formsBound]
-  · simp only [busBalanceCost, Spec.Verifier.busBits]; sizes_le
+  · simp only [busBalanceCost, LeanVM.Protocol.Verifier.busBits]; sizes_le
 
 /-! ## The table sumcheck -/
-
-theorem constraints_costs (table : Table) (cols : List Val) :
-    costs (constraints table cols) ⟨8, 0, 0⟩ fun cs ↦ cs.length ≤ 2 := by
-  unfold constraints
-  split
-  · exact costs_le (Counted.pure (by simp)) (by sizes_le)
-  · exact costs_le (costs_bind (mul_costs _ _) fun _ ↦ costs_bind (add_costs _ _) fun _ ↦
-      costs_bind (add_costs _ _) fun _ ↦ costs_bind (mul_costs _ _) fun _ ↦ Counted.pure (by simp)) (by sizes_le)
 
 theorem foldl_max_le {xs : List Nat} {bound init : Nat} (h : ∀ x ∈ xs, x ≤ bound) (hi : init ≤ bound) :
     xs.foldl max init ≤ bound := by
@@ -507,6 +500,17 @@ theorem sum_rows_le {α : Type} (forms : Array (Array SymForm)) : ∀ (xs : List
       simp only [List.map_nil, List.sum_nil] at this ⊢
       omega
 
+private theorem costs_mapM_sum_length {α β : Type} {f : α → Walk β} {n : α → Sizes} {Q : β → Prop}
+    (xs : List α) (h : ∀ x ∈ xs, costs (f x) (n x) Q) :
+    costs (xs.mapM f) (xs.map n).sum fun ys ↦ ys.length = xs.length ∧ ∀ y ∈ ys, Q y := by
+  induction xs with
+  | nil => exact costs_le (Counted.pure (by simp)) (by simp only [List.map_nil, List.sum_nil]; sizes_le)
+  | cons a xs ih =>
+    rw [List.mapM_cons]
+    exact costs_le (Counted.bind (h a (by simp)) fun y hy ↦ Counted.bind (ih fun x hx ↦ h x (by simp [hx]))
+      fun ys hys ↦ Counted.pure ⟨by simp [hys.1], List.forall_mem_cons.mpr ⟨hy, hys.2⟩⟩)
+      (by simp only [List.map_cons, List.sum_cons]; sizes_le)
+
 /-- The sizes of the table sumcheck of `tables` with `heights` heights of at most `entries` entries, `rounds` rounds,
 forms of at most `size` monomials of at most `degree` columns, and `powers` form powers. -/
 def tableCost (tables : List Table) (heights rounds entries size degree powers : Nat) : Sizes :=
@@ -517,10 +521,10 @@ def tableCost (tables : List Table) (heights rounds entries size degree powers :
 
 /-- The table sumcheck runs at most `rounds` rounds, and each point of a table has at most `rounds` coordinates. -/
 theorem tableSumcheck_costs (tables : List Table) (counts : Universal.Counts) (busForms : Array (Array SymForm))
-    (constraintPowers formPowers equalityPoint : List Val) (target : Val) {rounds entries size degree : Nat}
+    (formPowers equalityPoint : List Val) (target : Val) {rounds entries size degree : Nat}
     (hheights : ∀ h ∈ counts.heights, h.high ≤ rounds ∧ h.entries.length ≤ entries)
     (hforms : FormsWithin size degree busForms) :
-    costs (Universal.tableSumcheck tables counts busForms constraintPowers formPowers equalityPoint target)
+    costs (Universal.tableSumcheck tables counts busForms formPowers equalityPoint target)
       (tableCost tables counts.heights.length rounds entries size degree formPowers.length)
       fun r ↦ ∀ e ∈ r, e.1.length ≤ rounds := by
   have hrounds : (counts.heights.map OneHot.high).foldl max 0 ≤ rounds := foldl_max_le (fun x hx ↦ by
@@ -551,53 +555,61 @@ theorem tableSumcheck_costs (tables : List Table) (counts : Universal.Counts) (b
     intro _
     have hzip : (tables.zip below).length ≤ tables.length := by simp only [List.length_zip]; omega
     apply Counted.bind (costs_le (k := tables.length • (rounds • ⟨3, 0, 0⟩) + (tables.map (·.width)).sum • ⟨4, 1, 0⟩)
-      (costs_mapM_sum (n := fun e ↦ rounds • ⟨3, 0, 0⟩ + e.1.width • ⟨4, 1, 0⟩)
+      (costs_mapM_sum_length (n := fun e ↦ rounds • ⟨3, 0, 0⟩ + e.1.width • ⟨4, 1, 0⟩)
         (Q := fun e : TableEvaluations ↦ e.1.length ≤ rounds) _ fun e _ ↦ ?row) ?rowsCost); intro rows hrows
     case row =>
       refine costs_le (Counted.bind (lift_costs (busMasked_costs _ e.2 (k := rounds)
         (by simpa [hx] using hactive))) fun point hpoint ↦ costs_bind (nextScalars_costs _) fun _ ↦
           Counted.pure hpoint) (by sizes_le)
     case rowsCost => exact sum_add_smul_le_of hzip (sum_zip_fst_le (·.width) tables below)
-    have hloop : ((tables.zip rows).zipIdx).length ≤ tables.length := by
-      simp only [List.length_zipIdx, List.length_zip]; omega
+    have hloop : (rows.zipIdx).length ≤ tables.length := by
+      simp only [List.length_zipIdx]; have := hrows.1; simp only [List.length_zip] at this; omega
     apply costs_bind (costs_le (costs_forIn_sum (n := fun z ↦ (⟨21, 0, 0⟩ + formPowers.length • ⟨4, 0, 0⟩) +
         (busForms[z.2]!.toList.map (·.size)).sum • ⟨3 * degree + 1, 0, 0⟩) _ (I := fun _ _ ↦ True)
         (fun _ z _ _ _ ↦ ?table) trivial)
       (k := tables.length • (⟨21, 0, 0⟩ + formPowers.length • ⟨4, 0, 0⟩) + size • ⟨3 * degree + 1, 0, 0⟩) ?tablesCost);
       intro _
     case table =>
-      refine costs_le (Counted.bind (lift_costs (constraints_costs _ _)) fun cs hcs ↦
-        costs_bind (lift_costs (dot_costs _ cs (k := 2) (by simp only [List.length_take]; omega))) fun _ ↦
-        costs_bind (lift_costs (costs_mapM_sum (n := fun f ↦ 0 + f.size • ⟨3 * degree + 1, 0, 0⟩) (Q := fun _ ↦ True) _
-          fun f hf ↦ costs_le (evaluate_costs f _ (formsWithin_row hforms z.2 f (by simpa using hf)))
+      refine costs_le (costs_bind (lift_costs (costs_mapM_sum (n := fun f ↦ 0 + f.size • ⟨3 * degree + 1, 0, 0⟩)
+          (Q := fun _ ↦ True) _ fun f hf ↦ costs_le (evaluate_costs f _ (formsWithin_row hforms z.2 f (by simpa using hf)))
             (by sizes_le))) fun _ ↦
         costs_bind (lift_costs (dot_costs formPowers _ (Nat.le_refl _))) fun _ ↦
-        costs_bind (lift_costs (add_costs _ _)) fun _ ↦ costs_bind (lift_costs (mul_costs _ _)) fun _ ↦
+        costs_bind (lift_costs (mul_costs _ _)) fun _ ↦
         costs_bind (lift_costs (add_costs _ _)) fun _ ↦ Counted.pure ⟨_, rfl, trivial⟩) ?_
       · have := sum_add_smul_le 0 ⟨3 * degree + 1, 0, 0⟩ (·.size) busForms[z.2]!.toList
         sizes_le
     case tablesCost => exact sum_add_smul_le_of hloop (Nat.le_trans (sum_rows_le busForms _ 0) hforms.1)
     apply costs_bind (lift_costs (assertEq_costs _ _)); intro _
-    exact Counted.pure hrows
+    exact Counted.pure hrows.2
   · simp only [tableCost]; sizes_le
 
 /-! ## The claims of the Keccak reduction -/
 
+private theorem powers_length_costs (base : Val) (count : Nat) :
+    costs (powers base count) (count • ⟨3, 0, 0⟩) fun xs ↦ xs.length = count := by
+  simp only [powers, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size]
+  refine costs_le (Counted.bind (costs_forIn_index _ (I := fun i (b : Val × Array Val) ↦ b.2.size = i)
+    (n := ⟨3, 0, 0⟩) (fun i _ b _ _ hb ↦ ?_) rfl) fun b hb ↦ Counted.pure (by simpa using hb)) (by sizes_le)
+  exact costs_le (Counted.bind (mul_costs _ _) fun _ _ ↦ Counted.pure ⟨_, rfl, by simp [hb]⟩) (by sizes_le)
+
 /-- The claims of the Keccak reduction. `weights` bounds the output weights of at most `keccakOutputWords` words. -/
 theorem keccakClaims_costs (out input : List Val) {weights : Sizes} {P : List Val → Prop}
-    (hweights : ∀ ws : List Val, ws.length ≤ Spec.Verifier.keccakOutputWords →
+    (hweights : ∀ ws : List Val, ws.length ≤ LeanVM.Protocol.Verifier.keccakOutputWords →
       costs (KeccakGkr.outputWeights ws) weights P) :
     costs (keccakClaims out input)
-      (Spec.Verifier.keccakWordBits • ⟨5, 1, 0⟩ + 2 ^ Spec.Verifier.keccakWordBits • ⟨4, 0, 0⟩ + weights +
-        (Spec.Verifier.keccakOutputWords + Spec.Verifier.keccakInputWords) • ⟨4, 0, 0⟩)
-      fun r ↦ P r.1.1 ∧ r.2.1.length ≤ Spec.Verifier.keccakInputWords := by
+      (⟨5, 1, 0⟩ + (LeanVM.Protocol.Verifier.keccakOutputWords + LeanVM.Protocol.Verifier.keccakInputWords) • ⟨3, 0, 0⟩ +
+          weights +
+        (LeanVM.Protocol.Verifier.keccakOutputWords + LeanVM.Protocol.Verifier.keccakInputWords) • ⟨4, 0, 0⟩)
+      fun r ↦ P r.1.1 ∧ r.2.1.length ≤ LeanVM.Protocol.Verifier.keccakInputWords := by
   unfold keccakClaims
-  exact costs_le (Counted.bind (samples_costs _) fun z hz ↦
-    Counted.bind (lift_costs (eqKernel_costs z (Nat.le_of_eq hz))) fun ws _ ↦
+  simp only [List.splitAt_eq]
+  exact costs_le (Counted.bind sample_costs fun s _ ↦
+    Counted.bind (lift_costs (powers_length_costs s _)) fun ws hws ↦
     Counted.bind (lift_costs (hweights _ (List.length_take_le _ _))) fun _ ho ↦
     costs_bind (lift_costs (dot_costs _ out (List.length_take_le _ _))) fun _ ↦
-    costs_bind (lift_costs (dot_costs _ input (List.length_take_le _ _))) fun _ ↦
-    Counted.pure ⟨ho, List.length_take_le _ _⟩) (by sizes_le)
+    costs_bind (lift_costs (dot_costs _ input (k := LeanVM.Protocol.Verifier.keccakInputWords)
+      (by simp [hws]))) fun _ ↦
+    Counted.pure ⟨ho, by simp [hws]⟩) (by sizes_le)
 
 end VerifierCircuit.Count
 

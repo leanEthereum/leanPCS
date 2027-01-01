@@ -2,8 +2,6 @@ module
 
 public import LeanPcs.Protocol.OpenWithHash
 
-open LeanPCS
-
 /-!
 # The values of the hash pool
 
@@ -23,8 +21,12 @@ units, as the serializer writes the stock opening.
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.Keccak
-open LeanPcs.Protocol.Compile (distinctPositions)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile (distinctPositions)
 
 /-- The words of the place of a node. `level τ d` is the level word of depth `d` in tree `τ`, with the root at
 depth 0. `below l` is the level word of the children of a node at the level word `l`. `index i` is the index word of

@@ -13,14 +13,12 @@ the honest `α` is a pole (`Game.residual_le` with `Game.tailAccepts`), and `Bad
 (**`completeness_of_core`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
 open Spec Spec.Pi1 Pi1.Statement Security Security.Pi1 Pi1.Proof.Game
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 open LeanPcs.Zk.Masked.Calls (commitCost)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).

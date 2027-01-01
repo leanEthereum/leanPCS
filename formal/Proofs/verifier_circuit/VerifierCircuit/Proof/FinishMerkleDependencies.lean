@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishBooleanEmit
 public import VerifierCircuit.Proof.FinishDescriptor
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

@@ -12,15 +12,15 @@ bytecode (the nodes and their uses of `Pi1.Proof.Parts.Decode`, and `sigmaOf`, `
 **`setup_new`** says that a setup of the circuit is made of these parts.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
-open LeanPCS.Spec.Pi1 (bCoefficients)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
+open Spec.Pi1 (bCoefficients)
 
 variable (c : Circuit) (bytecode : List UInt64)
 

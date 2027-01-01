@@ -15,16 +15,15 @@ what `plant` leaves (`PlantPost`), plus `plantErr N`: the planted tree keeps the
 simulator but for a coincidence of a fresh answer.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Rpm
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost cost_bind cost_pure blocks)
@@ -37,7 +36,7 @@ open scoped ENNReal
 simulator, an event computed after `plant` is at most `R` plus `plantErr N`, if it is at most `R`
 at each answer of `plant` with what `plant` leaves (`PlantPost`). -/
 theorem plant_step_proved {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate)
+    (hvalid : L.Valid choice.n)
     {N : Nat} (st : GState choice.n) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (K : Unit × GState choice.n → ProbComp Prop) (R : ℝ≥0∞)
     (h : ∀ w ∈ support ((gameEnv plainBase choice .plant).run st), PlantPost choice N st w →

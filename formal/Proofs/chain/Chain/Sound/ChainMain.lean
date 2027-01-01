@@ -11,25 +11,25 @@ This file generalizes `Pi2.Sound.ChainMain` to a target. A challenge of π2's ve
 `allBad2`, or an unstable root (`chainHitV_bad`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field Pi2.Sound
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop LeanPcs.Field Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf RunIn FwdIn)
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 
 variable {T : Target}
 
 /-- Before the first setup commitment can be read off the answers, the transcript is inside the record of its honest
 commitment. Past the record, the answers of any clean prefix give it. -/
-theorem lt_of_c1Of_none {L1 : Rpm.Log} {Tr : LeanPcs.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
+theorem lt_of_c1Of_none {L1 : Rpm.Log} {Tr : LeanVM.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
     (hA : CommitFacts T.shape T.words c1 (LeanPcs.commitQueries L1))
     (hpre : LeanPcs.commitQueries L1 <+: Tr) (hc : ¬ PcsUse.CapBad Tr) (hs : ¬ FreshBad PcsUse.stableBad Tr) {n : ℕ}
     (h : T.c1Of (answersOf (Tr.take n)) = none) : n < (LeanPcs.commitQueries L1).length := by
@@ -46,7 +46,7 @@ theorem lt_of_c1Of_none {L1 : Rpm.Log} {Tr : LeanPcs.PermutationTranscript} {c1 
 
 /-- No chain message is born inside the honest first setup commitment. Its chain-tagged evaluations there start a
 leaf, and a message that starts a leaf makes its predecessor's answer `fixedBad`. -/
-theorem not_born_in_setup {L1 : Rpm.Log} {Tr : LeanPcs.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
+theorem not_born_in_setup {L1 : Rpm.Log} {Tr : LeanVM.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
     (hA : CommitFacts T.shape T.words c1 (LeanPcs.commitQueries L1))
     (hpre : LeanPcs.commitQueries L1 <+: Tr) (hc : ¬ PcsUse.CapBad Tr)
     (hf : ¬ FreshRateBad T.allBad2 Tr) {x : Bytes}

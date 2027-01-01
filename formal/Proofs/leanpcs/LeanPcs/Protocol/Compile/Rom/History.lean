@@ -10,13 +10,14 @@ module
 
 public import LeanPcs.Protocol.Compile.Rom.Extract
 public import LeanPcs.Protocol.OpenWithHashC
+public import LeanVM.Protocol.Compile.Rom.History
 
 /-!
 # The extracted history of a run
 
 The random-oracle theorem bounds the probability that the compiled verifier accepts a proof
 whose *extracted history* passes through a doomed boundary. The extracted history is the
-interactive history (`List Ev`, `Spec.Verifier.Compile.VerifierProgram`) of the compiled run,
+interactive history (`List Ev`, `LeanVM.Protocol.Compile.VerifierProgram`) of the compiled run,
 with every commitment's word read off the oracles' answers (`extract`): `xrunC` is the run at a
 hash kit, on the bare state of a run (`RunState`), with the hash and the permutation answered by
 partial functions `H : Bytes → Option (Digest dw)` and `F : KeccakState → Option KeccakState` (the oracles'
@@ -33,14 +34,14 @@ work, the commitments with their extracted words, and the rows the openings retu
   event (`rootsInv_append_commit`, …).
 -/
 
-open LeanPCS
-
-
-open Spec.Verifier.Compile
+open LeanVM.Protocol.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
-open _root_.LeanPCS.Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 @[expose] public section
 
@@ -49,7 +50,7 @@ variable {dw : ℕ} {kit : HashKit dw}
 /-! ## The run with completed leaves -/
 
 /-- **A completion of opened leaves**: at a history and a position, the leaf the compiled verifier
-hashes, from the leaf it rebuilds off the proof's bytes (the zeros, then the row). The compiled
+hashes, from the leaf it reads off the proof's bytes. The compiled
 reading with a completion (`xrunC`) opens a commitment whose leaves hold words the proof does not
 carry, computed by the verifier from what it has read. -/
 abbrev Completion : Type := List Ev → ℕ → List K → List K
@@ -92,17 +93,17 @@ noncomputable def xrunC {α : Type} : VerifierProgram α → RunState dw → Lis
         xrunC k { s with sponge := r.2, proof := rest } (h ++ [Ev.grind bits])
       else none
     | _, _ => none
-  | .commit height width row k, s, h => match kit.takeRoot s.proof, s.sponge.ground with
+  | .commit height width k, s, h => match kit.takeRoot s.proof, s.sponge.ground with
     | some (root, rest), none =>
       (absorb (m := Option) F s.sponge (kit.scalars root).1 dsObserve).bind fun sp0 ↦
         (absorb (m := Option) F sp0 (kit.scalars root).2 dsObserve).bind fun sp1 ↦
         xrunC k { s with sponge := sp1, proof := rest,
-                         roots := s.roots ++ [(root, height, width, row)] }
+                         roots := s.roots ++ [(root, height, width)] }
           (h ++ [Ev.commit height width (extract H root height width)])
     | _, _ => none
   | .query i ps k, s, h => match s.roots[i]? with
-    | some (root, height, width, row) =>
-      match openWithHashC (m := Option) H root height width row (cmp h) ps s.proof with
+    | some (root, height, width) =>
+      match openWithHashC (m := Option) H root height width (cmp h) ps s.proof with
       | some (some (openings, rest)) =>
         xrunC (k (openings.map (·.leaf))) { s with proof := rest }
           (h ++ [Ev.query (openings.map (·.leaf))])
@@ -138,7 +139,7 @@ theorem xrunC_prefix {α : Type} :
       · exact (List.prefix_append _ _).trans (xrunC_prefix _ _ _ hr)
       · simp at hr
     · simp at hr
-  | .commit height width row k, s, h, _, _, _, hr => by
+  | .commit height width k, s, h, _, _, _, hr => by
     simp only [xrunC] at hr
     split at hr
     · simp only [Option.bind_eq_some_iff] at hr
@@ -157,12 +158,6 @@ end XRunC
 
 /-! ## Openings read the extracted rows -/
 
-/-- A scalar read leaves fewer bytes. -/
-theorem length_lt_of_takeScalar {bytes rest : Bytes} {x : E}
-    (h : takeScalar bytes = some (x, rest)) : rest.length < bytes.length := by
-  obtain ⟨pre, hpre, rfl⟩ := takeScalar_eq_some h
-  simp [hpre]
-
 /-- A root read leaves fewer bytes. -/
 theorem length_lt_of_takeRoot {bytes rest : Bytes} {d : Digest dw}
     (h : kit.takeRoot bytes = some (d, rest)) : rest.length < bytes.length := by
@@ -171,23 +166,20 @@ theorem length_lt_of_takeRoot {bytes rest : Bytes} {d : Digest dw}
   simp only [List.length_append, hpre]
   omega
 
-/-- The roots a run holds, each with its height, leaf width and row width, as the commitments of
-its extracted history, each one's rows fitting its leaves. -/
-structure RootsInv (H : Bytes → Option (Digest dw)) (roots : List (Digest dw × ℕ × ℕ × ℕ))
+/-- The roots a run holds, each with its height and leaf width, as the commitments of its
+extracted history. -/
+structure RootsInv (H : Bytes → Option (Digest dw)) (roots : List (Digest dw × ℕ × ℕ))
     (h : List Ev) : Prop where
   /-- The history's commitments are the roots' extracted words. -/
-  commits_eq : commits h = roots.map fun r ↦ (r.2.1, r.2.2.1, extract H r.1 r.2.1 r.2.2.1)
-  /-- Every root's rows fit its leaves. -/
-  fit : ∀ r ∈ roots, r.2.2.2 ≤ r.2.2.1
+  commits_eq : commits h = roots.map fun r ↦ (r.2.1, r.2.2, extract H r.1 r.2.1 r.2.2)
 
 /-- With injective answers, the completed leaves an accepted opening rebuilds, each of the
 commitment's width, are the rows the extracted word holds at the positions. -/
 theorem rows_of_openWithHashC {H : Bytes → Option (Digest dw)} (hH : AnswersInj H)
-    {root : Digest dw} {ht w row : ℕ} {complete : ℕ → List K → List K} {ps : List ℕ}
-    (hfit : ∀ q ∈ ps, ∀ words : List K, words.length = row →
-      (complete q (List.replicate (w - row) 0 ++ words)).length = w)
+    {root : Digest dw} {ht w : ℕ} {complete : ℕ → List K → List K} {ps : List ℕ}
+    (hfit : ∀ q ∈ ps, ∀ words : List K, words.length = w → (complete q words).length = w)
     {bytes : Bytes} {openings : List (Merkle.Opening dw)} {rest : Bytes}
-    (h : openWithHashC (m := Option) H root ht w row complete ps bytes =
+    (h : openWithHashC (m := Option) H root ht w complete ps bytes =
       some (some (openings, rest))) :
     openings.map (·.leaf) = ps.map fun q ↦ extract H root ht w (q % 2 ^ ht) := by
   obtain ⟨⟨leafAt, pathAt, rfl⟩, -, hopen⟩ := openWithHashC_some H h
@@ -203,9 +195,9 @@ theorem rows_of_openWithHashC {H : Bytes → Option (Digest dw)} (hH : AnswersIn
 
 /-- An accepted opening with completed leaves leaves no more bytes than it was given. -/
 theorem length_le_of_openWithHashC {H : Bytes → Option (Digest dw)} {root : Digest dw}
-    {ht w row : ℕ} {complete : ℕ → List K → List K} {ps : List ℕ} {bytes : Bytes}
+    {ht w : ℕ} {complete : ℕ → List K → List K} {ps : List ℕ} {bytes : Bytes}
     {openings : List (Merkle.Opening dw)} {rest : Bytes}
-    (h : openWithHashC (m := Option) H root ht w row complete ps bytes =
+    (h : openWithHashC (m := Option) H root ht w complete ps bytes =
       some (some (openings, rest))) :
     rest.length ≤ bytes.length := by
   obtain ⟨-, ⟨post, rfl⟩, -⟩ := openWithHashC_some H h
@@ -215,13 +207,12 @@ theorem length_le_of_openWithHashC {H : Bytes → Option (Digest dw)} {root : Di
 an accepted opening of the `i`-th root whose completed leaves have the commitment's width returns
 the rows the `i`-th commitment of the extracted history holds. -/
 theorem answer_of_openWithHashC {H : Bytes → Option (Digest dw)} (hH : AnswersInj H)
-    {roots : List (Digest dw × ℕ × ℕ × ℕ)} {h : List Ev} (hR : RootsInv H roots h) {i : ℕ}
-    {root : Digest dw} {ht w row : ℕ} (hi : roots[i]? = some (root, ht, w, row))
+    {roots : List (Digest dw × ℕ × ℕ)} {h : List Ev} (hR : RootsInv H roots h) {i : ℕ}
+    {root : Digest dw} {ht w : ℕ} (hi : roots[i]? = some (root, ht, w))
     {complete : ℕ → List K → List K} {ps : List ℕ}
-    (hfit : ∀ q ∈ ps, ∀ words : List K, words.length = row →
-      (complete q (List.replicate (w - row) 0 ++ words)).length = w)
+    (hfit : ∀ q ∈ ps, ∀ words : List K, words.length = w → (complete q words).length = w)
     {bytes : Bytes} {openings : List (Merkle.Opening dw)} {rest : Bytes}
-    (ho : openWithHashC (m := Option) H root ht w row complete ps bytes =
+    (ho : openWithHashC (m := Option) H root ht w complete ps bytes =
       some (some (openings, rest))) :
     answer h i ps = some (openings.map (·.leaf)) := by
   rw [answer, hR.commits_eq, List.getElem?_map, hi, rows_of_openWithHashC hH hfit ho]
@@ -230,27 +221,25 @@ theorem answer_of_openWithHashC {H : Bytes → Option (Digest dw)} (hH : Answers
 /-- **A fitting completion at an opening of a run**: the completed leaf of each position has the
 opened commitment's width. -/
 theorem Completion.Fits.at {α : Type} {cmp : Completion} {P : VerifierProgram α}
-    (hcmp : cmp.Fits P) {H : Bytes → Option (Digest dw)} {roots : List (Digest dw × ℕ × ℕ × ℕ)}
+    (hcmp : cmp.Fits P) {H : Bytes → Option (Digest dw)} {roots : List (Digest dw × ℕ × ℕ)}
     {h : List Ev} (hR : RootsInv H roots h) (hr : P.Reachable h) {i : ℕ} {ps : List ℕ}
     {k : List (List K) → VerifierProgram α} (ha : P.after h = some (.query i ps k))
-    {root : Digest dw} {ht w row : ℕ} (hi : roots[i]? = some (root, ht, w, row)) :
-    ∀ q ∈ ps, ∀ words : List K, words.length = row →
-      (cmp h q (List.replicate (w - row) 0 ++ words)).length = w := by
+    {root : Digest dw} {ht w : ℕ} (hi : roots[i]? = some (root, ht, w)) :
+    ∀ q ∈ ps, ∀ words : List K, words.length = w → (cmp h q words).length = w := by
   intro q hq words hwords
   have hc : (commits h)[i]? = some (ht, w, extract H root ht w) := by
     rw [hR.commits_eq, List.getElem?_map, hi]
     rfl
-  have hrow : row ≤ w := hR.fit _ (List.mem_of_getElem? hi)
-  exact hcmp h i ps k hr ha _ hc q hq _ (by simp [hwords]; omega)
+  exact hcmp h i ps k hr ha _ hc q hq _ hwords
 
 section RootsInv
 
-variable {H : Bytes → Option (Digest dw)} {roots : List (Digest dw × ℕ × ℕ × ℕ)} {h : List Ev}
+variable {H : Bytes → Option (Digest dw)} {roots : List (Digest dw × ℕ × ℕ)} {h : List Ev}
 
 /-- An event that commits nothing keeps the roots' reading. -/
 private theorem rootsInv_append (hR : RootsInv H roots h) {e : Ev} (he : commits [e] = []) :
     RootsInv H roots (h ++ [e]) :=
-  ⟨by rw [commits_append, he, List.append_nil]; exact hR.commits_eq, hR.fit⟩
+  ⟨by rw [commits_append, he, List.append_nil]; exact hR.commits_eq⟩
 
 theorem rootsInv_append_read (hR : RootsInv H roots h) (x : E) :
     RootsInv H roots (h ++ [Ev.read x]) := rootsInv_append hR rfl
@@ -264,18 +253,12 @@ theorem rootsInv_append_grind (hR : RootsInv H roots h) (bits : ℕ) :
 theorem rootsInv_append_query (hR : RootsInv H roots h) (rows : List (List K)) :
     RootsInv H roots (h ++ [Ev.query rows]) := rootsInv_append hR rfl
 
-/-- A commitment whose rows fit its leaves keeps the roots' reading, its word the one extracted
-for its root. -/
-theorem rootsInv_append_commit (hR : RootsInv H roots h) (root : Digest dw) (ht : ℕ) {w row : ℕ}
-    (hrow : row ≤ w) :
-    RootsInv H (roots ++ [(root, ht, w, row)]) (h ++ [Ev.commit ht w (extract H root ht w)]) := by
-  refine ⟨?_, fun r hr ↦ ?_⟩
-  · rw [commits_append, List.map_append, hR.commits_eq]
-    rfl
-  · rw [List.mem_append, List.mem_singleton] at hr
-    rcases hr with hr | rfl
-    · exact hR.fit r hr
-    · exact hrow
+/-- A commitment keeps the roots' reading, its word the one extracted for its root. -/
+theorem rootsInv_append_commit (hR : RootsInv H roots h) (root : Digest dw) (ht w : ℕ) :
+    RootsInv H (roots ++ [(root, ht, w)]) (h ++ [Ev.commit ht w (extract H root ht w)]) := by
+  refine ⟨?_⟩
+  rw [commits_append, List.map_append, hR.commits_eq]
+  rfl
 
 end RootsInv
 

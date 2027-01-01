@@ -8,14 +8,12 @@ public import Mathlib.Tactic.Linarith
 public import Mathlib.Data.List.GetD
 public import Mathlib.Data.List.Nodup
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
 # The two builders, step by step: the simulation
 
-The statement's circuit (`Spec.Membership`, `formal/LeanPCS/Spec/Membership/Circuit.lean`) and `ChiCircuit`
+The statement's circuit (`Spec.Membership`, `formal/Spec/Membership/Circuit.lean`) and `ChiCircuit`
 (`Defs.lean`) transcribe the same Rust builder (`quotient::circuit`) with two types of sources (`Spec.Membership.Src`,
 `ChiCircuit.Src`, the same six constructors). `srcTr` reads one as the other, `rowTr` a row, `bTr` a builder (its
 rows read, its inputs kept). **`Sim tr p q R`**: run from any state `s` of a statement builder (membership's, or

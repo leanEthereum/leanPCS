@@ -11,15 +11,15 @@ The sizes of the class, the stacking and the WHIR ladder that `Counts.new` deriv
 row counts, for any hints and any announced sizes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- The sizes of a class from bounded one-hots of its memory log, table heights and rate are bounded, with its
 ladder. -/

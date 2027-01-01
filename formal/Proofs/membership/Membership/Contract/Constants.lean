@@ -1,7 +1,7 @@
 module
 
 public import Membership.Contract.Tau
-public import LeanPCS.Spec.Membership.Verifier
+public import Spec.Membership.Verifier
 public import Base.Field.KernelMul
 
 /-!
@@ -12,13 +12,11 @@ The constants `Program.lean` writes out are the statement's (`Spec.Membership`),
 scale.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Contract.Program
 
-open Spec Spec.Membership Spec.Field
+open Spec Spec.Membership LeanVM.Parameters
 
 /-- `gamma1 (2^23)` is the program's constant `gammaK`. -/
 theorem gamma_eq : gamma1 (2 ^ 23) = gammaK := by decide +kernel

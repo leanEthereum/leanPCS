@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.BusForms
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem forIn_fold {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type}
     (f : β → α → m β) (xs : List α) (b : β) :
@@ -65,8 +65,8 @@ private theorem low_high (w : Word → UInt64) (h : BaseWords w) (r v : Val) :
     rw [hp,hh,mul_add,mul_one]
 
 theorem eqKernel_reads (w : Word → UInt64) (h : BaseWords w) (pt : List Val) :
-    Reads w (eqKernel pt) (fun vs => vs.map (eval w) = Spec.Verifier.eqKernel (pt.map (eval w))) := by
-  unfold eqKernel Spec.Verifier.eqKernel
+    Reads w (eqKernel pt) (fun vs => vs.map (eval w) = LeanVM.Protocol.Verifier.eqKernel (pt.map (eval w))) := by
+  unfold eqKernel LeanVM.Protocol.Verifier.eqKernel
   rw [List.foldl_map]
   apply (Reads.fold w _ (List.map (eval w))
     (fun (vs : List E) r => vs.map (· * (1+eval w r)) ++ vs.map (· * eval w r)) _ pt [.constant 1]).imp
@@ -85,41 +85,44 @@ private def powersStep (r : Val) (p : Val × Array Val) (_ : Nat) : Build (Val �
   return (← p.1.mul r,p.2.push p.1)
 
 theorem powers_reads (w : Word → UInt64) (h : BaseWords w) (r : Val) (n : Nat) :
-    Reads w (powers r n) (fun xs => xs.map (eval w) = Spec.Verifier.powers (eval w r) n) := by
+    Reads w (powers r n) (fun xs => xs.map (eval w) = LeanVM.Protocol.Verifier.powers (eval w r) n) := by
   have go (indices : List Nat) (a : Val) (arr : Array Val) :
       Reads w ((indices.foldlM (powersStep r) (a,arr)) >>= fun p => pure p.2.toList)
         (fun xs => xs.map (eval w) = arr.toList.map (eval w) ++
-            Spec.Verifier.powersFrom (eval w a) (eval w r) indices.length) := by
+            LeanVM.Protocol.Verifier.powersFrom (eval w a) (eval w r) indices.length) := by
     induction indices generalizing a arr with
-    | nil => apply Reads.pure; simp [Spec.Verifier.powersFrom]
+    | nil => apply Reads.pure; simp [LeanVM.Protocol.Verifier.powersFrom]
     | cons i is ih =>
       simp only [List.foldlM_cons,powersStep,bind_assoc,pure_bind]
       apply (mul_reads w h.oneExt h.zeroExt a r).bind (fun v => ih v (arr.push a))
       intro v xs hv hx
-      simpa [Spec.Verifier.powersFrom,hv] using hx
+      simpa [LeanVM.Protocol.Verifier.powersFrom,hv] using hx
   have loop := forIn_fold (m := Build) (powersStep r) (List.range' 0 n) (.constant 1,#[])
   simp only [powersStep,bind_assoc,pure_bind] at loop
   unfold powers
   simp only [Std.Legacy.Range.forIn_eq_forIn_range',Std.Legacy.Range.size,Nat.sub_zero,Nat.add_sub_cancel,Nat.div_one]
   rw [loop]
-  exact (go _ _ _).imp (fun xs hx => by simpa [Spec.Verifier.powers] using hx)
+  exact (go _ _ _).imp (fun xs hx => by simpa [LeanVM.Protocol.Verifier.powers] using hx)
 
 private def indexStep (p : Val × E) (r : Val) : Build (Val × E) := do
   return (← p.1.mul (← (Val.constant 1).add (← r.mul (.constant (1+p.2)))),p.2*p.2)
 
 theorem indexMle_reads (w : Word → UInt64) (h : BaseWords w) (pt : List Val) :
-    Reads w (indexMle pt) (fun v => eval w v = Spec.Verifier.indexMle (pt.map (eval w))) := by
+    Reads w (indexMle pt) (fun v => eval w v = LeanVM.Protocol.Verifier.indexMle (pt.map (eval w))) := by
   have go (xs : List Val) (v : Val) (g : E) :
       Reads w ((xs.foldlM indexStep (v,g)) >>= fun p => pure p.1)
-        (fun z => eval w z = Spec.Verifier.indexMleFrom g (xs.map (eval w)) (eval w v)) := by
+        (fun z => eval w z = LeanVM.Protocol.Verifier.indexMleFrom g (xs.map (eval w)) (eval w v)) := by
     induction xs generalizing v g with
     | nil => exact Reads.pure w v rfl
     | cons r xs ih =>
-      simp only [List.foldlM_cons,indexStep,bind_assoc,pure_bind,List.map_cons,Spec.Verifier.indexMleFrom,pow_two]
-      apply Reads.calc (v := eval w) (fun a => Spec.Verifier.indexMleFrom (g*g) (xs.map (eval w)) (eval w v*(1+a)))
+      simp only
+          [List.foldlM_cons,indexStep,bind_assoc,pure_bind,List.map_cons,LeanVM.Protocol.Verifier.indexMleFrom,pow_two]
+      apply Reads.calc (v := eval w) (fun a => LeanVM.Protocol.Verifier.indexMleFrom (g*g) (xs.map (eval w)) (eval w
+                                                                                                               v*(1+a)))
         (by simpa only [eval_constant] using mul_reads w h.oneExt h.zeroExt r (.constant (1+g)))
       intro rg
-      apply Reads.calc (v := eval w) (fun a => Spec.Verifier.indexMleFrom (g*g) (xs.map (eval w)) (eval w v*a))
+      apply Reads.calc (v := eval w) (fun a => LeanVM.Protocol.Verifier.indexMleFrom (g*g) (xs.map (eval w)) (eval w
+                                                                                                               v*a))
         (by simpa only [eval_constant] using (Emits.reads (add_emits w h.oneExt (.constant 1) rg)))
       intro a
       exact (mul_reads w h.oneExt h.zeroExt v a).bind (fun z => ih z (g*g)) (fun _ _ hv hx =>
@@ -127,6 +130,6 @@ theorem indexMle_reads (w : Word → UInt64) (h : BaseWords w) (pt : List Val) :
   have loop := forIn_fold (m := Build) indexStep pt (.constant 1,gen)
   simp only [indexStep,bind_assoc,pure_bind] at loop
   simp only [indexMle,loop]
-  simpa only [Spec.Verifier.indexMle,eval_constant] using go pt (.constant 1) gen
+  simpa only [LeanVM.Protocol.Verifier.indexMle,eval_constant] using go pt (.constant 1) gen
 
 end VerifierCircuit.Proof

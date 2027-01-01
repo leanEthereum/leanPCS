@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.BusGkrURead
 public import VerifierCircuit.Proof.WalkOffsetRounds
 
-open LeanPCS
-
 /-! # The offsets of the tree reads of the bus GKR of a range
 
 Each scalar of a tree read has a cell and the offset zero (`paddedTree_offsets`), as the records of the GKR need. -/
@@ -13,7 +11,9 @@ Each scalar of a tree read has a cell and the offset zero (`paddedTree_offsets`)
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem nextScalarOr_wire (padding : E) :
     WalkReturns (Transcript.nextScalarOr padding) (fun v => v.cells.isSome ∧ v.offset = 0) := by

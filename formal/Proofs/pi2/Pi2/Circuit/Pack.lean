@@ -1,9 +1,9 @@
 module
 
 public import Pi2.Circuit.SpongeMath
-public import LeanPcs.Common.KBits
-public import LeanPCS.Spec.Record
-public import LeanPCS.Spec.Pi2.Compile.Keccak
+public import Common.KBits
+public import Spec.Record
+public import Spec.Pi2.Compile.Keccak
 public import Pi2.Eval.Circuit.Pack
 
 /-!
@@ -15,13 +15,11 @@ reads and writes: a big-endian word of at most 8 bytes (`Spec.Chain.beWord`, `be
 bits (`constantBits_getD`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open LeanPcs Spec.Field Spec.Pi2.Compile
+open LeanPcs LeanVM.Parameters Spec.Pi2.Compile
 
 /-! ## Sums of bits -/
 

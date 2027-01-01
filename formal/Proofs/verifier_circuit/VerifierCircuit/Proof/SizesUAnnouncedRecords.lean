@@ -8,8 +8,6 @@ public import VerifierCircuit.Proof.WhirRunsLevel
 public import VerifierCircuit.Proof.BusSidesUCount
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # Records of the announced sizes for any hints
 
 The size gadget `Universal.readAnnounced` records its run from an allocated builder and a ready transcript, for any
@@ -22,9 +20,13 @@ a class that the search admits, and the structure of the values, never a hint.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables tableLogFloors)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables tableLogFloors)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- A class that the size gadget can take: the least class of the range or a class that the search admits. -/
 def ClassOf (r : Range) (code : List K) (c : Shape) : Prop :=

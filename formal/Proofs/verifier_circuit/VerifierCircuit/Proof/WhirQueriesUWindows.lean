@@ -14,14 +14,14 @@ across the limbs, since each power of `x` is a word of `K`. With one tree height
 indices of the samples by one sample (`stockIndices_snoc`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open Spec.Verifier (eToNat)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (eToNat)
 
 /-- The prefix pack `P_t` of the bits of `N`: `Σ_(j < t) b_j x^j`. -/
 def prefixPack (N : Nat) : Nat → E
@@ -35,7 +35,7 @@ private theorem ofBits_two_pow : ∀ i < 64, K.ofBits 2 ^ i = K.ofBits (2 ^ i)
       ofBits_two_pow_mul (by omega)]
 
 theorem gen_pow {i : Nat} (hi : i < 64) : gen ^ i = eOfNat (2 ^ i) := by
-  rw [gen, eOfNat, eOfNat, ← LeanPcs.Field.ofK_pow, ofBits_two_pow i hi]
+  rw [gen, eOfNat, eOfNat, ← LeanVM.Parameters.ofK_pow, ofBits_two_pow i hi]
 
 private theorem mod_two_pow_succ (x d : Nat) :
     x % 2 ^ (d + 1) = x % 2 ^ d + if x.testBit d then 2 ^ d else 0 := by
@@ -56,7 +56,7 @@ theorem prefixPack_window (N a : Nat) {d : Nat} (hd : d ≤ 64) :
     cases N.testBit (a + d)
     · simp
     · simp only [↓reduceIte, one_mul]
-      rw [gen_pow (by omega), Nat.add_comm, eOfNat, eOfNat, eOfNat, K.ofBits_two_pow_add lt, LeanPcs.Field.ofK_add,
+      rw [gen_pow (by omega), Nat.add_comm, eOfNat, eOfNat, eOfNat, K.ofBits_two_pow_add lt, LeanVM.Parameters.ofK_add,
         add_comm]
 
 private theorem bits_checked {s : Builder} (hs : Allocated s) {i : Word} (hi : i < s.values.size) :
@@ -76,7 +76,7 @@ private theorem testBit_words (w : Word → UInt64) (ws : Ext) {m j : Nat} (hm :
     (hj : j < 64) : (eToNat (readExt w ws)).testBit (64 * m + j) = (w ws[m]).toNat.testBit j := by
   have e : eToNat (readExt w ws) =
       2 ^ 64 * (2 ^ 64 * (w ws[2]).toNat + (w ws[1]).toNat) + (w ws[0]).toNat := by
-    simp [eToNat, Spec.Verifier.kToNat, readExt, E.limb]
+    simp [eToNat, LeanVM.Protocol.Verifier.kToNat, readExt, E.limb]
     omega
   rw [e, Nat.testBit_two_pow_mul_add _ (UInt64.toNat_lt _),
     Nat.testBit_two_pow_mul_add _ (UInt64.toNat_lt _)]

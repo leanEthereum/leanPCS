@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.KeccakWindows
 public import VerifierCircuit.Proof.RingSwitchWalk
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem buildMapM_length {α β : Type} (f : α → Build β) (xs : List α) {s b : Builder}
     {ys : List β} (run : (xs.mapM f).run s = some (ys,b)) : ys.length = xs.length := mapM_run_length f xs run
@@ -28,39 +28,55 @@ def claimValues (w : Word → UInt64) (q : (List Val × Val) × List Val × Val)
   ((q.1.1.map (eval w),eval w q.1.2),(q.2.1.map (eval w),eval w q.2.2))
 
 private def wordClaims (out input ws : List E) :=
-  let a := ws.take Spec.Verifier.keccakOutputWords
-  let b := (ws.drop Spec.Verifier.keccakInputBase).take Spec.Verifier.keccakInputWords
-  ((Spec.Verifier.keccakOutputWeights a,Spec.Verifier.dot a out),(b,Spec.Verifier.dot b input))
+  let a := ws.take LeanVM.Protocol.Verifier.keccakOutputWords
+  let b := ws.drop LeanVM.Protocol.Verifier.keccakOutputWords
+  ((LeanVM.Protocol.Verifier.keccakOutputWeights a,LeanVM.Protocol.Verifier.dot a out),(b,LeanVM.Protocol.Verifier.dot
+                                                                                         b input))
+
+private theorem powers_length (base : Val) (count : Nat) :
+    BuildReturns (powers base count) (·.length = count) := by
+  let step := fun (p : Val × Array Val) (_ : Nat) => do
+    return (← p.1.mul base, p.2.push p.1)
+  have go (xs : List Nat) (v : Val) (arr : Array Val) :
+      BuildReturns (xs.foldlM step (v, arr)) (·.2.size = arr.size + xs.length) := by
+    induction xs generalizing v arr with
+    | nil => exact BuildReturns.pure (by simp)
+    | cons x xs ih =>
+      simp only [List.foldlM_cons, step, bind_assoc, pure_bind]
+      exact BuildReturns.skip _ fun next => ⟨fun run => by have h := (ih next (arr.push v)).run run; simp at h ⊢; omega⟩
+  have loop := forIn_fold (m := Build) step (List.range' 0 count) (.constant 1, #[])
+  simp only [step, bind_assoc, pure_bind] at loop
+  simp only [powers, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
+    Nat.add_sub_cancel, Nat.div_one, loop]
+  exact (go _ _ _).bind fun _ h => BuildReturns.pure (by simpa using h)
 
 theorem keccakClaims_stock (w : Word → UInt64) (h : BaseWords w) (out input : List Val) :
-    WalkReads w (keccakClaims out input) (Spec.Verifier.keccakClaims (out.map (eval w)) (input.map (eval w)))
+    WalkReads w (keccakClaims out input) (LeanVM.Protocol.Verifier.keccakClaims (out.map (eval w)) (input.map (eval w)))
     (claimValues w) := by
-  apply (samples_stock w h Spec.Verifier.keccakWordBits).bindOfRun (P := fun xs =>
-      xs.length = Spec.Verifier.keccakWordBits)
-  · intro t s a u b run
-    simpa using walkMapM_length (fun _ => Transcript.sample) (List.range Spec.Verifier.keccakWordBits) s t run
-  intro xs hx
+  let count := LeanVM.Protocol.Verifier.keccakOutputWords + LeanVM.Protocol.Verifier.keccakInputWords
   let tail := fun es => Pure.pure (f := VerifierProgram) (wordClaims (out.map (eval w)) (input.map (eval w)) es)
-  apply (WalkReads.lift (eqKernel_reads w h xs)).bindOfRun (P := fun ws => ws.length = 2^xs.length) (k := tail)
+  apply (sample_stock w h.zero h.one).bind (k := fun r => tail (LeanVM.Protocol.Verifier.powers r count))
+  intro r
+  apply (WalkReads.lift (powers_reads w h r count)).bindOfRun (P := fun ws => ws.length = count) (k := tail)
   · intro t s a u b run
-    cases e : (eqKernel xs).run s with
+    cases e : (powers r count).run s with
     | none => simp [e] at run
     | some pair =>
       obtain ⟨v,q⟩ := pair
       simp [e] at run
       obtain ⟨⟨rfl,_⟩,_⟩ := run
-      exact eqKernel_size xs e
+      exact (powers_length r count).run e
   intro ws hw
-  let a := ws.take Spec.Verifier.keccakOutputWords
-  let b := (ws.drop Spec.Verifier.keccakInputBase).take Spec.Verifier.keccakInputWords
-  have maxWords : Spec.Verifier.keccakOutputWords ≤ 2 ^ Spec.Verifier.keccakWordBits := by decide
-  have length : a.length = Spec.Verifier.keccakOutputWords := by simp [a,hw,hx,Nat.min_eq_left maxWords]
+  let a := ws.take LeanVM.Protocol.Verifier.keccakOutputWords
+  let b := ws.drop LeanVM.Protocol.Verifier.keccakOutputWords
+  have length : a.length = LeanVM.Protocol.Verifier.keccakOutputWords := by simp [a,hw,count]
   let endClaim := fun (os : List E) (ov iv : E) => ((os,ov),(b.map (eval w),iv))
-  let ov := Spec.Verifier.dot (a.map (eval w)) (out.map (eval w))
-  let iv := Spec.Verifier.dot (b.map (eval w)) (input.map (eval w))
-  have same : tail (ws.map (eval w)) = pure (endClaim (Spec.Verifier.keccakOutputWeights (a.map (eval w))) ov iv) := by
+  let ov := LeanVM.Protocol.Verifier.dot (a.map (eval w)) (out.map (eval w))
+  let iv := LeanVM.Protocol.Verifier.dot (b.map (eval w)) (input.map (eval w))
+  have same : tail (ws.map (eval w)) = pure (endClaim (LeanVM.Protocol.Verifier.keccakOutputWeights (a.map (eval w)))
+                                              ov iv) := by
     simp only [tail,wordClaims,endClaim,a,b,ov,iv,List.map_take,List.map_drop]
-  rw [same]
+  rw [same,List.splitAt_eq]
   apply WalkReads.letValue (fun os => pure (endClaim os ov iv)) (outputWeights_stock w h a length)
   intro os
   apply WalkReads.letValue (fun v => pure (endClaim (os.map (eval w)) v iv)) (dot_reads w h a out)

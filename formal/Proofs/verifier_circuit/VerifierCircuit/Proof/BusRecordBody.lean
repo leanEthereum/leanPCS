@@ -4,24 +4,25 @@ public import VerifierCircuit.Proof.BusRowSizes
 public import VerifierCircuit.Proof.BusGeometry
 public import VerifierCircuit.Proof.KeccakClaims
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout busLayout)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout busLayout)
 
 theorem Replay.sizedMap {α β : Type} {s : Builder} {xs : List α} {f : α → Build β} {P : List β → Builder → Prop}
     (h : Replay s (xs.mapM f) P) : Replay s (xs.mapM f) (fun ys b => P ys b ∧ ys.length=xs.length) := by
   obtain ⟨ys,b,re,hb,e,hy⟩ := h
   exact ⟨ys,b,re,hb,e,hy,buildMapM_length f xs re⟩
 
-theorem fingerprints_replay {s : Builder} (hs : Allocated s) (ws mem : List Val) (mi bi share pc mc bc : Val)
-    (hw : ListBound ws s) (hm : ListBound mem s) (hi : ValBound mi s) (hj : ValBound bi s)
-    (hh : ValBound share s) (hc : ValBound pc s) (hd : ValBound mc s) (hb : ValBound bc s) (nw : 6≤ws.length)
-    (nm : mem.length=3) :
-    Replay s (fingerprints ws mem mi bi share pc mc bc) (fun xs b => ListBound xs b ∧ xs.length=3) := by
+theorem fingerprints_replay {s : Builder} (hs : Allocated s) (ws mem inputs : List Val)
+    (mi bi ii value pc ic mc bc : Val) (hw : ListBound ws s) (hm : ListBound mem s) (hin : ListBound inputs s)
+    (hi : ValBound mi s) (hj : ValBound bi s) (hii : ValBound ii s) (hh : ValBound value s) (hc : ValBound pc s)
+    (hic : ValBound ic s) (hd : ValBound mc s) (hb : ValBound bc s) (nw : 6≤ws.length) (nm : mem.length=3)
+    (ni : inputs.length=2) :
+    Replay s (fingerprints ws mem inputs mi bi ii value pc ic mc bc) (fun xs b => ListBound xs b ∧ xs.length=4) := by
   let k := fun n => ListBound (ws.take n) s
   have take (n : Nat) : k n := fun v hv => hw v (List.mem_of_mem_take hv)
   have three (tag : E) (a b : Val) (ha : ValBound a s) (hb : ValBound b s) :

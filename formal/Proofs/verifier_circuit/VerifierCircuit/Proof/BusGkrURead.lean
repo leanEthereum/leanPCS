@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WalkSwitchLeaves
 public import VerifierCircuit.Proof.WalkRoundAllocation
 
-open LeanPCS
-
 /-! # The tree reads of the bus GKR of a range
 
 The children of one tree in a step of the universal GKR are `n` scalars read with padding (`paddedTree`). Where the
@@ -15,7 +13,9 @@ They record for any hints (`paddedTree_stage`) and the stock program reads them 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- One tree's children of a GKR step as `n` padded scalars. Inside an inactive step they are the value of the tree,
 then ones. -/

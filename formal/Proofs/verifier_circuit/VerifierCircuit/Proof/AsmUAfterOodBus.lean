@@ -20,14 +20,16 @@ one bytecode, so their bus blocks have one shape (`buildLayout_shape`), and thei
 difference of their memory logs (`buildLayout_memory`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables tableLogFloors memory0 buildLayout columnKappas)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables tableLogFloors memory0 buildLayout columnKappas)
 
 /-- The memory placement of a built layout has the memory log as its size, which is at least one. -/
 theorem buildLayout_memory {code : List K} {m : Nat} {rows : List Nat} {l : Layout}
@@ -74,7 +76,7 @@ theorem rowHeights_fit (ns : List Nat) (len : ns.length = tables.length) :
 
 /-- The bus depth of a layout with other row counts is the bus depth of the layout. -/
 theorem busDepth_withRows (l : Layout) (ns : List Nat) :
-    busDepth (withRows l ns) = (Spec.Verifier.busLayout [0, l.logMemory, l.logBytecode] l.push).depth := by
+    busDepth (withRows l ns) = (LeanVM.Protocol.Verifier.busLayout [0, 1, l.logMemory, l.logBytecode] l.push).depth := by
   simp only [busDepth, withRows, busLayout_rows]
 
 private theorem ForwardU.ofReady {α β : Type} {s : Builder} {t : Transcript} {f : Walk α} {p : VerifierProgram β}
@@ -83,7 +85,7 @@ private theorem ForwardU.ofReady {α β : Type} {s : Builder} {t : Transcript} {
   ⟨fun sync run => (h sync.ready).replay sync run⟩
 
 /-- Where the hints read the class `c` of the range, its placements and the bits of its row counts, the bus, the table
-sumcheck and the public claims of the walk of a range replay the stock ones of the class. -/
+sumcheck and their claims of the walk of a range replay the stock ones of the class. -/
 theorem frontClaimsU_forward {s : Builder} (t : Transcript) (reads : t.reads = true) {code : List K}
     {r : Universal.Range} {l : Layout} (hl : r.layout code = some l) {c : Shape} {lc : Layout} {ns : List Nat}
     (has : r.has c = true) (fixed : c.layout code = some lc) (len : ns.length = tables.length)
@@ -96,19 +98,15 @@ theorem frontClaimsU_forward {s : Builder} (t : Transcript) (reads : t.reads = t
       (∃ value, PlacementsReads w value placements (withRows lc ns)) ∧
       rows.map (List.map (eval w)) = List.zipWith (fun o n => padBits n o.high) counts.heights ns) :
     ForwardU s t (do
-        let bus ← Universal.verifyBusBalance l counts placements rows
-        let nc := (tables.map (·.nConstraints)).sum
-        let xi ← powers (← Transcript.sample) (nc + 3)
-        let (cp, fp) := xi.splitAt nc
-        let ev ← Universal.tableSumcheck tables counts bus.forms cp fp bus.point (← dot fp bus.totals)
-        let claims ← publicColumns l input (bus.claims ++ tableColumns ev)
-        return (bus, ev, claims))
+        let bus ← Universal.verifyBusBalance l counts placements rows input
+        let fp ← powers (← Transcript.sample) LeanVM.Protocol.Verifier.nTrees
+        let ev ← Universal.tableSumcheck tables counts bus.forms fp bus.point (← dot fp bus.totals)
+        return (bus, ev, bus.claims ++ tableColumns ev))
       (do
-        let bus ← Spec.Verifier.verifyBusBalance (withRows lc ns)
-        let ev ← Spec.Verifier.tablePhase (withRows lc ns) bus
-        let pub ← Spec.Verifier.publicInputPhase (withRows lc ns) digest
-        return (bus, ev, bus.claims ++ Spec.Verifier.tableColumnClaims ev ++ pub))
-      (fun f b => BusBound f.1 b ∧ RowsBound f.2.1 b ∧ f.2.1.map (·.2.length) = Spec.Verifier.tableWidths ∧
+        let bus ← LeanVM.Protocol.Verifier.verifyBusBalance (withRows lc ns) digest
+        let ev ← LeanVM.Protocol.Verifier.tablePhase (withRows lc ns) bus
+        return (bus, ev, bus.claims ++ LeanVM.Protocol.Verifier.tableColumnClaims ev))
+      (fun f b => BusBound f.1 b ∧ RowsBound f.2.1 b ∧ f.2.1.map (·.2.length) = LeanVM.Protocol.Verifier.tableWidths ∧
         ColumnsBound f.2.2 b)
       (fun w f g => BusMatchesU w f.1 g.1 ∧ rowsAt w c.tableLogHeights f.2.1 = g.2.1 ∧
         PaddedRows w counts.heights c.tableLogHeights f.2.1 ∧ List.Forall₂ (ClaimReads w) f.2.2 g.2.2) := by
@@ -144,12 +142,12 @@ theorem frontClaimsU_forward {s : Builder} (t : Transcript) (reads : t.reads = t
         memory ▸ (oneHotReads_iff_oneHotAt w _ _).mp countsRead.1, placed, heights' ▸ heightsAt w hw, ?_⟩
       simpa only [padBits_eq_rowBits] using bits)
   simp only [List.splitAt_eq]
-  unfold Spec.Verifier.tablePhase
+  unfold LeanVM.Protocol.Verifier.tablePhase
   refine bus.bind fun bus u b a pre ⟨hb, widths, totals⟩ busNames => ForwardU.ofReady fun ready => ?_
   rw [program_bind_assoc]
   refine ((sample_forward b u).toU KeepsUnits.sample).bindRun fun x u₁ b₁ x' run₁ pre₁ hx vx => ?_
   have empty := (sample_pending.run run₁ ready.2).1
-  let scale := Spec.Verifier.powers x' (nc + 3)
+  let scale := LeanVM.Protocol.Verifier.powers x' (nc + 3)
   refine (ForwardU.lift (powers x (nc + 3)) scale (R := fun w xs y => xs.map (eval w) = y)
     (fun hs => powers_sized_replay hs x hx _) fun w base hw => by
       simpa only [scale, vx w hw] using powers_reads w base x (nc + 3)).recordKeep
@@ -157,7 +155,7 @@ theorem frontClaimsU_forward {s : Builder} (t : Transcript) (reads : t.reads = t
   have hcp : ListBound (xi.take nc) b₂ := fun v hv => hxi v (List.mem_of_mem_take hv)
   have hfp : ListBound (xi.drop nc) b₂ := fun v hv => hxi v (List.mem_of_mem_drop hv)
   have fpCount : (xi.drop nc).length = 3 := by simp [nxi]
-  refine (ForwardU.lift (dot (xi.drop nc) bus.totals) (Spec.Verifier.dot (scale.drop nc) a.totals)
+  refine (ForwardU.lift (dot (xi.drop nc) bus.totals) (LeanVM.Protocol.Verifier.dot (scale.drop nc) a.totals)
     (R := fun w v y => eval w v = y)
     (fun hs => dot_replay hs _ _ hfp (listBound_grow hb.totals (pre₁.size.trans pre₂.size)) (fpCount.trans totals.symm))
     fun w base hw => by
@@ -167,7 +165,8 @@ theorem frontClaimsU_forward {s : Builder} (t : Transcript) (reads : t.reads = t
   have back₃ := pre.trans mid₃
   have table := tableSumcheckU_forward (s := b₃) u₁ empty counts bus.forms (xi.take nc) (xi.drop nc) bus.point y
     c.tableLogHeights a.forms (scale.take nc) (scale.drop nc)
-    (a.point ++ List.replicate (bus.point.length - a.point.length) 0) (Spec.Verifier.dot (scale.drop nc) a.totals)
+    (a.point ++ List.replicate (bus.point.length - a.point.length) 0) (LeanVM.Protocol.Verifier.dot (scale.drop nc)
+                                                                        a.totals)
     (fun w hw => heightsAt w (back₃.agrees w hw)) (fun w hw => (busNames w (mid₃.agrees w hw)).forms) countsLength
     (by rw [fpCount]; exact widths) (show nc ≤ _ by rw [List.length_take, nxi]; omega)
     (fun o ho x hx => valBound_grow (hcounts.2.1 o ho x hx) back₃.size) (hb.forms.grow mid₃.size)
@@ -181,15 +180,14 @@ theorem frontClaimsU_forward {s : Builder} (t : Transcript) (reads : t.reads = t
   have evWidths := (tableSumcheckU_widths counts _ _ _ _ _ countsLength).run runT
   have midT := mid₃.trans preT
   have back := pre.trans midT
-  have regroup : (Spec.Verifier.publicInputPhase (withRows lc ns) digest >>= fun pub =>
-      pure (a, z, a.claims ++ Spec.Verifier.tableColumnClaims z ++ pub)) =
-      ((do let cs ← Spec.Verifier.publicInputPhase (withRows lc ns) digest
-           pure (a.claims ++ Spec.Verifier.tableColumnClaims z ++ cs)) >>= fun cs => pure (a, z, cs)) := by
+  have regroup : (LeanVM.Protocol.Verifier.publicInputPhase (withRows lc ns) digest >>= fun pub => pure (a, z, a.claims
+                                                                                                          ++
+                                                                                                              LeanVM.Protocol.Verifier.tableColumnClaims z ++ pub)) = ((do let cs ← LeanVM.Protocol.Verifier.publicInputPhase (withRows lc ns) digest pure (a.claims ++ LeanVM.Protocol.Verifier.tableColumnClaims z ++ cs)) >>= fun cs => pure (a, z, cs)) := by
     rw [program_bind_assoc]
     simp only [program_pure_bind]
   rw [regroup]
   refine (publicColumnsU_forward v l (withRows lc ns) (r.high.logMemory - c.logMemory) size one input
-    (bus.claims ++ tableColumns ev) digest (a.claims ++ Spec.Verifier.tableColumnClaims z)
+    (bus.claims ++ tableColumns ev) digest (a.claims ++ LeanVM.Protocol.Verifier.tableColumnClaims z)
     (fun i hi' => (hi i hi').trans_le back.size)
     (fun x hx => (List.mem_append.mp hx).elim (fun h => ⟨listBound_grow (hb.claims x h).1 midT.size,
       valBound_grow (hb.claims x h).2 midT.size⟩) (tableColumns_bound ev hev x))

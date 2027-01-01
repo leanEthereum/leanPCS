@@ -15,15 +15,17 @@ of the round (`calls_runW`, `roundsCost`, one call for each block of 136 bytes).
 IV and the hash of the seed (`verifierCost_of`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Keccak Pi2.Rounds Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Pi2.Rounds Security.Pi1
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open PcsUse (Always always_bind always_pure always_map)
 open Pi2.Sound (Calls calls_map_iff calls_bind chainStateWith_calls always_chainStateWith_length)
 

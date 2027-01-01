@@ -15,16 +15,15 @@ the layout.
   queries within it, is within the part of `m1Error` that `leafBadError` leaves.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
-open LeanPCS.Security.Rpm.Free (Trace)
+open Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## Events after a draw -/

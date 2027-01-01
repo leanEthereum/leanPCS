@@ -2,19 +2,19 @@ module
 
 public import VerifierCircuit.Proof.WalkMultilinear
 public import VerifierCircuit.Proof.WalkFoldAllocation
-public import LeanPCS.Spec.VerifierCircuit.Whir
+public import Spec.VerifierCircuit.Whir
 import LeanPcs.Field
 import Mathlib.Tactic.Ring
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.BusForms
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit LeanPcs.Field
+open LeanVM.Parameters Spec.VerifierCircuit LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private def kernelStep (out : List E) (c : E × E) : List E := out.map (· * c.1) ++ out.map (· * c.2)
 
@@ -48,11 +48,12 @@ private theorem length_halve (c : E × E) : ∀ xs : List E, (halve c xs).length
   | [] => rfl
   | [_] => by simp [halve]
 
-private theorem dot_sum (l r : List E) : Spec.Verifier.dot l r = (List.zipWith (· * ·) l r).sum := by
-  rw [Spec.Verifier.dot, List.sum_eq_foldl]
+private theorem dot_sum (l r : List E) : LeanVM.Protocol.Verifier.dot l r = (List.zipWith (· * ·) l r).sum := by
+  rw [LeanVM.Protocol.Verifier.dot, List.sum_eq_foldl]
 
 private theorem dot_flatMap (c : E × E) : ∀ out xs : List E, xs.length = 2 * out.length →
-    Spec.Verifier.dot (out.flatMap fun e => [e * c.1, e * c.2]) xs = Spec.Verifier.dot out (halve c xs)
+    LeanVM.Protocol.Verifier.dot (out.flatMap fun e => [e * c.1, e * c.2]) xs = LeanVM.Protocol.Verifier.dot out (halve
+                                                                                                                   c xs)
   | [], [], _ => rfl
   | e :: out, x :: y :: xs, h => by
     have := dot_flatMap c out xs (by simp at h; omega)
@@ -64,18 +65,18 @@ private theorem dot_flatMap (c : E × E) : ∀ out xs : List E, xs.length = 2 * 
   | _ :: _, [_], h => by simp at h; omega
 
 private theorem dot_kernel (cs : List (E × E)) (xs : List E) (h : xs.length = 2 ^ cs.length) :
-    Spec.Verifier.dot (kernel cs) xs = (cs.foldl (fun xs c => halve c xs) xs).headD 0 := by
+    LeanVM.Protocol.Verifier.dot (kernel cs) xs = (cs.foldl (fun xs c => halve c xs) xs).headD 0 := by
   induction cs generalizing xs with
   | nil =>
     match xs, h with
-    | [x], _ => simp [kernel, Spec.Verifier.dot]
+    | [x], _ => simp [kernel, LeanVM.Protocol.Verifier.dot]
   | cons c cs ih =>
     rw [kernel_cons, dot_flatMap c _ xs (by rw [length_kernel, h, List.length_cons, pow_succ, mul_comm]),
         List.foldl_cons]
     exact ih _ (by rw [length_halve, h, List.length_cons, pow_succ, Nat.mul_div_cancel _ two_pos])
 
-private theorem foldPairs_halve (r : E) : ∀ xs, Spec.Verifier.foldPairs r xs = halve (1 + r, r) xs
-  | x :: y :: rest => by simp [Spec.Verifier.foldPairs, halve, foldPairs_halve r rest]
+private theorem foldPairs_halve (r : E) : ∀ xs, LeanVM.Protocol.Verifier.foldPairs r xs = halve (1 + r, r) xs
+  | x :: y :: rest => by simp [LeanVM.Protocol.Verifier.foldPairs, halve, foldPairs_halve r rest]
   | [] => rfl
   | [_] => rfl
 
@@ -105,22 +106,22 @@ private def subspaceE : List K → E → List E
   | r :: rs, b => b * ofK r⁻¹ :: subspaceE rs (b * (b + ofK r))
 
 private theorem subspaceE_take (mu : Nat) (x : K) :
-    subspaceE ((Spec.Verifier.subspaceRoots mu).take mu) (ofK x) =
-      ((Spec.Verifier.subspaceAt mu x).take mu).map ofK := by
+    subspaceE ((LeanVM.Protocol.Verifier.subspaceRoots mu).take mu) (ofK x) =
+      ((LeanVM.Protocol.Verifier.subspaceAt mu x).take mu).map ofK := by
   have go : ∀ (rs : List K) (b : K),
-      subspaceE rs (ofK b) = (Spec.Verifier.subspaceAtAux (rs.map fun r => (r, r⁻¹)) b).map ofK := by
+      subspaceE rs (ofK b) = (LeanVM.Protocol.Verifier.subspaceAtAux (rs.map fun r => (r, r⁻¹)) b).map ofK := by
     intro rs; induction rs with
     | nil => intro; rfl
     | cons r rs ih =>
       intro b
       have : ofK b * (ofK b + ofK r) = ofK (b * b + r * b) := by rw [ofK_add, ofK_mul, ofK_mul]; ring
-      simp [subspaceE, Spec.Verifier.subspaceAtAux, this, ih, ofK_mul]
+      simp [subspaceE, LeanVM.Protocol.Verifier.subspaceAtAux, this, ih, ofK_mul]
   have take : ∀ n (L : List (K × K)) (b : K),
-      (Spec.Verifier.subspaceAtAux L b).take n = Spec.Verifier.subspaceAtAux (L.take n) b := by
+      (LeanVM.Protocol.Verifier.subspaceAtAux L b).take n = LeanVM.Protocol.Verifier.subspaceAtAux (L.take n) b := by
     intro n L; induction L generalizing n with
-    | nil => intro; simp [Spec.Verifier.subspaceAtAux]
-    | cons p L ih => intro b; cases n <;> simp [Spec.Verifier.subspaceAtAux, ih]
-  rw [go, Spec.Verifier.subspaceAt, take, List.map_take]
+    | nil => intro; simp [LeanVM.Protocol.Verifier.subspaceAtAux]
+    | cons p L ih => intro b; cases n <;> simp [LeanVM.Protocol.Verifier.subspaceAtAux, ih]
+  rw [go, LeanVM.Protocol.Verifier.subspaceAt, take, List.map_take]
 
 private def coordinateStep (mu : Nat) (p : E × List E) (ri : K × Nat) : E × List E :=
   (if ri.2 + 1 < mu then p.1 * (p.1 + ofK ri.1) else p.1, p.2 ++ [p.1 * ofK ri.1⁻¹])
@@ -176,12 +177,12 @@ private theorem inner_eq (w : Word → UInt64) : ∀ (p coords : List Val) (W : 
 
 private theorem induced_eq (w : Word → UInt64) (p : List Val) (what : List (List Val)) (ws : List Val)
     (xs : List Nat) (hw : what.map (List.map (eval w)) =
-      xs.map fun x => ((Spec.Verifier.subspaceAt p.length (K.ofBits x)).take p.length).map ofK)
+      xs.map fun x => ((LeanVM.Protocol.Verifier.subspaceAt p.length (K.ofBits x)).take p.length).map ofK)
     (hl : ws.length = xs.length) :
     (what.zip ws).foldl (fun total cw => total +
       (p.zip cw.1).foldl (fun a rx => a * (1 + eval w rx.1 * (1 + eval w rx.2))) (eval w cw.2)) 0 =
-      Spec.Verifier.inducedWeight p.length xs (ws.map (eval w)) (p.map (eval w)) := by
-  unfold Spec.Verifier.inducedWeight
+      LeanVM.Protocol.Verifier.inducedWeight p.length xs (ws.map (eval w)) (p.map (eval w)) := by
+  unfold LeanVM.Protocol.Verifier.inducedWeight
   generalize (0 : E) = acc
   induction xs generalizing what ws acc with
   | nil =>
@@ -263,26 +264,28 @@ private theorem eqEval_replay {s : Builder} (hs : Allocated s) (xs ys : List Val
   exact mul_replay hd v e ((hv.lift bc).lift cd) he
 
 theorem dot_eqKernel (pt vals : List E) (h : vals.length = 2 ^ pt.length) :
-    Spec.Verifier.dot (Spec.Verifier.eqKernel pt) vals = Spec.Verifier.multilinearEval vals pt := by
-  have hk : Spec.Verifier.eqKernel pt = kernel (pt.map fun r => (1 + r, r)) := by
-    simp [Spec.Verifier.eqKernel, kernel, kernelStep, List.foldl_map]
+    LeanVM.Protocol.Verifier.dot (LeanVM.Protocol.Verifier.eqKernel pt) vals = LeanVM.Protocol.Verifier.multilinearEval
+        vals pt := by
+  have hk : LeanVM.Protocol.Verifier.eqKernel pt = kernel (pt.map fun r => (1 + r, r)) := by
+    simp [LeanVM.Protocol.Verifier.eqKernel, kernel, kernelStep, List.foldl_map]
   rw [hk, dot_kernel _ _ (by simpa using h)]
-  simp [Spec.Verifier.multilinearEval, List.foldl_map, foldPairs_halve]
+  simp [LeanVM.Protocol.Verifier.multilinearEval, List.foldl_map, foldPairs_halve]
 
 /-- `dot_eqKernel` for a row longer than the kernel: both sides read only its first `2^|pt|` entries. -/
 theorem dot_eqKernel_le (pt vals : List E) (h : 2 ^ pt.length ≤ vals.length) :
-    Spec.Verifier.dot (Spec.Verifier.eqKernel pt) vals = Spec.Verifier.multilinearEval vals pt := by
-  have hl : (Spec.Verifier.eqKernel pt).length = 2 ^ pt.length := by
-    rw [show Spec.Verifier.eqKernel pt = kernel (pt.map fun r => (1 + r, r)) by
-      simp [Spec.Verifier.eqKernel, kernel, kernelStep, List.foldl_map], length_kernel, List.length_map]
-  have hd : Spec.Verifier.dot (Spec.Verifier.eqKernel pt) vals =
-      Spec.Verifier.dot (Spec.Verifier.eqKernel pt) (vals.take (2 ^ pt.length)) := by
-    simp only [Spec.Verifier.dot]
+    LeanVM.Protocol.Verifier.dot (LeanVM.Protocol.Verifier.eqKernel pt) vals = LeanVM.Protocol.Verifier.multilinearEval
+        vals pt := by
+  have hl : (LeanVM.Protocol.Verifier.eqKernel pt).length = 2 ^ pt.length := by
+    rw [show LeanVM.Protocol.Verifier.eqKernel pt = kernel (pt.map fun r => (1 + r, r)) by
+      simp [LeanVM.Protocol.Verifier.eqKernel, kernel, kernelStep, List.foldl_map], length_kernel, List.length_map]
+  have hd : LeanVM.Protocol.Verifier.dot (LeanVM.Protocol.Verifier.eqKernel pt) vals = LeanVM.Protocol.Verifier.dot
+      (LeanVM.Protocol.Verifier.eqKernel pt) (vals.take (2 ^ pt.length)) := by
+    simp only [LeanVM.Protocol.Verifier.dot]
     rw [← hl, zipWith_take_length]
   have key := foldl_halve_take (pt.map fun r => (1 + r, r)) vals
   simp only [List.length_map, List.foldl_map] at key
   rw [hd, dot_eqKernel pt _ (by simp [h])]
-  simp only [Spec.Verifier.multilinearEval, foldPairs_halve]
+  simp only [LeanVM.Protocol.Verifier.multilinearEval, foldPairs_halve]
   rw [key]
   generalize List.foldl _ vals pt = l
   cases l <;> rfl
@@ -290,11 +293,12 @@ theorem dot_eqKernel_le (pt vals : List E) (h : 2 ^ pt.length ≤ vals.length) :
 theorem coordinates_reads (w : Word → UInt64) (base : BaseWords w) (mu : Nat) (qs : List Val) :
     Reads w (Whir.coordinates mu qs) (fun out => ∀ xs : List Nat, qs.map (eval w) = xs.map eOfNat →
       out.map (List.map (eval w)) =
-        xs.map fun x => ((Spec.Verifier.subspaceAt mu (K.ofBits x)).take mu).map ofK) := by
-  apply (Reads.mapList (fun q => subspaceE ((Spec.Verifier.subspaceRoots mu).take mu) (eval w q))
+        xs.map fun x => ((LeanVM.Protocol.Verifier.subspaceAt mu (K.ofBits x)).take mu).map ofK) := by
+  apply (Reads.mapList (fun q => subspaceE ((LeanVM.Protocol.Verifier.subspaceRoots mu).take mu) (eval w q))
     (List.map (eval w)) ?_ qs).imp
   · intro out h xs hq
-    rw [h, show (fun q => subspaceE _ (eval w q)) = subspaceE ((Spec.Verifier.subspaceRoots mu).take mu) ∘ eval w
+    rw [h, show (fun q => subspaceE _ (eval w q)) = subspaceE ((LeanVM.Protocol.Verifier.subspaceRoots mu).take mu) ∘
+                           eval w
       from rfl, ← List.map_map, hq]
     simp [eOfNat, subspaceE_take]
   · intro q
@@ -326,18 +330,18 @@ theorem coordinates_reads (w : Word → UInt64) (base : BaseWords w) (mu : Nat) 
 theorem atPoint_reads (w : Word → UInt64) (base : BaseWords w) (g : Whir.Glued) (point : List Val)
     (mu : Nat) (xs : List Nat)
     (hw : g.what.map (List.map (eval w)) =
-      xs.map fun x => ((Spec.Verifier.subspaceAt mu (K.ofBits x)).take mu).map ofK)
+      xs.map fun x => ((LeanVM.Protocol.Verifier.subspaceAt mu (K.ofBits x)).take mu).map ofK)
     (hl : g.weights.length = xs.length) (hp : (point.drop g.start).length = mu) :
     Reads w (g.atPoint point) (fun v => eval w v =
-      eval w g.lam * Spec.Verifier.eqEval (g.ood.map (eval w)) ((point.drop g.start).map (eval w)) +
-      eval w g.lam * eval w g.lam * Spec.Verifier.inducedWeight mu xs (g.weights.map (eval w))
+      eval w g.lam * LeanVM.Protocol.Verifier.eqEval (g.ood.map (eval w)) ((point.drop g.start).map (eval w)) +
+      eval w g.lam * eval w g.lam * LeanVM.Protocol.Verifier.inducedWeight mu xs (g.weights.map (eval w))
         ((point.drop g.start).map (eval w))) := by
   subst hp
   unfold Whir.Glued.atPoint
   dsimp only
   apply (Reads.forIn (eval w) (fun total (cw : List Val × Val) => total + ((point.drop g.start).zip cw.1).foldl
       (fun a rx => a * (1 + eval w rx.1 * (1 + eval w rx.2))) (eval w cw.2)) ?body _ _).bind
-    (Q := fun s v => eval w v = eval w g.lam * (Spec.Verifier.eqEval (g.ood.map (eval w))
+    (Q := fun s v => eval w v = eval w g.lam * (LeanVM.Protocol.Verifier.eqEval (g.ood.map (eval w))
       ((point.drop g.start).map (eval w)) + eval w g.lam * eval w s))
   · intro s
     apply (eqEval_reads w base g.ood _).bind

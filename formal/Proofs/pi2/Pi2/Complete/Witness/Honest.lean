@@ -12,13 +12,11 @@ On the honest witness (`hwOf`), which satisfies the compiled circuit (`satisfied
 witness spells the stream (`streamOf_honest`), from the given words' checks.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete
 
-open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
+open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
 
 /-- **The plan's checks**, read. -/
 structure PlanFacts (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Record.Graph) : Prop where

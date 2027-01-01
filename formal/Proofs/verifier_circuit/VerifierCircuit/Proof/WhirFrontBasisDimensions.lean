@@ -4,14 +4,14 @@ public import VerifierCircuit.Proof.ComposeRowLayout
 public import VerifierCircuit.Proof.BusGeometry
 public import VerifierCircuit.Proof.WalkPublic
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout Placement Table tables columnKappas placementsOf globalColumnBases keccakSlot
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout Placement Table tables columnKappas placementsOf globalColumnBases keccakSlot
   keccakVirtualColumns tableWidths qkeccakSlotBits)
 
 private theorem block_le (K : List Nat) {c : Nat} (hc : c < K.length) (slot : keccakSlot c = none)
@@ -65,7 +65,7 @@ private theorem flat_getD (ts : List Table) (g : Table → Nat) (i k : Nat) (hi 
 
 private theorem base_getD {t : Nat} (ht : t < tables.length) :
     globalColumnBases.getD t 0 = 6 + (tableWidths.take t).sum := by
-  simp [globalColumnBases,List.getD_eq_getElem?_getD,ht,Spec.Verifier.globalColumnCount]
+  simp [globalColumnBases,List.getD_eq_getElem?_getD,ht,LeanVM.Protocol.Verifier.globalColumnCount]
 
 theorem table_kappa (lm lb : Nat) (hs : List Nat) {t k : Nat} (ht : t < tables.length)
     (hk : k < tables[t].width) :
@@ -98,7 +98,7 @@ private theorem fixed_layout {sh : Shape} {code : List K} {l : Layout} (fixed : 
     l.placements = (placementsOf (columnKappas l.logMemory l.logBytecode l.tableLogHeights)).1 ∧
       l.stackLog = (placementsOf (columnKappas l.logMemory l.logBytecode l.tableLogHeights)).2.1 ∧ 1 ≤ l.logMemory := by
   obtain ⟨built,_⟩ := fixed_facts fixed
-  unfold Spec.Verifier.buildLayout at built
+  unfold LeanVM.Protocol.Verifier.buildLayout at built
   split at built <;> try contradiction
   split at built <;> try contradiction
   rename_i ok
@@ -129,14 +129,14 @@ theorem placement_eq {l : Layout} {c : Nat} {p : Placement} (hp : l.placements[c
 
 /-- The `q_keccak` placement has the `KECCAK` log-height plus the slot bits and fits the stack. -/
 theorem fixed_ring {sh : Shape} {code : List K} {l : Layout} (fixed : sh.layout code = some l) :
-    (l.placement Spec.Verifier.qkeccak).variableCount = l.tableLogHeights.getD 5 0 + qkeccakSlotBits ∧
-      (l.placement Spec.Verifier.qkeccak).variableCount ≤ l.stackLog := by
+    (l.placement LeanVM.Protocol.Verifier.qkeccak).variableCount = l.tableLogHeights.getD 5 0 + qkeccakSlotBits ∧
+      (l.placement LeanVM.Protocol.Verifier.qkeccak).variableCount ≤ l.stackLog := by
   obtain ⟨placements,_⟩ := fixed_layout fixed
   obtain ⟨p,hp⟩ := placed_some (columnKappas l.logMemory l.logBytecode l.tableLogHeights) (c := 5)
     (by simp [columnKappas]) (by decide) (by decide)
   rw [← placements] at hp
   obtain ⟨size,fit⟩ := fixed_placed fixed (by simp [hp] : l.placements[5]?.join = some p)
-  rw [placement_eq (c := Spec.Verifier.qkeccak) hp]
+  rw [placement_eq (c := LeanVM.Protocol.Verifier.qkeccak) hp]
   exact ⟨size.trans rfl,fit⟩
 
 end VerifierCircuit.Proof

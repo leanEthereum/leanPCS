@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.KeccakUSlot
 public import VerifierCircuit.Proof.KeccakWalk
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The Keccak reduction at a height that is data, against the stock reduction of the class
 
 Under an assignment whose one-hot reads the KECCAK height `k` of the class and whose instance has `d` zeros past it,
@@ -17,9 +15,11 @@ point without them. The switched sumcheck enters through `SwitchedExtract`. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
-open LeanPCS.Spec.Verifier (qkeccakSlotBits keccakSegmentBits keccakDepth keccakBits keccakInputWords KeccakClaim)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
+open LeanVM.Protocol.Verifier (qkeccakSlotBits keccakSegmentBits keccakDepth keccakBits keccakInputWords KeccakClaim)
 
 theorem CheckedAt.guard {w : Word → UInt64} {s : Builder} {t : Transcript} (p : Prop) [Decidable p] {pre : Prop}
     (hs : Allocated s) (ht : Ready t s) :
@@ -62,12 +62,12 @@ theorem verifyKeccakU_split (height : OneHot) (n : Nat) (inst out : List Val) (o
 def stockStartU (inst : List E) (out : List E × E) : VerifierProgram (E × KeccakClaim) := do
   let segment ← VerifierProgram.sampleChallenges keccakSegmentBits
   let cv ← VerifierProgram.readScalar
-  pure (cv,Spec.Verifier.keccakFirstClaim inst segment out cv)
+  pure (cv,LeanVM.Protocol.Verifier.keccakFirstClaim inst segment out cv)
 
 theorem stockKeccakU_split (k : Nat) (inst : List E) (out ins : List E × E) :
-    Spec.Verifier.verifyKeccak k inst out ins = (do
+    LeanVM.Protocol.Verifier.verifyKeccak k inst out ins = (do
       let (cv,first) ← stockStartU inst out
-      let c ← Spec.Verifier.keccakLayers k (List.range keccakDepth) first
+      let c ← LeanVM.Protocol.Verifier.keccakLayers k (List.range keccakDepth) first
       stockSlot k c first inst ins.1 cv ins.2) := by
   simp only [stockKeccak_grouped,stockStartU,stock_bind_assoc]
   rfl
@@ -92,7 +92,7 @@ theorem startU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready 
   refine CheckedAt.plainBind (p := Pure.pure ()) (k := fun _ => (do
       let segment ← VerifierProgram.sampleChallenges keccakSegmentBits
       let cv ← VerifierProgram.readScalar
-      pure (cv,Spec.Verifier.keccakFirstClaim xs segment (out.map (eval w),eval w ov) cv)))
+      pure (cv,LeanVM.Protocol.Verifier.keccakFirstClaim xs segment (out.map (eval w),eval w ov) cv)))
     (CheckedAt.guard _ hs ht) fun _ u b hb sb hu ⟨nt,no,_,low,top⟩ => ?_
   apply ((samples_sized hb hu keccakSegmentBits).atAssignment w base pre).plainBind
   intro segment v e he be hv' ⟨hg,ng⟩
@@ -104,9 +104,11 @@ theorem startU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready 
     have := congrArg List.length (padded ok)
     simp only [List.length_map,List.length_append,List.length_replicate,nt] at this
     omega
-  let stock := Spec.Verifier.keccakFirstClaim xs (segment.map (eval w)) (out.map (eval w),eval w ov) (eval w cv)
+  let stock := LeanVM.Protocol.Verifier.keccakFirstClaim xs (segment.map (eval w)) (out.map (eval w),eval w ov) (eval w
+                                                                                                                  cv)
   have fit (ok : pre) : k - 4 ≤ stock.point.length := by
-    simp only [stock,Spec.Verifier.keccakFirstClaim,List.length_append,List.length_drop,List.length_map,xl ok]
+    simp only [stock,LeanVM.Protocol.Verifier.keccakFirstClaim,List.length_append,List.length_drop,List.length_map,xl
+                ok]
     omega
   refine CheckedAt.bind (p := Pure.pure (eval w cv,stock)) (k := Pure.pure)
     (v := fun first => (eval w cv,stockClaim w (k - 4) d first))
@@ -188,14 +190,14 @@ theorem verifyLayersU_at (F : SwitchedExtract At) {s : Builder} {t : Transcript}
     (c : Claim) (hc : ClaimBound c s) (hh : ∀ x ∈ height.entries, ValBound x s) (entries : 0 < height.entries.length)
     (four : 4 ≤ k) (top : height.high = k + d) (len : c.point.length = k + d - 3) :
     At w s t (steps.foldlM (fun a i => Universal.KeccakGkr.verifyLayer height (k + d) i a) c)
-      (Spec.Verifier.keccakLayers k steps (stockClaim w (k - 4) d c))
+      (LeanVM.Protocol.Verifier.keccakLayers k steps (stockClaim w (k - 4) d c))
       (stockClaim w (k - 4) d) (fun q b => ClaimBound q b ∧ q.point.length = c.point.length)
       (OneHotAt w height k ∧ weightShape w c.weights ∧ ZerosAt (k - 4) d (c.point.map (eval w)))
       (fun q => weightShape w q.weights ∧ ZerosAt (k - 4) d (q.point.map (eval w))) := by
   induction steps generalizing s t c with
   | nil => exact F.ofChecked (CheckedAt.ret hs ht ⟨hc,rfl⟩ rfl fun ok => ok.2) (KeepsUnits.pure c)
   | cons i steps ih =>
-    simp only [List.foldlM_cons,Spec.Verifier.keccakLayers]
+    simp only [List.foldlM_cons,LeanVM.Protocol.Verifier.keccakLayers]
     refine F.bind (verifyLayerU_at F hs ht w base height k d i c hc hh entries four top len) ?_
     intro a u b hb sb hu ⟨ha,na⟩
     exact F.imp (ih hb hu a ha (fun x hx => valBound_grow (hh x hx) sb)
@@ -212,7 +214,7 @@ theorem verifyKeccakU_at (F : SwitchedExtract At) {s : Builder} {t : Transcript}
     (hw : ListBound ins s) (hiv : ValBound iv s) (hh : ∀ x ∈ height.entries, ValBound x s)
     (entries : 0 < height.entries.length) (four : 4 ≤ k) (ni : ins.length = keccakInputWords) :
     At w s t (Universal.KeccakGkr.verifyKeccak height (k + d) inst out ov ins iv)
-      (Spec.Verifier.verifyKeccak k xs (out.map (eval w),eval w ov) (ins.map (eval w),eval w iv))
+      (LeanVM.Protocol.Verifier.verifyKeccak k xs (out.map (eval w),eval w ov) (ins.map (eval w),eval w iv))
       (fun r => (removeZeros k d (r.1.map (eval w)),r.2.map (eval w))) (SliceBound (k + d))
       (OneHotAt w height k ∧ inst.map (eval w) = xs ++ List.replicate d 0)
       (fun r => ZerosAt k d (r.1.map (eval w))) := by

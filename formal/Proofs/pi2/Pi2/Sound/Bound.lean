@@ -11,14 +11,12 @@ import Mathlib.Tactic.Linarith
 one (`one_le_pi2Bound`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
 open Spec Spec.Pi2
-open LeanPCS.Security.Recursion (pi2Bound pi2RoundError)
+open Security.Recursion (pi2Bound pi2RoundError)
 
 /-- π2's round error is `(2^29 + 2^15) / 2^192`. -/
 theorem roundError_ge (fold : Fold) : (2 ^ 29 + 2 ^ 15) / 2 ^ 192 ≤ pi2RoundError fold := by

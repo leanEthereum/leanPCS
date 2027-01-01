@@ -4,7 +4,7 @@ public import Pi1.Proof.HonestGame
 public import Pi1.Proof.HonestLink
 public import Pi1.Proof.FiatShamir.Verifier
 public import LeanPcs.Natural
-public import LeanPcs.Common.MonadMorphism
+public import Common.MonadMorphism
 import Base.Facts
 
 /-!
@@ -19,17 +19,19 @@ the commitments and openings (`LeanPcs.Natural`), π1's verifier reading and the
 does too (`claimsOf_natural`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Game
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Pi1.Proof.FiatShamir Security
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.Honest
+open Pi1.Proof.FiatShamir Security
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
   Security.Pi1
-open LeanPCS.Spec.Transcript (KeccakChannel ChannelM)
-open LeanPCS.Spec.Scalar (Error)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.Pi1 (KeccakChannel ChannelM Error)
+open Spec.VerifierCircuit (Circuit)
 open Pi2.Rounds (RoundSpec)
 open PcsUse.Honest (someOr mergeE)
 
@@ -90,7 +92,7 @@ theorem drawWith_natural (d : Draw) (c : KeccakChannel) :
     φ (drawWith π d c) = drawWith (fun x ↦ φ (π x)) d c := by
   cases d with
   | plain =>
-    simp only [drawWith, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind, KeccakChannel.sampleWith, hbind,
+    simp only [drawWith, HashSig.OverPermutation.map_natural φ hpure hbind, KeccakChannel.sampleWith, hbind,
       PcsUse.chainStateWith_natural φ hpure hbind, hpure]
   | wide n =>
     simp only [drawWith, KeccakChannel.sampleWideWith, hbind, PcsUse.chainRateWith_natural φ hpure hbind, hpure]
@@ -193,10 +195,10 @@ theorem natC_requireZeros (zs : List E) : NatC @φ (requireZeros (m := M) zs) (r
 
 theorem natC_draw : ∀ d : Draw, NatC @φ (d.run (m := M)) d.run
   | .plain => fun π c ↦ by
-    rw [runC_drawPlain, runC_drawPlain, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+    rw [runC_drawPlain, runC_drawPlain, HashSig.OverPermutation.map_natural φ hpure hbind,
       PcsUse.chainStateWith_natural φ hpure hbind]
   | .wide n => fun π c ↦ by
-    rw [runC_drawWide, runC_drawWide, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+    rw [runC_drawWide, runC_drawWide, HashSig.OverPermutation.map_natural φ hpure hbind,
       PcsUse.chainRateWith_natural φ hpure hbind]
 
 theorem natC_readRound (L : ChainLayout) (j : ℕ) (s : RoundSpec) :
@@ -233,11 +235,11 @@ theorem claimsOf_natural {s : Setup} (hv : VerifierProg s) (iv publicInput strea
   rw [claimsOf_eq_of_obsEq π (hv _ M) iv stream, claimsOf_eq_of_obsEq _ (hv _ N) iv stream, hbind,
     seedWith_natural φ hpure hbind]
   refine bind_congr fun seed ↦ ?_
-  rw [LeanPcs.Common.OverPermutation.map_natural φ hpure hbind, natC_runW @φ hpure hbind]
+  rw [HashSig.OverPermutation.map_natural φ hpure hbind, natC_runW @φ hpure hbind]
 
 theorem claimsWith_natural {s : Setup} (hv : VerifierProg s) (iv publicInput stream : Bytes) :
     φ (claimsWith π s.layout iv publicInput stream) = claimsWith (fun x ↦ φ (π x)) s.layout iv publicInput stream := by
-  rw [claimsWith_eq_claimsOf, claimsWith_eq_claimsOf, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+  rw [claimsWith_eq_claimsOf, claimsWith_eq_claimsOf, HashSig.OverPermutation.map_natural φ hpure hbind,
     claimsOf_natural φ hpure hbind π hv]
 
 omit [LawfulMonad M] [LawfulMonad N] in
@@ -273,7 +275,7 @@ theorem checkClaimsG_natural (a : Attempt) (o : Option (List Bytes)) :
     simp only [checkClaimsG]
     split_ifs
     · exact hpure _
-    · rw [hbind, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind]
+    · rw [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind]
       simp only [PcsUse.Honest.verifyBytesWith_natural φ hpure hbind, hpure]
 
 theorem frameG_natural {c : Circuit} {bytecode : List UInt64} {shape : Bytes} (root : Root)
@@ -309,7 +311,7 @@ theorem natE_throw {ε α : Type} (e : ε) : NatE @φ (throw e : ExceptT ε M α
 theorem natE_lift {ε α : Type} {x : M α} {y : N α} (h : φ x = y) :
     NatE @φ (monadLift x : ExceptT ε M α) (monadLift y) := by
   unfold NatE
-  rw [PcsUse.Honest.run_lift, PcsUse.Honest.run_lift, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind, h]
+  rw [PcsUse.Honest.run_lift, PcsUse.Honest.run_lift, HashSig.OverPermutation.map_natural φ hpure hbind, h]
 
 theorem natE_someOr {ε α : Type} {x : M (Option α)} {y : N (Option α)} (h : φ x = y) (e : ε) :
     NatE @φ (someOr x e) (someOr y e) := by
@@ -336,7 +338,7 @@ theorem proveG_natural (wit : Input → Bytes → Option (Array UInt64)) (c : Ci
   refine natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (LeanPcs.Natural.commit_natural φ hpure hbind π _ _) _)
     fun fixed ↦ ?_
   refine natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (by
-    rw [LeanPcs.Common.OverPermutation.map_natural φ hpure hbind, claimsOf_natural φ hpure hbind π (hv s hs)]) _)
+    rw [HashSig.OverPermutation.map_natural φ hpure hbind, claimsOf_natural φ hpure hbind π (hv s hs)]) _)
     fun k ↦ ?_
   refine natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (openingWith_natural φ hpure hbind π _ _) _) fun o1 ↦ ?_
   refine natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (openingWith_natural φ hpure hbind π _ _) _) fun o2 ↦ ?_
@@ -349,7 +351,7 @@ theorem tailG_natural (wit : Input → Bytes → Option (Array UInt64)) (c : Cir
     (hv : ∀ s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → VerifierProg s) :
     φ (tailG π wit c bytecode shape root choice) = tailG (fun x ↦ φ (π x)) wit c bytecode shape root choice := by
   unfold tailG
-  rw [LeanPcs.Common.OverPermutation.map_natural φ hpure hbind]
+  rw [HashSig.OverPermutation.map_natural φ hpure hbind]
   congr 1
   refine natE_bind @φ hpure hbind (proveG_natural φ hpure hbind π wit c bytecode shape root choice hv) fun proof ↦ ?_
   exact natE_bind @φ hpure hbind (natE_lift @φ hpure hbind (frameG_natural φ hpure hbind π root hv _)) fun v ↦

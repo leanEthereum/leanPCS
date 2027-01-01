@@ -1,8 +1,9 @@
 module
 
-public import LeanPcs.Zk.Masked.Step.RunIdealInv
+public import LeanPcs.Zk.Masked.Step.RunIdealDefs
+public import LeanPcs.Zk.Step.RunIdealInv
 public import LeanPcs.Zk.Masked.Step.LazyCosts
-public import LeanPcs.Common.Weight
+public import LeanPcs.Weight
 public import LeanPcs.Zk.Step.RunIdealChoice
 
 /-!
@@ -23,16 +24,15 @@ bounded whenever the choice leaves states of bounded size with the invariant of 
   states.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open scoped ENNReal
 

@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishUReadySizes
 public import VerifierCircuit.Proof.FinishURingWeight
-public import LeanPCS.Spec.VerifierCircuit.Universal.RingSwitch
+public import Spec.VerifierCircuit.Universal.RingSwitch
 import Batteries.Control.Lemmas
 
 /-! # The weight of the ring switch at a height that is data keeps the finisher readiness
@@ -12,14 +12,14 @@ universal ring switch replays with the finisher readiness in each later ready bu
 (`ringWeightU_finishReplay`, the form of `FinishWeight` in `FinishBasisRecording`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (window)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (window)
 
 /-- The ring weight is a ready step with a bounded value. -/
 theorem ringWeight_ready {s : Builder} (r point cs : List Val) (hr : ListBound r s) (hp : ListBound point s)

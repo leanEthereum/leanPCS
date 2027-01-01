@@ -14,12 +14,12 @@ of the walk of a range has it (`FreshFront.rules`), and so has a switched step o
 (`FrontClasses.walkQuiet`). A grind covers the nonce words that it reads (`grind_covers`, `grindCheckIf_covers`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- Each run from a forest extends the recording, and each front word that it adds is a new source word. -/

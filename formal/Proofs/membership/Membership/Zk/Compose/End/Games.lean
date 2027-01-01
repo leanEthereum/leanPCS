@@ -38,17 +38,17 @@ hybrids line up step by step:
 the revealed values `X, C, S`; `Steps.lean` states what is left to the ideal world.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPCS.Spec.Prover (grindTries)
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open _root_.LeanPcs hiding Statement
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -73,7 +73,7 @@ def paddingCount : Nat := 3 * (2 ^ (deployedIndex ()).circuit.logRows - (deploye
 def wDataOf (cols : Columns) : Vector K (2 ^ wDataVars) := toWords wDataVars (cols.uC ++ cols.vC)
 
 /-- The index's shape. -/
-abbrev indexShapeD : Shape := ⟨(deployedIndex ()).vars, Spec.Frame.logInvRate⟩
+abbrev indexShapeD : Shape := ⟨(deployedIndex ()).vars⟩
 
 /-- **`T`'s data** (`tableData`) at `α`: none where the prover gives no proof. -/
 def tDataAt (statement : Statement) (cols : Columns) (alpha : E) : Option TData :=
@@ -168,13 +168,12 @@ noncomputable def envWWith (start : OracleComp ESpec Start) : Environment wZkLay
   let (index, cols) ← prefixE witness
   return {
     n := wDataVars
-    logInvRate := Spec.Frame.logInvRate
     data := wDataOf cols
     choosePoint := fun wCom ↦ do
       let (alpha, ch) ← alphaE statement (indexComOf index) wCom
       let data := tDataAt statement cols alpha
       let masks ← liftE (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-      match ← maskedCommitH tZkLayout envOps.hash (n := tDataVars) Spec.Frame.logInvRate
+      match ← maskedCommitH tZkLayout envOps.hash (n := tDataVars)
           (tWordsOf data) masks with
       | none => return (default, fun _ ↦ pure false)
       | some tCommitted =>
@@ -206,20 +205,19 @@ noncomputable def envTWith (start : OracleComp ESpec Start) : Environment tZkLay
   let (statement, witness, decide) ← start
   let (index, cols) ← prefixE witness
   let wMasks ← liftE (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-  let made ← lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks
+  let made ← lazyCommit envOps (fakePick wZkLayout wDataVars) wMasks
   let wCommitted := made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (alpha, ch) ← alphaE statement (indexComOf index) wCommitted.commitment
   let data := tDataAt statement cols alpha
   return {
     n := tDataVars
-    logInvRate := Spec.Frame.logInvRate
     data := tWordsOf data
     choosePoint := fun tCom ↦ do
       let (revealed, r) ← claimsE statement (indexComOf index) wCommitted.commitment tCom ch cols
       let wPoint := match r with
         | some (_, claims) => wPointOf claims.witness.point
         | none => default
-      let (wO, _) ← lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
+      let (wO, _) ← lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars)
         wCommitted wPoint
         (wZkLayout.value (wDataOf cols) wPoint)
       let iO ← indexOpenE index r

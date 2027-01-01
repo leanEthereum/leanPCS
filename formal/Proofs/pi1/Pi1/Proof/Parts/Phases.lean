@@ -25,13 +25,15 @@ The dense weights (`linearWeight`, `productWeight`, `rawWeight`) give each word 
 equations that read it, in the Frobenius form.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Finset
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 variable (packs : Packs)
 
 /-! ## The weighted sum -/

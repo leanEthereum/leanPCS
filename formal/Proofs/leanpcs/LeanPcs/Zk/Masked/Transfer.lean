@@ -3,8 +3,8 @@ module
 public import LeanPcs.Zk.Masked.WithHash
 public import LeanPcs.Zk.Stop.Defs
 public import LeanPcs.Zk.Lanes320
-public import LeanPcs.Common.Probability
-public import LeanPcs.Common.QueryCost
+public import Common.Probability
+public import Common.QueryCost
 public import LeanPcs.Zk.Transfer
 
 /-!
@@ -14,7 +14,7 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 `LeanPcs.Zk.Transfer`'s, which this module imports.
 
 leanPCS's zero-knowledge real world is a game of the two-oracle transfer of
-leanPCS's hash (`LeanPcs.Common.transfer2_320`) whose adversary part is the whole game: the
+leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
 hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
 SHAKE256-320 of its own (`maskedCommitH`, `maskedProveH`), and every other call of `π`
@@ -30,12 +30,10 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
 * `realWorldStopWith`, `zkGame`: the real world with SHAKE256-320 a call and the stopped opening, on
   lanes (`ZSpec`), and `zkAdversary`, `zkGame` on bytes, the transfer's adversary.
 * `romWorld`: hybrid `H1`, the transfer's random-oracle world: `zkAdversary` with the
-  indifferentiability simulator (`LeanPcs.Common.advS2`) answering its calls of `π` and `π⁻¹`, against two
+  indifferentiability simulator (`Common.advS2`) answering its calls of `π` and `π⁻¹`, against two
   independent random oracles, `H` for SHAKE256-320 and `F` for the simulator's other answers.
 * `liftZ_cost`, `cost_toRSpec`, `toModel`: the calls of a game of `ZSpec` and its reading in the model.
 -/
-
-open LeanPCS
 
 @[expose] public section
 
@@ -45,12 +43,12 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open LeanPCS.Spec.Prover (grindTries)
 
 open LeanPcs.Natural (shake256_320With_natural)
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -58,7 +56,6 @@ open scoped ENNReal
 
 section Defs
 
-open LeanPCS.Spec.Prover (Script)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
@@ -66,14 +63,14 @@ variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakS
 variable (L) in
 /-- **`maskedProveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
-def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
+def zkProveStopH {n : Nat} (committed : Committed ⟨n + 2⟩) (p : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
   if !L.hides p then return none
   let point := L.point p
   let some proof ← proveStopH H π committed point fuel | pure none
-  let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
+  let some folds ← verifyFoldsH H π ⟨n + 2⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs
 
@@ -89,7 +86,7 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 /-- A monad morphism commutes with the stopped opening in the layout. -/
-theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' + 2, logInvRate⟩)
+theorem zkProveStopH_natural {n' : Nat} (committed : Committed ⟨n' + 2⟩)
     (p : Vector E n') (fuel : Nat) :
     φ (zkProveStopH L H π committed p fuel) =
       zkProveStopH L (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by

@@ -12,15 +12,18 @@ and the stacks' values. If its stacks hold the model's words, each stage writes 
 (`Tail.honest` of `tailOf`), and the values are the stacks' true values at the point (**`sumcheck_eq`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds Pi1.Statement
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds
+open Pi1.Statement
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (KeccakChannel)
+open Spec.Pi1 (KeccakChannel)
 open Pi1.Proof.Knowledge (chainLayout tailChalsOf)
 
 section Facts

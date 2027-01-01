@@ -1,16 +1,18 @@
 module
 
 public import VerifierCircuit.Proof.Sponge
-public import LeanPCS.Spec.Verifier.Lib
-
-open LeanPCS
+public import Spec.Verifier.Lib
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile
 
 abbrev stockRun {α : Type} := @run Id _ keccakF1600 α
 
@@ -31,7 +33,7 @@ theorem stockRun_bind {α β : Type} (p : VerifierProgram α) (k : α → Verifi
     · simp only [bind]
       split <;> first | exact ih _ | rfl
     · rfl
-  | commit h w r p ih =>
+  | commit h w p ih =>
     simp only [stockRun, VerifierProgram.bind, run]
     split <;> first | exact ih _ | rfl
   | query i ps f ih =>
@@ -41,7 +43,7 @@ theorem stockRun_bind {α β : Type} (p : VerifierProgram α) (k : α → Verifi
       split <;> first | exact ih _ _ | rfl
     · rfl
 
-abbrev Roots := List (Digest256 × Nat × Nat × Nat)
+abbrev Roots := List (Digest256 × Nat × Nat)
 
 def stockState (w : Word → UInt64) (t : Transcript) (proof : Bytes) (roots : Roots) (log : Read) :
     VerifierProgramState := ⟨readSponge w t.sponge, proof, roots, log⟩

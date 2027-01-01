@@ -10,13 +10,15 @@ from like one-hots are like (`countsNew_topology`). The read of the announced si
 class that the hints announce, and its sizes are like and its row bits the same (`readAnnouncedU_topology`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 attribute [local instance] lexOrd
 
@@ -96,7 +98,7 @@ theorem ladderNew_topology {stack stack' rate rate' lanes lanes' : OneHot}
 /-- The sizes of a class from like one-hots are like, where the stack log is below 64. -/
 theorem countsNew_topology {memory memory' rate rate' : OneHot} {heights heights' : List OneHot}
     (hm : Erase.oneHot memory = Erase.oneHot memory') (hh : heights.map Erase.oneHot = heights'.map Erase.oneHot)
-    (hr : Erase.oneHot rate = Erase.oneHot rate') (l : Spec.Verifier.Layout) (small : l.stackLog < 64) :
+    (hr : Erase.oneHot rate = Erase.oneHot rate') (l : LeanVM.Protocol.Verifier.Layout) (small : l.stackLog < 64) :
     SameRuns (Counts.new memory heights rate l) (Counts.new memory' heights' rate' l) CountsLike := by
   unfold Counts.new
   apply SameRuns.bind (stackingNew_topology hm hh l small); intro st st' hst
@@ -123,7 +125,7 @@ private theorem zip_like {α : Type} (xs : List α) {hs hs' : List OneHot}
 
 /-- The read of the announced sizes records the same cells for any announced class. Its sizes are like and its row
 bits the same, where the stack log of the layout is below 64. -/
-theorem readAnnouncedU_topology (l : Spec.Verifier.Layout) (r : Range) (small : l.stackLog < 64) :
+theorem readAnnouncedU_topology (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (small : l.stackLog < 64) :
     WalkPairU (Universal.readAnnounced l r) (Universal.readAnnounced l r)
       (fun a b => CountsLike a.1 b.1 ∧ a.2 = b.2) := by
   unfold Universal.readAnnounced

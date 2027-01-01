@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Sound.Trace
-public import LeanPCS.Spec.Pi2.Prover
+public import Spec.Pi2.Prover
 public import Pi2.Piop.Block
 public import Pi2.HashLimbs
 public import Pi2.Eval.Sound.Algebra
@@ -18,18 +18,20 @@ from `t` on, the fold values, or the block fold's coefficients and half row, bef
 The verifier's view is in terms of `Spec.Pi2` and `Pi2.Piop` (`Head`, `valuesReduced`, `blockTail`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec Spec.Verifier Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
+open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec.Pi2 Pi2.Piop
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM (bytecodeWords)
+open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec.Pi2 Pi2.Piop
+open Security.Recursion (StreamCells deployments instanceAt programIv)
 
 /-! ## The words and the claims -/
 
 /-- The shape of `Q`'s commitment for a circuit (`stack_vars`), at leanPCS's rate. -/
-abbrev quotientShape (c : Spec.Pi2.Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.1, Spec.Frame.logInvRate⟩
+abbrev quotientShape (c : Spec.Pi2.Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.1⟩
 
 /-- `W`'s words of an instance. -/
 abbrev WWords (inst : Instance) : Type := Vector K (2 ^ inst.circuit.witnessShape.n)

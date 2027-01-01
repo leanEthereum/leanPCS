@@ -14,18 +14,18 @@ so `PcsUse.frame_extracted_last` bounds an accepted frame with one of its last t
 (`Pr_openingsBroken_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 Pi2.Sound
-open LeanPCS.Security.Recursion (Setup statementOf)
-open LeanPCS.Security.Pi1 (Budget FrameAdversary reduceFrame)
-open LeanPCS.Security.Frame (recorded)
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup statementOf)
+open Security.Pi1 (Budget FrameAdversary reduceFrame)
+open Security.Frame (recorded)
 open PcsUse (Always always_true)
 open PcsUse.Chain (cost_mono cost_bind cost_pure cost_map)
 

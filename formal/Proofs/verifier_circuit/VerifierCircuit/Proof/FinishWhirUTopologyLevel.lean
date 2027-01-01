@@ -11,13 +11,13 @@ pools. The rows of the level's tree are a switched opening (`rowsU_topology`), w
 relation, not by equality (`switched_relatedU`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The guarded grind keeps the units and the reads flag and appends front words. -/
 theorem KeepsUnits.grindCheckIf (sel : Val) (n : Nat) : KeepsUnits (Transcript.grindCheckIf sel n) := by
@@ -64,18 +64,18 @@ def OneWidth (fold : List Word → Build Val) : Prop :=
     (fold ws').run s' = some (v', t') → ws.length = ws'.length
 
 /-- The topology of the Merkle openings over a relation `Same` of their pools. An opening reads the value of the
-row one-hot, which is a hint at level 0, so two runs read leaves of `max leafWords value` words. The fold of a level
+row one-hot, which is a hint at level 0, so two runs read leaves of `value` words. The fold of a level
 reads rows of one width (`OneWidth`), so two successful runs read leaves of one width. -/
 structure OpeningsTopology (merkle : Openings) (Same : merkle.Pool → merkle.Pool → Prop) : Prop where
   default : Same merkle.default merkle.default
   «open» {p q : merkle.Pool} (same : Same p q) {a b : Merkle.Tree}
     (tree : { a with height := Erase.oneHot a.height } = { b with height := Erase.oneHot b.height })
-    (positions : List Val) {r r' : OneHot} (rowWords : Erase.oneHot r = Erase.oneHot r') (leafWords : Nat)
+    (positions : List Val) {r r' : OneHot} (rowWords : Erase.oneHot r = Erase.oneHot r')
     {fold : List Word → Build Val} (fixed : ∀ ws, FixedBuild (fold ws)) (width : OneWidth fold) :
-    WalkPair (merkle.open p a positions r leafWords fold) (merkle.open q b positions r' leafWords fold)
+    WalkPair (merkle.open p a positions r fold) (merkle.open q b positions r' fold)
       fun x y => x.1 = y.1 ∧ Same x.2 y.2
-  keeps (p : merkle.Pool) (tree : Merkle.Tree) (positions : List Val) (rowWords : OneHot) (leafWords : Nat)
-    (fold : List Word → Build Val) : KeepsUnits (merkle.open p tree positions rowWords leafWords fold)
+  keeps (p : merkle.Pool) (tree : Merkle.Tree) (positions : List Val) (rowWords : OneHot)
+    (fold : List Word → Build Val) : KeepsUnits (merkle.open p tree positions rowWords fold)
   close {p q : merkle.Pool} (same : Same p q) (sizes : Merkle.Sizes) :
     SameRuns (merkle.close p sizes) (merkle.close q sizes) Same
 
@@ -84,14 +84,14 @@ their values, give the same values and related pools and record one topology, fo
 theorem rowsU_topology {merkle : Openings} {Same : merkle.Pool → merkle.Pool → Prop}
     (geometry : OpeningsTopology merkle Same) {p q : merkle.Pool} (same : Same p q) {a b : Merkle.Tree}
     (tree : { a with height := Erase.oneHot a.height } = { b with height := Erase.oneHot b.height })
-    (positions : List Val) {r r' : OneHot} (rowWords : Erase.oneHot r = Erase.oneHot r') (leafWords : Nat)
+    (positions : List Val) {r r' : OneHot} (rowWords : Erase.oneHot r = Erase.oneHot r')
     {fold : List Word → Build Val} (fixed : ∀ ws, FixedBuild (fold ws)) (width : OneWidth fold) :
-    WalkPairU (rows merkle p a positions r leafWords fold) (rows merkle q b positions r' leafWords fold)
+    WalkPairU (rows merkle p a positions r fold) (rows merkle q b positions r' fold)
       fun x y => x.1 = y.1 ∧ Same x.2 y.2 := by
   have active : b.active = a.active := (congrArg Merkle.Tree.active tree).symm
   unfold rows
   rw [active]
-  refine switched_relatedU a.active ⟨rfl, same⟩ ((geometry.open same tree positions rowWords leafWords fixed width).toU
+  refine switched_relatedU a.active ⟨rfl, same⟩ ((geometry.open same tree positions rowWords fixed width).toU
     (geometry.keeps ..) (geometry.keeps ..)) ?_
   rintro ⟨v, p'⟩ ⟨_, q'⟩ ⟨rfl, same'⟩
   change SameRuns (do return (← Mux.mux v a.active (positions.map fun _ => Val.constant 0), ← (pure p' : Build _)))
@@ -202,7 +202,7 @@ theorem levelU_topology {merkle : Openings} {Same : merkle.Pool → merkle.Pool 
           StatePair.pure rfl)
   intro folded
   have val (sel : Val) : ∀ a b : Val, FixedBuild (Mux.mux a sel b) := fun _ _ => Mux.val_topology ..
-  have grind (sel : Val) := (grindCheckIf_topology sel Spec.Verifier.Whir.queryGrindingBits).toU
+  have grind (sel : Val) := (grindCheckIf_topology sel LeanVM.Parameters.Whir.queryGrindingBits).toU
     (KeepsUnits.grindCheckIf ..)
   apply StatePair.bindEq (switched_pairU _ _ ((WalkPairU.mapListEq _ fun _ => switched_pairU _ _
     ((scalars_topology 4).toU (KeepsUnits.nextScalars 4)) fun _ => Mux.list_topology (val _) _ _).bindEq fun _ =>

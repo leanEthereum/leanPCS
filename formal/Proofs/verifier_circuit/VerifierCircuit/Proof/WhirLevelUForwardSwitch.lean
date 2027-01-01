@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirLevelUForward
 public import VerifierCircuit.Proof.WhirLevelUKeptRows
 
-open LeanPCS
-
 /-! # Switched steps with checks from an accepting stock run
 
 `switchedRun_forwardU` is `switched_forwardU` for a step that checks values, such as a grind or a Merkle opening. Such a
@@ -16,7 +14,9 @@ proof is a hypothesis at that hint alone. `PrefixU` joins the front words and th
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A prefix of front words is a prefix with no back byte. -/
 theorem ForwardPrefixU.toPrefixU {s b : Builder} {t u : Transcript} (h : ForwardPrefixU s t b u) :
@@ -156,14 +156,14 @@ theorem rows_run {s : Builder} {t : Transcript} {pool : Universal.Merkle.Pool} {
     (ht : Ready t s) (hact : ValBound tree.active s) (hnot : tree.active ≠ .constant 0) (empty : t.sponge.pending = [])
     (bool : eval (hints s) tree.active = 0 ∨ eval (hints s) tree.active = 1)
     {r : List Val × Universal.Merkle.Pool} {u : Transcript} {b : Builder}
-    (run : ((Universal.Merkle.open pool tree positions rowWords leafWords fold).run
+    (run : ((Universal.Merkle.open pool tree positions rowWords fold).run
       (if eval (hints s) tree.active = 1 then t else { t with cursor := { proof := [] }, reads := false })).run s =
         some ((r, u), b))
     (same : u = { (if eval (hints s) tree.active = 1 then t else
       { t with cursor := { proof := [] }, reads := false }) with cursor := u.cursor })
     (hb : Allocated b) (sb : s.values.size ≤ b.values.size) (agrees : ∀ w, Agrees w b → Agrees w s)
     (honest : Honest b) (hu : Ready u b) (hr : ListBound r.1 b) (hlen : r.1.length = positions.length) :
-    ∃ z v e, ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold).run t).run s =
+    ∃ z v e, ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold).run t).run s =
         some ((z, v), e) ∧ z.2 = r.2 ∧ Allocated e ∧ b.values.size ≤ e.values.size ∧
       (∀ w, Agrees w e → Agrees w b) ∧ Honest e ∧ Ready v e ∧ ListBound z.1 e ∧
       z.1.length = positions.length ∧
@@ -196,7 +196,7 @@ theorem rows_run {s : Builder} {t : Transcript} {pool : Universal.Merkle.Pool} {
   let v : Transcript := { (if eval (hints s) tree.active = 1 then u else
     { u with cursor := t.cursor, reads := t.reads }) with
     units := u.units.push (t.front.size, u.front.size, tree.active) }
-  have rr : ((Transcript.readIf tree.active (Universal.Merkle.open pool tree positions rowWords leafWords fold)).run
+  have rr : ((Transcript.readIf tree.active (Universal.Merkle.open pool tree positions rowWords fold)).run
       t).run s = some (((r₁, r₂), v), b) := by
     rw [readIf_run]
     rcases bool with h | h

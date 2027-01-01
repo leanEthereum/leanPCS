@@ -3,13 +3,13 @@ module
 public import Test.Fast.Base
 public import Test.Fast.Whir
 public import Test.Fast.Codes
-public import LeanPCS.Spec.Membership.Prover
-public import LeanPCS.Spec.Membership.Contract
-public import LeanPCS.Spec.Membership.Index
-public import LeanPCS.Spec.Membership.Data.Circuit
-public import LeanPCS.Spec.Membership.Data.Index
-public import LeanPCS.Spec.Membership.Data.Layout
-import LeanPCS.Fast.Copy
+public import Spec.Membership.Prover
+public import Spec.Membership.Contract
+public import Spec.Membership.Index
+public import Spec.Membership.Data.Circuit
+public import Spec.Membership.Data.Index
+public import Spec.Membership.Data.Layout
+import Fast.Copy
 
 /-!
 # The membership proof compiled with the fast forms
@@ -18,15 +18,13 @@ The membership proof's circuit, index, verifier, contract and prover, copied aft
 says how.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 fast_copy_modules Spec holding Spec.Membership.Index.of Spec.Membership.Index.bDenominator
 
 namespace Test.Fast
 
-open Spec.Field Spec.Membership
+open LeanVM.Parameters Spec.Membership
 
 /-- `Spec.Membership.Index.of`, its two transforms together (a task for the first). -/
 def indexOfPar (circuit : Circuit) : Index :=

@@ -15,8 +15,6 @@ A 40-byte state's challenge is its last 24 bytes (`chalOfState`), and the answer
 a challenge (`card_chal_mem_le`). There are at most `2^157 + 2 |H| + 1` bad answers (`card_rBad_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
@@ -26,10 +24,12 @@ namespace Chain.Complete
 
 section
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanPCS.Spec.LeanPcs (Digest320)
-open LeanPcs (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad)
 open PcsUse.Chain (Born)
 
@@ -57,10 +57,12 @@ theorem card_chal_mem_le (S : Finset E) :
 
 end
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanPCS.Spec.LeanPcs (Digest320)
-open LeanPcs (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad)
 open PcsUse.Chain (Born)
 

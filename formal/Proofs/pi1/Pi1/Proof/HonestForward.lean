@@ -12,16 +12,19 @@ Its chain is then a value (`seedWith_keccak`, `writeRound_keccak`, `writeRounds_
 calls are those of three commitments and three openings of stacks of at most `32` variables.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Game
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Pi1.Proof.FiatShamir Security
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.Honest
+open Pi1.Proof.FiatShamir Security
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
   Security.Pi1
-open LeanPCS.Spec.Transcript (KeccakChannel)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.Pi1 (KeccakChannel)
+open Spec.VerifierCircuit (Circuit)
 open PcsUse.Honest (FComp embed fwdF embed_pure embed_bind embed_fwdF liftId liftId_pure liftId_bind)
 open PcsUse.Chain (cost_bind cost_mono cost_pure)
 

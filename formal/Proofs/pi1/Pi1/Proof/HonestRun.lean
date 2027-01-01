@@ -11,15 +11,17 @@ transcript, it returns the transcript's claims at the end of the stream with no 
 (**`runW_written`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir Pi1.Proof.Knowledge
-open LeanPCS.Spec.Transcript (KeccakChannel ChannelM)
-open LeanPCS.Spec.Scalar (nextScalars)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open Pi1.Proof.Knowledge
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (KeccakChannel ChannelM nextScalars)
 
 variable (π : KeccakState → Id KeccakState)
 

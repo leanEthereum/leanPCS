@@ -12,15 +12,14 @@ public import LeanPcs.Zk.WithHash
 With `n = 0` nothing changes (`stopInK_zero`, `stopScript_zero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open LeanPCS.Spec.Prover (Script)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (Script)
 
 
 /-! ## The stopped program and the stopped script -/
@@ -35,7 +34,7 @@ def stopInK {A : Type} : (skip n : Nat) → VerifierProgram A → VerifierProgra
   | 0, n + 1, .sample k => .sample fun c ↦ if inK c then .fail else stopInK 0 n (k c)
   | 0, 0, .sample k => .sample k
   | s, n, .grind bits k => .grind bits (stopInK s n k)
-  | s, n, .commit height width row k => .commit height width row (stopInK s n k)
+  | s, n, .commit height width k => .commit height width (stopInK s n k)
   | _, _, .query i ps k => .query i ps k
 
 /-- **The script that returns at the first of `n` challenges, after `skip` challenges and before
@@ -65,7 +64,7 @@ theorem stopInK_zero (P : VerifierProgram A) : ∀ s : Nat, stopInK s 0 P = P :=
     | zero => rfl
     | succ s => exact congrArg VerifierProgram.sample (funext fun c ↦ ih c s)
   | grind bits k ih => intro s; exact congrArg (VerifierProgram.grind bits) (ih s)
-  | commit h w r k ih => intro s; exact congrArg (VerifierProgram.commit h w r) (ih s)
+  | commit h w k ih => intro s; exact congrArg (VerifierProgram.commit h w) (ih s)
   | query i ps k _ => intro s; rfl
 
 /-- With no challenge checked the script is unchanged. -/

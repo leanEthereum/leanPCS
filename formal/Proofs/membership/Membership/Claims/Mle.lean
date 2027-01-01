@@ -3,7 +3,7 @@ module
 
 public import Membership.F0.Basis
 public import LeanPcs.Zk.Alg.Layout
-public import LeanPCS.Spec.Membership.Verifier
+public import Spec.Membership.Verifier
 public import Membership.Statement
 public import Base.Ntt.Basis
 
@@ -18,8 +18,6 @@ point of `n` coordinates that is Base's `QuotientSecurity.mle` of the table `b â
 polynomial at `s`, scaled (`QuotientSecurity.mle_eq_tablePoly_eval`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset
@@ -28,7 +26,7 @@ namespace Membership.Claims
 
 open Base.Ntt
 
-open Spec.Field Spec.Verifier LeanPcs.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete
 open QuotientSecurity
 
 /-- The table of words on the cube, in `E`. -/

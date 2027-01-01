@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Zk.AlgInterface
-import LeanPcs.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
 import Mathlib.Algebra.CharP.Two
 
 /-!
@@ -16,15 +16,15 @@ leanPCS's own words and layout.
 * `table_add`: the layout's table of a sum of data and masks is the sum of the tables.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Field LeanPcs.Common
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
+  Common
 
 /-! ## Sums of words -/
 

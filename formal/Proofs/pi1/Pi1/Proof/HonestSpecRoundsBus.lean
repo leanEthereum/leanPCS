@@ -13,13 +13,13 @@ form's weights to the words of the stacks (`Prover.formTables`), and the model g
 (`formWeight`). The two are the same on each word of each stack (`formTables_getD`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- `eq` reads only the low bits of the index. -/
 theorem eqAt_mod (r : List E) (i : ℕ) : eqAt r (i % 2 ^ r.length) = eqAt r i := by

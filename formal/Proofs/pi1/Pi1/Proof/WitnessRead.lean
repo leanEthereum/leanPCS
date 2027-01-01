@@ -9,14 +9,14 @@ public import Pi1.Proof.WitnessValues
 (**`readExt_use`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement LeanPcs.Field
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate Permutation readExt words)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation readExt words)
 
 variable (c : Circuit) (L : Layout) (W : ℕ → ℕ → K) (ports : List E)
 

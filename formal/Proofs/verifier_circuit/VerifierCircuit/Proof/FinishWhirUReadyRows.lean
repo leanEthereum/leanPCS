@@ -9,14 +9,14 @@ bound of the pool, which the pool part proves for its openings. The rows of a le
 builder ready and bound the rows and the pool. `FoldBoundU` bounds each value of a WHIR fold state.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
 
 /-- The coordinates of bounded query slots are bounded. -/
 theorem coordinates_ready {s : Builder} (mu : Nat) {qs : List Val} (hq : ListBound qs s) :
@@ -47,26 +47,26 @@ structure OpeningsReady (merkle : Openings) (bound : merkle.Pool → Builder →
   /-- An opening of a bounded tree at bounded query slots with a ready fold keeps the builder ready and bounds its
   rows and its pool. -/
   «open» {s : Builder} (t : Transcript) (pool : merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) : bound pool s → Bounded tree.root s →
+    (rowWords : OneHot) (fold : List Word → Build Val) : bound pool s → Bounded tree.root s →
     OneHotBound tree.height s → ValBound tree.active s → ListBound queries s → OneHotBound rowWords s →
     (∀ (ws : List Word) (b : Builder), s.values.size ≤ b.values.size → (∀ w ∈ ws, w < b.values.size) →
       ReadyStep b (fold ws) ValBound) →
-    ReadyWalk s t (merkle.open pool tree queries rowWords leafWords fold) (fun r b => ListBound r.1 b ∧ bound r.2 b)
+    ReadyWalk s t (merkle.open pool tree queries rowWords fold) (fun r b => ListBound r.1 b ∧ bound r.2 b)
   close {s : Builder} (pool : merkle.Pool) (sizes : Universal.Merkle.Sizes) : bound pool s →
     ReadyStep s (merkle.close pool sizes) bound
 
 /-- The rows of a level keep the builder ready and bound the rows and the pool. -/
 theorem rowsU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Prop} (h : OpeningsReady merkle bound)
     {s : Builder} (t : Transcript) (pool : merkle.Pool) (tree : Universal.Merkle.Tree) (positions : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) (hp : bound pool s)
+    (rowWords : OneHot) (fold : List Word → Build Val) (hp : bound pool s)
     (hr : Bounded tree.root s) (hh : OneHotBound tree.height s) (ha : ValBound tree.active s)
     (hq : ListBound positions s) (hw : OneHotBound rowWords s)
     (hf : ∀ (ws : List Word) (b : Builder), s.values.size ≤ b.values.size → (∀ w ∈ ws, w < b.values.size) →
       ReadyStep b (fold ws) ValBound) :
-    ReadyWalk s t (Universal.Whir.rows merkle pool tree positions rowWords leafWords fold)
+    ReadyWalk s t (Universal.Whir.rows merkle pool tree positions rowWords fold)
       (fun r b => ListBound r.1 b ∧ bound r.2 b) := by
   unfold Universal.Whir.rows
-  have step (u : Transcript) := h.open u pool tree positions rowWords leafWords fold hp hr hh ha hq hw hf
+  have step (u : Transcript) := h.open u pool tree positions rowWords fold hp hr hh ha hq hw hf
   refine switched_ready _ _ ha ⟨fun v m => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp m; exact constant_bound _ _, hp⟩
     (fun hx z => ⟨listBound_grow hx.1 z, h.grow hx.2 z⟩) (step _) (step _) fun a b z ha' => ?_
   exact Mux.prod_ready (A := ListBound) (fun hx z => listBound_grow hx z)

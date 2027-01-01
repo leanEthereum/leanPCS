@@ -23,27 +23,25 @@ in `Id` over `f` (the monad morphisms `evalF f` and `Id` into `Option`): so in a
 the verifier accepts the honest opening (`verifyFoldsH_id_proveH`, from `LeanPcs.Complete.verifyFoldsWith_prove`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Compile
-  Spec.Verifier.Compile Spec.Prover LeanPcs.Field
-open LeanPCS.Spec.Prover (grindTries)
-open LeanPCS.Security.Frame (recorded)
+open LeanPcs Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Field LeanVM.Protocol
+open LeanVM.Prover (grindTries)
+open Security.Frame (recorded)
 
 /-! ## Forward answers agreeing with a function -/
 
 /-- **The transcript's forward answers agree with `f`.** -/
-def FwdAgree (f : KeccakState → KeccakState) (T : PermutationTranscript) : Prop :=
+def FwdAgree (f : KeccakState → KeccakState) (T : LeanVM.PermutationTranscript) : Prop :=
   ∀ x y, (Common.PermutationQuery.forward x, y) ∈ T → f x = y
 
 /-- Fewer entries, still agreeing. -/
-theorem FwdAgree.mono {f : KeccakState → KeccakState} {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T')
+theorem FwdAgree.mono {f : KeccakState → KeccakState} {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T')
     (hf : FwdAgree f T') : FwdAgree f T :=
   fun x y hxy ↦ hf x y (h _ hxy)
 
@@ -96,7 +94,7 @@ theorem functional_of_capFree {L : SimLog} (h : CapFree L) : Functional (Common.
     exact functional_replayStep (ih hL) he
 
 /-- **A capacity-fresh transcript's forward answers agree with a function.** -/
-theorem exists_fwdAgree {T : PermutationTranscript} (h : ¬ CapBad T) : ∃ f, FwdAgree f T := by
+theorem exists_fwdAgree {T : LeanVM.PermutationTranscript} (h : ¬ CapBad T) : ∃ f, FwdAgree f T := by
   have hc : CapFree (T.map pcsKit.entryTo) := not_not.mp h
   refine ⟨fun x ↦ pcsKit.state.symm ((Common.forwardLookup
     (Common.replay pcsKit.iv (T.map pcsKit.entryTo)).edges (pcsKit.state x)).getD (pcsKit.state x)), ?_⟩

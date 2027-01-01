@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.ComposePinsLadder
 import VerifierCircuit.Proof.WhirLevelULadderActive
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The last selectors of the ladder
 
 The last selector of a level picks `bit (last c)` of each config. A pick by a stack one-hot of separate cells is the
@@ -21,10 +19,12 @@ largest count, and each stock ladder leaves a positive count. So the last round 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Range)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
 
 /-- A pick of a value that all configs share is that value. -/
 private theorem pick_same {ladder : Ladder} {value : Config → Val} {s t : Builder} {x v : Val}

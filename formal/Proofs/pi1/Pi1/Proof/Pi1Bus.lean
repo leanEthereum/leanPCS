@@ -12,14 +12,14 @@ point of the bus, and each read's column is a column of the layout or the defaul
 form keeps its terms below the number of reads (`Bounded`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement Pi1.Flock
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Pi1.Flock
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM)
 
 section Steps
 

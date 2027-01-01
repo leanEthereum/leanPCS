@@ -13,11 +13,10 @@ tables written by `fillW`), and the codewords stay packed (`stackWordP`): each r
 (`kAt_nttStageP`, `kAt_stackCodesP`), so the word is the statement's (`stackWordP_eq`).
 -/
 
-open LeanPCS
-
 namespace Test.Fast
 
-open Spec.Field Spec.Keccak Spec.Prover Spec.Verifier
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Semantics (KeccakState)
 open Spec.LeanPcs
 
 @[expose] public section
@@ -112,7 +111,8 @@ theorem getD_ofFn_any {α : Type} {n : Nat} (f : Fin n → α) (i : Nat) (d : α
   split <;> rfl
 
 theorem kAt_stackCodesP (μ R : Nat) (stack : Array K) (u : Nat) (hu : u < 64) (p : Nat) :
-    kAt ((stackCodesP μ R (packK stack)).getD u ByteArray.empty) p = ((stackCodes μ R stack).getD u #[]).getD p 0 := by
+    kAt ((stackCodesP μ R (packK stack)).getD u ByteArray.empty) p =
+      ((stackCodes μ R 64 stack).getD u #[]).getD p 0 := by
   simp only [stackCodesP_eq, laneCodeP, stackCodes, ntt, getD_ofFn_any, hu, dite_true]
   apply kAt_nttGoP
   intro j
@@ -121,27 +121,31 @@ theorem kAt_stackCodesP (μ R : Nat) (stack : Array K) (u : Nat) (hu : u < 64) (
 
 /-- The stack's level-0 word on packed codewords (`stackWordFast`'s). -/
 def stackWordP (codes : Array ByteArray) (p : Nat) : List K :=
-  ((List.range 64).map fun u ↦ kAt (codes.getD u ByteArray.empty) p).reverse
+  (List.range 64).map fun u ↦ kAt (codes.getD u ByteArray.empty) p
 
 theorem stackWordP_eq (μ R : Nat) (stack : Array K) :
-    stackWordP (stackCodesP μ R (packK stack)) = stackWordFast μ R stack := by
+    stackWordP (stackCodesP μ R (packK stack)) = stackWordFast μ R 64 stack := by
   funext p
-  show ((List.range 64).map _).reverse =
-    ((List.range 64).map fun u ↦ ((stackCodes μ R stack).getD u #[]).getD p 0).reverse
-  rw [List.map_congr_left (fun u hu ↦ kAt_stackCodesP μ R stack u (List.mem_range.mp hu) p)]
+  have hs : (stackCodes μ R 64 stack).size = 64 := by simp only [stackCodes, Array.size_ofFn]
+  simp only [stackWordP, stackWordFast, stackWordFast.stackWordOf]
+  refine List.ext_getElem (by simp [hs]) fun u h _ ↦ ?_
+  have hu : u < 64 := by simpa using h
+  simp only [List.getElem_map, List.getElem_range]
+  rw [kAt_stackCodesP μ R stack u hu p]
+  simp [Array.getD_eq_getD_getElem?, hs, hu]
 
 /-- `Spec.LeanPcs.Prover.commit` on packed codewords (`stackWordP`). -/
 def commitP {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : Spec.LeanPcs.Shape)
     (words : Vector K (2 ^ shape.n)) : M (Option (Spec.LeanPcs.Prover.Committed shape)) := do
-  let some (first :: _) := ladder shape.n shape.logInvRate | pure none
-  let codes := stackCodesP shape.n shape.logInvRate (packK words.toArray)
+  let some (first :: _) := ladder shape.n | pure none
+  let codes := stackCodesP shape.n LeanPcs.logInvRate (packK words.toArray)
   let tree ← Spec.LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir) (stackWordP codes)
   return some ⟨words, ⟨tree.root⟩, tree⟩
 
 @[csimp] theorem commit_eqP : @Spec.LeanPcs.Prover.commit = @commitP := by
   funext M _ π shape words
   simp only [Spec.LeanPcs.Prover.commit, commitP, stackWordP_eq]
-  cases ladder shape.n shape.logInvRate with
+  cases ladder shape.n with
   | none => rfl
   | some l => cases l <;> rfl
 

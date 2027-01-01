@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Step.MerkleWalk
 public import LeanPcs.Complete.Levels
-import LeanPcs.WhirProver.Mle
+import LeanVM.Prover.Mle
 
 /-!
 # The honest prover's script follows the verifier's program until the program ends
@@ -12,20 +12,21 @@ returns or fails (`WeakFollows`), whatever the claimed value is: the claimed val
 need not be that of the table.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPCS.Spec.Prover (Script stackWordFast)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (Script stackWordFast)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.WhirProver
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanVM.Protocol.Whir
+  LeanVM.Protocol.Whir.Complete LeanVM.Prover
 
 /-! ## A weak simulation that carries its results -/
 
@@ -38,7 +39,7 @@ def WF {α β : Type} (R : α → β → Prop) : Script α → VerifierProgram �
   | .send x k, .read k', cs => WF R k (k' x) cs
   | .sample k, .sample k', cs => ∀ c, WF R (k c) (k' c) cs
   | .grind k, .grind _ k', cs => WF R k k' cs
-  | .commit W k, .commit height _ _ k', cs => WF R k k' (cs ++ [(height, W)])
+  | .commit W k, .commit height _ k', cs => WF R k k' (cs ++ [(height, W)])
   | .query k, .query i ps k', cs => ∀ C, cs[i]? = some C →
     WF R (k (ps.map fun q ↦ C.2 (q % 2 ^ C.1))) (k' (ps.map fun q ↦ C.2 (q % 2 ^ C.1))) cs
   | _, _, _ => False
@@ -142,8 +143,8 @@ theorem grindBits_grindProofOfWork (bits : ℕ) (cs : List (ℕ × Word)) :
   by_cases h : bits = 0 <;> simp [WF, Script.grindBits, VerifierProgram.grindProofOfWork, h]
 
 /-- Committing a matrix meets reading its commitment. -/
-theorem commitS_readCommitment (W : Word) (ht w r : ℕ) (cs : List (ℕ × Word)) :
-    WF (fun _ _ ↦ True) (Script.commitS W) (VerifierProgram.readCommitment ht w r) cs := by
+theorem commitS_readCommitment (W : Word) (ht w : ℕ) (cs : List (ℕ × Word)) :
+    WF (fun _ _ ↦ True) (Script.commitS W) (VerifierProgram.readCommitment ht w) cs := by
   simp [WF, Script.commitS, VerifierProgram.readCommitment]
 
 /-- Receiving rows meets an opening. -/
@@ -158,7 +159,7 @@ theorem follow_of_samplesOnly [Inhabited β] {Q : β → Prop} :
   | .ret _, _, _ => rfl
   | .sample k, h, cs => fun c ↦ follow_of_samplesOnly (k c) (h c) cs
   | .grind _ k, h, cs => follow_of_samplesOnly k h cs
-  | .fail, h, _ | .read _, h, _ | .commit _ _ _ _, h, _ | .query _ _ _, h, _ => h.elim
+  | .fail, h, _ | .read _, h, _ | .commit _ _ _, h, _ | .query _ _ _, h, _ => h.elim
 
 end WF
 
@@ -285,7 +286,7 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
         rw [LeanPcs.Complete.ladderOK] at hok
         simp only [Bool.and_eq_true] at hok
         exact hok.2
-      refine WF.bind (fun _ _ _ cs₂ ↦ ?_) _ _ _ (WF.commitS_readCommitment _ _ _ _ cs₁)
+      refine WF.bind (fun _ _ _ cs₂ ↦ ?_) _ _ _ (WF.commitS_readCommitment _ _ _ cs₁)
       refine WF.bind (fun z z' h cs₃ ↦ ?_) _ _ _ (WF.sampleN_sampleChallenges cs₂ κ)
       obtain ⟨rfl, hz⟩ := h
       refine WF.bind (fun _ _ _ cs₄ ↦ ?_) _ _ _ (WF.sendE_readScalar _ cs₃)
@@ -304,11 +305,11 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
 valid shape, for the claims at points of `n` coordinates, whether their values hold of the table
 or not. The matrix committed is the first word of the table. -/
 theorem proveWhir_weakFollows {shape : Shape} (hvalid : shape.Valid) {first : Level}
-    {rest : List Level} (hl : ladder shape.n shape.logInvRate = some (first :: rest))
+    {rest : List Level} (hl : Spec.LeanPcs.ladder shape.n = some (first :: rest))
     (words : Vector K (2 ^ shape.n)) (point : List E) (_hp : point.length = shape.n) (value : E) :
     WeakFollows (proveWhir (first :: rest) shape.n words.toArray point)
       (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point value)
-      [(levelHeight shape.n first.whir, stackWordFast shape.n shape.logInvRate words.toArray)] := by
+      [(levelHeight shape.n first.whir, stackWordFast shape.n shape.logInvRate 64 words.toArray)] := by
   obtain ⟨first', rest', hl', -, -, hok, -⟩ := LeanPcs.Complete.exists_ladder hvalid
   obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj (hl.symm.trans hl'))
   refine WF.weak _ _ _ (R := fun _ _ ↦ True) ?_

@@ -4,16 +4,17 @@ public import VerifierCircuit.Proof.WhirLevelUKeptEnd
 public import VerifierCircuit.Proof.WhirLevelUKeptSteps
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # The last level of the class against the stock's last level up to its openings -/
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- A run, then a pure result. -/
 private theorem BackRunU.bindPure {α β : Type} {w : Word → UInt64} {t u : Transcript} {roots : Roots}
@@ -26,7 +27,7 @@ the openings. -/
 private theorem residual_then {β : Type} {m n : Nat} (four : 4 * m = n) (height : Nat) {count : Nat}
     (positive : 0 < count) (index : Nat) (f : List E → List Nat → List (List K) → β) :
     (VerifierProgram.readScalars n >>= fun folded =>
-      VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits >>= fun _ =>
+      VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits >>= fun _ =>
       sampleQueries height count >>= fun queries =>
       VerifierProgram.queryOpenings index queries >>= fun words => Pure.pure (f folded queries words)) =
     (stockResidual m >>= fun r => sampleQueriesFrom height count r.2 >>= fun queries =>
@@ -67,7 +68,7 @@ private theorem coords_prefix {S : List K} {zs ys : List E} {n mu muTop : Nat} (
   obtain ⟨d, hd⟩ : ∃ d, min zs.length muTop = mu + d := ⟨_, (Nat.add_sub_cancel' (le_min hlen hmu)).symm⟩
   refine ⟨(S.drop mu).take d ++ List.replicate (zs.drop n).length 0, ?_⟩
   rw [hd, List.take_add, List.map_append, List.map_append, List.map_append, List.map_replicate,
-    LeanPcs.Field.ofK_zero, List.append_assoc, ← hz]
+    LeanVM.Parameters.ofK_zero, List.append_assoc, ← hz]
 
 /-- Level `k`, the last level of the class `c`. The runs of the units of the level, the fold rounds `pt`, the
 residual with its first `2 ^ mu` scalars, the query positions `xs` and the openings of the leaves `leaf`, read as the
@@ -75,7 +76,7 @@ stock's last level up to its openings from the stock state `ss`. The other units
 state `st'` after the level reads as what the stock's last level reads. -/
 theorem levelRuns_head {w : Word → UInt64} (base : BaseWords w) {c : Config} {lanes k muTop rounds : Nat}
     {st st' : FoldState} {slot : Level} {t u₁ u₂ u₃ u₄ u v : Transcript} {ss : WhirState} {roots : Roots}
-    {l : Spec.Verifier.Whir.Level} {back : Bytes} {claim₁ first₁ first lambda : Val}
+    {l : LeanVM.Parameters.Whir.Level} {back : Bytes} {claim₁ first₁ first lambda : Val}
     {pt res positions values : List Val} {xs extra : List Nat} {leaf : Nat → List K}
     (hk : k + 1 = c.folds.length) (hl : c.levels[k]? = some l) (hm : LevelMatchU w c lanes k st ss roots)
     (hstart : (st.folds ++ pt).length = c.folds.sum) (hmu : 2 ≤ classMu c k)

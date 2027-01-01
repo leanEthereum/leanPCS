@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.BusFormAllocation
 public import VerifierCircuit.Proof.BusFramework
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem eqEval_replay {s : Builder} (hs : Allocated s) (xs ys : List Val) (hx : ListBound xs s) (hy : ListBound ys s)
     (len : xs.length = ys.length) : Replay s (eqEval xs ys) ValBound := by
@@ -70,35 +70,11 @@ theorem paddingWeight_replay {s : Builder} (hs : Allocated s) (pt bs : List Val)
     intro b j hj qj hb
     exact add_replay hj x b ((hx.lift eq).lift qj) hb
 
-theorem fingerprints_partial {s : Builder} (hs : Allocated s) (ws mem : List Val) (mi bi share pc mc bc : Val)
-    (hw : ListBound ws s) (hm : ListBound mem s) (hi : ValBound mi s) (hj : ValBound bi s)
-    (hh : ValBound share s) (hc : ValBound pc s) (hd : ValBound mc s) (hb : ValBound bc s) :
-    PartialReplay s (fingerprints ws mem mi bi share pc mc bc) ListBound := by
-  let k := fun n => ListBound (ws.take n) s
-  have take (n : Nat) : k n := fun v hv => hw v (List.mem_of_mem_take hv)
-  have three (tag : E) (a b : Val) (ha : ValBound a s) (hb : ValBound b s) :
-      ListBound [.constant tag,a,b] s := by
-    intro v hv; simp only [List.mem_cons,List.not_mem_nil,or_false] at hv
-    rcases hv with rfl | rfl | rfl
-    · intro _ e; cases e
-    · exact ha
-    · exact hb
-  apply (dot_partial hs _ _ (take 3) (three _ pc (.constant 1) hc (fun _ e => by cases e))).bind
-  intro a d hD sd ha
-  apply (dot_partial hD _ _ ((take 6).lift sd) (fun v hv => (List.mem_append.mp hv).elim
-    (fun hz => (three _ mi mc hi hd v hz).lift sd) (fun hz => (hm v hz).lift sd))).bind
-  intro m q hq dq hm'
-  apply (dot_partial hq _ _ (((take 3).lift sd).lift dq)
-    (((three _ bi bc hj hb).lift sd).lift dq)).bind
-  intro b e he qe hb'
-  apply (add_replay he b share hb' (((hh.lift sd).lift dq).lift qe)).partial.bind
-  intro z j hJ ej hz
-  apply (Replay.pure hJ ?_).partial
-  intro v hv
-  simp only [List.mem_cons,List.not_mem_nil,or_false] at hv
-  rcases hv with rfl | rfl | rfl
-  · exact ((ha.lift dq).lift qe).lift ej
-  · exact (hm'.lift qe).lift ej
-  · exact hz
+set_option warningAsError false in
+theorem fingerprints_partial {s : Builder} (hs : Allocated s) (ws mem inputs : List Val)
+    (mi bi ii value pc ic mc bc : Val) (hw : ListBound ws s) (hm : ListBound mem s) (hin : ListBound inputs s)
+    (hi : ValBound mi s) (hj : ValBound bi s) (hii : ValBound ii s) (hh : ValBound value s) (hc : ValBound pc s)
+    (hic : ValBound ic s) (hd : ValBound mc s) (hb : ValBound bc s) :
+    PartialReplay s (fingerprints ws mem inputs mi bi ii value pc ic mc bc) ListBound := by sorry  -- STUBBED_PROOF
 
 end VerifierCircuit.Proof

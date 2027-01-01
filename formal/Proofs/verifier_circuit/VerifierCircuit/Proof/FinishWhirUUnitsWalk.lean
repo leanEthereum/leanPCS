@@ -12,12 +12,12 @@ sumcheck and the Keccak reduction. The announced sizes (`readAnnouncedU_units`),
 (`keccakClaimsU_units`) and the ring switch (`ringSwitchU_units`) have none.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 
@@ -34,7 +34,7 @@ theorem WalkPost.forVector {α β : Type} {n : Nat} {P : Builder → Transcript 
   exact WalkPost.forList h _ _
 
 /-- The announced sizes keep `UnitsCalm`. -/
-theorem readAnnouncedU_units (m : Nat) (l : Spec.Verifier.Layout) (r : Range) :
+theorem readAnnouncedU_units (m : Nat) (l : LeanVM.Protocol.Verifier.Layout) (r : Range) :
     WalkPost (UnitsCalm W m) (UnitsCalm W m) (Universal.readAnnounced l r) := by
   dsimp only [Universal.readAnnounced]
   repeat first
@@ -67,7 +67,8 @@ theorem ringSwitchU_units (m : Nat) (pt s : List Val) (height : OneHot) :
 
 /-- The seed of the transcript starts `UnitsCalm` with no unit, given a first public word that is no cached constant
 after the IV is loaded. Then the seed permutation is recorded and lanes 18 and 21 are fresh words. -/
-theorem seed_units {s b : Builder} {t : Transcript} {proof : Spec.Verifier.Compile.Bytes} {iv : Spec.Keccak.Digest256}
+theorem seed_units {s b : Builder} {t : Transcript} {proof : LeanVM.Protocol.Compile.Bytes} {iv :
+                                                                                              LeanVM.Protocol.Digest256}
     {input : Digest} (forest : AllocationForest s)
     (un : ∀ ws c, (iv.mapM Word.constant).run s = some (ws, c) → Uncached c input[0])
     (run : (Transcript.new proof iv input).run s = some (t, b)) : UnitsCalm (fun _ => False) 0 b t := by

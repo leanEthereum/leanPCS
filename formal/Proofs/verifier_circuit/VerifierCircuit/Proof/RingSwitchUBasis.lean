@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.RingSwitchU
 public import VerifierCircuit.Proof.ComposeBasis
 
-open LeanPCS
-
 /-! # The ring switch at a height that is data in the basis family
 
 A weight read through the window keeps the basis law of the weight, since a run of the window has a length that
@@ -14,8 +12,10 @@ depends only on the length of the point (`window_returns`). -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (window)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (window)
 
 private theorem select_entries (o : OneHot) (values : List Val) :
     BuildReturns (o.select values) (fun _ => o.entries ≠ []) := by

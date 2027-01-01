@@ -12,14 +12,14 @@ fold round (`roundU_classes`) and the one-hot of one entry (`oneHotFixed`). `lev
 them.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Openings Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Openings Ladder)
 open Pins.Front (lift_run)
 attribute [local instance] growthInvariant
 
@@ -61,7 +61,7 @@ theorem roundU_classes (sel claim : Val) {s : Builder} {tr : Transcript} (hs : F
 /-- The one-hot of one entry changes no builder and has no cells. -/
 theorem oneHotFixed (l : Nat) {s t : Builder} {o : OneHot} (run : (OneHot.new l l l).run s = some (o, t)) :
     t = s ∧ ∀ v ∈ o.entries, v.cells = none := by
-  have w : Spec.Keccak.log2Ceil 1 = 0 := by decide
+  have w : LeanVM.log2Ceil 1 = 0 := by decide
   simp [OneHot.new, booleans, eqKernel, w, groupsOfThree] at run
   obtain ⟨rfl, rfl⟩ := run
   exact ⟨rfl, by simp [Val.constant]⟩

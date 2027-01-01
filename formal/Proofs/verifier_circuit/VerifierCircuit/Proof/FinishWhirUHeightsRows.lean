@@ -20,15 +20,15 @@ so `RowsRead` holds at the end of `verifyWhir` on the pool where level 0 has two
 (`verifyWhirU_rows`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Merkle
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 open Pins.Front (build_bind walk_bind lift_run)
 attribute [local instance] growthInvariant
 
@@ -86,13 +86,12 @@ private theorem booleans_length {s t : Builder} {bs : List Bool} {vs : List Val}
   simpa using mapM_run_length _ _ hb
 
 /-- One opening keeps `RowsRead` and adds its row one-hot, where its entries are allocated, a row one-hot of two
-entries or more comes with two query slots or more, and each leaf has a word for each word of a row. -/
+entries or more comes with two query slots or more. -/
 theorem opening_rows {s t : Builder} {pool : Pool} {tree : Tree} {queries : List Val} {entries : List Entry}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val} {out : List Val × Pool}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
     (hf : ∀ ws, KeepsPorts (fold ws)) (hs : ForestReady s) (bound : OneHotBound rowWords s)
-    (two : 2 ≤ rowWords.entries.length → 2 ≤ queries.length) (long : ∀ e ∈ entries, leafWords ≤ e.path.leaf.length)
-    (h : RowsRead pool s)
-    (run : (opening pool tree queries entries rowWords leafWords fold).run s = some (out, t)) :
+    (two : 2 ≤ rowWords.entries.length → 2 ≤ queries.length) (h : RowsRead pool s)
+    (run : (opening pool tree queries entries rowWords fold).run s = some (out, t)) :
     RowsRead out.2 t := by
   dsimp only [opening] at run
   obtain ⟨_, s₁, g₀, r₁⟩ := build_bind run
@@ -120,7 +119,7 @@ theorem opening_rows {s t : Builder} {pool : Pool} {tree : Tree} {queries : List
   case step =>
     intro n a x hx s' t' b' ⟨G, openings, reads⟩ step
     obtain ⟨index, a₁, -, G₁, step⟩ := grow_bind (KeepsPorts.free _) step
-    obtain ⟨row, a₂, leafRun, G₂, step⟩ := grow_bind (leaf_ports _ _ _) step
+    obtain ⟨row, a₂, leafRun, G₂, step⟩ := grow_bind (leaf_ports _ _) step
     obtain ⟨_, a₃, -, G₃, step⟩ := grow_bind (assertEqIf_ports _ _ _) step
     obtain ⟨_, a₄, -, G₄, step⟩ := grow_bind (hf _) step
     obtain ⟨value, a₅, -, G₅, step⟩ := grow_bind (mux_ports _ _ _) step
@@ -133,7 +132,7 @@ theorem opening_rows {s t : Builder} {pool : Pool} {tree : Tree} {queries : List
     have rest := growth G₃ (growth G₄ (growth G₅ (growth G₆ (growth G₇ (growth G₈ G₉)))))
     have hs' : ForestReady s' := G.forest h₅
     have h₁ : ForestReady a₁ := G₁.forest hs'
-    have fresh := leaf_reads h₁ hx leafRun
+    have fresh := leaf_reads h₁ leafRun
     refine ⟨growth G (growth G₁ (growth G₂ rest)), openings, fun v hv c hc j hj => ?_⟩
     have new := (fresh v hv c hc j hj).move rest fun _ c' => .here (c'.grow (G₂.forest h₁) rest)
     refine ⟨fun _ => new.before (growth G G₁).size, fun more => ?_⟩
@@ -163,64 +162,40 @@ theorem opening_rows {s t : Builder} {pool : Pool} {tree : Tree} {queries : List
     exact ⟨(bound v (List.mem_of_mem_drop hv) c hc j hj).trans_le G.size,
       ((reads₆ v hv c hc j hj).2 (by omega)).grow (G₆.forest h₅) H⟩
 
-/-- The entries of an opening keep the builder and the sponge, and each of their leaves has at least `leafWords`
-words. -/
-private theorem entries_long (pool : Pool) (tree : Tree) (queries : List Val) (row leafWords : Nat) :
-    Reading (entries pool tree queries row leafWords) fun x => ∀ e ∈ x.1, leafWords ≤ e.path.leaf.length := by
-  have paths (sorted : List Nat) (height : Nat) :
-      Reading (Spec.VerifierCircuit.Universal.Merkle.readPaths sorted height row leafWords)
-        (fun ps => ∀ p ∈ ps, leafWords ≤ p.leaf.length) := by
-    unfold Spec.VerifierCircuit.Universal.Merkle.readPaths
-    refine Reading.bind (fun _ _ _ _ _ run => by cases run; exact ⟨rfl, rfl, trivial⟩) fun r _ => ?_
-    split
-    · exact Reading.pure fun p hp => by obtain ⟨_, -, rfl⟩ := List.mem_map.mp hp; simp
-    · exact fun _ _ _ _ _ run => ⟨readPaths_builder run, (readPaths_transcript run).1.symm,
-        fun p hp => by rw [((readPaths_hint _ _ _ _).run run).2.2.2 p hp]; omega⟩
-  unfold entries
-  refine Reading.bind (Reading.mapList queries fun q => Reading.bind (P := fun _ => True) (fun _ _ _ _ _ run => by
-    cases run; exact ⟨rfl, rfl, trivial⟩) fun _ _ => Reading.pure trivial) fun _ _ => ?_
-  refine Reading.bind (paths _ _) fun ps long => ?_
-  refine Reading.bind (P := fun _ => True) (fun _ _ _ _ _ run => ?_) fun _ _ => Reading.pure fun e he => ?_
-  · cases e : pool.read tree.number ps <;> rw [e] at run <;> cases run
-    exact ⟨rfl, rfl, trivial⟩
-  · obtain ⟨⟨⟨_, slot⟩, r, path⟩, mem, rfl⟩ := List.mem_map.mp he
-    exact long path (List.of_mem_zip (List.of_mem_zip mem).2).2
-
 /-- An opening on the walk keeps `RowsRead` and adds its row one-hot, where its entries are allocated and a row one-hot
 of two entries or more comes with two query slots or more. -/
 theorem open_rows {s b : Builder} {t u : Transcript} {pool : Pool} {tree : Tree} {queries : List Val}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val} {out : List Val × Pool}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
     (hf : ∀ ws, KeepsPorts (fold ws)) (hs : ForestReady s) (bound : OneHotBound rowWords s)
     (two : 2 ≤ rowWords.entries.length → 2 ≤ queries.length) (h : RowsRead pool s)
-    (run : ((«open» pool tree queries rowWords leafWords fold).run t).run s = some ((out, u), b)) :
+    (run : ((«open» pool tree queries rowWords fold).run t).run s = some ((out, u), b)) :
     RowsRead out.2 b := by
   unfold «open» at run
   obtain ⟨⟨es, pool₁⟩, t₁, b₁, read, rest⟩ := walk_bind run
-  obtain ⟨-, -, long⟩ := entries_long pool tree queries rowWords.value leafWords _ _ _ _ _ read
   obtain ⟨rfl, -, e⟩ := entries_run read
   obtain ⟨opened, -⟩ := lift_run rest
   have openings : pool₁.openings = pool.openings := (congrArg Pool.openings e).trans rfl
-  exact opening_rows hf hs bound two long (fun o ho => h o (openings ▸ ho)) opened
+  exact opening_rows hf hs bound two (fun o ho => h o (openings ▸ ho)) opened
 
 /-- The rows of a level extend the recording and keep `RowsRead`, under the premises of `open_rows`. -/
 theorem rows_rows {s b : Builder} {t u : Transcript} {pool : Pool} {tree : Tree} {positions : List Val}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val} {out : List Val × Pool}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
     (hf : ∀ ws, KeepsPorts (fold ws)) (hs : ForestReady s) (bound : OneHotBound rowWords s)
     (two : 2 ≤ rowWords.entries.length → 2 ≤ positions.length) (h : RowsRead pool s)
-    (run : ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold).run t).run s =
+    (run : ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold).run t).run s =
       some ((out, u), b)) :
     RecordingGrowth s b ∧ RowsRead out.2 b := by
   unfold Universal.Whir.rows at run
   by_cases one : tree.active = .constant 1
   · rw [one, switched_one] at run
-    exact ⟨(open_ports pool tree positions rowWords leafWords fold hf t).eq run, open_rows hf hs bound two h run⟩
+    exact ⟨(open_ports pool tree positions rowWords fold hf t).eq run, open_rows hf hs bound two h run⟩
   by_cases zero : tree.active = .constant 0
   · rw [zero, switched_zero] at run
     cases run
     exact ⟨growthInvariant.refl _, h⟩
   obtain ⟨y, v, c, sp, d, hr, hsp, ho, rfl⟩ := switched_run one zero run
   obtain ⟨_, _, step, -⟩ := readIf_step hr
-  have Gc : RecordingGrowth s c := (open_ports pool tree positions rowWords leafWords fold hf _).eq step
+  have Gc : RecordingGrowth s c := (open_ports pool tree positions rowWords fold hf _).eq step
   have Gd : RecordingGrowth c d := (Mux.sponge_ports _ _ _).eq hsp
   have Gb : RecordingGrowth d b := (show KeepsPorts _ from Mux.prod_ports
     (Mux.list_ports fun x y => Mux.val_ports x _ y) (fun x _ => PortActions.pure x) y _).eq ho

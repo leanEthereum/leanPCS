@@ -19,8 +19,6 @@ The definitions alone, without the proofs about them, so that `pi1-witness-check
 `Pi2.Circuit.Claims` joins them to the proofs.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit

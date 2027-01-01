@@ -13,8 +13,6 @@ reading as a value at Keccak-f[1600] (`RecordedPure`). When π1's deployment com
 evaluated check at every F root gives π2's soundness on π1 (`outerSound_of_checks`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain

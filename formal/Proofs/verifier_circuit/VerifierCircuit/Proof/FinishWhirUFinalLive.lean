@@ -13,8 +13,6 @@ A word that reaches a kept class through the gates, each read at its first outpu
 compact address, or it is a two-use product output (`Reaches.kept_address_or_product`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

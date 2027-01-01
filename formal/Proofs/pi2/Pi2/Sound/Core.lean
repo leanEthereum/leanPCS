@@ -13,14 +13,14 @@ chain and reduction, the openings' verdicts. The head's facts (`headFacts`), the
 and `Q`'s commitments of a reduction (`wCommit`, `qCommit`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop
-open LeanPCS.Security.Recursion (Setup)
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup)
 open PcsUse (Always)
 
 /-! ## The view of an accepted outcome -/

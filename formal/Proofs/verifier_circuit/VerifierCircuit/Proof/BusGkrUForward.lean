@@ -13,14 +13,14 @@ level at an odd depth and of two at an even depth (`rootU_forward`), and the slo
 `layer_padding`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (GkrSlots)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (GkrSlots)
 
 private theorem children_clears (values : List Val) (claim combiner : Val) {step : Nat} (one : 1 ≤ step) :
     SpongeRuns (Universal.children values claim combiner step) Clear Clear :=
@@ -38,7 +38,7 @@ theorem rootU_forward {s : Builder} {t : Transcript} (reads : t.reads = true) (g
   let units := fun (claim combiner : E) =>
     (if 1 + ev = 1 then childrenStock 1 claim combiner else pure (vs, [0, 0])) >>= fun root =>
       if ev = 1 then childrenStock 2 claim combiner else pure root
-  have same : StockEq (VerifierProgram.sampleChallenge >>= fun c => units (Spec.Verifier.polyEval vs c) c)
+  have same : StockEq (VerifierProgram.sampleChallenge >>= fun c => units (LeanVM.Protocol.Verifier.polyEval vs c) c)
       (rootStock (decide (ev = 1)) vs) := by
     refine StockEq.bind (StockEq.of_eq rfl) fun _ c _ _ => StockEq.of_eq ?_
     rcases bool with zero | one
@@ -65,7 +65,7 @@ theorem rootU_forward {s : Builder} {t : Transcript} (reads : t.reads = true) (g
   have hc₃ := valBound_grow hc (pre₂.size.trans pre₃.size)
   have hcl₃ := valBound_grow hcl pre₃.size
   have eval₃ (b : Builder) (hb : ∀ w, Agrees w b → Agrees w b₃) :
-      eval (hints b) claim = Spec.Verifier.polyEval (values.map (eval (hints b))) (eval (hints b) c) := by
+      eval (hints b) claim = LeanVM.Protocol.Verifier.polyEval (values.map (eval (hints b))) (eval (hints b) c) := by
     have hw := hb _ fun _ _ => rfl
     have values : values.map (eval (hints b)) = vs := named _ (back₃ _ hw)
     rw [ecl _ (pre₃.agrees _ hw), values, ec _ (pre₂.agrees _ (pre₃.agrees _ hw))]
@@ -147,7 +147,7 @@ private theorem gkrStockU_slots {w : Word → UInt64} {slots : GkrSlots} {d : Na
     StockEq (gkrStockU (decide (eval w slots.even = 1)) (slots.active.map fun a => decide (eval w a = 1))
         (2 + 2 * slots.active.length - slots.depth))
       ((fun r => (r.1, r.2.1 ++ List.replicate (slots.depth - d) 0, r.2.2)) <$>
-        Spec.Verifier.verifyGkrGrandProducts d) := by
+        LeanVM.Protocol.Verifier.verifyGkrGrandProducts d) := by
   have parity : decide (eval w slots.even = 1) = decide (d % 2 = 0) := by
     rw [ok.1]
     split <;> simp_all
@@ -168,7 +168,7 @@ theorem verifyGkrGrandProductsU_forward (s : Builder) (t : Transcript) {slots : 
     (he : ValBound slots.even s) (ha : ∀ a ∈ slots.active, ValBound a s)
     (shape : slots.active.length = (slots.depth + 1) / 2 - 1) {d : Nat} (pos : 1 ≤ d) (le : d ≤ slots.depth)
     (slotsAt : SlotsAt (hints s) slots d) :
-    ForwardU s t (Universal.verifyGkrGrandProducts slots) (Spec.Verifier.verifyGkrGrandProducts d)
+    ForwardU s t (Universal.verifyGkrGrandProducts slots) (LeanVM.Protocol.Verifier.verifyGkrGrandProducts d)
       (fun r b => ValBound r.1 b ∧ ListBound r.2.1 b ∧ ListBound r.2.2 b ∧ r.2.1.length = slots.depth ∧
         r.2.2.length = 3)
       (fun w r z => (eval w r.1, (r.2.1.map (eval w)).take d, r.2.2.map (eval w)) = z ∧

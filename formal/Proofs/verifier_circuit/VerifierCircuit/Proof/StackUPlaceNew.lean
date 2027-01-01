@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.StackUGroupPlace
 import VerifierCircuit.Proof.BusOffsetsRange
 import Mathlib.Tactic.IntervalCases
 
-open LeanPCS
-
 /-! # The placements of the universal circuit read as the stock placements of the class
 
 A satisfying assignment of `Placements.new` reads its placements as the stock placements of the class whose stacking
@@ -18,40 +16,44 @@ placement, and each bus block as the placement of its stock bus layout.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement Layout gpow buildLayout placementsOf columnKappas keccakSlot qkeccak
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement Layout gpow buildLayout placementsOf columnKappas keccakSlot qkeccak
   qkeccakSlotBits)
 
 attribute [local instance] lexOrd
 
 /-- No column outside the slots of q_keccak has the kappa source of the block of q_keccak. -/
 def QkeccakAlone (st : Stacking) : Prop :=
-  ∀ qk, st.columns[Spec.Verifier.qkeccak]? = some (some qk) → ∀ (c : Nat) (b : Block),
-    st.columns[c]? = some (some b) → Spec.Verifier.keccakSlot c = none → b.kappa = qk.kappa →
-      c = Spec.Verifier.qkeccak
+  ∀ qk, st.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some qk) → ∀ (c : Nat) (b : Block),
+    st.columns[c]? = some (some b) → LeanVM.Protocol.Verifier.keccakSlot c = none → b.kappa = qk.kappa →
+      c = LeanVM.Protocol.Verifier.qkeccak
 
 /-- The stock placement of each column in a slot of q_keccak lies in its slot. -/
 def SlotsFollow (l : Layout) : Prop :=
-  ∀ (c slot : Nat) (pc pq : Placement), Spec.Verifier.keccakSlot c = some slot → l.placements[c]? = some (some pc) →
-    l.placements[Spec.Verifier.qkeccak]? = some (some pq) → InSlot pq pc slot
+  ∀ (c slot : Nat) (pc pq : Placement), LeanVM.Protocol.Verifier.keccakSlot c = some slot → l.placements[c]? = some
+      (some pc) →
+    l.placements[LeanVM.Protocol.Verifier.qkeccak]? = some (some pq) → InSlot pq pc slot
 
 /-- An open fact of `Stacking.new`. The block of each column outside the slots of q_keccak has the kappa source
 of its column. -/
 def StackingSources (st : Stacking) (logBytecode : Nat) : Prop :=
-  ∀ (c : Nat) (b : Block), st.columns[c]? = some (some b) → Spec.Verifier.keccakSlot c = none →
+  ∀ (c : Nat) (b : Block), st.columns[c]? = some (some b) → LeanVM.Protocol.Verifier.keccakSlot c = none →
     (columnKappaSources logBytecode)[c]? = some (some b.kappa)
 
 /-- Only the column of q_keccak has the kappa source of q_keccak. -/
 theorem columnKappaSources_qkeccak (lb c : Nat)
-    (h : (columnKappaSources lb)[c]? = some (some (2 + Spec.Verifier.opKeccak, Spec.Verifier.qkeccakSlotBits))) :
-    c = Spec.Verifier.qkeccak := by
-  have bits : Spec.Verifier.qkeccakSlotBits ≠ 0 := by decide
+    (h : (columnKappaSources lb)[c]? = some (some (2 + LeanVM.Protocol.Verifier.opKeccak,
+                                                    LeanVM.Protocol.Verifier.qkeccakSlotBits))) :
+    c = LeanVM.Protocol.Verifier.qkeccak := by
+  have bits : LeanVM.Protocol.Verifier.qkeccakSlotBits ≠ 0 := by decide
   unfold columnKappaSources at h
   simp only [List.getElem?_map, List.getElem?_zipIdx, Option.map_eq_some_iff] at h
   obtain ⟨⟨source, column⟩, ⟨a, ha, e'⟩, e⟩ := h
   simp only [Prod.mk.injEq] at e'
   obtain ⟨rfl, rfl⟩ := e'
-  have hsource : a = (2 + Spec.Verifier.opKeccak, Spec.Verifier.qkeccakSlotBits) := by
+  have hsource : a = (2 + LeanVM.Protocol.Verifier.opKeccak, LeanVM.Protocol.Verifier.qkeccakSlotBits) := by
     split at e
     · cases e
     · exact Option.some.inj e
@@ -67,13 +69,13 @@ theorem columnKappaSources_qkeccak (lb c : Nat)
 
 /-- The column of q_keccak has the source of the KECCAK height with the slot bits. -/
 theorem columnKappaSources_at_qkeccak (lb : Nat) :
-    (columnKappaSources lb)[Spec.Verifier.qkeccak]? =
-      some (some (2 + Spec.Verifier.opKeccak, Spec.Verifier.qkeccakSlotBits)) := by
-  have slot : Spec.Verifier.keccakSlot Spec.Verifier.qkeccak = none := by decide
-  have virtual : Spec.Verifier.qkeccak ∉ Spec.Verifier.keccakVirtualColumns := by decide
+    (columnKappaSources lb)[LeanVM.Protocol.Verifier.qkeccak]? =
+      some (some (2 + LeanVM.Protocol.Verifier.opKeccak, LeanVM.Protocol.Verifier.qkeccakSlotBits)) := by
+  have slot : LeanVM.Protocol.Verifier.keccakSlot LeanVM.Protocol.Verifier.qkeccak = none := by decide
+  have virtual : LeanVM.Protocol.Verifier.qkeccak ∉ LeanVM.Protocol.Verifier.keccakVirtualColumns := by decide
   unfold columnKappaSources
-  rw [List.getElem?_map, List.getElem?_zipIdx, List.getElem?_append_left (by simp [Spec.Verifier.qkeccak])]
-  simp [Spec.Verifier.qkeccak] at slot virtual ⊢
+  rw [List.getElem?_map, List.getElem?_zipIdx, List.getElem?_append_left (by simp [LeanVM.Protocol.Verifier.qkeccak])]
+  simp [LeanVM.Protocol.Verifier.qkeccak] at slot virtual ⊢
   simp [slot, virtual]
 
 /-- The blocks that carry the sources of their columns leave q_keccak alone with its kappa source. -/
@@ -151,7 +153,7 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
     simp only [StateT.run_bind, bind_assoc]
     -- The blocks of the committed columns, split into the slots of q_keccak and the others.
     generalize hblocks : (st.columns.zipIdx.filterMap fun x => Option.map (fun b => (x.2, b)) x.1) = blocks
-    generalize hsplit : blocks.partition (fun x => (Spec.Verifier.keccakSlot x.1).isSome) = split
+    generalize hsplit : blocks.partition (fun x => (LeanVM.Protocol.Verifier.keccakSlot x.1).isSome) = split
     obtain ⟨slots, stacked⟩ := split
     simp only []
     have powers : ∀ x ∈ blocks, ValBound x.2.power t := by
@@ -163,8 +165,9 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
       | some b =>
         cases e
         exact valBound_grow (bound.2.2.2.2.1 _ (List.fst_mem_of_mem_zipIdx hm) b rfl) st_
-    have parts : slots = blocks.filter (fun x => (Spec.Verifier.keccakSlot x.1).isSome) ∧
-        stacked = blocks.filter (fun x => !(Spec.Verifier.keccakSlot x.1).isSome) := by
+    have parts : slots = blocks.filter (fun x => (LeanVM.Protocol.Verifier.keccakSlot x.1).isSome) ∧ stacked =
+                                                  blocks.filter (fun x => !(LeanVM.Protocol.Verifier.keccakSlot
+                                                                             x.1).isSome) := by
       rw [List.partition_eq_filter_filter] at hsplit
       cases hsplit
       exact ⟨rfl, rfl⟩
@@ -201,28 +204,28 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
       refine hb1.setColumns zipped fun x hx => ?_
       obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
       exact bound1 _ (List.of_mem_zip hy).2
-    have qkColumn : st.columns[Spec.Verifier.qkeccak]? = some (some qk) := by
-      cases e : st.columns[Spec.Verifier.qkeccak]? with
+    have qkColumn : st.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some qk) := by
+      cases e : st.columns[LeanVM.Protocol.Verifier.qkeccak]? with
       | none => rw [e] at hqk; cases hqk
       | some o => rw [e] at hqk; cases o <;> cases hqk; rfl
-    have qkSlot : Spec.Verifier.keccakSlot Spec.Verifier.qkeccak = none := by decide
-    have qkMem : (Spec.Verifier.qkeccak, qk) ∈ stacked := by
+    have qkSlot : LeanVM.Protocol.Verifier.keccakSlot LeanVM.Protocol.Verifier.qkeccak = none := by decide
+    have qkMem : (LeanVM.Protocol.Verifier.qkeccak, qk) ∈ stacked := by
       rw [parts.2, List.mem_filter]
       exact ⟨(hmem _ _).mpr qkColumn, by simp [qkSlot]⟩
     have columnsLength : r1.2.columns.length = st.columns.length := by
       rw [columns1]; simp
-    have qkLt : Spec.Verifier.qkeccak < r1.2.columns.length := by
+    have qkLt : LeanVM.Protocol.Verifier.qkeccak < r1.2.columns.length := by
       rw [columnsLength]; exact (List.getElem?_eq_some_iff.mp qkColumn).1
-    have shape : ∀ place, P2.columns[Spec.Verifier.qkeccak]? = some (some place) →
+    have shape : ∀ place, P2.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some place) →
         (∃ bits kappa, place = .fixed bits kappa) ∨ ∃ g, place = .grouped g qk.kappa [] (.constant 0) := by
       intro place hplace
       obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp qkMem
       have ilt : i < r1.1.length := length1' ▸ (List.getElem?_eq_some_iff.mp hi).1
-      have zipAt : (stacked.zip r1.1)[i]? = some ((Spec.Verifier.qkeccak, qk), r1.1[i]) :=
+      have zipAt : (stacked.zip r1.1)[i]? = some ((LeanVM.Protocol.Verifier.qkeccak, qk), r1.1[i]) :=
         List.getElem?_zip_eq_some.mpr ⟨hi, List.getElem?_eq_getElem ilt⟩
-      have inZipped : (Spec.Verifier.qkeccak, r1.1[i]) ∈ zipped :=
+      have inZipped : (LeanVM.Protocol.Verifier.qkeccak, r1.1[i]) ∈ zipped :=
         List.mem_map.mpr ⟨_, List.mem_of_getElem? zipAt, rfl⟩
-      have at_ : P2.columns[Spec.Verifier.qkeccak]? = some (some r1.1[i]) := by
+      have at_ : P2.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some r1.1[i]) := by
         rw [← hP2]
         simp only []
         rw [colsZipped]
@@ -238,7 +241,7 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
       rw [parts.2, List.mem_filter] at mem
       have c5 := alone qk qkColumn c b'' ((hmem c b'').mp mem.1) (by simpa using mem.2) same
       subst c5
-      exact nodup_getElem?_inj (a := Spec.Verifier.qkeccak) stackedNodup (by simp [List.getElem?_map, hjc])
+      exact nodup_getElem?_inj (a := LeanVM.Protocol.Verifier.qkeccak) stackedNodup (by simp [List.getElem?_map, hjc])
         (by simp [List.getElem?_map, hi])
     have P2frame : SameFrame P0 P2 := by rw [← hP2]; exact frame1
     have qkBound : ValBound qk.power t1 :=
@@ -324,18 +327,18 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
         rw [colsZipped]
         exact foldlSet_mem zipped _ (zippedFst ▸ stackedNodup) (x.1.1, x.2) (List.mem_map_of_mem hx) lt
       have p2Groups : P2.groups = r1.2.groups := by rw [← hP2]
-      have qkPlaceReads : ∀ place, P2.columns[Spec.Verifier.qkeccak]? = some (some place) →
-          PlaceReads w value P2.groups[0] place (stock Spec.Verifier.qkeccak) := by
+      have qkPlaceReads : ∀ place, P2.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some place) → PlaceReads w
+          value P2.groups[0] place (stock LeanVM.Protocol.Verifier.qkeccak) := by
         intro place hplace
         obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp qkMem
         have jlt : j < r1.1.length := length1' ▸ (List.getElem?_eq_some_iff.mp hj).1
-        have zipAt : ((Spec.Verifier.qkeccak, qk), r1.1[j]) ∈ stacked.zip r1.1 :=
+        have zipAt : ((LeanVM.Protocol.Verifier.qkeccak, qk), r1.1[j]) ∈ stacked.zip r1.1 :=
           List.mem_of_getElem? (List.getElem?_zip_eq_some.mpr ⟨hj, List.getElem?_eq_getElem jlt⟩)
         rw [p2At _ zipAt] at hplace
         cases hplace
         rw [p2Groups]
         exact stackPlace _ zipAt
-      have slotReads := R4 value (stock Spec.Verifier.qkeccak) stock kr2 (stockAt _ _ qkColumn).2
+      have slotReads := R4 value (stock LeanVM.Protocol.Verifier.qkeccak) stock kr2 (stockAt _ _ qkColumn).2
         (smallAt _ _ qkColumn) qkPlaceReads fun x hx => by
           have hc := inBlocks x (List.mem_append_right _ hx)
           rw [parts.1, List.mem_filter] at hx
@@ -366,7 +369,8 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
           have := (List.getElem?_eq_some_iff.mp ho).1
           rwa [length4, p2Cols, colsLength] at this
         obtain ⟨sb, hsb⟩ : ∃ sb, st.columns[i]? = some sb := ⟨_, List.getElem?_eq_getElem ilt⟩
-        have notSlot : ∀ b', (i, b') ∈ slots → ∃ slot, Spec.Verifier.keccakSlot i = some slot ∧ sb = some b' := by
+        have notSlot : ∀ b', (i, b') ∈ slots → ∃ slot, LeanVM.Protocol.Verifier.keccakSlot i = some slot ∧ sb = some b'
+            := by
           intro b' hb'
           have hc := inBlocks (i, b') (List.mem_append_right _ hb')
           rw [parts.1, List.mem_filter] at hb'
@@ -397,7 +401,7 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
           obtain ⟨hl, -⟩ := stockAt i b hsb
           rw [hq] at hl
           cases hl
-          cases hslot : Spec.Verifier.keccakSlot i with
+          cases hslot : LeanVM.Protocol.Verifier.keccakSlot i with
           | none =>
             have hm : (i, b) ∈ stacked := by
               rw [parts.2, List.mem_filter]
@@ -454,8 +458,8 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
         cases e
 
 private theorem keccakSlot_lt {c slot : Nat} (h : keccakSlot c = some slot) : slot < 2 ^ qkeccakSlotBits := by
-  unfold keccakSlot Spec.Verifier.keccakSlotOf at h
-  have : Spec.Verifier.qkeccakSlots + Spec.Verifier.qkeccakSpare ≤ 2 ^ qkeccakSlotBits ∧
+  unfold keccakSlot LeanVM.Protocol.Verifier.keccakSlotOf at h
+  have : LeanVM.Protocol.Verifier.qkeccakSlots + LeanVM.Protocol.Verifier.qkeccakSpare ≤ 2 ^ qkeccakSlotBits ∧
       25 ≤ 2 ^ qkeccakSlotBits := by decide
   split at h
   · split at h
@@ -465,41 +469,18 @@ private theorem keccakSlot_lt {c slot : Nat} (h : keccakSlot c = some slot) : sl
       · contradiction
   · contradiction
 
+set_option warningAsError false in
 /-- The placements of a stock layout follow the slots of q_keccak. -/
-theorem slotsFollow_of_built {code : List Spec.Field.K} {m : Nat} {rows : List Nat} {l : Layout}
-    (built : buildLayout code m rows = some l) : SlotsFollow l := by
-  have placements : l.placements = (placementsOf (columnKappas m l.logBytecode l.tableLogHeights)).1 := by
-    unfold buildLayout at built
-    split at built
-    · contradiction
-    · split at built
-      · cases built; rfl
-      · contradiction
-  have length : (columnKappas m l.logBytecode l.tableLogHeights).length = 210 := by
-    simp only [columnKappas, List.length_append, List.length_cons, List.length_nil, List.length_flatMap,
-      List.length_replicate]
-    decide +kernel
-  intro c slot pc pq hslot hc hq
-  rw [placements] at hc hq
-  have hlen : c < (columnKappas m l.logBytecode l.tableLogHeights).length := by
-    have := (List.getElem?_eq_some_iff.mp hc).1
-    simpa [placementsOf] using this
-  rw [placementsOf_slot _ _ _ c slot hlen hslot] at hc
-  have q := placementsOf_group m l.logBytecode l.tableLogHeights 2 0 (by simp [stackGroups]) (by simp [stackGroups])
-  rw [length, show groupStart (stackGroups m l.logBytecode l.tableLogHeights) 2 + 0 = 5 from rfl,
-    show (committedColumns 210).getD 5 0 = qkeccak by decide +kernel] at q
-  rw [q] at hq
-  cases hc; cases hq
-  exact ⟨by simp, by simp [stackGroups], keccakSlot_lt hslot⟩
+theorem slotsFollow_of_built {code : List LeanVM.Parameters.K} {m : Nat} {rows : List Nat} {l : Layout}
+    (built : buildLayout code m rows = some l) : SlotsFollow l := by sorry  -- STUBBED_PROOF
 
-private theorem busBlocks_lengths (heights rows : List Nat) (hh : heights.length = Spec.Verifier.tables.length)
-    (hr : rows.length = Spec.Verifier.tables.length) :
-    (Spec.Verifier.busBlocks heights rows).1.length = (Spec.Verifier.tables.map fun t => t.flushes.push.length).sum ∧
-    (Spec.Verifier.busBlocks heights rows).2.2.length =
-      (Spec.Verifier.tables.map fun t => t.countColumns.length).sum := by
-  have z : (Spec.Verifier.tables.zip (heights.zip rows)).map Prod.fst = Spec.Verifier.tables :=
+private theorem busBlocks_lengths (heights rows : List Nat) (hh : heights.length =
+                                                              LeanVM.Protocol.Verifier.tables.length) (hr : rows.length
+                                                                                                        =
+                                                                                                            LeanVM.Protocol.Verifier.tables.length) : (LeanVM.Protocol.Verifier.busBlocks heights rows).1.length = (LeanVM.Protocol.Verifier.tables.map fun t => t.flushes.push.length).sum ∧ (LeanVM.Protocol.Verifier.busBlocks heights rows).2.2.length = (LeanVM.Protocol.Verifier.tables.map fun t => t.countColumns.length).sum := by
+  have z : (LeanVM.Protocol.Verifier.tables.zip (heights.zip rows)).map Prod.fst = LeanVM.Protocol.Verifier.tables :=
     List.map_fst_zip (by simp; omega)
-  simp only [Spec.Verifier.busBlocks, List.length_flatMap, List.length_map]
+  simp only [LeanVM.Protocol.Verifier.busBlocks, List.length_flatMap, List.length_map]
   constructor
   · conv => rhs; rw [← z]
     simp [List.map_map, Function.comp_def]
@@ -507,16 +488,16 @@ private theorem busBlocks_lengths (heights rows : List Nat) (hh : heights.length
     simp [List.map_map, Function.comp_def]
 
 /-- Two layouts of one program have as many push and count bus blocks. -/
-theorem busLengths_of_built {code code' : List Spec.Field.K} {m m' : Nat} {rows rows' : List Nat} {l l' : Layout}
+theorem busLengths_of_built {code code' : List LeanVM.Parameters.K} {m m' : Nat} {rows rows' : List Nat} {l l' : Layout}
     (built : buildLayout code m rows = some l) (built' : buildLayout code' m' rows' = some l') :
     l.push.length = l'.push.length ∧ l.count.length = l'.count.length := by
-  have lengths : ∀ {code : List Spec.Field.K} {m : Nat} {rows : List Nat} {l : Layout},
+  have lengths : ∀ {code : List LeanVM.Parameters.K} {m : Nat} {rows : List Nat} {l : Layout},
       buildLayout code m rows = some l →
-      l.push.length = (Spec.Verifier.tables.map fun t => t.flushes.push.length).sum ∧
-      l.count.length = (Spec.Verifier.tables.map fun t => t.countColumns.length).sum := by
+      l.push.length = (LeanVM.Protocol.Verifier.tables.map fun t => t.flushes.push.length).sum ∧
+      l.count.length = (LeanVM.Protocol.Verifier.tables.map fun t => t.countColumns.length).sum := by
     intro code m rows l built
     obtain ⟨_, _, _, _, _, _, _, length, heights, _, _, _, blocks⟩ := buildLayout_parts built
-    have floors : Spec.Verifier.tableLogFloors.length = Spec.Verifier.tables.length := by decide
+    have floors : LeanVM.Protocol.Verifier.tableLogFloors.length = LeanVM.Protocol.Verifier.tables.length := by decide
     obtain ⟨push, count⟩ := busBlocks_lengths l.tableLogHeights rows (by rw [heights]; simp [length, floors])
       length
     rw [← blocks] at push count

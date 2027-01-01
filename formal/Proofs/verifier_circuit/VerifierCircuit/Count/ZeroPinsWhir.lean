@@ -11,13 +11,13 @@ that meets word 0 only in the class of word 0, or a new gate output against cell
 the fold state are three alone words each, or the constant 0 until the first level that adds rows to them.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A fold over pairs keeps a property of the builder and the values where each step does. -/
 theorem foldPairs_cells {R : Builder → Val → Prop} {f : Val → Val → Build Val} {s₀ : Builder} (st₀ : PinState s₀)

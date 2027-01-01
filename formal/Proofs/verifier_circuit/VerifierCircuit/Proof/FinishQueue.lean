@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.FinishRecording
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.FinishUFlushes
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

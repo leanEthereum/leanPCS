@@ -10,17 +10,18 @@ public import VerifierCircuit.Count.Ports
 The front and WHIR on the pool keep `ZeroPins`, so the class of word 0 holds no cached word of a nonzero constant.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Proof
-open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open LeanVM.Parameters Spec.VerifierCircuit Proof
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 
 theorem recordedU_zero {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {r : Universal.Range}
-    {l : Spec.Verifier.Layout}
+    {l : LeanVM.Protocol.Verifier.Layout}
     (hc : Universal.Range.ofCapacity (bytecodeWords p) cap = some r)
     (hr : r.layout (bytecodeWords p) = some l) {f : FrontTraceU} {o : OpeningTraceU}
     (front : recordedFrontU l r (bytecodeWords p) (Vector.replicate 32 0) [] f)

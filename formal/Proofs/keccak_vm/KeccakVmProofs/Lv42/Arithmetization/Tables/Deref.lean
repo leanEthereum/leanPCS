@@ -17,8 +17,6 @@ public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 public import Mathlib.Algebra.CharP.Two
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -79,7 +77,8 @@ from the semantic premise through `deref_refines_iff`: the tuple `main` emits de
 
 namespace Lv42.Arithmetization
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters hiding Opcode
+open LeanPcs.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The row -/

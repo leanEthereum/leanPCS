@@ -15,13 +15,13 @@ Each product and each partial sum of two or more entries is a new gate output, s
 feeds on each entry that is allocated before it (`OneHot.select_feeds`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pins.Front (addPair addProduct build_bind)
 attribute [local instance] growthInvariant
 

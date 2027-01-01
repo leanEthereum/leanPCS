@@ -30,8 +30,6 @@ three bounds hold at leanPCS's extractor for every `σ` (`needs_holds`). The ext
   `Plain.poleCheck σ` (`Plain.Pole`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Plain.Soundness

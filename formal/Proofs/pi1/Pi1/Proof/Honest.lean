@@ -21,14 +21,16 @@ transform and batch inversion. Here each value is read off the model's columns. 
   value.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit (Circuit Ext)
 
 /-- Limb `j` of an element of `E`. -/
 def limbOf (x : E) (j : ℕ) : K := [x.c0, x.c1, x.c2].getD j 0

@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishWhirUUnitsRounds
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 
 /-! # The query slots keep the unit selectors reaching
 
@@ -9,12 +9,12 @@ The query slots of a level keep `UnitsCalm`: each sample past the first is a swi
 Build steps (`queriesU_units`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 

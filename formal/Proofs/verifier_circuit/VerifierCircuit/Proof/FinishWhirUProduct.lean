@@ -15,8 +15,6 @@ is no two-use product and keeps a compact address (`Reaches.address_of_two_opera
 closes the product case of an end address lemma with either reader.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

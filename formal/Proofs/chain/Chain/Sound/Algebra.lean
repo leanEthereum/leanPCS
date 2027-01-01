@@ -10,13 +10,13 @@ This file generalizes `Pi2.Sound.Algebra` to a target. At challenges outside the
 reduction accepts and π2's claims hold, the target's graph runs on the stream that `W` holds at the target's cells.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Target
 
-open Spec Spec.Verifier Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop Pi2.Sound
+open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec.Pi2 Pi2.Piop Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM (bytecodeWords)
 open Pi2 (hashLimbs)
 
 variable (T : Target)

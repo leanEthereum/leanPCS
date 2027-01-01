@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Count.Basic
-public import LeanPCS.Spec.VerifierCircuit.Universal.Transcript
+public import Spec.VerifierCircuit.Universal.Transcript
 import VerifierCircuit.Proof.Builder
 
 /-!
@@ -14,13 +14,15 @@ list takes a bound `k` of that length, so that the search closes it for a list w
 results.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-! ## Loops with a bound for each element -/
 
@@ -429,7 +431,7 @@ theorem paddingWeight_costs (point bs : List Val) {k : Nat} (hk : point.length �
   unfold paddingWeight; count_auto
 macro_rules | `(tactic| count_lemma) => `(tactic| (with_reducible apply paddingWeight_costs) <;> length_le)
 
-theorem eqAbove_costs (p : Spec.Verifier.Placement) (point : List Val) {k : Nat} (hk : point.length ≤ k) :
+theorem eqAbove_costs (p : LeanVM.Protocol.Verifier.Placement) (point : List Val) {k : Nat} (hk : point.length ≤ k) :
     Costs (eqAbove p point) (k • ⟨5, 0, 0⟩) := by
   unfold eqAbove selectorPoint; count_auto
 macro_rules | `(tactic| count_lemma) => `(tactic| (with_reducible apply eqAbove_costs) <;> length_le)

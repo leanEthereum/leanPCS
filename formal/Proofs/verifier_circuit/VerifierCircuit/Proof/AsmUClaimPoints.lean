@@ -2,9 +2,7 @@ module
 
 public import VerifierCircuit.Proof.KeccakUMask
 public import VerifierCircuit.Proof.WalkSwitchSumcheck
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
-
-open LeanPCS
+public import Spec.VerifierCircuit.Universal.Bus
 
 /-! # The lengths of the points of the claims of the bus and the table sumcheck
 
@@ -17,7 +15,9 @@ point of a table has at most one coordinate for each round, and the count of the
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem foldMax_mem (ns : List Nat) (a : Nat) : ∃ n ∈ a :: ns, ns.foldl max a ≤ n := by
   induction ns generalizing a with
@@ -33,9 +33,10 @@ private theorem foldMax_mem (ns : List Nat) (a : Nat) : ∃ n ∈ a :: ns, ns.fo
 /-- Each claim of the bus is at a point of at most the top of the memory one-hot or of at most the bytecode log
 coordinates. The memory one-hot needs an entry, since the mask of a one-hot with no entry is one longer than its
 top. -/
-theorem verifyBusBalanceU_claimPoints (l : Spec.Verifier.Layout) (counts : Universal.Counts)
-    (placements : Universal.Placements) (rows : List (List Val)) (memory : 0 < counts.memory.entries.length) :
-    WalkReturns (Universal.verifyBusBalance l counts placements rows)
+theorem verifyBusBalanceU_claimPoints (l : LeanVM.Protocol.Verifier.Layout) (counts : Universal.Counts)
+    (placements : Universal.Placements) (rows : List (List Val)) (input : Digest)
+    (memory : 0 < counts.memory.entries.length) :
+    WalkReturns (Universal.verifyBusBalance l counts placements rows input)
       (fun bus => ∀ c ∈ bus.claims, c.point.length ≤ counts.memory.high ∨ c.point.length ≤ l.logBytecode) := by
   unfold Universal.verifyBusBalance
   iterate 5 refine WalkReturns.skip _ fun _ => ?_
@@ -56,8 +57,8 @@ theorem verifyBusBalanceU_claimPoints (l : Spec.Verifier.Layout) (counts : Unive
 
 /-- The point of each table of the table sumcheck has at most the top of a height one-hot of coordinates. -/
 theorem tableSumcheckU_pointLengths (counts : Universal.Counts) (forms : Array (Array SymForm))
-    (cp fp point : List Val) (target : Val) :
-    WalkReturns (Universal.tableSumcheck Spec.Verifier.tables counts forms cp fp point target)
+    (fp point : List Val) (target : Val) :
+    WalkReturns (Universal.tableSumcheck LeanVM.Protocol.Verifier.tables counts forms fp point target)
       (fun ev => ∀ p ∈ ev, ∃ o ∈ counts.heights, p.1.length ≤ o.high) := by
   unfold Universal.tableSumcheck
   refine (BuildReturns.liftWalk ⟨fun run => mapM_run_length _ _ run⟩).bind fun below hbelow => ?_
@@ -66,7 +67,8 @@ theorem tableSumcheckU_pointLengths (counts : Universal.Counts) (forms : Array (
   obtain ⟨challenges, claim⟩ := res
   dsimp only at hres ⊢
   simp only [List.length_map, List.length_reverse, List.length_range] at hres hactive
-  have top (x) (hx : x ∈ Spec.Verifier.tables.zip below) : ∃ o ∈ counts.heights, challenges.length ≤ o.high := by
+  have top (x) (hx : x ∈ LeanVM.Protocol.Verifier.tables.zip below) : ∃ o ∈ counts.heights, challenges.length ≤ o.high
+      := by
     have pos := List.length_pos_of_mem (List.of_mem_zip hx).2
     obtain ⟨o₀, h₀⟩ := List.exists_mem_of_length_pos (show 0 < counts.heights.length by omega)
     obtain ⟨n, hn, le⟩ := foldMax_mem (counts.heights.map OneHot.high) 0

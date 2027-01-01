@@ -13,8 +13,6 @@ address where `FrontClasses` holds (`frontReaches_address`). At an empty queue t
 they have covered copy classes (`FrontBacked.classes`), the start of WHIR.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

@@ -12,13 +12,13 @@ With the frames of `open` and `Pool.close`, the Merkle openings of the pool have
 WHIR reads (`poolOpeningsPins`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal.Merkle Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal.Merkle Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem mapM_returns {α β : Type} (f : α → Build β) (xs : List α) :
     BuildReturns (xs.mapM f) (fun ys => ys.length = xs.length) :=
@@ -42,8 +42,8 @@ private theorem shuffle_length (rows : List (Val × Val)) (dest : List Nat) :
 
 /-- An opening returns one value for each query slot. -/
 theorem opening_length (pool : Pool) (tree : Tree) (queries : List Val) (entries : List Entry) (rowWords : OneHot)
-    (leafWords : Nat) (fold : List Word → Build Val) :
-    BuildReturns (opening pool tree queries entries rowWords leafWords fold)
+    (fold : List Word → Build Val) :
+    BuildReturns (opening pool tree queries entries rowWords fold)
       (fun r => r.1.length = queries.length) := by
   unfold opening
   refine (⟨fun run => (guard_run run).1⟩ : BuildReturns (guard _ : Build Unit) _).bind fun _ ⟨ne, same⟩ => ?_
@@ -66,17 +66,17 @@ theorem opening_length (pool : Pool) (tree : Tree) (queries : List Val) (entries
   omega
 
 /-- The universal opening returns one value for each query slot. -/
-theorem open_length (pool : Pool) (tree : Tree) (queries : List Val) (rowWords : OneHot) (leafWords : Nat)
+theorem open_length (pool : Pool) (tree : Tree) (queries : List Val) (rowWords : OneHot)
     (fold : List Word → Build Val) :
-    WalkReturns («open» pool tree queries rowWords leafWords fold) (fun r => r.1.length = queries.length) := by
+    WalkReturns («open» pool tree queries rowWords fold) (fun r => r.1.length = queries.length) := by
   unfold «open»
   exact WalkReturns.skip _ fun ⟨entries, pool⟩ =>
-    (opening_length pool tree queries entries rowWords leafWords fold).liftWalk
+    (opening_length pool tree queries entries rowWords fold).liftWalk
 
 /-- The universal opening keeps the sponge. -/
-theorem open_sponge (pool : Pool) (tree : Tree) (queries : List Val) (rowWords : OneHot) (leafWords : Nat)
+theorem open_sponge (pool : Pool) (tree : Tree) (queries : List Val) (rowWords : OneHot)
     (fold : List Word → Build Val) {s : Builder} {tr : Transcript} :
-    WEnds s tr («open» pool tree queries rowWords leafWords fold) (fun _ u _ => u.sponge = tr.sponge) := by
+    WEnds s tr («open» pool tree queries rowWords fold) (fun _ u _ => u.sponge = tr.sponge) := by
   unfold «open» entries
   refine WEnds.bind (P := fun _ u _ => u.sponge = tr.sponge) ?_ fun ⟨entries, pool⟩ u b h => WEnds.lift ⟨fun _ => h⟩
   refine WEnds.bind ⟨fun run => ?_⟩ fun values u b (h : u = tr) => ?_
@@ -89,10 +89,10 @@ theorem open_sponge (pool : Pool) (tree : Tree) (queries : List Val) (rowWords :
 
 /-- The Merkle openings of the pool have the pin facts that the level loop of WHIR reads. -/
 theorem poolOpeningsPins : Pins.OpeningsPins Universal.Merkle.openings where
-  «open» pool tree queries rowWords leafWords fold _ _ st hfold hq :=
+  «open» pool tree queries rowWords fold _ _ st hfold hq :=
     (Pins.WEnds.and (Pins.WEnds.and (Pins.Pool.open_frame st hfold hq)
-      (open_sponge pool tree queries rowWords leafWords fold))
-      ⟨fun run => (open_length pool tree queries rowWords leafWords fold).run run⟩).imp
+      (open_sponge pool tree queries rowWords fold))
+      ⟨fun run => (open_length pool tree queries rowWords fold).run run⟩).imp
       fun _ _ _ ⟨⟨⟨reach, opened⟩, sponge⟩, length⟩ => ⟨reach, sponge, opened, length⟩
   close pool sizes _ _ _ run st := ((Pins.Pool.close_frame (p := pool) (sizes := sizes) st).run run).state
 

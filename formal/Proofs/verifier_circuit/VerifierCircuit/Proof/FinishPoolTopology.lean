@@ -3,7 +3,7 @@ module
 public import VerifierCircuit.Proof.FinishPathRead
 public import VerifierCircuit.Proof.RingSwitchUFinish
 public import VerifierCircuit.Proof.SwitchTopology
-public import LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+public import Spec.VerifierCircuit.Universal.Merkle
 import Batteries.Control.Lemmas
 import LeanPcs.Protocol.OpenWithHash
 
@@ -11,18 +11,17 @@ import LeanPcs.Protocol.OpenWithHash
 
 The nodes of the pool, the values of the one-hots, the query slots, the repeat flags and the paths are hints. A run of
 a step of the pool with other hints records the same circuit, and the two pools differ only in their nodes
-(`SamePool`). A row one-hot whose value is above `leafWords` reads a longer leaf, so `entries_pair`, `open_pair` and
-`rows_pair` bound that value.
+(`SamePool`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open Spec.Verifier.Compile (Bytes)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Compile (Bytes)
 open Spec.VerifierCircuit.Universal.Merkle
 
 /-- Two one-hots of one range and one set of cells. Their hints may differ. -/
@@ -199,9 +198,9 @@ private theorem Post.each {α β : Type} {f : α → Walk β} {P : β → Prop} 
     rw [List.mapM_cons]
     exact (step x).bind fun a ha => ih.bind fun _ has => Post.pure ⟨by simp [has.1], by simpa [ha] using has.2⟩
 
-theorem read_shape (qs : List Nat) (height row leaf : Nat) :
-    Post (Spec.VerifierCircuit.Merkle.readPaths qs height row leaf)
-      fun ps => ps.length = qs.length ∧ ∀ p ∈ ps, p.leaf.length = leaf - row + row := by
+theorem read_shape (qs : List Nat) (height row : Nat) :
+    Post (Spec.VerifierCircuit.Merkle.readPaths qs height row)
+      fun ps => ps.length = qs.length ∧ ∀ p ∈ ps, p.leaf.length = row := by
   simp only [Spec.VerifierCircuit.Merkle.readPaths, Std.Legacy.Range.forIn_eq_forIn_range']
   refine (Post.loop _ (I := fun _ => True) trivial fun _ _ _ => Post.pure trivial).bind fun _ _ => ?_
   refine (show Post (Transcript.read _ _) fun _ => True from fun _ _ _ _ _ _ => trivial).bind fun _ _ => ?_
@@ -212,7 +211,7 @@ theorem read_shape (qs : List Nat) (height row leaf : Nat) :
       refine Post.pure fun c hc => ?_
       rcases Array.mem_push.mp hc with old | rfl
       · exact prev c old
-      · simp [(LeanPcs.Protocol.Compile.takeRowBack_eq_some read).1]
+      · simp [(LeanVM.Protocol.Compile.takeRowBack_eq_some read).1]
     · exact (Post.fail (P := fun _ => True)).bind fun _ _ => Post.pure prev
   · split
     · next _ _ tail _ =>
@@ -238,7 +237,7 @@ theorem values_pair (qs : List Val) :
     intro _ _ _
     exact ih.bind fun _ _ len => .pure (by simp [len])
 
-theorem read_keeps {p a : Pool} {tree : Nat} {ps : List Spec.Verifier.Compile.Opening}
+theorem read_keeps {p a : Pool} {tree : Nat} {ps : List LeanVM.Protocol.Compile.Opening}
     (h : p.read tree ps = some a) : a = { p with nodes := a.nodes } := by
   unfold Pool.read at h
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -249,8 +248,8 @@ private theorem mask_topology (o : OneHot) : FixedBuild o.mask :=
   (Mirrors.foldEq _ _ fun _ _ => (add_topology _ _).bindEq fun _ => .pure rfl).bindEq fun _ => .pure rfl
 
 /-- `leaf` reads the range and the cells of the row one-hot, not its hint. -/
-theorem leaf_topology {a b : Spec.Verifier.Compile.Opening} (len : a.leaf.length = b.leaf.length) {r r' : OneHot}
-    (same : SameOneHot r r') (n : Nat) : Mirrors (leaf a r n) (leaf b r' n) Eq := by
+theorem leaf_topology {a b : LeanVM.Protocol.Compile.Opening} (len : a.leaf.length = b.leaf.length) {r r' : OneHot}
+    (same : SameOneHot r r') : Mirrors (leaf a r) (leaf b r') Eq := by
   obtain ⟨low, _, entries⟩ := r
   obtain ⟨_, _, _⟩ := r'
   obtain ⟨rfl, rfl⟩ := same
@@ -280,9 +279,9 @@ private theorem zip_related {α β γ : Type} {R : β → γ → Prop} (zs : Lis
 with other slots, repeat flags and paths. `pairs` keeps the length of each leaf, which fixes the cells of its row. -/
 theorem opening_topology {p q : Pool} (same : SamePool p q) {t t' : Tree} (sameTree : SameTree t t') (qs : List Val)
     {es fs : List Entry} (pairs : List.Forall₂ (fun a b : Entry => a.path.leaf.length = b.path.leaf.length) es fs)
-    {r r' : OneHot} (sameRow : SameOneHot r r') (n : Nat) {fold : List Word → Build Val}
+    {r r' : OneHot} (sameRow : SameOneHot r r') {fold : List Word → Build Val}
     (fixed : ∀ ws, FixedBuild (fold ws)) :
-    Mirrors (opening p t qs es r n fold) (opening q t' qs fs r' n fold) fun a b => a.1 = b.1 ∧ SamePool a.2 b.2 := by
+    Mirrors (opening p t qs es r fold) (opening q t' qs fs r' fold) fun a b => a.1 = b.1 ∧ SamePool a.2 b.2 := by
   obtain ⟨number, root, ⟨low, _, entries⟩, active⟩ := t
   obtain ⟨_, _, ⟨_, _, _⟩, _⟩ := t'
   obtain ⟨rfl, rfl, ⟨rfl, rfl⟩, rfl⟩ := sameTree
@@ -298,7 +297,7 @@ theorem opening_topology {p q : Pool} (same : SamePool p q) {t t' : Tree} (sameT
     ?_).bind ?_
   · rintro ⟨_, e⟩ ⟨_, f⟩ ⟨rfl, len⟩ ⟨pool, before, rows, cells⟩ ⟨pool', _⟩ ⟨same, rfl⟩
     apply (Proof.free_topology _ _).bind; rintro index _ rfl
-    apply (leaf_topology len sameRow n).bind; rintro row _ rfl
+    apply (leaf_topology len sameRow).bind; rintro row _ rfl
     apply (assertEqIf_topology _ _ _).bind; rintro _ _ rfl
     apply (fixed row).bind; rintro folded _ rfl
     apply (mux_topology _ _ _).bind; rintro value _ rfl

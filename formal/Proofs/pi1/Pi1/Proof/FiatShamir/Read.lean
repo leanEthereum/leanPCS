@@ -19,17 +19,18 @@ answer. `specOf` is the chain specification of a laid-out chain program.
 `ok_nextScalars`, `ok_readRound`), and so does a draw (`Drawn`, the sponge run of the bytes in the calls).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Pi2.Rounds PcsUse.Rate Pi2.Chain
+open Spec Spec.Pi1 LeanVM.Parameters Pi2.Rounds PcsUse.Rate Pi2.Chain
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code
 open PcsUse (Always RunIn FwdIn SpSt always_bind always_pure always_map always_recorded_bind)
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 
 /-! ## The chain specification of a layout -/
 

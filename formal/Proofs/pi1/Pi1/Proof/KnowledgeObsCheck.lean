@@ -12,13 +12,13 @@ public import Pi1.Proof.KnowledgeProg
 (`busFold_eq`, `foldl_range_eq` with `roundVal_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Pi1.Proof.FiatShamir Finset
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Pi1.Proof.FiatShamir Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- **π1's transcript** from the values that the verifier reads. -/
 def doneOf (first second : E × E) (vals drawn drawn' : List E) (busRs : List (List E × List E)) (a : List E)

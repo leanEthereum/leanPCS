@@ -14,13 +14,15 @@ the eq weights that the claims put on them. A run of blocks of one kappa with co
 with data indices is a group, with a fixed part and a part for each block.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 attribute [local instance] lexOrd
 
@@ -38,7 +40,7 @@ instance : Counted (StateT Placements Build) := stateCounted PlacesBounded
 
 /-- The placements of the layout `l`: each cube has at most a group for each run of one kappa of its blocks, and one
 more for q_keccak in the stack, and each side has at most the blocks of its sources. -/
-def PlacementsShape (l : Verifier.Layout) (p : Placements) : Prop :=
+def PlacementsShape (l : LeanVM.Protocol.Verifier.Layout) (p : Placements) : Prop :=
   PlacesBounded p ∧ p.kappas.toList.length ≤ (stackingSources l).eraseDups.length ∧
     p.groups[0].length ≤ runs (stackedSources l) + 1 ∧ p.groups[1].length ≤ runs (sideSources l).1 ∧
     p.groups[2].length ≤ runs (sideSources l).2 ∧
@@ -48,7 +50,7 @@ def PlacementsShape (l : Verifier.Layout) (p : Placements) : Prop :=
     ∀ point selectors, p.pushed = some (point, selectors) → ∀ y ∈ selectors.toList, y.length ≤ (sideSources l).1.length
 
 /-- The columns and the bus blocks of the layout `l` fit a window of 8 bits. -/
-def PlacementsFit (l : Verifier.Layout) : Prop :=
+def PlacementsFit (l : LeanVM.Protocol.Verifier.Layout) : Prop :=
   (columnKappaSources l.logBytecode).length ≤ 256 ∧ (sideSources l).1.length ≤ 256 ∧ (sideSources l).2.length ≤ 256
 
 /-! ## Steps -/
@@ -337,7 +339,9 @@ theorem atCube_costs (p : Placements) (cube : Nat) (point : List Val) {g d k : N
       fun _ ↦ Counted.pure (Std.TreeMap.mem_keys.mpr (Std.TreeMap.mem_iff_isSome_getElem?.mpr (by simp [hkappa]))))
       (by sizes_le)
 
-theorem atStack_costs (l : Verifier.Layout) (p : Placements) (x : List Val) {k : Nat} (hp : PlacementsShape l p)
+theorem atStack_costs (l : LeanVM.Protocol.Verifier.Layout) (p : Placements) (x : List Val) {k : Nat} (hp :
+                                                                                                        PlacementsShape
+                                                                                                            l p)
     (hk : x.length ≤ k) :
     costs (p.atStack x) (atCost (runs (stackedSources l) + 1) (stackingSources l).eraseDups.length k)
       fun shared ↦ shared.point = x :=
@@ -349,7 +353,7 @@ theorem column_narrow {p : Placements} {column : Nat} {place : Place} (hp : Plac
   have hmem : some place ∈ p.columns := by rw [← hget]; exact List.getElem_mem hi
   exact hp.2.2.1 place (List.mem_filterMap.mpr ⟨_, hmem, rfl⟩)
 
-theorem above_costs (l : Verifier.Layout) (p : Placements) (column : Nat) (shared : At) {k : Nat}
+theorem above_costs (l : LeanVM.Protocol.Verifier.Layout) (p : Placements) (column : Nat) (shared : At) {k : Nat}
     (hp : PlacementsShape l p) (hk : shared.point.length ≤ k) : Costs (p.above column shared) (weightCost k) := by
   unfold Placements.above
   exact costs_le (Counted.bind (option_some _) fun place hplace ↦
@@ -358,7 +362,8 @@ theorem above_costs (l : Verifier.Layout) (p : Placements) (column : Nat) (share
 /-- The sizes of the weight of a claim on the stack at a point of `k` coordinates. -/
 def claimCost (k : Nat) : Sizes := ⟨9 * k + 51, 0, 0⟩
 
-theorem onStack_costs (l : Verifier.Layout) (p : Placements) (claims : List ColumnClaim) (shared : At) {c k : Nat}
+theorem onStack_costs (l : LeanVM.Protocol.Verifier.Layout) (p : Placements) (claims : List ColumnClaim) (shared : At)
+    {c k : Nat}
     (hp : PlacementsShape l p) (hc : claims.length ≤ c) (hk : shared.point.length ≤ k) :
     Costs (p.onStack claims shared) (c • claimCost k) := by
   unfold Placements.onStack
@@ -387,14 +392,15 @@ theorem onStack_costs (l : Verifier.Layout) (p : Placements) (claims : List Colu
       simp only [List.length_zip]; omega
 
 /-- The most blocks of a bus side. -/
-def sideBlocks (l : Verifier.Layout) : Nat := max (sideSources l).1.length (sideSources l).2.length
+def sideBlocks (l : LeanVM.Protocol.Verifier.Layout) : Nat := max (sideSources l).1.length (sideSources l).2.length
 
 /-- The sizes of the selectors of a bus side at a point of `k` coordinates. -/
-def busCost (l : Verifier.Layout) (k : Nat) : Sizes :=
+def busCost (l : LeanVM.Protocol.Verifier.Layout) (k : Nat) : Sizes :=
   atCost (max (runs (sideSources l).1) (runs (sideSources l).2)) (stackingSources l).eraseDups.length k +
     sideBlocks l • weightCost k
 
-theorem busSelectors_costs (l : Verifier.Layout) (p : Placements) (side : Nat) (point : List Val) {k : Nat}
+theorem busSelectors_costs (l : LeanVM.Protocol.Verifier.Layout) (p : Placements) (side : Nat) (point : List Val) {k :
+                                                                                                                    Nat}
     (hp : PlacementsShape l p) (hk : point.length ≤ k) :
     costs ((Placements.busSelectors side point).run p) (busCost l k)
       fun r ↦ PlacementsShape l r.2 ∧ r.1[0].length ≤ sideBlocks l ∧ r.1[1].length ≤ sideBlocks l := by
@@ -777,7 +783,7 @@ theorem placeSlots_costs (slots : List (Nat × Block)) (qkeccak : Block) (width 
   all_goals first | exact fun _ h ↦ h | (simp only [groupCost]; sizes_le)
 
 /-- The sizes of the placements of the layout `l`. -/
-def placementsCost (l : Verifier.Layout) : Sizes :=
+def placementsCost (l : LeanVM.Protocol.Verifier.Layout) : Sizes :=
   ⟨30 * (stackingSources l).eraseDups.length +
       1300 * (runs (stackedSources l) + runs (sideSources l).1 + runs (sideSources l).2 + 1) +
       90 * ((stackedSources l).length + (sideSources l).1.length + (sideSources l).2.length + 1),
@@ -832,21 +838,23 @@ theorem step_slots {s : Stacking} {n width top : Nat} {groups : Nat → Nat} (sl
       have := hq.2.2.2.2 i hi; have := g i hi; show _ ≤ groups i + _; omega⟩, trivial⟩
 
 theorem stacked_blocks (L : List (Option Block × Nat)) :
-    ((L.filterMap fun x ↦ x.1.map (x.2, ·)).partition fun x ↦ (Verifier.keccakSlot x.1).isSome).2.map Prod.snd =
-      L.filterMap fun (block, column) ↦ if (Verifier.keccakSlot column).isSome then none else block := by
+    ((L.filterMap fun x ↦ x.1.map (x.2, ·)).partition fun x ↦ (LeanVM.Protocol.Verifier.keccakSlot x.1).isSome).2.map
+                                                           Prod.snd =
+      L.filterMap fun (block, column) ↦ if (LeanVM.Protocol.Verifier.keccakSlot column).isSome then none else block :=
+                       by
   rw [List.partition_eq_filter_filter]
   induction L with
   | nil => rfl
   | cons x L ih =>
     obtain ⟨block, column⟩ := x
-    cases block <;> cases h : (Verifier.keccakSlot column).isSome <;> simp_all
+    cases block <;> cases h : (LeanVM.Protocol.Verifier.keccakSlot column).isSome <;> simp_all
 
-theorem placements_new_costs (s : Stacking) (l : Verifier.Layout) (hs : StackingShape l s)
+theorem placements_new_costs (s : Stacking) (l : LeanVM.Protocol.Verifier.Layout) (hs : StackingShape l s)
     (hfit : PlacementsFit l) : costs (Placements.new s l) (placementsCost l) (PlacementsShape l) := by
   obtain ⟨-, hhigh, hdepth, -, hkb, hkl, hklen, hcols, hruns0, hlen1, hruns1, hlen2, hruns2, -, hlen0'⟩ := hs
   obtain ⟨hfit0, hfit1, hfit2⟩ := hfit
   let blocks := s.columns.zipIdx.filterMap fun x ↦ x.1.map (x.2, ·)
-  have hstacked : (blocks.partition fun x ↦ (Verifier.keccakSlot x.1).isSome).2.map Prod.snd =
+  have hstacked : (blocks.partition fun x ↦ (LeanVM.Protocol.Verifier.keccakSlot x.1).isSome).2.map Prod.snd =
       stackedBlocks s.columns := stacked_blocks s.columns.zipIdx
   have hblocks : blocks.length ≤ (columnKappaSources l.logBytecode).length := by
     rw [← hcols, ← List.length_zipIdx (l := s.columns)]; exact List.length_filterMap_le _ _
@@ -858,13 +866,14 @@ theorem placements_new_costs (s : Stacking) (l : Verifier.Layout) (hs : Stacking
   let Side := fun (n : Nat) (v : Vector (List Place) 2) ↦ (∀ place ∈ v.toList.flatten, Narrow place) ∧
     v.toList.flatten.length ≤ n
   have inner : Step (Stage s s.columns.length fun _ ↦ 0) (PlacementsShape l) (do
-      let places ← Placements.place 0 (List.map Prod.snd (blocks.partition fun x ↦ (Verifier.keccakSlot x.1).isSome).2)
+      let places ← Placements.place 0 (List.map Prod.snd (blocks.partition fun x ↦ (LeanVM.Protocol.Verifier.keccakSlot
+                                                                                     x.1).isSome).2)
         s.stack.high
-      for x in (blocks.partition fun x ↦ (Verifier.keccakSlot x.1).isSome).2.zip places do
+      for x in (blocks.partition fun x ↦ (LeanVM.Protocol.Verifier.keccakSlot x.1).isSome).2.zip places do
         modify fun placements ↦ { placements with columns := placements.columns.set x.1.1 (some x.2) }
-      let qkeccak ← liftM s.columns[Verifier.qkeccak]?.join
-      Placements.placeSlots (blocks.partition fun x ↦ (Verifier.keccakSlot x.1).isSome).1 qkeccak
-        Verifier.qkeccakSlotBits s.stack.high
+      let qkeccak ← liftM s.columns[LeanVM.Protocol.Verifier.qkeccak]?.join
+      Placements.placeSlots (blocks.partition fun x ↦ (LeanVM.Protocol.Verifier.keccakSlot x.1).isSome).1 qkeccak
+        LeanVM.Protocol.Verifier.qkeccakSlotBits s.stack.high
       let side := fun (cube : Nat) (blocks : List Block) (tables : Nat) => do
         guard (tables ≤ blocks.length)
         let framework ← Placements.place cube blocks s.depth.high

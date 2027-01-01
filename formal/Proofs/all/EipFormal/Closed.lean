@@ -10,8 +10,6 @@ import Chain.Sound.Checks
 layout facts follow from the witness check. Only the specialization uses the list of deployments.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace EipFormal
@@ -28,12 +26,12 @@ theorem setup_new_root {c : Spec.VerifierCircuit.Circuit} {b : List UInt64} {sh 
   simp only [guard, ite_eq_left h1, ite_eq_left h2, ite_eq_left h3]
   rfl
 
-variable {k : Parameters} {p : LeanIsa.LeanIsaProgram} {c : Spec.VerifierCircuit.Circuit}
+variable {k : Parameters} {p : LeanVM.Semantics.LeanIsaProgram} {c : Spec.VerifierCircuit.Circuit}
   {e : Spec.VerifierCircuit.Universal.PoolEncoding} {rate : Nat} {address : Vector UInt8 20}
   {nonzero : address.toList.any (· != 0) = true}
 
 private theorem circuitIs_of {cap : Capacity} (ha : VerifierCircuit.Statement.Admitted p cap)
-    (hc : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) cap = some (c, e)) (shape : Bytes) :
+    (hc : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) cap = some (c, e)) (shape : Bytes) :
     CircuitIs (Pi1.Statement.protocolOf p cap c e.serialize (bytecodeOf p) shape
       (Pi1.Statement.honestProve p cap c (bytecodeOf p) shape)) cap :=
   ⟨ha, rfl, c, e, hc, rfl, fun _ _ ↦ Iff.rfl, fun _ ↦ rfl⟩
@@ -42,7 +40,7 @@ private theorem circuitIs_of {cap : Capacity} (ha : VerifierCircuit.Statement.Ad
 attribute [local irreducible] Pi1.Statement.copyLists in
 /-- The layout check at the released root gives π1's layout at every root. -/
 theorem pi1Is_of (size : p.logSize ≤ 27) (ha : VerifierCircuit.Statement.Admitted p k.capacity)
-    (hc : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) k.capacity = some (c, e))
+    (hc : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) k.capacity = some (c, e))
     (length : k.data.shape.length ≤ 2 ^ 16) (facts : ReleaseFacts k p c) :
     Pi1Is (deploymentOf k p c e.serialize rate address nonzero).toProtocol k c e.serialize where
   verifier := rfl
@@ -58,7 +56,7 @@ theorem pi1Is_of (size : p.logSize ≤ 27) (ha : VerifierCircuit.Statement.Admit
 
 /-- The builder's circuit and π1's release checks give the deployed protocol and prover. -/
 theorem deployed_of (size : p.logSize ≤ 27) (ha : VerifierCircuit.Statement.Admitted p k.capacity)
-    (hc : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) k.capacity = some (c, e))
+    (hc : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) k.capacity = some (c, e))
     (length : k.data.shape.length ≤ 2 ^ 16) (facts : ReleaseFacts k p c) :
     Deployed (deploymentOf k p c e.serialize rate address nonzero) (releaseOf k) k where
   circuit := circuitIs_of ha hc _
@@ -73,7 +71,7 @@ theorem deployed_of (size : p.logSize ≤ 27) (ha : VerifierCircuit.Statement.Ad
   release := ⟨rfl, rfl⟩
 
 /-- The released commitments and the checked layouts identify the constants of the games. -/
-theorem model_of (hc : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) k.capacity = some (c, e))
+theorem model_of (hc : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) k.capacity = some (c, e))
     (facts : ReleaseFacts k p c) (witness : ∀ fold, Chain.Complete.witnessCheck (target k fold) k.data.fixedRoot = true)
     (hd : Deployed (deploymentOf k p c e.serialize rate address nonzero) (releaseOf k) k) :
     ModelIsDeployed (deploymentOf k p c e.serialize rate address nonzero) (releaseOf k) := by

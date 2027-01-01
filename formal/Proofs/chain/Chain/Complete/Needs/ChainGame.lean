@@ -19,8 +19,6 @@ The frame check's degenerate `α` is a hit of the record (`frame_hitA`). The cha
 are hits of the record (`alwaysR_after0`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -31,12 +29,13 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (keccakF1600)
 open PcsUse (Always)
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 open Security.Recursion
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Complete.Alg (comBytes comBytes_length)
@@ -44,7 +43,7 @@ open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
 /-- **A value or a stop, then a staged computation, recorded.** -/
 theorem alwaysR_someOr_bind {ε α β : Type} (x : Rpm.Comp (Option α)) (e : ε) {f : α → ExceptT ε Rpm.Comp β}
-    {R : Option α → LeanPcs.PermutationTranscript → Prop} {Q : Except ε β → LeanPcs.PermutationTranscript → Prop}
+    {R : Option α → LeanVM.PermutationTranscript → Prop} {Q : Except ε β → LeanVM.PermutationTranscript → Prop}
     (h : Always (recorded x) fun p ↦ R p.1 (LeanPcs.commitQueries p.2))
     (herr : ∀ T, R none T → Q (.error e) T)
     (hf : ∀ a T, R (some a) T → AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) :
@@ -66,13 +65,13 @@ theorem alwaysR_someOr_bind {ε α β : Type} (x : Rpm.Comp (Option α)) (e : ε
 
 /-- **A value or a stop, recorded with nothing known.** -/
 theorem alwaysR_someOr_bind' {ε α β : Type} (x : Rpm.Comp (Option α)) (e : ε) {f : α → ExceptT ε Rpm.Comp β}
-    {Q : Except ε β → LeanPcs.PermutationTranscript → Prop} (herr : ∀ T, Q (.error e) T)
+    {Q : Except ε β → LeanVM.PermutationTranscript → Prop} (herr : ∀ T, Q (.error e) T)
     (hf : ∀ a T, AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) : AlwaysR (someOr x e >>= f) Q :=
   alwaysR_someOr_bind (R := fun _ _ ↦ True) x e ((Pi2.Sound.always_true _).mono fun _ _ ↦ trivial)
     (fun T _ ↦ herr T) fun a T _ ↦ hf a T
 
 /-- **The frame check's degenerate `α` is a hit.** -/
-theorem frame_hitA {T : LeanPcs.PermutationTranscript} {c : Circuit} {lab stream : Bytes} {statement : List E} {d0 :
+theorem frame_hitA {T : LeanVM.PermutationTranscript} {c : Circuit} {lab stream : Bytes} {statement : List E} {d0 :
     Digest320}
     {sts : List Bytes} {h : Head} (hlen : 200 ≤ stream.length) (h0 : ChainRun T lab d0)
     (hk : KChain T (stateOf d0) (Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks) sts)
@@ -93,12 +92,16 @@ theorem frame_hitA {T : LeanPcs.PermutationTranscript} {c : Circuit} {lab stream
 
 end
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open PcsUse (Always)
-open LeanPCS.Security.Frame (recorded)
-open LeanPCS.Security.Recursion (Setup statementOf)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open Security.Frame (recorded)
+open Security.Recursion (Setup statementOf)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Complete.Alg (comBytes comBytes_length)

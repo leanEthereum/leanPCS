@@ -16,16 +16,16 @@ residual with cells of different first limbs (`recordedU_residualCells`), and th
 points, so the weight of the terminal check is not the constant 0 (`recordedU_basisNew`, `terminalWeight_nonzero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (Range)
 open Spec.VerifierCircuit.Universal.Whir (FoldState Config)
-open LeanPCS.Security.Pi1 (Input)
+open Security.Pi1 (Input)
 
 /-- A word that two different gates of the recording read as an operand keeps a compact address, where the first
 output limb of each gate reaches a kept class. It has at least three uses after `live`, so it is no two-use product. -/
@@ -105,7 +105,7 @@ private theorem Reaches.address_of_two_kept {b : Builder} (hb : ForestReady b) {
 
 /-- Each cell of a unit selector of a complete recording of the range of a capacity is in range and has a compact
 address (the field `unitAddresses` of `PendingRecords`). -/
-theorem recordedU_unitCells : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
+theorem recordedU_unitCells : ∀ {code : List K} {cap : Nat} {r : Range} {l : LeanVM.Protocol.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →
     ∀ x ∈ o.transcript.units, ∀ c ∈ x.2.2.cells, ∀ j ∈ c.toList,

@@ -9,13 +9,13 @@ The leaf guards check distinct new words. The repeat checks have cancelling offs
 three plain words for each query check.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem leaf_words (vs : List K) (j k : Nat) {ws : List Word} {s t : Builder}
     (run : ((vs.zipIdx j).mapM fun x => if x.2 < k then Word.constant 0 else Word.free x.1.lane).run s = some (ws,t))
@@ -67,8 +67,8 @@ private theorem lane_check {sel : Val} {w : Word} {s t : Builder}
     · intro _; rw [off]; exact ⟨words_zero 1,words_zero 2⟩
   exact ⟨assertEqIf_guarded one _ _ run st, assertEqIf_zero one off run st z⟩
 
-private theorem leaf_keeps (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot) (leafWords : Nat) :
-    Keeps (Universal.Merkle.leaf path rowWords leafWords) := by
+private theorem leaf_keeps (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) :
+    Keeps (Universal.Merkle.leaf path rowWords) := by
   unfold Universal.Merkle.leaf
   refine Keeps.bind (Quietly.keeps (Quietly.guard _)) fun _ =>
     Keeps.bind (Quietly.keeps (OneHot.mask_quiet _)) fun kept => ?_
@@ -137,8 +137,8 @@ private theorem Keeps.returns {α : Type} {s : Builder} {f : Build α} {P : α �
 
 /-- A Merkle opening with a quiet row fold preserves pin separation and the class of word 0. -/
 theorem open_keeps (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) (hfold : ∀ row, Quietly (fold row)) :
-    WalkKeeps (Universal.Merkle.open pool tree queries rowWords leafWords fold) := by
+    (rowWords : OneHot) (fold : List Word → Build Val) (hfold : ∀ row, Quietly (fold row)) :
+    WalkKeeps (Universal.Merkle.open pool tree queries rowWords fold) := by
   unfold Universal.Merkle.open
   refine WalkKeeps.bind (WalkQuietly.keeps (entries_quiet _ _ _ _ _)) fun ⟨entries,p⟩ => WalkKeeps.lift ?_
   unfold Universal.Merkle.opening
@@ -162,7 +162,7 @@ theorem open_keeps (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
     dsimp only at off ⊢
     refine Keeps.returns ?_ ?_ stq zq
     · refine Keeps.bind (Quietly.keeps (Word.free_quiet _)) fun index =>
-        Keeps.bind (leaf_keeps _ _ _) fun row =>
+        Keeps.bind (leaf_keeps _ _) fun row =>
         Keeps.bind (assertEqIf_keeps one (by rw [off]; exact add_zero 0)) fun _ => ?_
       exact Quietly.keeps (Quietly.bind (hfold _) fun _ => by repeat quiet_step)
     · repeat refine BuildReturns.skip _ fun _ => ?_

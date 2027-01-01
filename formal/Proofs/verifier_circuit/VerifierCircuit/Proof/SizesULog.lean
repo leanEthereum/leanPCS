@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.BusOffsetsStack
 import VerifierCircuit.Proof.SizesUBaseReplay
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # The stack log and the lanes of a total
 
 `exponentBits` reads as the bits of the exponent of its power (`exponentBits_checked`). `logSize` reads its one-hot
@@ -20,9 +18,13 @@ the largest value of the Spec (`lanes_between`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (gpow prodE committedLanes)
-open LeanPCS.Spec.Verifier.Whir (minLogStack maxLogStack initialFold)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (gpow prodE committedLanes)
+open LeanVM.Parameters.Whir (minLogStack maxLogStack initialFold)
 
 private theorem Checked.value {α : Type} {s : Builder} {v : Val} {f : E → Build α} {B : α → Builder → Prop}
     {P : (Word → UInt64) → α → Prop} (h : Checked s (f (v.assigned (s.values[·]!))) B P) :
@@ -45,7 +47,7 @@ private theorem Checked.lift {α : Type} {s : Builder} (hs : Allocated s) {o : O
   exact Checked.option fun x hx => Checked.pure hs (hb x hx) fun _ _ => hx
 
 private theorem gen_ne_zero : gen ≠ 0 := fun h =>
-  LeanPcs.Generator.g_ne_zero (LeanPcs.Field.ofK_injective (h.trans LeanPcs.Field.ofK_zero.symm))
+  LeanVM.Parameters.g_ne_zero (LeanVM.Parameters.ofK_injective (h.trans LeanVM.Parameters.ofK_zero.symm))
 
 /-- `x^T / x` as a power of `x` below its order. -/
 theorem gpow_mul_inv (T : Nat) : gpow T * gen⁻¹ = gpow (if T = 0 then 2 ^ 64 - 2 else T - 1) := by
@@ -56,15 +58,15 @@ theorem gpow_mul_inv (T : Nat) : gpow T * gen⁻¹ = gpow (if T = 0 then 2 ^ 64 
     symm
     apply eq_inv_of_mul_eq_one_left
     rw [gpow, ← pow_succ, show 2 ^ 64 - 2 + 1 = 2 ^ 64 - 1 from rfl, show gen = ofK g from rfl,
-      ← LeanPcs.Field.ofK_pow, LeanPcs.Generator.g_pow_card_sub_one, LeanPcs.Field.ofK_one]
+      ← LeanVM.Parameters.ofK_pow, LeanVM.Parameters.g_pow_card_sub_one, LeanVM.Parameters.ofK_one]
   · rw [gpow, gpow, show T = T - 1 + 1 by omega, pow_succ, Nat.add_sub_cancel, mul_assoc,
       mul_inv_cancel₀ gen_ne_zero, mul_one]
 
 theorem gpow_inj {a b : Nat} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1) (h : gpow a = gpow b) : a = b := by
-  apply LeanPcs.Generator.gpow_injOn ha hb
-  apply LeanPcs.Field.ofK_injective
+  apply LeanVM.Parameters.gpow_injOn ha hb
+  apply LeanVM.Parameters.ofK_injective
   change ofK g ^ _ = ofK g ^ _ at h
-  rwa [← LeanPcs.Field.ofK_pow, ← LeanPcs.Field.ofK_pow] at h
+  rwa [← LeanVM.Parameters.ofK_pow, ← LeanVM.Parameters.ofK_pow] at h
 
 private theorem log2Ceil_mono {a b : Nat} (h : a ≤ b) : log2Ceil a ≤ log2Ceil b :=
   (log2Ceil_le _ _).mpr (h.trans ((log2Ceil_le _ _).mp (Nat.le_refl _)))
@@ -96,7 +98,7 @@ theorem hints_checked {s : Builder} (hs : Allocated s) (value start stop : Nat) 
     · rw [hbits'] at hb
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
       rw [ofWord_eval w base.zero]
-      rcases bit i hi with h | h <;> rw [h] <;> simp [LeanPcs.Field.ofK_zero, LeanPcs.Field.ofK_one]
+      rcases bit i hi with h | h <;> rw [h] <;> simp [LeanVM.Parameters.ofK_zero, LeanVM.Parameters.ofK_one]
 
 private theorem powerOf_fold (xs : List (Val × Nat)) {s : Builder} (hs : Allocated s) (acc : Val)
     (ha : ValBound acc s) (hx : ∀ p ∈ xs, ValBound p.1 s) :
@@ -127,8 +129,8 @@ theorem powerOf_checked {s : Builder} (hs : Allocated s) {bits : List Val} (hb :
   rfl
 
 /-- The selector point of `N` is its bits. -/
-theorem selectorPoint_natBits (N n : Nat) : Spec.Verifier.selectorPoint N n = natBits N n := by
-  unfold Spec.Verifier.selectorPoint natBits
+theorem selectorPoint_natBits (N n : Nat) : LeanVM.Protocol.Verifier.selectorPoint N n = natBits N n := by
+  unfold LeanVM.Protocol.Verifier.selectorPoint natBits
   apply List.map_congr_left
   intro k _
   rw [Nat.testBit_eq_decide_div_mod_eq, ← Nat.shiftRight_eq_div_pow]
@@ -324,8 +326,8 @@ theorem logSize_checked {s : Builder} (hs : Allocated s) {total : Universal.Tota
   exact steps_indicator low (high - low) _ lowV
 
 /-- The lanes of a total `T` between `low` and `high` lie between the least and the largest value that `lanes` lists.
-The lanes grow with the total at one stack log, which steps at `2^k + 1`. The steps stop at `2^29`, thus `high` is at
-most `2^30`. -/
+The lanes grow with the total at one stack log, which steps at `2^k + 1`. The steps stop at `2^31`, thus `high` is at
+most `2^32`. -/
 theorem lanes_between (low high T : Nat) (lowT : low ≤ T) (highT : T ≤ high) (cap : high ≤ 2 ^ maxLogStack) :
     let lanes := fun t => committedLanes t (max minLogStack (log2Ceil t))
     let steps := ((List.range' minLogStack (maxLogStack - minLogStack)).map (2 ^ ·)).filter
@@ -344,11 +346,11 @@ theorem lanes_between (low high T : Nat) (lowT : low ≤ T) (highT : T ≤ high)
     exact Nat.div_le_div_right (by omega)
   have step : ∀ k, 16 ≤ k → low ≤ 2 ^ k → 2 ^ k < high → 2 ^ k ∈ steps := by
     intro k h₁ h₂ h₃
-    have : k < 30 := (Nat.pow_lt_pow_iff_right (by decide)).mp (lt_of_lt_of_le h₃ cap)
+    have : k < maxLogStack := (Nat.pow_lt_pow_iff_right (by decide)).mp (lt_of_lt_of_le h₃ cap)
     simp only [steps, List.mem_filter, List.mem_map, decide_eq_true_eq]
     refine ⟨⟨k, ?_, rfl⟩, h₂, h₃⟩
     rw [List.mem_range'_1]
-    simp only [minLogStack, maxLogStack]
+    simp only [minLogStack, maxLogStack] at this ⊢
     omega
   constructor
   · by_cases e : max minLogStack (log2Ceil low) = max minLogStack (log2Ceil T)

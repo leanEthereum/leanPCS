@@ -12,14 +12,14 @@ variables of their blocks (`C2Layout`), and the gate table's operand, mask and l
 table's variables (**`setup_c2`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 /-- Runs of `k` items from `a` on. -/
 theorem flatMap_drop_take {α : Type} (l : List α) (a k : ℕ) : ∀ n,

@@ -11,13 +11,13 @@ where the entries have cells. A selection of values with marked cells, and of of
 cells, whatever the entries hold. A product with a constant other than 0 and 1 is a new alone gate output.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem OneHot.addTo_fresh {d : List (Val × Val)} {entry value : Val} (h : ∀ p ∈ d, p.1 ≠ value) :
     OneHot.addTo d entry value = pure (d ++ [(value,entry)]) := by

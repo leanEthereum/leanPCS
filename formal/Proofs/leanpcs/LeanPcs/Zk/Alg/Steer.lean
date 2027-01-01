@@ -16,13 +16,11 @@ The two systems that the construction of a cancelling mask solves.
   `c`-combination vanishes on `Y` are met by lanes whose `c`-combination is zero.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.ZkAlg
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 
 /-! ## Independent forms have every pairing -/
 

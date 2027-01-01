@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.KeccakUMask
 public import VerifierCircuit.Proof.WalkMask
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
+public import Spec.VerifierCircuit.Universal.Bus
 import Batteries.Control.Lemmas
 
 /-! # Masked points and padding weights at heights that are data
@@ -13,14 +13,14 @@ as the height `k`, a point keeps its first `k` coordinates and reads as zero pas
 padding weight at the first `k` coordinates (`maskedPadding_reads`), since zeros past a point leave it unchanged.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (Bus.masked)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (Bus.masked)
 
 /-- A `mapM` whose step succeeds for any hints and bounds its output. -/
 theorem Replay.mapM {α β : Type} (f : α → Build β) (B : β → Builder → Prop)
@@ -93,7 +93,8 @@ private theorem padding_at (w : Word → UInt64) (base : BaseWords w) (point pm 
     (le : k ≤ top) (bits : bs.map (eval w) = (List.range (top + 1)).map (rowBit n)) (fits : n ≤ 2 ^ k) :
     Reads w (paddingWeight pm bs) (fun p =>
       pm.map (eval w) = List.zipWith (· * ·) (point.map (eval w)) (m.map (eval w)) →
-      m.map (eval w) = maskValues top k → eval w p = Spec.Verifier.paddingWeight ((point.map (eval w)).take k) n) := by
+      m.map (eval w) = maskValues top k → eval w p = LeanVM.Protocol.Verifier.paddingWeight ((point.map (eval w)).take
+                                                                                              k) n) := by
   have size : bs.length = top + 1 := by simpa using congrArg List.length bits
   by_cases len : pm.length = top
   · refine (paddingWeight_stock w base pm bs n (by rw [len]; exact bits)).imp fun p hp hpm hm => ?_
@@ -114,7 +115,7 @@ up to the top height, is the stock padding weight at the first `k` coordinates. 
 theorem maskedPadding_reads (w : Word → UInt64) (base : BaseWords w) (point bs : List Val) (o : OneHot) (k n : Nat)
     (height : OneHotAt w o k) (bits : bs.map (eval w) = (List.range (o.high + 1)).map (rowBit n)) (fits : n ≤ 2 ^ k) :
     Reads w (do paddingWeight (← Bus.masked point (← o.mask)) bs) (fun p =>
-      eval w p = Spec.Verifier.paddingWeight ((point.map (eval w)).take k) n) :=
+      eval w p = LeanVM.Protocol.Verifier.paddingWeight ((point.map (eval w)).take k) n) :=
   (mask_reads w base o).bind (fun m => (masked_reads w base point m).bind
       (fun pm => padding_at w base point pm m bs o.high k n height.high bits fits) (fun _ _ hpm h => h hpm))
     (fun _ _ hm h => h (by rw [hm, height.mask]))

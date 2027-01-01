@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.WhirLevelU
 import VerifierCircuit.Proof.WhirQueriesUAt
 import VerifierCircuit.Proof.WhirLevelUKeptOpen
 
-open LeanPCS
-
 /-! # The query slots of a level of the ladder at a class of the range
 
 The facts of the ladder (`LadderShape`) give the shape of the queries of each class of the range at each level that
@@ -17,8 +15,9 @@ read no proof word for a class that does not have the level (`queries_keptU`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
 
 private theorem sampleCount_le {depth : Nat} (hw : 0 < 192 / depth) (count : Nat) :
     sampleCount depth count ≤ count := by

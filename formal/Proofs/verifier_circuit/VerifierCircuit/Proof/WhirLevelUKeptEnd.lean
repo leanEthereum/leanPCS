@@ -6,8 +6,6 @@ import VerifierCircuit.Proof.WhirPad
 import VerifierCircuit.Proof.SizesUOrderStep
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The part of a level after its opening
 
 `levelEnd` is the text of `FoldState.level` after the rows of the level's tree: the coordinates of the slots, the
@@ -19,8 +17,11 @@ glued claim, and the sums of the last level's residual, values and coordinates. 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- `FoldState.level` after the rows of the tree, with the folds `folds` and the claim `claim` after the fold rounds,
 the residual `residual` of the last level's branch, the root `root`, the OOD samples `ood` and the value `value` of
@@ -78,14 +79,15 @@ theorem levelEnd_kept {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
         r.1.1.root = root)
       (fun w r =>
         eval w r.1.1.claim = eval w claim + eval w lambda * (eval w value + eval w lambda *
-          Spec.Verifier.dot (List.zipWith (· * ·) (Spec.Verifier.powers (eval w lambda) positions.length)
+          LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda)
+                                                               positions.length)
             (slot.queries.map (eval w))) (values.map (eval w))) ∧
         (lambda = .constant 0 → r.1.1.glued = state.glued) ∧
         (lambda ≠ .constant 0 → ∃ normalized weights,
           r.1.1.glued = state.glued ++ [⟨folds.length, lambda, ood, normalized, weights⟩] ∧
           SlotCoords w (logN - folds.length) positions normalized ∧
           weights.length = min positions.length slot.queries.length ∧
-          weights.map (eval w) = List.zipWith (· * ·) (Spec.Verifier.powers (eval w lambda) positions.length)
+          weights.map (eval w) = List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
             (slot.queries.map (eval w))) ∧
         r.1.1.residual.map (eval w) = List.zipWith (· + ·) (state.residual.map (eval w)) (residual.map (eval w)) ++
           (state.residual.drop residual.length).map (eval w) ∧
@@ -320,10 +322,10 @@ theorem GluedReadsU.step {w : Word → UInt64} {n : Nat} {gs : List Spec.Verifie
     (what : g.what.map (List.map (eval w)) =
       (xs ++ extra).map fun x => ((subspaceAt muTop (K.ofBits x)).take muTop).map ofK)
     (weights : g.weights.map (eval w) =
-      Spec.Verifier.powers (eval w g.lam) xs.length ++ List.replicate extra.length 0) :
+      LeanVM.Protocol.Verifier.powers (eval w g.lam) xs.length ++ List.replicate extra.length 0) :
     GluedReadsU w n (gs ++ [g]) (cs ++ [⟨eval w g.lam, g.start, fun x => eqEval oodPoint x⟩,
       ⟨eval w g.lam * eval w g.lam, g.start,
-        inducedWeight mu xs (Spec.Verifier.powers (eval w g.lam) xs.length)⟩]) := by
+        inducedWeight mu xs (LeanVM.Protocol.Verifier.powers (eval w g.lam) xs.length)⟩]) := by
   refine GluedReadsU.append base h g _ fun point y hp hy => ?_
   by_cases length : (point.drop g.start).length = muTop
   swap

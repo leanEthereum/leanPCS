@@ -12,14 +12,17 @@ verifier accepts (**`keccakComplete`**). The joint sum's honest messages (`Joint
 keep its claim true for any other part (`JointSum.rowWon_honest`, `JointSum.slot_honest`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Pi1.Statement Finset Polynomial LeanPcs.Field Pi1.Rounds Base.Keccak
-open LeanPCS.Spec.Pi1 (slotVars)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Pi1.Statement Finset Polynomial LeanPcs.Field
+open Pi1.Rounds Base.Keccak
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (slotVars)
 
 theorem msgs_self {pre : List E} (prover : List E → List E) : msgs pre prover pre.length = prover pre := by
   rw [msgs, List.take_length]

@@ -10,13 +10,12 @@ reaches every value of `E` (`exists_data_eval`). With it, the algebra of the lay
 good challenges (`algFacts'`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Field
+  LeanVM.Protocol LeanVM.Protocol.Whir
 open LeanPcs.ZkAlg
 
 /-- A list with two elements satisfying `f` has two positions, one after the other, satisfying

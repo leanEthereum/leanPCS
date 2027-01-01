@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Transcript
+public import Spec.VerifierCircuit.Transcript
 import Batteries.Control.Lemmas
 
 /-!
@@ -12,13 +12,13 @@ keeps `Balanced`, and a run of `Walk` keeps `Ready`. Each graded lemma adds a ru
 finds the bound of an action without a loop whose length depends on its results.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The gates, Keccak-f calls and shuffle records of a circuit. -/
 structure Sizes where

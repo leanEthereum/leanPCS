@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.PoolRecords
 public import VerifierCircuit.Proof.WhirOpeningUPoolFits
 import VerifierCircuit.Proof.MerkleTruncate
 
-open LeanPCS
-
 /-! # The close of the pool after the levels of the empty proof
 
 At the empty proof each level of the class opens a tree whose paths are labelled and whose distinct positions are at
@@ -19,8 +17,12 @@ after the first `k` levels, and at the last level the close of the pool records 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
 
 /-- The tree `t` of level `t.number` of the class `c` with the labelling `node` of its paths. Its height is the height
 of the level, its positions are the members of a list of the queries of the level, and the labelling hashes its leaves

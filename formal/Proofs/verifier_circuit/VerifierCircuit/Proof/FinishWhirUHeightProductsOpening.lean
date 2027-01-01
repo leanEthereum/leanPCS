@@ -14,14 +14,14 @@ depth other than zero, so it is not one, and the selection by the height one-hot
 `opening_heights`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Merkle
 open Pins.Front (build_bind)
 attribute [local instance] growthInvariant
 
@@ -59,10 +59,10 @@ private theorem level_ne_one {n d : Nat} (tree : n < 2 ^ 31) (depth : d < 64) (d
 /-- One opening of an active tree keeps `HeightProductsReach`, also for its own tree, where the entries of its height
 one-hot are allocated and the fold of a row extends the recording. -/
 theorem opening_heightProducts {s t : Builder} {pool : Pool} {tree : Tree} {queries : List Val}
-    {entries : List Entry} {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val}
+    {entries : List Entry} {rowWords : OneHot} {fold : List Word → Build Val}
     {out : List Val × Pool} (hf : ∀ ws, KeepsPorts (fold ws)) (active : tree.active ≠ .constant 0)
     (height : OneHotBound tree.height s) (h : HeightProductsReach pool s)
-    (run : (opening pool tree queries entries rowWords leafWords fold).run s = some (out, t)) :
+    (run : (opening pool tree queries entries rowWords fold).run s = some (out, t)) :
     HeightProductsReach out.2 t := by
   have growth {a b c : Builder} (x : RecordingGrowth a b) (y : RecordingGrowth b c) : RecordingGrowth a c :=
     growthInvariant.trans x y
@@ -108,7 +108,7 @@ theorem opening_heightProducts {s t : Builder} {pool : Pool} {tree : Tree} {quer
   case step =>
     intro a x hx s' t' b' ⟨G, gives, openings⟩ step
     obtain ⟨index, a₁, -, G₁, step⟩ := grow_bind (KeepsPorts.free _) step
-    obtain ⟨row, a₂, -, G₂, step⟩ := grow_bind (leaf_ports _ _ _) step
+    obtain ⟨row, a₂, -, G₂, step⟩ := grow_bind (leaf_ports _ _) step
     obtain ⟨_, a₃, -, G₃, step⟩ := grow_bind (assertEqIf_ports _ _ _) step
     obtain ⟨_, a₄, -, G₄, step⟩ := grow_bind (hf _) step
     obtain ⟨value, a₅, -, G₅, step⟩ := grow_bind (mux_ports _ _ _) step

@@ -24,13 +24,15 @@ weights there (`Bus.weights`).
   `4` for `ρ`, `3` for each cubic round and for `ξ`, and `2` for each slot round.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Finset
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open scoped ENNReal
 
 /-- **What π1's tail reads.** -/

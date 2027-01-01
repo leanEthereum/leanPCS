@@ -14,13 +14,13 @@ products, so each cell word of an entry whose constant has a first limb other th
 reaches the selection (`OneHot.select_scaledRead`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pins.Front (addProduct build_bind)
 attribute [local instance] growthInvariant
 

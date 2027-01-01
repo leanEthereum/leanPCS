@@ -3,7 +3,7 @@ module
 
 public import Mldsa.Bits.Ripple
 public import Mathlib.Data.Int.ModEq
-public import LeanPCS.Spec.Mldsa.Fips204.Rounding
+public import Spec.Mldsa.Fips204.Rounding
 
 /-!
 # `w'`'s decomposition and UseHint
@@ -23,13 +23,11 @@ UseHint (Algorithm 40), `Spec.Mldsa.Fips204.decompose` and `useHint` (`q`, `γ2`
   bits `mux(h, r1_k, mux(positive, dec_k, inc_k))`, `positive = gt_const(e, γ2)`, spell `UseHint(h, w)`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Bits
 
-open LeanPCS.Spec.Mldsa.Fips204 (decompose useHint)
+open Spec.Mldsa.Fips204 (decompose useHint)
 
 /-- FIPS 204's `q`, as an integer. -/
 def q : ℤ := Spec.Mldsa.Fips204.q

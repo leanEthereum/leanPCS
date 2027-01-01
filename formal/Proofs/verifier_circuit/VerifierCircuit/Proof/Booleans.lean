@@ -1,17 +1,17 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Builder
-public import LeanPcs.Common.FieldLaws
+public import Spec.VerifierCircuit.Builder
+public import Common.FieldLaws
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.CharP.Two
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit LeanPcs.Common
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def IsBit (x : K) : Prop := x = 0 ∨ x = 1
 

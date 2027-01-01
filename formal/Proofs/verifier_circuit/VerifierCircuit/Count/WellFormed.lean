@@ -16,14 +16,13 @@ since no nonzero constant is in the copy class of word zero.
 Each level adds one shuffle, and the closing of the pool adds one.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
 open Spec.VerifierCircuit
-open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 open Statement (Admitted circuit)
 open Proof
 
@@ -256,8 +255,8 @@ private theorem close_one (pool : Pool) (sizes : Universal.Merkle.Sizes) : AddsO
     | with_reducible apply Pool.sink_ports | with_reducible apply Hint.of_ports | port_step
 
 private theorem opening_one (pool : Pool) (tree : Tree) (queries : List Val) (entries : List Entry)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) (hf : ∀ ws, PortsKept (fold ws)) :
-    AddsOne (Universal.Merkle.opening pool tree queries entries rowWords leafWords fold) := by
+    (rowWords : OneHot) (fold : List Word → Build Val) (hf : ∀ ws, PortsKept (fold ws)) :
+    AddsOne (Universal.Merkle.opening pool tree queries entries rowWords fold) := by
   unfold Universal.Merkle.opening
   repeat first
     | with_reducible apply AddsOne.beforeStep (shuffle_one _ _)
@@ -284,17 +283,17 @@ private theorem AddsOnWalk.switched {α : Type} [Mux α] {sel : Val} {keep : α}
   rw [← z, ← a, h stepRun]
 
 private theorem rows_one (pool : Pool) (tree : Tree) (queries : List Val) (rowWords : OneHot)
-    (leafWords : Nat) (fold : List Word → Build Val) (hf : ∀ ws, PortsKept (fold ws))
-    (active : tree.active ≠ .constant 0) : AddsOnWalk 1 (rows openings pool tree queries rowWords leafWords fold) := by
+    (fold : List Word → Build Val) (hf : ∀ ws, PortsKept (fold ws))
+    (active : tree.active ≠ .constant 0) : AddsOnWalk 1 (rows openings pool tree queries rowWords fold) := by
   refine AddsOnWalk.switched ?_ active fun a =>
     Mux.prod_ports (Mux.list_ports fun x y => Mux.val_ports x _ y) (fun x _ => PortActions.pure x) a _
   intro s b t u x run
-  change ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s = _ at run
+  change ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = _ at run
   unfold Universal.Merkle.open at run
   obtain ⟨⟨es, p⟩, _, a, first, second⟩ := walk_bind run
   have eq : s.circuit.shuffles = a.circuit.shuffles :=
-    (entries_effect keepPorts_lift readPaths_ports pool tree queries rowWords.value leafWords t).eq first
-  rw [eq, opening_one p tree queries es rowWords leafWords fold hf (lift_run second).1]
+    (entries_effect keepPorts_lift readPaths_ports pool tree queries rowWords.value t).eq first
+  rw [eq, opening_one p tree queries es rowWords fold hf (lift_run second).1]
 
 private theorem level_one {ladder : Ladder} (shape : LadderShape ladder)
     (active : ∀ slot ∈ ladder.levels, slot.active ≠ .constant 0)
@@ -315,7 +314,7 @@ private theorem level_one {ladder : Ladder} (shape : LadderShape ladder)
   have front : s.circuit.shuffles = a.circuit.shuffles := (head t).eq first
   have back : d.circuit.shuffles = b.circuit.shuffles := (levelEnd_ports _ _ _ _ _ _ _ _ _ _ _ _ _ v).eq last
   rw [front, ← back]
-  exact rows_one _ _ _ _ _ _ (rowFold_kept k h.eq) (active _ (List.getElem_mem hk)) opened
+  exact rows_one _ _ _ _ _ (rowFold_kept k h.eq) (active _ (List.getElem_mem hk)) opened
 
 private theorem AddsOnWalk.fold {α : Type} {step : α → Nat → Walk α} (ks : List Nat) (init : α)
     (each : ∀ y k, k ∈ ks → AddsOnWalk 1 (step y k)) :

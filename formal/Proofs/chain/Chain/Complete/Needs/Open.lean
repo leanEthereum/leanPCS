@@ -9,8 +9,6 @@ public import PcsUse.Opening
 Each of π2's three openings is refused with probability at most leanPCS's completeness bound (`openNeeds`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -21,7 +19,10 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (bytecodeWords)
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Recursion
@@ -55,11 +56,14 @@ local macro "other_stops" : tactic =>
 
 end
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (bytecodeWords)
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
   costE_mono costE_bind_always costE_someOr alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysE_bind

@@ -4,12 +4,12 @@ public import VerifierCircuit.Proof.FinishValueInputs
 import VerifierCircuit.Proof.FinishPack
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem boundedTriple {s : Builder} {a b c : Word} (ha : a < s.values.size) (hb : b < s.values.size)
     (hc : c < s.values.size) : ValBound (.fromLimbs #v[a,b,c]) s := by

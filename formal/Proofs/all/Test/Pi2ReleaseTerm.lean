@@ -10,8 +10,6 @@ public import Test.Pi2Release
 released roots that `EipFormal.Views`, `EipFormal.Facts` and `EipFormal.contract_holds` name.
 -/
 
-open LeanPCS
-
 example (k : EipFormal.Class) (fold : Spec.Pi2.Fold) :
     (EipFormal.target k fold).instanceAt ⟨k.data.fixedRoot, k.release.sigma fold, []⟩ =
       Test.Pi2Release.deployed k.data k.release fold := rfl

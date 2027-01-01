@@ -1,25 +1,25 @@
 module
 
-public import LeanPCS.Spec.Verifier.Multilinear
-public import LeanPcs.Generator
+public import Spec.Verifier.Multilinear
+public import LeanVM.Parameters.Generator
 import LeanPcs.Field
 import Mathlib.Tactic.Ring
-
-open LeanPCS
 
 /-! # An integer below `2^64 - 1` as a power of the generator
 
 The circuit holds an offset `N` of the stack as `gpow N` in `E` and its bits as boolean cells `b_k` at the positions
 `low ≤ k < low + n`. One product `Π (1 + b_k (gpow (2^k) + 1)) = gpow N` binds the cells to the bits of `N`
-(`bits_of_power`), because the generator has the order `2^64 - 1` (`LeanPcs.Generator.orderOf_g`) and two exponents
+(`bits_of_power`), because the generator has the order `2^64 - 1` (`LeanVM.Parameters.orderOf_g`) and two exponents
 below it give distinct powers. The offset of a group is the product over the groups before it (`gpow_groupOffset`). -/
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field
-open LeanPCS.Spec.Verifier (gpow prodE selectorPoint)
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (gpow prodE selectorPoint)
 
 /-- The integer whose bit `k` is `bits[k]`, each `bits[k]` being `0` or `1`. -/
 private def bitsValue : List Nat → Nat
@@ -139,10 +139,10 @@ theorem bits_of_power (low N : Nat) (bits : List E) (boolean : ∀ b ∈ bits, b
         exact Nat.mul_lt_mul_of_pos_left small (Nat.two_pow_pos _)
       have : 2 ^ (low + bits.length) ≤ 2 ^ 63 := Nat.pow_le_pow_right (by decide) width
       omega
-    apply LeanPcs.Generator.gpow_injOn lt bound
-    apply LeanPcs.Field.ofK_injective
+    apply LeanVM.Parameters.gpow_injOn lt bound
+    apply LeanVM.Parameters.ofK_injective
     change ofK g ^ _ = ofK g ^ _ at power
-    rwa [← LeanPcs.Field.ofK_pow, ← LeanPcs.Field.ofK_pow] at power
+    rwa [← LeanVM.Parameters.ofK_pow, ← LeanVM.Parameters.ofK_pow] at power
   subst exponent
   refine ⟨?_, Nat.mul_mod_right _ _, ?_⟩
   · rw [Nat.shiftRight_eq_div_pow, Nat.mul_div_cancel_left _ (Nat.two_pow_pos _), ← length,

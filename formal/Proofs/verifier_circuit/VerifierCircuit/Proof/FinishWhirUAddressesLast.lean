@@ -14,13 +14,13 @@ queue is empty, it is in the circuit. With the classes of the input words of `la
 `FrontClasses` (`lastU_frontClasses`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Config)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Config)
 attribute [local instance] growthInvariant
 
 /-- The queue is ready, and each front word outside `old` is allocated and backed by the sponge. -/

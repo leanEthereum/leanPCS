@@ -5,13 +5,15 @@ public import VerifierCircuit.Proof.MerkleHash
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem free_checked {s : Builder} (hs : Allocated s) (v : E) :
     Checked s (Val.free v) ValBound (fun _ _ => True) :=

@@ -3,19 +3,19 @@ module
 public import VerifierCircuit.Proof.BusBalance
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables)
 
-theorem stockBus_split (l : Layout) : Spec.Verifier.verifyBusBalance l =
+theorem stockBus_split (l : Layout) : LeanVM.Protocol.Verifier.verifyBusBalance l =
     (do let v ← stockBusFront l; pure (stockBusBody l v)) := by
-  have gp : Spec.Verifier.gpow 0 = 1 := by simp [Spec.Verifier.gpow]
-  simp only [Spec.Verifier.verifyBusBalance,stockBusFront,stockBusBody,stock_bind_assoc,ret_bind,
-    Spec.Verifier.fingerprints,fingerprintsValue,stockThree,stockGrid0,gp]
+  have gp : LeanVM.Protocol.Verifier.gpow 0 = 1 := by simp [LeanVM.Protocol.Verifier.gpow]
+  simp only [LeanVM.Protocol.Verifier.verifyBusBalance,stockBusFront,stockBusBody,stock_bind_assoc,ret_bind,
+    LeanVM.Protocol.Verifier.fingerprints,fingerprintsValue,stockThree,stockGrid0,gp]
 
 end VerifierCircuit.Proof

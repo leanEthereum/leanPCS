@@ -2,7 +2,7 @@ module
 
 public import Pi2.Circuit.XSem
 public import Pi2.Circuit.Nodes
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Pi2.Eval.Circuit.Expand
 
 /-!
@@ -20,13 +20,14 @@ and only appends nodes (`Ext`), so values already made stay.
 `ring_tower::weight_at` is the Rust function of commit `9c933c59a`. The present recorder makes no ring-weight node.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec Spec.Scalar Spec.Record Spec.Pi2.Compile LeanPcs.Field
+open LeanVM.Parameters Spec.Pi1 Spec.Record Spec.Pi2.Compile LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Parameters Spec.Pi1 Spec.Pi2.Compile LeanPcs.Field
 
 variable (iv P S : Spec.Bytes)
 

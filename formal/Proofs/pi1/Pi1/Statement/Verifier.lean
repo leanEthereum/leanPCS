@@ -1,9 +1,9 @@
 module
 
-public import LeanPCS.Spec.Pi1.Verifier
-public import LeanPCS.Spec.Pi1.Setup
-public import LeanPCS.Security.Pi1
-public import LeanPCS.Spec.Inner
+public import Spec.Pi1.Verifier
+public import Spec.Pi1.Setup
+public import Security.Pi1
+public import Spec.Inner
 
 /-!
 # π1's verifier reading
@@ -14,24 +14,24 @@ zero, and the three claims in leanPCS's encoding. π1's IV at a root of `F` is t
 (`Setup::new`), and `stackShape` is the shape of a stack's commitment.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec Spec.Field Spec.Pi1 Security Security.Pi1
-open LeanPCS.Spec.Transcript (ChannelM KeccakChannel rootBytes)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec LeanVM.Parameters Spec.Pi1 Security Security.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM KeccakChannel rootBytes)
+open Spec.VerifierCircuit (Circuit)
 
 /-- A claim's bytes (`Claim::pcs`), leanPCS's encoding of its root, point and value. -/
 def claimBytes (claim : Claim E) : Bytes :=
-  Spec.LeanPcs.claimBytes ⟨claim.point.length, Spec.Frame.logInvRate⟩
+  Spec.LeanPcs.claimBytes ⟨claim.point.length⟩
     ⟨Spec.LeanPcs.digestOfBytes (rootBytes claim.root.1 claim.root.2)⟩ ⟨⟨claim.point.toArray, rfl⟩, claim.value⟩
 
 section With
 
-variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)
+variable {m : Type → Type} [Monad m] (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
 
 /-- **π1's verifier reading** (`claims`) over `π`, the claims' bytes if the verifier accepts. -/
 def claimsWith (layout : Layout) (iv publicInput stream : Bytes) : m (Option (List Bytes)) := do
@@ -46,7 +46,7 @@ end With
 
 /-- The shape of the commitment of stack `g`. -/
 def stackShape (layout : Layout) (g : Nat) : Spec.LeanPcs.Shape :=
-  ⟨layout.stacks.getD g 0, Spec.Frame.logInvRate⟩
+  ⟨layout.stacks.getD g 0⟩
 
 /-- The input of π1's IV at a root of `F` (`Setup::new`). -/
 def ivInput (c : Circuit) (shape : Bytes) (root : Root) : Bytes :=

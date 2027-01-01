@@ -14,8 +14,6 @@ The chain's bad answers, their counts and the transcript off them are membership
 of `W` and `T` (`shapeW`, `shapeT`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Plain.Soundness

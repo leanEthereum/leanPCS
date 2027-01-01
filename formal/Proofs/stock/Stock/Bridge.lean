@@ -1,6 +1,7 @@
 module
 
-public import Stock.Realization
+public import Security.Middle.Honest
+public import Stock.Reference
 
 /-! # The stock extractor and prover for a fixed chain program
 
@@ -8,22 +9,21 @@ The chain's input is the stock public input of its four little-endian lanes, and
 execution is the stock execution with the same memory and step count.
 -/
 
-open LeanPCS
-
 @[expose] public noncomputable section
 
 namespace Stock
-open Spec Spec.LeanIsa Security Security.Pi1
-open Image.LeanVM (StraightLineExtractor)
-open Image.LeanVM.Semantics (PublicInput)
+open Spec LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Security Security.Pi1
+open LeanVM (bytecodeWords)
+open LeanVM (StraightLineExtractor)
+open LeanVM.Semantics (PublicInput)
 
-abbrev Trace := Image.LeanVM.Semantics.Execution
+abbrev Trace := LeanVM.Semantics.Execution
 
 def lanes (i : Input) : PublicInput :=
-  PublicInput.mk fun j ↦ Field.K.ofLane (digest i)[j]
+  PublicInput.mk fun j ↦ LeanVM.Parameters.K.ofLane (digest i)[j]
 
 def trace (p : LeanIsaProgram) (e : Pi1.Execution) : Trace p :=
-  Image.LeanVM.Semantics.Execution.mk e.logMemory e.memory e.steps
+  LeanVM.Semantics.Execution.mk e.logMemory e.memory e.steps
 
 def execution {p : LeanIsaProgram} (e : Trace p) : Pi1.Execution :=
   ⟨e.logMemorySize, e.memory, e.stepCount⟩
@@ -34,11 +34,11 @@ def fromExtractor (E : StraightLineExtractor) (p : LeanIsaProgram) : StockExtrac
 
 /-- The stock prover at the four little-endian lanes of the frame input. -/
 def prover : StockProver := fun perm p i e rate ↦
-  Image.LeanVM.Prover.prove perm p (lanes i) (trace p e) rate
+  LeanVM.Prover.prove perm p (lanes i) (trace p e) rate
 
 /-- The pinned extractor for the fixed program, with the log supplied by the chain. -/
 def extractor (p : LeanIsaProgram) : StockExtractor :=
-  fromExtractor Image.Stock.Reference.extract p
+  fromExtractor Stock.Reference.extract p
 
 end Stock
 end

@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishUPortsStacking
-public import LeanPCS.Spec.VerifierCircuit.Universal.Counts
+public import Spec.VerifierCircuit.Universal.Counts
 
 /-! # Ports of the sizes of the class of a run
 
@@ -9,13 +9,13 @@ The selections of the WHIR ladder by the stack log and the rate, the ladder and 
 relation of each builder invariant.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 -- An implicit invariant keeps each lemma for each instance without an instance assumption.
 variable {inv : BuilderInvariant}
@@ -45,7 +45,8 @@ theorem Whir.Ladder.new_ports (stack rate lanes : OneHot) (configs : List (List 
                | port_step
 
 /-- The sizes of the class keep the ports. -/
-theorem Counts.new_ports (memory : OneHot) (heights : List OneHot) (rate : OneHot) (l : Spec.Verifier.Layout) :
+theorem Counts.new_ports (memory : OneHot) (heights : List OneHot) (rate : OneHot) (l :
+                                                                                     LeanVM.Protocol.Verifier.Layout) :
     PortsKept (Counts.new memory heights rate l) := by
   unfold Counts.new
   repeat first | monad_port | with_reducible apply Stacking.new_ports | with_reducible apply Whir.Ladder.new_ports

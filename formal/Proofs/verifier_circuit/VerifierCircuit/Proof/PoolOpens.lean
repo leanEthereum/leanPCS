@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.PoolChain
 public import VerifierCircuit.Proof.MerklePruned
 public import VerifierCircuit.Proof.PoolField
 
-open LeanPCS
-
 /-!
 # A balanced pool opens each of its trees
 
@@ -23,7 +21,11 @@ tree, and in the second a free claim takes the place of a unit.
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.Keccak Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 variable {L I : Type} [DecidableEq L] [DecidableEq I] {e : Encoding L I} {p : Pool L I}
 
@@ -53,10 +55,9 @@ a tree of the pool, and returns the leaves of the tree with the paths of the uni
 theorem Pool.Balanced.opens (he : e.Exact) (balanced : p.Balanced e) (fewNodes : p.nodes.length < 2 ^ 32)
     (numbers : (p.trees.map Tree.number).Nodup) (fewTrees : ∀ t ∈ p.trees, t.number < 2 ^ 31)
     {t : Tree} (ht : t ∈ p.trees) (height : t.height ≤ 64) (positions : ∀ q ∈ t.positions, q < 2 ^ 64)
-    {width row : ℕ} (shape : ∀ q ∈ t.positions, ∃ words : List K, words.length = row ∧
-      t.leafAt q = List.replicate (width - row) 0 ++ words) (rest : Bytes) :
-    Id.run (openWith (m := Id) keccakF1600 t.root t.height width row t.positions
-        (rest ++ prunedBytes (labels e p.nodes t) t.leafAt t.height row t.positions)) =
+    {width : ℕ} (shape : ∀ q ∈ t.positions, (t.leafAt q).length = width) (rest : Bytes) :
+    Id.run (openWith (m := Id) keccakF1600 t.root t.height width t.positions
+        (rest ++ prunedBytes (labels e p.nodes t) t.leafAt t.height t.positions)) =
       some (t.positions.map fun q ↦ ⟨q, t.leafAt q, pathAt (labels e p.nodes t) t.height q⟩, rest) := by
   have inside (q : ℕ) (hq : q ∈ t.positions) : q < 2 ^ t.height :=
     balanced.position_lt he fewNodes fewTrees ht height hq (positions q hq)
@@ -78,7 +79,7 @@ theorem Pool.Balanced.opens (he : e.Exact) (balanced : p.Balanced e) (fewNodes :
     congrArg Claim.digest (balanced.give_eq_take he fewNodes fewTrees ht height hq (positions q hq) numbers
       (d := t.height - (k + 1)) (by omega) (Pool.gives_mem_of_node hn) hc
       (by rw [show t.height - (t.height - (k + 1)) = k + 1 by omega]; exact hplace) hcplace)
-  refine openWith_pruned (labels e p.nodes t) t.leafAt t.root t.height width row t.positions rest shape
+  refine openWith_pruned (labels e p.nodes t) t.leafAt t.root t.height width t.positions rest shape
     (fun q hq ↦ ?_) (fun k hk q hq ↦ ?_) (fun q _ ↦ by rw [labels, ite_eq_right (lt_irrefl _)])
   · have leaf := Pool.leaf_mem (e := e) ht hq
     rcases Nat.eq_zero_or_pos t.height with h0 | hpos
@@ -121,7 +122,7 @@ theorem Encoding.field_exact : Encoding.field.Exact where
   below_level τ d := (pow_succ g (2 ^ 32 * τ + d)).symm
   below_injective _ _ := Pool.mul_g_inj
   below_dead := zero_mul g
-  level_ne_dead _ _ := pow_ne_zero _ LeanPcs.Generator.g_ne_zero
+  level_ne_dead _ _ := pow_ne_zero _ LeanVM.Parameters.g_ne_zero
   level_injective hτ hσ hd hc h := Pool.levelWord_inj (by omega) (by omega) hd hc h
   child_index b hi := by
     cases b
@@ -139,7 +140,7 @@ the leaf, and the unit `top` at the root hashes `low` and the free sibling `sibl
 
 namespace Witness
 
-open LeanPcs.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
+open LeanVM.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
 
 variable {L I : Type} (e : Encoding L I)
 
@@ -187,19 +188,19 @@ theorem fits : Encoding.field.Exact ∧ (pool Encoding.field).Balanced Encoding.
     ((pool Encoding.field).trees.map Tree.number).Nodup ∧ (∀ t ∈ (pool Encoding.field).trees, t.number < 2 ^ 31) ∧
     tree Encoding.field 0 ∈ (pool Encoding.field).trees ∧ (tree Encoding.field 0).height ≤ 64 ∧
     (∀ q ∈ (tree Encoding.field 0).positions, q < 2 ^ 64) ∧ ∀ q ∈ (tree Encoding.field 0).positions,
-      ∃ words : List K, words.length = 1 ∧ (tree Encoding.field 0).leafAt q = List.replicate (1 - 1) 0 ++ words :=
+      ((tree Encoding.field 0).leafAt q).length = 1 :=
   ⟨Encoding.field_exact, balanced_field, by decide, by decide, by simp [pool, tree], by simp [pool], by decide,
-    by simp [tree], fun _ _ ↦ ⟨leaf, rfl, rfl⟩⟩
+    by simp [tree], fun _ _ ↦ rfl⟩
 
 /-- At the plain encoding the stock reader accepts the opening of the witness. -/
 theorem opens :
-    Id.run (openWith (m := Id) keccakF1600 (top Encoding.plain).hash 2 1 1 [1, 1]
-        (prunedBytes (labels Encoding.plain (pool Encoding.plain).nodes (tree Encoding.plain 0)) (fun _ ↦ leaf) 2 1
+    Id.run (openWith (m := Id) keccakF1600 (top Encoding.plain).hash 2 1 [1, 1]
+        (prunedBytes (labels Encoding.plain (pool Encoding.plain).nodes (tree Encoding.plain 0)) (fun _ ↦ leaf) 2
           [1, 1])) =
       some ([1, 1].map fun q ↦ ⟨q, leaf, pathAt (labels Encoding.plain (pool Encoding.plain).nodes
         (tree Encoding.plain 0)) 2 q⟩, []) :=
   balanced_plain.opens (t := tree Encoding.plain 0) (width := 1) Encoding.plain_exact (by decide) (by decide)
-    (by simp [pool, tree]) (by simp [pool]) (by decide) (by simp [tree]) (fun _ _ ↦ ⟨leaf, rfl, rfl⟩) []
+    (by simp [pool, tree]) (by simp [pool]) (by decide) (by simp [tree]) (fun _ _ ↦ rfl) []
 
 /-- The units of tree 0 do not serve the leaf of tree 1. -/
 theorem mixed_unbalanced :

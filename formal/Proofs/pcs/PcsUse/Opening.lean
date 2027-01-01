@@ -23,8 +23,6 @@ the refused opening's) has probability at most leanPCS's `completenessBound (Qpr
 rejected.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -32,7 +30,7 @@ open Security
 namespace PcsUse.Opening
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Field Spec.LeanIsa
+open LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
   Pr_runFrom_eq_zero_of_always)
 
@@ -82,7 +80,7 @@ theorem openingGame_eq (zf : ∀ b, Γ b → Out)
   · exact pure_bind _ _
 
 /-- A valid shape for the comparison game's stopped runs. -/
-def shape0 : Spec.LeanPcs.Shape := ⟨16, 1⟩
+def shape0 : Spec.LeanPcs.Shape := ⟨16⟩
 
 theorem shape0_valid : shape0.Valid := by decide
 

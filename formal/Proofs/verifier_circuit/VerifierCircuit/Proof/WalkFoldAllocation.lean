@@ -6,13 +6,13 @@ public import VerifierCircuit.Proof.WalkChecks
 
 /-! # Arithmetic replay through maps and folds, with applications to the equality kernel and dot product -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The arithmetic rules shared by total allocation and by successful runs that preserve readiness. -/
 structure ReplayRules (I : Builder → Prop) where
@@ -109,7 +109,8 @@ theorem dot_replay {s : Builder} (hs : Allocated s) (xs ys : List Val) (hx : Lis
 
 theorem dot_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s)
     (xs ys : List Val) (hx : ListBound xs s) (hy : ListBound ys s) :
-    CheckedWalk s t (liftM (dot xs ys)) (fun w => pure (Spec.Verifier.dot (xs.map (eval w)) (ys.map (eval w))))
+    CheckedWalk s t (liftM (dot xs ys)) (fun w => pure (LeanVM.Protocol.Verifier.dot (xs.map (eval w)) (ys.map (eval
+                                                                                                                 w))))
       eval ValBound := by
   by_cases len : xs.length = ys.length
   · exact CheckedWalk.liftValue ht (dot_replay hs xs ys hx hy len) (fun w h => dot_reads w h xs ys)

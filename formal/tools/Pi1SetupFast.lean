@@ -1,4 +1,4 @@
-import LeanPCS.Spec.Pi1.Setup
+import Spec.Pi1.Setup
 import Std.Data.HashMap
 
 /-!
@@ -12,13 +12,13 @@ read from arrays.
 `Setup.new_eq_newFast` is a `csimp` lemma, so that each compiled call of `Setup.new` runs `Setup.newFast`.
 -/
 
-open LeanPCS
+namespace Spec.Pi1
 
-namespace LeanPCS.Spec.Pi1
-
-open Spec.Field
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
-open LeanPCS.Spec.Pi1 (bCoefficients)
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
+open Spec.Pi1 (bCoefficients)
 
 instance {α : Type} {n : Nat} [Hashable α] : Hashable (Vector α n) := ⟨fun v ↦ hash v.toArray⟩
 
@@ -397,7 +397,7 @@ def Setup.newFast (circuit : Circuit) (bytecode : List UInt64) (shape root : Byt
     List.getElem!_toArray, List.getElem?_toArray]
   rfl
 
-end LeanPCS.Spec.Pi1
+end Spec.Pi1
 
-/-- info: 'LeanPCS.Spec.Pi1.Setup.new_eq_newFast' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Spec.Pi1.Setup.new_eq_newFast' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Spec.Pi1.Setup.new_eq_newFast

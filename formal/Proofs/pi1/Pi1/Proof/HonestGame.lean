@@ -19,15 +19,18 @@ experiment is `expI`, read (**`honestGame_eq`**).
 **`BadBound`** is the bound of the poles that the residual takes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Game
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Security Security.Pi1
-open LeanPCS.Spec.Transcript (KeccakChannel)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Security
+open Security.Pi1
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (KeccakChannel)
+open Spec.VerifierCircuit (Circuit)
 open PcsUse.Honest (AlwaysE someOr mergeE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw alwaysE_someOr
   run_someOr_bind bind_congr_always)
 
@@ -86,7 +89,7 @@ def checkClaimsG (a : Attempt) : Option (List Bytes) → M Bool
   | some claims => do
     if a.openings.toList.map Prod.fst != claims || !claims.all Spec.Frame.wellFormed then
       return false
-    let verdicts ← a.openings.toList.mapM fun (cl, o) ↦ Spec.LeanPcs.verifyBytesWith fs Spec.Frame.logInvRate cl o
+    let verdicts ← a.openings.toList.mapM fun (cl, o) ↦ Spec.LeanPcs.verifyBytesWith fs cl o
     return verdicts.all id
 
 /-- **The verdict of the two readings** on an attempt over `fs`. The verifier reading and the run of the recorded
@@ -300,7 +303,7 @@ namespace Pi1.Proof
 
 open OracleComp
 open Spec Spec.Pi1 Pi1.Statement Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 /-- **The bound of the poles.** In the completeness experiment, staged (`Game.expI`) and run against the lazily
 sampled permutation, a choice in scope whose honest `α` at the function of the final edges is a pole
@@ -308,7 +311,7 @@ sampled permutation, a choice in scope whose honest `α` at the function of the 
 def BadBound (m : Protocol) (c : Circuit) (bytecode : List UInt64) (shape : Bytes)
     (wit : Input → Bytes → Option (Array UInt64)) : Prop :=
   ∀ (a : Root → Rpm.Comp Choice) (Q : ℕ), Budget a Q → Q < 2 ^ 200 →
-    Pr{let r ← (simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+    Pr{let r ← (simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (Game.expI m c bytecode shape wit a))).run []}[InScope m r.1.choice ∧
           Game.PoleAt wit c bytecode shape (LeanPcs.Complete.gOf r.2) r.1.root r.1.choice] ≤
       ENNReal.ofReal (((Q : ℚ) + 2 ^ 34) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 316)

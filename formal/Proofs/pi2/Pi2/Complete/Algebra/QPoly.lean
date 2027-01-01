@@ -17,13 +17,11 @@ numerator `num` vanishes on `V_m` (`honestNum_eval_omega`), so `Z_V` divides it;
 and `q`'s coefficients are its novel-basis polynomial on `D`'s `2N` points (`novE_qCOf`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel LeanPcs.Common
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel Common
 
 /-- **The setup's polynomial**, `σ`'s: the multilinear extension of the setup's words read at `t`'s digits. -/
 noncomputable def sigmaPoly (c : Circuit) : E[X] := mlePoly c.logN (tableOf (setupWords c).toList)

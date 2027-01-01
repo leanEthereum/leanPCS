@@ -17,13 +17,11 @@ its pairs' `1/d_p` (`blockRuns_sum`), and **a group's entry of `at_t`, if its de
 `d_p ≠ 0` and the value `Σ_(p ∈ g) 1/d_p`** (`atT_group`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 LeanPcs.Field LeanPcs.Common
+open LeanVM.Parameters Spec.Pi2 LeanPcs.Field
 
 /-! ## Lists -/
 

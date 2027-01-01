@@ -7,8 +7,6 @@ import Batteries.Control.Lemmas
 import Mathlib.Data.List.ReduceOption
 import VerifierCircuit.Proof.SizesULogReplay
 
-open LeanPCS
-
 /-! # The structural facts of each run of the stacking
 
 Each run of `Stacking.new` has a stack one-hot and a depth one-hot with an entry. A kappa of a stacked column, or of a
@@ -21,9 +19,13 @@ value between one and `2^initialFold` (`lanes_high`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout tables opKeccak committedLanes qkeccakSlotBits)
-open LeanPCS.Spec.Verifier.Whir (minLogStack maxLogStack initialFold)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak committedLanes qkeccakSlotBits)
+open LeanVM.Parameters.Whir (minLogStack maxLogStack initialFold)
 
 attribute [local instance] lexOrd
 
@@ -56,7 +58,7 @@ theorem qkeccak_column_source (b : Nat) :
 
 /-- Each table has a block on the push side of the bus. -/
 theorem table_push_source (b : Nat) {t : Nat} (ht : t < tables.length) :
-    (2 + t, 0) ∈ (blockKappaSources b).take (3 + (tables.map (·.flushes.push.length)).sum) := by
+    (2 + t, 0) ∈ (blockKappaSources b).take (4 + (tables.map (·.flushes.push.length)).sum) := by
   have len : (tables.flatMap fun table => List.replicate table.flushes.push.length (2 + table.opcode, 0)).length =
       (tables.map (·.flushes.push.length)).sum := by decide
   have all : ((List.range tables.length).all fun t =>
@@ -141,7 +143,7 @@ theorem stacking_new_runs {s t : Builder} {memory : OneHot} {heights : List OneH
     st.stack.entries ≠ [] ∧ st.depth.entries ≠ [] ∧
     (∀ i k, (2 + i, k) ∈ (columnKappaSources l.logBytecode).reduceOption → ∀ o, heights[i]? = some o →
       o.entries ≠ [] → o.high + k ≤ l.stackLog → o.high + k ≤ st.stack.high) ∧
-    (∀ i, (2 + i, 0) ∈ (blockKappaSources l.logBytecode).take (3 + l.push.length) → ∀ o, heights[i]? = some o →
+    (∀ i, (2 + i, 0) ∈ (blockKappaSources l.logBytecode).take (4 + l.push.length) → ∀ o, heights[i]? = some o →
       o.entries ≠ [] → o.high ≤ l.stackLog → o.high ≤ st.depth.high) ∧
     (memory.entries ≠ [] → (∀ o ∈ heights, o.entries ≠ []) →
       stackTotal l.logBytecode memory.low (heights.map (·.low)) ≤ 2 ^ l.stackLog → l.stackLog ≤ maxLogStack →

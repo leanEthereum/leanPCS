@@ -3,7 +3,7 @@ module
 
 public import Mldsa.Wire.Check
 public import Mldsa.Link.Sat
-public import LeanPCS.Spec.Mldsa.Circuit.Signature
+public import Spec.Mldsa.Circuit.Signature
 public import Membership.F0.Chi.Words
 import Mathlib.Tactic.LinearCombination
 import Mldsa.Link.Konst
@@ -27,13 +27,11 @@ every copy of `σ`, the pins), the valuation `valOf cells` (`Spec.Mldsa.Circuit.
 * **`deployed_sound`**: for the circuit for OpenSSL's key, given the evaluated `deployedWireCheck () = true`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Wire
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit LeanPcs.Common
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Common
 
 /-! ## Packed words -/
 

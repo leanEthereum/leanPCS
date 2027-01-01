@@ -17,17 +17,17 @@ not lost is extracted (`extracts_of_not_lost`), and won at the end, since the la
 the stacks (`won_of_check`). This is the link of π1's instance of the chain (**`link_of`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec Spec.Field Spec.Pi1 Pi1.Statement Finset Security Security.Pi1 Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (rootBytes rootHeadOfBytes)
+open Spec LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Security Security.Pi1 Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (rootBytes rootHeadOfBytes)
 open Pi2.Rounds (RoundSpec Op RbrPiop)
 open Pi2.Chain (Words)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 theorem length_drawChals (k : ℕ) (a : PcsUse.Rate.RateAns) :
     (drawChals (chainLayout.draw k) a).length = if k = 0 then 5 else if k < 8 then 2 else 1 := by
@@ -46,16 +46,16 @@ theorem scalarsAt_take (stream : Bytes) (v : ℕ) :
 
 theorem extracted_at {cl : Claim E} {log : Rpm.Log} {sh : Spec.LeanPcs.Shape} {cm : Root}
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimBytes cl))
-    (hsh : (⟨cl.point.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = sh) (hv : sh.Valid)
+    (hsh : (⟨cl.point.length⟩ : Spec.LeanPcs.Shape) = sh) (hv : sh.Valid)
     (hcm : (⟨Spec.LeanPcs.digestOfBytes (rootBytes cl.root.1 cl.root.2)⟩ : Root) = cm) :
     ∃ W : Vector K (2 ^ sh.n), LeanPcs.pcsExtractor sh cm log = some W ∧
-      Spec.Verifier.multilinearEval (W.toList.map ofK) cl.point = cl.value := by
+      LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) cl.point = cl.value := by
   subst hsh hcm
   exact extracted_of_claim h hv
 
 theorem rowValue_words {n : ℕ} (W : Vector K (2 ^ n)) {p : List E} (hp : p.length = n) (F : ℕ → K)
     (hF : ∀ i < 2 ^ n, W.toList.getD i 0 = F i) :
-    Spec.Verifier.multilinearEval (W.toList.map ofK) p = rowValue (fun y ↦ ofK (F y)) p := by
+    LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) p = rowValue (fun y ↦ ofK (F y)) p := by
   rw [multilinearEval_eq_rowValue _ _ (by simp [hp]), rowValue, rowValue]
   refine sum_congr rfl fun y hy ↦ ?_
   rw [mem_range, hp] at hy
@@ -63,7 +63,7 @@ theorem rowValue_words {n : ℕ} (W : Vector K (2 ^ n)) {p : List E} (hp : p.len
     List.getD_eq_getElem _ _ (by simpa using hy)]
 
 variable {m : Protocol} {c : Circuit} {bytecode : List UInt64} {shape : Bytes}
-  {serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)}
+  {serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)}
 
 /-- **π1's link.** An accepted run at the root `root` of `F`, whose claims and `F` are extracted and whose extracted
 proof fails, has words under the commitments of rounds `0` and `1` with which it is lost at the start and won at the

@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Evm.Run
+public import Spec.Evm.Run
 
 /-!
 # Replaying a recorder against a recorded graph
@@ -17,13 +17,11 @@ node, and by a hash of the index. A tree only ever answers with an entry of `L` 
 index is compared with the one asked for (`Index.Sound`): the hashes need no property.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Base.Evm
 
-open Spec.Evm Spec.Field
+open Spec.Evm LeanVM.Parameters
 
 /-! ## Search trees of nodes -/
 

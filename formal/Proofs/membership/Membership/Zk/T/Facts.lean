@@ -3,8 +3,9 @@ module
 public import Membership.Zk.T.Instance
 import Base.Facts
 import LeanPcs.Zk.FirstMessage
-import LeanPcs.Protocol.EndToEnd.Complete.Gkr
+import LeanVM.Protocol.EndToEnd.Complete.Gkr
 import LeanPcs.Zk.Alg.Lines
+public import LeanPcs.Protocol.Compile.Prover
 
 /-!
 # The algebra of `T`'s pruned layout (Lemma 6′)
@@ -14,13 +15,13 @@ bad challenges (`Conds.lean`), its constructions (`Cancel.lean`) and the masks t
 (`Table.lean`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.T
 
-open LeanPcs Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanPcs Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Whir
+  LeanVM.Protocol LeanVM.Protocol.Whir
+  LeanPcs.Field
 open Base.Ntt (bitsOf)
 open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 
@@ -132,8 +133,8 @@ theorem exists_masks_cells (S : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool 
     intro v x'' hv hx
     have h2 : 2 * bitsToNat v / 2 = bitsToNat v := by omega
     have h3 : 2 * bitsToNat v % 2 = 0 := by omega
-    simp only [tOn, h2, h3, tLaneMasked, ↓reduceIte, tDataGroups, maskEmptyGroups, Bool.or_false,
-      Bool.and_eq_true, decide_eq_true_eq, maskedInChunk_t]
+    simp only [tOn, h2, h3, tLaneMasked, ↓reduceIte, tDataGroups, Bool.and_eq_true, decide_eq_true_eq,
+      maskedInChunk_t]
     refine ⟨hv, ?_⟩
     split_ifs <;> omega
   have hW1 : ∀ v x'' f₀ f₁, S v x'' f₀ f₁ + kap f₀ f₁ * A (Fin.cons true v) x'' ≠ 0 →
@@ -172,8 +173,8 @@ theorem exists_masks_cells (S : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool 
     simp only [Bool.true_eq_false, ↓reduceIte, hA0, mul_zero, add_zero, hW, hu']
 
 /-- An admitted shape is `T`'s: `2^(20 + 6)` data words. -/
-theorem valid_eq {n logInvRate : Nat} (hv : tZkLayout.Valid n logInvRate) :
-    n = 20 + 6 ∧ logInvRate = 1 := hv
+theorem valid_eq {n : Nat} (hv : tZkLayout.Valid n) :
+    n = 20 + 6 := hv
 
 /-- **The claim reads the data alone** (C1). -/
 theorem t_layoutEval (data : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 1 + 5 + 2)))
@@ -190,10 +191,10 @@ theorem c2_inRange (Q : List ℕ) : ∀ y ∈ rowPoints (inRange (2 ^ (20 + 1 + 
 
 /-- **Lemma 6′'s cancelling masks in `T`'s layout.** -/
 theorem t_cancel (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins)
-    (hgood : tZkLayout.good (20 + 6) 1 p coins) (data : Vector K tDataLen)
+    (hgood : tZkLayout.good (20 + 6) p coins) (data : Vector K tDataLen)
     (hdata : tZkLayout.value data p = 0) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList coins (tZkLayout.table data masks) := by
+      LeanPcs.Zk.Invisible (20 + 6 + 2) (tZkLayout.point p).toList coins (tZkLayout.table data masks) := by
   obtain ⟨⟨-, hα, hαK, hQ, hbad⟩, hw⟩ := hgood
   have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas := by
     have := hbad 21 rfl
@@ -214,14 +215,14 @@ theorem t_cancel (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins)
 
 /-- **Lemma 6′'s row-moving masks in `T`'s layout.** -/
 theorem t_moveBlock (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins) (leaf : Nat)
-    (hgood : tZkLayout.good (20 + 6) 1 p { coins with queries := leaf :: coins.queries })
+    (hgood : tZkLayout.good (20 + 6) p { coins with queries := leaf :: coins.queries })
     (hleaf : leaf < 2 ^ (20 + 6 - 4 + 1))
     (hq : ∀ q ∈ coins.queries, q < 2 ^ (20 + 6 - 4 + 1) ∧ q ≠ leaf)
     (block : List K) (hblock : block.length = 17) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList coins
+      LeanPcs.Zk.Invisible (20 + 6 + 2) (tZkLayout.point p).toList coins
         (tZkLayout.table (Vector.replicate _ 0) masks) ∧
-      tZkLayout.rowBlock (Spec.Prover.stackWordFast (20 + 6 + 2) 1
+      tZkLayout.rowBlock (LeanVM.Prover.stackWordFast (20 + 6 + 2) 1 64
         (tZkLayout.table (Vector.replicate _ 0) masks).toArray leaf) = block := by
   obtain ⟨⟨-, hα, hαK, hQ, hbad⟩, hw⟩ := hgood
   have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas := by
@@ -309,9 +310,9 @@ groups `0 … 16` at their first cell ((C2): the `κ`-masks reach every row). -/
 theorem t_freeRows (x : Nat) (hx : x < 2 ^ (20 + 6 - 4 + 1)) :
     ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (20 + 6 + 2))),
       2 ^ 1088 ≤ Fintype.card T ∧
-        ∀ t t', Spec.Prover.stackWordFast (20 + 6 + 2) 1
+        ∀ t t', LeanVM.Prover.stackWordFast (20 + 6 + 2) 1 64
             (tTab (n := 20 + 6) (Vector.replicate _ 0) (κ t)).toArray x =
-          Spec.Prover.stackWordFast (20 + 6 + 2) 1
+          LeanVM.Prover.stackWordFast (20 + 6 + 2) 1 64
             (tTab (n := 20 + 6) (Vector.replicate _ 0) (κ t')).toArray x → t = t' := by
   choose κ hκ using fun t : Fin 17 → K ↦
     exists_masks_cells (fun _ _ _ _ ↦ 0) (bumps t) (fun _ _ _ _ h ↦ absurd rfl h) (bumps_supp t)
@@ -461,13 +462,14 @@ theorem t_existsData (p : Vector E (20 + 6)) (hp : wHides p = true) (value : E) 
       simp [hu0, dsAt, dsPart, tD_lowData, ht, mleK_zero]
     · simp
 
-open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete Spec.Prover in
+open LeanPcs.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete LeanVM.Prover LeanVM.Protocol.Compile
+  LeanVM.Protocol.Whir.Complete in
 /-- **Masks set `T`'s first round message's coefficient of `X²`** at a point that hides the data in `W`'s sense:
 the free words `freeOne H` of the slot `(0, 0)` of the partner lane of group `0`, read with the weight of that slot
 (`fstar_limb`) and of group `0` (no coordinate of the point is `1`). -/
 theorem t_firstMessage (p : Vector E (20 + 6)) (hp : wHides p = true) (c : E) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      (Spec.Prover.prodRound (LeanPcs.Zk.level0Fold (tPt p).toList
+      (LeanVM.Prover.prodRound (LeanPcs.Zk.level0Fold (tPt p).toList
         (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) [])).getD 2 0 = c := by
   have hp1 : ∀ k : Fin (20 + 6), qOf p k ≠ 1 := fun k ↦
     ne_one_of_wHides hp (by
@@ -491,8 +493,8 @@ theorem t_firstMessage (p : Vector E (20 + 6)) (hp : wHides p = true) (c : E) :
   set t := tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks with ht
   refine ⟨masks, ?_⟩
   rw [tPt_toList]
-  show (Spec.Prover.prodRound (Spec.Prover.basisTableA (20 + 1 + 7) [1] [.ood (List.ofFn P) 0],
-    Spec.Prover.stackTableA (20 + 1 + 7) t.toArray)).getD 2 0 = c
+  show (LeanVM.Prover.prodRound (LeanVM.Prover.basisTableA (20 + 1 + 7) [1] [.ood (List.ofFn P) 0],
+    LeanVM.Prover.stackTableA (20 + 1 + 7) t.toArray)).getD 2 0 = c
   refine getD_two_prodRound _ _ ?_ c fun X ↦ ?_
   · rw [← Array.length_toList, ← Array.length_toList, toList_basisTableA_ood,
       toList_stackTableA_toArray, weight₀, basisTable, length_tableOf, stack₀, length_stackTable]

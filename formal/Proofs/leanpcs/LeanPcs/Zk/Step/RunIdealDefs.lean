@@ -24,16 +24,15 @@ not of the layout; the events of the run (`runHas`, `EvAtt`, `EvTail`, `Hit`) ar
   of `plant` and of `announce` (`plantCost`, `openCost`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
-open LeanPCS.Spec.Prover (prodRound grindTries)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanPcs.Protocol.Rpm
+open LeanVM.Prover (grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -62,27 +61,23 @@ noncomputable def grindError : ℝ := 1 / 2 ^ 200
 holds at most `N + 1` rooted states. -/
 def Sized3 (N : Nat) (s : RomSim) (c : RomCache) : Prop := Sized N s c ∧ s.chains.length ≤ N + 1
 
-theorem Sized3.mono {N N' : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) (hN : N ≤ N') :
-    Sized3 N' s c :=
-  ⟨h.1.mono hN, h.2.trans (by omega)⟩
-
 /-- The scalar in the lanes `4` to `6` of an input of `π`: where a duplex input holds the second
 scalar that waits to be absorbed. -/
 def secondOf (x : Common.KState320) : E :=
-  E.ofLimbs (K.ofLane (F1600.lane (state320Equiv.symm x) 4))
-    (K.ofLane (F1600.lane (state320Equiv.symm x) 5))
-    (K.ofLane (F1600.lane (state320Equiv.symm x) 6))
+  E.ofLimbs (K.ofLane (LeanVM.Semantics.Keccak.lane (state320Equiv.symm x) 4))
+    (K.ofLane (LeanVM.Semantics.Keccak.lane (state320Equiv.symm x) 5))
+    (K.ofLane (LeanVM.Semantics.Keccak.lane (state320Equiv.symm x) 6))
 
 /-- An input of `π` whose first sixteen lanes are zero, as the duplex input of a sponge with no
 scalar waiting. -/
-def SqueezeLike (x : Common.KState320) : Prop := ∀ i < 16, F1600.lane (state320Equiv.symm x) i = 0
+def SqueezeLike (x : Common.KState320) : Prop := ∀ i < 16, LeanVM.Semantics.Keccak.lane (state320Equiv.symm x) i = 0
 
 /-- An input of `π` whose lanes from the sixth on are zero, as the seed input of an opening. -/
 def SeedLike (x : Common.KState320) : Prop :=
-  ∀ i, 5 ≤ i → i < 25 → F1600.lane (state320Equiv.symm x) i = 0
+  ∀ i, 5 ≤ i → i < 25 → LeanVM.Semantics.Keccak.lane (state320Equiv.symm x) i = 0
 
 /-- The last lane of the rate of SHAKE256 of a state, which a duplex input keeps. -/
-def lastRate (x : Common.KState320) : UInt64 := F1600.lane (state320Equiv.symm x) 16
+def lastRate (x : Common.KState320) : UInt64 := LeanVM.Semantics.Keccak.lane (state320Equiv.symm x) 16
 
 /-- **The invariant of the simulator that the opening's first challenge needs.**
 
@@ -124,7 +119,8 @@ its lanes `4` to `6` is new and answered by `F` (`FreshF`). The input of the fir
 the opening, which holds the prover's first message, is such. -/
 def FreshStartAt (s : RomSim) (c : RomCache) (state : KeccakState) (g : E) : Prop :=
   ∀ x : Common.KState320,
-    (∀ i, 16 ≤ i → i < 25 → F1600.lane (state320Equiv.symm x) i = F1600.lane state i) →
+    (∀ i, 16 ≤ i → i < 25 →
+      LeanVM.Semantics.Keccak.lane (state320Equiv.symm x) i = LeanVM.Semantics.Keccak.lane state i) →
       secondOf x = g → FreshF s c x
 
 /-! ## The challenges a history is within -/
@@ -139,20 +135,20 @@ noncomputable def sampleRun {α : Type} : VerifierProgram α → ProbComp (Optio
 /-- **The law of the opened positions of level `0` when every challenge is fresh**: the
 verifier's sampling of the queries of the first level on uniform challenges, in the tree of
 level `0`. -/
-noncomputable def zkQueries (n logInvRate : Nat) : ProbComp (List Nat) :=
-  match (zkLevels n logInvRate).head? with
+noncomputable def zkQueries (n : Nat) : ProbComp (List Nat) :=
+  match (zkLevels n).head? with
   | none => pure []
   | some first =>
-    (fun r : Option (List Nat) ↦ (r.getD []).map (· % 2 ^ zkHeight n logInvRate)) <$>
+    (fun r : Option (List Nat) ↦ (r.getD []).map (· % 2 ^ zkHeight n)) <$>
       sampleRun (sampleQueries (n + 2 - first.whir.fold + first.whir.logInvRate)
         first.whir.queries)
 
 /-- **The ideal challenges of level `0`** at a point `p`: whether six uniform fold challenges and
 positions of the law `zkQueries` are in `B`. -/
-noncomputable def idealCoins {n : Nat} (logInvRate : Nat) (B : Vector E n → Level0Coins → Prop)
+noncomputable def idealCoins {n : Nat} (B : Vector E n → Level0Coins → Prop)
     (p : Vector E n) : ProbComp Prop :=
-  ($ᵗ (Fin Spec.Verifier.Whir.initialFold → E)) >>= fun a ↦
-    zkQueries n logInvRate >>= fun positions ↦ pure (B p ⟨List.ofFn a, positions⟩)
+  ($ᵗ (Fin LeanVM.Parameters.Whir.initialFold → E)) >>= fun a ↦
+    zkQueries n >>= fun positions ↦ pure (B p ⟨List.ofFn a, positions⟩)
 
 /-! ## The events of the strategy's histories -/
 

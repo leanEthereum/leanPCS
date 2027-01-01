@@ -11,13 +11,11 @@ values on `V_m` (`hPoly_eval_omega`); its top coefficient is their sum over `V_m
 `c(α)` for a balanced copy. `Q`'s slot `H = mul_x(h)` is `x h + c Z_V` (`novE_mulX`), `x h'` with `h' = h + c L_0`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Base.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Base.Novel
 
 /-! ## Sums over `V_m` -/
 

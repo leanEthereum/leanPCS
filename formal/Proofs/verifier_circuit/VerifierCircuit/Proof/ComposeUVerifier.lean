@@ -9,14 +9,12 @@ public import VerifierCircuit.Proof.SizesUAnnouncedFactsRange
 (`WalkFacts`). An admitted capacity has a range with a layout (`capacityRange_of_admitted`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.ComposeU
 
 open Spec.VerifierCircuit
-open LeanPCS.Spec.LeanIsa (bytecodeWords)
+open LeanVM (bytecodeWords)
 
 /-- The circuit of each admitted capacity implements stock verifier acceptance and replay within the capacity. -/
 theorem circuitCorrect

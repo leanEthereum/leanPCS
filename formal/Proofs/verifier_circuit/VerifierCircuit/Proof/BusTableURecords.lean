@@ -11,15 +11,15 @@ the selector of this round the constant one, so the round is a present round and
 check then records as in the present proof.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Table tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts switchedSumcheck Bus.masked)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Table tables)
+open Spec.VerifierCircuit.Universal (Counts switchedSumcheck Bus.masked)
 
 private theorem mask_first (o : OneHot) :
     BuildReturns o.mask (fun m => 0 < o.low → m.getD 0 (.constant 0) = .constant 1) := by
@@ -76,14 +76,13 @@ private theorem readRowsU_stage {s : Builder} {t : Transcript} (hs : Allocated s
 check at the end. A table whose smallest height is positive makes the last round a present round, so its claim is a
 wire. -/
 theorem tableSumcheckU_records {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s)
-    (empty : t.sponge.pending = []) (counts : Counts) (busForms : FormGrid) (cp fp equalityPoint : List Val)
+    (empty : t.sponge.pending = []) (counts : Counts) (busForms : FormGrid) (fp equalityPoint : List Val)
     (target : Val) (count : counts.heights.length = tables.length)
     (positive : ∃ o ∈ counts.heights, 0 < o.low ∧ 0 < o.entries.length)
     (entries : ∀ o ∈ counts.heights, ∀ x ∈ o.entries, ValBound x s) (gridBound : GridBound busForms s)
-    (he : ListBound equalityPoint s) (hc : ListBound cp s) (hf : ListBound fp s) (hv : ValBound target s)
-    (widths : busForms.toList.map Array.size = List.replicate tables.length fp.length)
-    (capacity : (tables.map Table.nConstraints).sum ≤ cp.length) :
-    RecordingStage s t (Universal.tableSumcheck tables counts busForms cp fp equalityPoint target) RowsBound := by
+    (he : ListBound equalityPoint s) (hf : ListBound fp s) (hv : ValBound target s)
+    (widths : busForms.toList.map Array.size = List.replicate tables.length fp.length) :
+    RecordingStage s t (Universal.tableSumcheck tables counts busForms fp equalityPoint target) RowsBound := by
   rw [tableSumcheckU_grouped]
   unfold groupedTableU
   obtain ⟨o, ho, low, nonempty⟩ := positive
@@ -117,9 +116,9 @@ theorem tableSumcheckU_records {s : Builder} {t : Transcript} (hs : Allocated s)
     (tables.zip below) fun x h => listBound_grow (hbm x.2 (List.of_mem_zip h).2) (bd.trans de)).recording.bind
     fun rows z j hj ej hz ⟨hr, nr⟩ => ?_
   have sj := (sd.trans de).trans ej
-  refine (Stage.liftBuild hz (tableTerminal_replay hj busForms weights cp fp rows (gridBound.grow sj)
-    (listBound_grow hw ej) (listBound_grow hc sj) (listBound_grow hf sj) (fun r h => (hr r h).2)
-    (by simp [nr, lb, count]) widths capacity)).recording.bind fun term x k hk jk hx bt => ?_
+  refine (Stage.liftBuild hz (tableTerminal_replay hj busForms weights fp rows (gridBound.grow sj)
+    (listBound_grow hw ej) (listBound_grow hf sj) (fun r h => (hr r h).2)
+    (by simp [nr, lb, count]) widths)).recording.bind fun term x k hk jk hx bt => ?_
   refine (assertEq_cells_records hk hx bt (valBound_grow hy ((de.trans ej).trans jk)) (.inr wire)).bind
     fun _ v' k' hk' kk hv'' _ => (Stage.pure hk' hv'' (hr.grow (jk.trans kk))).recording
 

@@ -14,13 +14,13 @@ end state in its place. The walk reads no front word, keeps the cursor and adds 
 (`queriesU_keeps`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A run that keeps the values of `s`, where each assignment that agrees with the end values and satisfies `s`
 satisfies the end state. -/

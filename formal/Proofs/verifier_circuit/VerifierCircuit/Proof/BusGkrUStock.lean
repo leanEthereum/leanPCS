@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WalkSwitchSumcheck
 public import VerifierCircuit.Proof.WalkMaskBus
 
-open LeanPCS
-
 /-! # The stock bus GKR in the cells of the universal circuit
 
 The universal GKR keeps its point at the largest depth of the range, so each circuit state is a stock state with zeros
@@ -16,9 +14,11 @@ units in that form, and each runs as the stock GKR step with zeros appended (`ro
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field
-open LeanPCS.Spec.Verifier (GkrState gkrStep gkrLayers sumcheck polyEval prodE multilinearEval)
-open LeanPCS.Spec.Verifier.Compile (VerifierProgram VerifierProgramState)
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (GkrState gkrStep gkrLayers sumcheck polyEval prodE multilinearEval)
+open LeanVM.Protocol.Compile (VerifierProgram VerifierProgramState)
 
 theorem program_bind_pure {α : Type} (p : VerifierProgram α) : p >>= Pure.pure = p := by
   change p.bind VerifierProgram.ret = p
@@ -232,13 +232,14 @@ GKR runs as the stock GKR at depth `d` with its point continued by zeros to `D` 
 theorem gkrStockU_eq (d D L : Nat) (pos : 1 ≤ d) (le : d ≤ D) (fits : D ≤ 2 + 2 * L) :
     StockEq (gkrStockU (decide (d % 2 = 0))
         (List.replicate ((d - 1) / 2) true ++ List.replicate (L - (d - 1) / 2) false) (2 + 2 * L - D))
-      ((fun r => (r.1, r.2.1 ++ List.replicate (D - d) 0, r.2.2)) <$> Spec.Verifier.verifyGkrGrandProducts d) := by
+      ((fun r => (r.1, r.2.1 ++ List.replicate (D - d) 0, r.2.2)) <$> LeanVM.Protocol.Verifier.verifyGkrGrandProducts
+                  d) := by
   have cutZeros (P : List E) (z c : Nat) (h : c ≤ z) :
       (P ++ List.replicate z 0).take ((P ++ List.replicate z 0).length - c) = P ++ List.replicate (z - c) 0 := by
     rw [List.length_append, List.length_replicate, show P.length + z - c = P.length + (z - c) by omega,
       List.take_length_add_append, List.take_replicate, Nat.min_eq_left (Nat.sub_le z c)]
   have step : (if d % 2 = 0 then 2 else 1) = if decide (d % 2 = 0) then 2 else 1 := by simp
-  unfold gkrStockU Spec.Verifier.verifyGkrGrandProducts
+  unfold gkrStockU LeanVM.Protocol.Verifier.verifyGkrGrandProducts
   simp only [stock_map, program_bind_assoc]
   refine StockEq.bind (StockEq.of_eq rfl) fun _ shared _ _ => StockEq.bind (StockEq.of_eq rfl) fun _ count _ _ => ?_
   rw [rootStock_eq, gkrLayers_first d pos, stock_map, program_bind_assoc, program_bind_assoc, step]

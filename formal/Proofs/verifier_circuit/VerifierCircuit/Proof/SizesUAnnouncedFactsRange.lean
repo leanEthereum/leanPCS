@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.SizesUCapacity
 
-open LeanPCS
-
 /-! # The range of an admitted capacity
 
 A capacity at most the largest stack log, which holds the stack of the smallest class of a bytecode, has a range
@@ -15,9 +13,13 @@ range, and each search for a largest size starts at a value that fits.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout buildLayout placementsOf tableLogFloors tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout placementsOf tableLogFloors tables)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- The values from `a` on that pass have a last one below `a + n` when `a` passes. -/
 private theorem largest_some (p : Nat → Bool) (a n : Nat) (positive : 0 < n) (first : p a = true) :
@@ -43,8 +45,8 @@ private theorem mapM_exists {α β : Type} {f : α → Option β} {P : β → Pr
 
 /-- A capacity at most the largest stack log that holds the stack of the smallest class has a range with a layout. -/
 theorem capacityRange_of_admitted {code : List K} {cap : Nat}
-    (bounded : cap ≤ Spec.Verifier.Whir.maxLogStack)
-    (floor : (buildLayout code Spec.LeanIsa.minLogMem (tableLogFloors.map (2 ^ ·))).map
+    (bounded : cap ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (floor : (buildLayout code LeanVM.Parameters.minLogMem (tableLogFloors.map (2 ^ ·))).map
       (fun l => decide (l.stackLog ≤ cap)) = some true) :
     ∃ r l, Universal.Range.ofCapacity code cap = some r ∧ r.layout code = some l := by
   obtain ⟨lf, built, fits⟩ := Option.map_eq_some_iff.mp floor
@@ -57,47 +59,47 @@ theorem capacityRange_of_admitted {code : List K} {cap : Nat}
     intro i h₁ h₂
     simp only [List.getElem_zipWith, List.getElem_map, log2Ceil_pow]
     omega
-  have stackLow : Spec.Verifier.Whir.minLogStack ≤ lf.stackLog := by
+  have stackLow : LeanVM.Parameters.Whir.minLogStack ≤ lf.stackLog := by
     rw [stack]; simp only [placementsOf]; omega
   obtain ⟨ladder, hladder⟩ := Option.isSome_iff_exists.mp (ladder_admissible (logN := lf.stackLog) (rate := 1)
     ⟨stackLow, fits.trans bounded, by decide, by decide⟩)
-  have lowLayout : (⟨Spec.LeanIsa.minLogMem, tableLogFloors, 1⟩ : Shape).layout code = some lf := by
+  have lowLayout : (⟨LeanVM.Parameters.minLogMem, tableLogFloors, 1⟩ : Shape).layout code = some lf := by
     simp [Shape.layout, built, sameLow, hladder, discard]
     rfl
-  have lowFits : ((⟨Spec.LeanIsa.minLogMem, tableLogFloors, 1⟩ : Shape).layout code).any
+  have lowFits : ((⟨LeanVM.Parameters.minLogMem, tableLogFloors, 1⟩ : Shape).layout code).any
       (fun x => decide (x.stackLog ≤ cap)) = true := by simp [lowLayout, fits]
   obtain ⟨M, hM, memoryLow, memoryHigh⟩ := largest_some
     (fun v => ((⟨v, tableLogFloors, 1⟩ : Shape).layout code).any fun x => decide (x.stackLog ≤ cap))
-    Spec.LeanIsa.minLogMem (Spec.LeanIsa.maxLogMem + 1 - Spec.LeanIsa.minLogMem) (by decide) lowFits
+    LeanVM.Parameters.minLogMem (LeanVM.Parameters.maxLogMem + 1 - LeanVM.Parameters.minLogMem) (by decide) lowFits
   have floorsSmall : ∀ t < tables.length, tableLogFloors[t]! ≤ 30 := by decide
   obtain ⟨HS, hHS, length, small⟩ := mapM_exists (xs := List.range tables.length) (P := (· ≤ 30))
     (f := fun t => ((List.range' tableLogFloors[t]! (30 + 1 - tableLogFloors[t]!)).takeWhile fun v =>
-      ((⟨Spec.LeanIsa.minLogMem, tableLogFloors.set t v, 1⟩ : Shape).layout code).any
+      ((⟨LeanVM.Parameters.minLogMem, tableLogFloors.set t v, 1⟩ : Shape).layout code).any
         fun x => decide (x.stackLog ≤ cap)).getLast?) (by
     intro t member
     have ht := List.mem_range.mp member
     have same : tableLogFloors.set t tableLogFloors[t]! = tableLogFloors := by
       rw [getElem!_pos tableLogFloors t (by omega), List.set_getElem_self]
     obtain ⟨top, htop, -, below⟩ := largest_some
-      (fun v => ((⟨Spec.LeanIsa.minLogMem, tableLogFloors.set t v, 1⟩ : Shape).layout code).any
+      (fun v => ((⟨LeanVM.Parameters.minLogMem, tableLogFloors.set t v, 1⟩ : Shape).layout code).any
         fun x => decide (x.stackLog ≤ cap)) tableLogFloors[t]! (30 + 1 - tableLogFloors[t]!)
       (by have := floorsSmall t ht; omega)
       (by simp only [same]; exact lowFits)
     exact ⟨top, htop, by have := floorsSmall t ht; omega⟩)
   have hr : Range.ofCapacity code cap =
-      some ⟨⟨Spec.LeanIsa.minLogMem, tableLogFloors, 1⟩, ⟨M, HS, 4⟩, cap⟩ := by
+      some ⟨⟨LeanVM.Parameters.minLogMem, tableLogFloors, 1⟩, ⟨M, HS, 4⟩, cap⟩ := by
     unfold Range.ofCapacity
     simp only [guard, bind, stackLow.trans fits, bounded, and_self, ↓reduceIte]
     rw [hM, hHS]
     rfl
-  have memoryTop : M ≤ Spec.LeanIsa.maxLogMem := by
-    unfold Spec.LeanIsa.maxLogMem Spec.LeanIsa.minLogMem at *; omega
+  have memoryTop : M ≤ LeanVM.Parameters.maxLogMem := by
+    unfold LeanVM.Parameters.maxLogMem LeanVM.Parameters.minLogMem at *; omega
   obtain ⟨lh, hlh⟩ := Option.isSome_iff_exists.mp (show (buildLayout code M (HS.map (2 ^ ·))).isSome by
     unfold buildLayout
     rw [hlog]
     simp only [List.length_range] at length
-    simp [bus, bytecode, length, memoryLow, memoryTop]
-    exact fun h member => Nat.pow_le_pow_right (by decide) (small h member))
+    simp [bus, length, memoryLow, memoryTop]
+    exact ⟨fun h member => Nat.pow_le_pow_right (by decide) (small h member), Nat.sub_le_iff_le_add.mp bytecode⟩)
   refine ⟨_, { lh with stackLog := min lh.stackLog cap }, hr, ?_⟩
   simp [Range.layout, ofCapacity_has hr lowLayout fits, lowLayout, fits, bounded, hlh]
 

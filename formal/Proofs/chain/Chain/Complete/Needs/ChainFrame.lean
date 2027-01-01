@@ -10,19 +10,18 @@ The frame check's verifier (`verifyTWith`) draws its head by a run of blocks (`h
 of the rate of the label's answer's state hashed with the stream's first 160 bytes (`always_recorded_verifyTWith`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Chain.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open PcsUse (Always)
-open LeanPCS.Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open Security.Frame (recorded)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample runBlocks headBlocks results afterBlocks segs)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)

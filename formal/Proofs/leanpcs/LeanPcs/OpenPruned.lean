@@ -7,12 +7,23 @@
 
 module
 
-public import LeanPcs.Protocol.OpenPruned
+public import LeanPcs.Protocol.OpenWithHash
+public import Spec.Prover.Run
+public import LeanVM.Protocol.KeccakHash
+public import LeanPcs.Field
+public import LeanVM.Facts.Lanes
+public import LeanVM.Semantics.Lemmas
+public import Mathlib.Logic.Equiv.PartialEquiv
+public import Mathlib.Tactic.Continuity
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.NormNum
+public import LeanVM.Protocol.OpenPruned
+public import LeanVM.Facts.LanesOf
 public import LeanPcs.Protocol.Compile.Prog
-public import LeanPCS.Spec.LeanPcs.Prover
+public import LeanPcs.Verifier
 public import LeanPcs.WithHash
-import LeanPcs.Facts.Lanes
-import LeanPcs.Protocol.KeccakHash
+import LeanVM.Facts.Lanes
+import LeanVM.Protocol.KeccakHash
 import LeanVM.ToMathlib.List
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
@@ -20,12 +31,12 @@ import Mathlib.Tactic.NormNum
 /-!
 # The pruned opening of leanPCS's tree
 
-leanPCS's Merkle tree of SHAKE256-320 digests (`LeanPCS/Spec/LeanPcs/Verifier.lean`), read back over a
+leanPCS's Merkle tree of SHAKE256-320 digests (`Spec/Schemes/LeanPcsVerifier.lean`), read back over a
 labelling `node level index` of the tree's nodes, consistent along the paths of the positions opened,
 which the levels of `buildTreeM` are (`levelsM_node`):
 
 * `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes, so a level's
-  parents are in ascending positions (`parentsOf_pairwise`);
+  parents are in ascending positions (upstream's `LeanVM.Protocol.Compile.parentsOf_pairwise`);
 * `climbLevels_pruned`: the levels' siblings are read back, the climb reaching the labelling's
   nodes at the top;
 * `openWith_pruned`: `openWith` accepts the pruned opening of a labelling and returns its leaves;
@@ -33,59 +44,28 @@ which the levels of `buildTreeM` are (`levelsM_node`):
   builds.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs
 
 namespace LeanPcs
 
-open Spec.Field Spec.Keccak LeanPcs.Protocol
-open LeanPCS.Spec.Prover (sibling)
-open LeanPCS.Spec.Keccak (littleEndianLane wordBytes)
-open LeanPcs.Protocol.KeccakHash (wordBytes_length)
-open LeanPcs.Facts (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
-open LeanPcs.Protocol.Compile (RowShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Prover (sibling)
+open LeanVM.Protocol.KeccakHash (littleEndianLane wordBytes)
+open LeanVM.Protocol.KeccakHash (wordBytes_length)
+open LeanVM.Protocol.KeccakHash (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
+open LeanVM.Protocol.Compile (WellShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
     find?_of_pairwise sibling_even sibling_odd mem_parentsOf distinctPositions_pairwise mem_distinctPositions
 takeBytesBack_append)
-open LeanPCS.Spec.Prover (Word)
-open LeanPCS.Spec.Verifier.Compile (Bytes)
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Protocol.Compile (Bytes)
 
 /-! ## Bytes read back -/
-
-private theorem lane_flatMap_wordBytes : ∀ (ws : List UInt64) (rest : Bytes) (k : ℕ)
-    (hk : k < ws.length), littleEndianLane (ws.flatMap wordBytes ++ rest) k = ws[k]
-  | w :: ws, rest, 0, _ => by
-    rw [List.flatMap_cons, List.append_assoc, littleEndianLane_wordBytes_append]
-    rfl
-  | w :: ws, rest, k + 1, hk => by
-    rw [littleEndianLane_eq_drop, List.flatMap_cons, List.append_assoc,
-      show 8 * (k + 1) = (wordBytes w).length + 8 * k by
-        rw [wordBytes_length]; ring,
-      ← List.drop_drop, List.drop_left, ← littleEndianLane_eq_drop,
-      lane_flatMap_wordBytes ws rest k (by simpa using hk)]
-    rfl
-
-private theorem length_flatMap_wordBytes (ws : List UInt64) :
-    (ws.flatMap wordBytes).length = 8 * ws.length := by
-  induction ws with
-  | nil => rfl
-  | cons w ws ih =>
-    rw [List.flatMap_cons, List.length_append, ih, wordBytes_length, List.length_cons]
-    ring
-
-/-- A digest has `40` bytes. -/
-theorem digestBytes_length (d : Digest320) : (Spec.LeanPcs.digestBytes d).length = 40 := by
-  rw [Spec.LeanPcs.digestBytes, length_flatMap_wordBytes]
-  simp
-
-/-- A digest is read back off its bytes. -/
-theorem digestOfBytes_digestBytes (d : Digest320) : digestOfBytes (Spec.LeanPcs.digestBytes d) = d := by
-  refine Vector.ext fun i hi ↦ ?_
-  rw [digestOfBytes, Vector.getElem_ofFn]
-  have := lane_flatMap_wordBytes d.toList [] i (by simpa using hi)
-  rwa [List.append_nil, Vector.getElem_toList] at this
 
 /-- A digest is read from the back of the bytes. -/
 theorem takeDigestBack_digestBytes (d : Digest320) (rest : Bytes) :
@@ -106,11 +86,11 @@ def prunedSiblings (node : ℕ → ℕ → Digest320) : ℕ → ℕ → List ℕ
   | _, 0, _ => []
   | l, h + 1, is => levelSiblings (node l) is ++ prunedSiblings node (l + 1) h (parentsOf is)
 
-/-- The pruned opening's bytes: the last `row` words of the leaf at each distinct position, then
-the siblings, the last read first. -/
-def prunedBytes (node : ℕ → ℕ → Digest320) (leafAt : ℕ → List K) (height row : ℕ)
+/-- The pruned opening's bytes: the words of the leaf at each distinct position, then the
+siblings, the last read first. -/
+def prunedBytes (node : ℕ → ℕ → Digest320) (leafAt : ℕ → List K) (height : ℕ)
     (positions : List ℕ) : Bytes :=
-  (leafRows leafAt row (distinctPositions positions) ++
+  (leafRows leafAt (distinctPositions positions) ++
     prunedSiblings node 0 height (distinctPositions positions)).reverse.flatten
 
 private theorem foldl_siblings (node : ℕ → ℕ → Digest320) : ∀ (h l : ℕ) (acc : List Bytes)
@@ -128,27 +108,31 @@ private theorem foldl_siblings (node : ℕ → ℕ → Digest320) : ∀ (h l : �
 end LeanPcs
 end
 
-namespace LeanPCS.Spec.LeanPcs
+namespace Spec.LeanPcs
 
 @[expose] public section
 
 open _root_.LeanPcs
-open Spec.Field Spec.Keccak LeanPcs.Protocol
-open LeanPCS.Spec.Prover (sibling)
-open LeanPCS.Spec.Keccak (littleEndianLane wordBytes)
-open LeanPcs.Protocol.KeccakHash (wordBytes_length)
-open LeanPcs.Facts (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
-open LeanPcs.Protocol.Compile (RowShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Prover (sibling)
+open LeanVM.Protocol.KeccakHash (littleEndianLane wordBytes)
+open LeanVM.Protocol.KeccakHash (wordBytes_length)
+open LeanVM.Protocol.KeccakHash (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
+open LeanVM.Protocol.Compile (WellShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
     find?_of_pairwise sibling_even sibling_odd mem_parentsOf distinctPositions_pairwise mem_distinctPositions
 takeBytesBack_append)
-open LeanPCS.Spec.Prover (Word)
-open LeanPCS.Spec.Verifier.Compile (Bytes)
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Protocol.Compile (Bytes)
 
 /-- **A tree's pruned opening's bytes** are `prunedBytes` of its levels and its word. -/
-theorem Prover.Tree.openingBytes_eq (t : Prover.Tree) (row : ℕ) (positions : List ℕ) :
-    t.openingBytes row positions =
+theorem Prover.Tree.openingBytes_eq (t : Prover.Tree) (positions : List ℕ) :
+    t.openingBytes positions =
       prunedBytes (fun l i ↦ (t.levels.getD l #[]).getD i default)
-        (fun q ↦ t.word (q % 2 ^ t.height)) t.height row positions := by
+        (fun q ↦ t.word (q % 2 ^ t.height)) t.height positions := by
   unfold Prover.Tree.openingBytes prunedBytes
   dsimp only
   rw [List.range_eq_range', foldl_siblings (fun l i ↦ (t.levels.getD l #[]).getD i default),
@@ -156,21 +140,25 @@ theorem Prover.Tree.openingBytes_eq (t : Prover.Tree) (row : ℕ) (positions : L
   rfl
 
 end
-end LeanPCS.Spec.LeanPcs
+end Spec.LeanPcs
 
 @[expose] public section
 namespace LeanPcs
 
-open Spec.Field Spec.Keccak LeanPcs.Protocol
-open LeanPCS.Spec.Prover (sibling)
-open LeanPCS.Spec.Keccak (littleEndianLane wordBytes)
-open LeanPcs.Protocol.KeccakHash (wordBytes_length)
-open LeanPcs.Facts (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
-open LeanPcs.Protocol.Compile (RowShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Prover (sibling)
+open LeanVM.Protocol.KeccakHash (littleEndianLane wordBytes)
+open LeanVM.Protocol.KeccakHash (wordBytes_length)
+open LeanVM.Protocol.KeccakHash (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
+open LeanVM.Protocol.Compile (WellShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
     find?_of_pairwise sibling_even sibling_odd mem_parentsOf distinctPositions_pairwise mem_distinctPositions
-    takeBytesBack_append)
-open LeanPCS.Spec.Prover (Word)
-open LeanPCS.Spec.Verifier.Compile (Bytes)
+takeBytesBack_append)
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Protocol.Compile (Bytes)
 
 /-! ## One level -/
 
@@ -319,19 +307,6 @@ section Climb
 
 variable {π : KeccakState → Id KeccakState}
 
-private theorem map_fst_map {β : Type} (f : ℕ → β) : ∀ l : List ℕ,
-    (l.map fun i ↦ (i, f i)).map (·.1) = l
-  | [] => rfl
-  | a :: l => by rw [List.map_cons, List.map_cons, map_fst_map f l]
-
-/-- A level's parents are in ascending positions. -/
-theorem parentsOf_pairwise {is : List ℕ} (hasc : is.Pairwise (· < ·)) :
-    (parentsOf is).Pairwise (· < ·) := by
-  have h := Protocol.Compile.Merkle.pairUp_paired _ _ (by rwa [map_fst_map])
-    ((pairUp_eq _ _).symm.trans (pairUp_pruned (fun _ ↦ default) is [] hasc))
-  have := h.ascending
-  rwa [map_fst_map] at this
-
 private theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
   | [] => rfl
   | a :: l => by rw [List.mapM_cons, mapM_id f l]; rfl
@@ -343,13 +318,18 @@ theorem climbLevels_succ_id (π : KeccakState → Id KeccakState) (height : ℕ)
       match Spec.LeanPcs.pairUp nodes bytes with
       | none => none
       | some (pairs, bytes) =>
-        Spec.LeanPcs.climbLevels π height (pairs.map fun p ↦ (p.1, Spec.LeanPcs.hashPairWith π p.2.1 p.2.2)) bytes := by
+        (Spec.LeanPcs.climbLevels π height
+          (pairs.map fun p ↦ (p.1, Spec.LeanPcs.hashPairWith π p.2.1 p.2.2)) bytes).map
+          fun r ↦ (pairs :: r.1, r.2) := by
   rw [Spec.LeanPcs.climbLevels]
   rcases Spec.LeanPcs.pairUp nodes bytes with _ | ⟨pairs, b⟩
   · rfl
   · dsimp only
     rw [mapM_id]
-    rfl
+    change (match Spec.LeanPcs.climbLevels π height _ b with
+      | none => none
+      | some (levels, top, bytes) => some (pairs :: levels, top, bytes)) = _
+    rcases Spec.LeanPcs.climbLevels π height _ b with _ | ⟨levels, top, rest⟩ <;> rfl
 
 /-- The positions of `h` levels up from the positions `is`. -/
 def climbTop : ℕ → List ℕ → List ℕ
@@ -373,10 +353,13 @@ theorem climbLevels_pruned (π : KeccakState → Id KeccakState) (node : ℕ →
     (∀ k < h, ∀ q ∈ is, node (l + k + 1) (q / 2 ^ (k + 1)) =
       Spec.LeanPcs.hashPairWith π (node (l + k) (2 * (q / 2 ^ (k + 1))))
         (node (l + k) (2 * (q / 2 ^ (k + 1)) + 1))) →
-    Spec.LeanPcs.climbLevels π h (is.map fun i ↦ (i, node l i))
-        (rest ++ (prunedSiblings node l h is).reverse.flatten) =
+    (Spec.LeanPcs.climbLevels π h (is.map fun i ↦ (i, node l i)) (rest ++ (prunedSiblings node l h
+                                                                            is).reverse.flatten)).map (·.2) =
       some ((climbTop h is).map fun i ↦ (i, node (l + h) i), rest)
-  | 0, l, is, rest, _, _ => by simp [prunedSiblings, climbTop, Spec.LeanPcs.climbLevels]; rfl
+  | 0, l, is, rest, _, _ => by
+    change Option.map (·.2) (some ([], is.map fun i ↦ (i, node l i),
+      rest ++ (prunedSiblings node l 0 is).reverse.flatten)) = _
+    simp [prunedSiblings, climbTop]
   | h + 1, l, is, rest, hasc, hnode => by
     have hup : ((parentsOf is).map fun p ↦ (p, node l (2 * p), node l (2 * p + 1))).map
         (fun p ↦ (p.1, Spec.LeanPcs.hashPairWith π p.2.1 p.2.2)) =
@@ -388,7 +371,7 @@ theorem climbLevels_pruned (π : KeccakState → Id KeccakState) (node : ℕ →
       simp only [Nat.add_zero] at this
       exact congrArg (Prod.mk (q / 2)) this.symm
     have ih := climbLevels_pruned π node h (l + 1) (parentsOf is) rest
-      (parentsOf_pairwise hasc) (fun k hk q' hq' ↦ by
+      (Compile.parentsOf_pairwise hasc) (fun k hk q' hq' ↦ by
         obtain ⟨q, hq, rfl⟩ := mem_parentsOf.mp hq'
         have := hnode (k + 1) (Nat.succ_lt_succ hk) q hq
         rw [Nat.div_div_eq_div_mul, ← pow_succ']
@@ -397,7 +380,9 @@ theorem climbLevels_pruned (π : KeccakState → Id KeccakState) (node : ℕ →
     rw [climbLevels_succ_id, prunedSiblings, List.reverse_append, List.flatten_append,
       ← List.append_assoc, pairUp_pruned (node l) is _ hasc]
     dsimp only
-    rw [hup, ih, climbTop, show l + 1 + h = l + (h + 1) by ring]
+    rw [hup]
+    simp only [Option.map_map, Function.comp_def]
+    rw [ih, climbTop, show l + 1 + h = l + (h + 1) by ring]
 
 end Climb
 
@@ -406,27 +391,29 @@ end Climb
 /-- **`openWith` in `Id`**: the leaves, their digests, the climb, the root's check and the leaves in
 query order. -/
 theorem openWith_id_eq (π : KeccakState → Id KeccakState) (root : Spec.LeanPcs.Digest320)
-    (height width row : ℕ) (ps : List ℕ) (bytes : Bytes) :
-    Spec.LeanPcs.openWith π root height width row ps bytes =
-      match readLeaves width row (distinctPositions ps) [] bytes with
+    (height width : ℕ) (ps : List ℕ) (bytes : Bytes) :
+    Spec.LeanPcs.openWith π root height width ps bytes =
+      match readLeaves width (distinctPositions ps) [] bytes with
       | none => none
       | some (leaves, bytes) =>
         match Spec.LeanPcs.climbLevels π height
           (leaves.map fun p ↦ (p.1, Spec.LeanPcs.hashLeafWith π p.2)) bytes with
         | none => none
-        | some (top, bytes) =>
+        | some (levels, top, bytes) =>
           if top.all (·.2 = root) then
-            some (ps.map (fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD []), bytes)
+            some (ps.map (fun q ↦ ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [],
+              levels.zipIdx.map fun (pairs, level) ↦ LeanPcs.siblingIn pairs (q / 2 ^ level)⟩),
+              bytes)
           else none := by
   unfold Spec.LeanPcs.openWith
   dsimp only
   split
   · next h =>
-    have h' : readLeaves width row (distinctPositions ps) [] bytes = none := h
+    have h' : readLeaves width (distinctPositions ps) [] bytes = none := h
     rw [h']
     rfl
   · next leaves b h =>
-    have h' : readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b) := h
+    have h' : readLeaves width (distinctPositions ps) [] bytes = some (leaves, b) := h
     rw [h']
     dsimp only
     rw [mapM_id]
@@ -434,22 +421,24 @@ theorem openWith_id_eq (π : KeccakState → Id KeccakState) (root : Spec.LeanPc
 
 /-- **The pruned opening of a labelled tree is accepted**: for a labelling consistent along the
 paths of the positions (the leaves' nodes the hashes of the leaves, each parent the hash of its
-children, the `height`-th nodes the root) and leaves of `width - row` zeros then `row` words,
-`openWith` reads `prunedBytes` and returns the leaves at the positions, with the bytes before
-them. -/
+children, the `height`-th nodes the root) and leaves of `width` words,
+`openWith` reads `prunedBytes` and returns openings of the leaves at the positions, with the bytes
+before them. -/
 theorem openWith_pruned (π : KeccakState → Id KeccakState) (node : ℕ → ℕ → Spec.LeanPcs.Digest320)
-    (leafAt : ℕ → List K) (root : Spec.LeanPcs.Digest320) (height width row : ℕ) (ps : List ℕ) (rest : Bytes)
-    (hleaf : ∀ q ∈ ps, ∃ words : List K, words.length = row ∧
-      leafAt q = List.replicate (width - row) 0 ++ words)
+    (leafAt : ℕ → List K) (root : Spec.LeanPcs.Digest320) (height width : ℕ) (ps : List ℕ) (rest : Bytes)
+    (hleaf : ∀ q ∈ ps, (leafAt q).length = width)
     (h0 : ∀ q ∈ ps, node 0 q = Spec.LeanPcs.hashLeafWith π (leafAt q))
     (hnode : ∀ k < height, ∀ q ∈ ps, node (k + 1) (q / 2 ^ (k + 1)) =
       Spec.LeanPcs.hashPairWith π (node k (2 * (q / 2 ^ (k + 1)))) (node k (2 * (q / 2 ^ (k + 1)) + 1)))
     (hroot : ∀ q ∈ ps, node height (q / 2 ^ height) = root) :
-    Spec.LeanPcs.openWith π root height width row ps (rest ++ prunedBytes node leafAt height row ps) =
+    (Spec.LeanPcs.openWith π root height width ps (rest ++ prunedBytes node leafAt height ps)).map (fun r ↦ (r.1.map
+                                                                                                              (·.leaf),
+                                                                                                                  r.2))
+                                                                                                                      =
       some (ps.map leafAt, rest) := by
   have hasc := distinctPositions_pairwise ps
   have hmem {q : ℕ} : q ∈ distinctPositions ps ↔ q ∈ ps := mem_distinctPositions
-  have hleaves := readLeaves_pruned (width := width) (row := row) leafAt (distinctPositions ps) []
+  have hleaves := readLeaves_pruned (width := width) leafAt (distinctPositions ps) []
     (rest ++ (prunedSiblings node 0 height (distinctPositions ps)).reverse.flatten)
     fun q hq ↦ hleaf q (hmem.mp hq)
   have hnodes : (([] : List (ℕ × List K)) ++ (distinctPositions ps).map fun q ↦ (q, leafAt q)).map
@@ -469,10 +458,14 @@ theorem openWith_pruned (π : KeccakState → Id KeccakState) (node : ℕ → �
   rw [openWith_id_eq, prunedBytes, List.reverse_append, List.flatten_append,
     ← List.append_assoc, hleaves]
   dsimp only
-  rw [hnodes, hclimb]
+  rw [hnodes]
+  obtain ⟨⟨levels, top, r⟩, hc, hr⟩ := Option.map_eq_some_iff.mp hclimb
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj hr
+  rw [hc]
   dsimp only
-  simp only [htop, ↓reduceIte]
+  simp only [htop, ↓reduceIte, Option.map_some, List.map_map]
   refine congrArg some (Prod.ext (List.map_congr_left fun q hq ↦ ?_) rfl)
+  dsimp only [Function.comp_apply]
   have hq' := hmem.mpr hq
   have hfind : (([] : List (ℕ × List K)) ++ (distinctPositions ps).map fun q ↦ (q, leafAt q)).find?
       (·.1 = q) = some (q, leafAt q) := by
@@ -540,13 +533,14 @@ theorem buildTreeM_word (height : ℕ) (word : Word) :
 
 /-- **The honest pruned opening of the tree of SHAKE256-320 is accepted**: under the root of the
 tree built over `π` of a word that fits the commitment, at positions that are leaves, `openWith`
-reads `Tree.openingBytes` from the back and returns the rows at the positions, in query order,
-with the bytes before them. -/
-theorem openWith_openingBytes {height width row : ℕ} {word : Word}
-    (hw : RowShaped width row word) (ps : List ℕ) (hps : ∀ q ∈ ps, q < 2 ^ height)
+reads `Tree.openingBytes` from the back and returns openings of the rows at the positions, in
+query order, with the bytes before them. -/
+theorem openWith_openingBytes {height width : ℕ} {word : Word} (hw : WellShaped width word) (ps : List ℕ) (hps : ∀ q ∈
+                                                                                                            ps, q < 2 ^
+                                                                                                                height)
     (rest : Bytes) :
-    Spec.LeanPcs.openWith π (Spec.LeanPcs.Prover.buildTreeM π height word).root height width row ps
-        (rest ++ (Spec.LeanPcs.Prover.buildTreeM π height word).openingBytes row ps) =
+    (Spec.LeanPcs.openWith π (Spec.LeanPcs.Prover.buildTreeM π height word).root height width ps (rest ++
+                                                                                                   (Spec.LeanPcs.Prover.buildTreeM π height word).openingBytes ps)).map (fun r ↦ (r.1.map (·.leaf), r.2)) =
       some (ps.map fun q ↦ word (q % 2 ^ height), rest) := by
   rw [buildTreeM_id, Spec.LeanPcs.Prover.Tree.openingBytes_eq]
   obtain ⟨L, hL⟩ : ∃ L : List (Array Spec.LeanPcs.Digest320), Spec.LeanPcs.Prover.levelsM π height
@@ -557,8 +551,8 @@ theorem openWith_openingBytes {height width row : ℕ} {word : Word}
   have hL0 : L.getD 0 #[] = (Array.range (2 ^ height)).map fun x ↦ Spec.LeanPcs.hashLeafWith π (word x) := by
     rw [← hL, levelsM_zero]
   refine openWith_pruned π (fun l i ↦ (L.getD l #[]).getD i default)
-    (fun q ↦ word (q % 2 ^ height)) _ height width row ps rest
-    (fun q _ ↦ hw.leaf _) (fun q hq ↦ ?_) (fun k hk q hq ↦ ?_) (fun q hq ↦ ?_)
+    (fun q ↦ word (q % 2 ^ height)) _ height width ps rest
+    (fun q _ ↦ hw _) (fun q hq ↦ ?_) (fun k hk q hq ↦ ?_) (fun q hq ↦ ?_)
   · have hq2 := hps q hq
     simp only [hL0, Nat.mod_eq_of_lt hq2]
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (by simpa using hq2)]

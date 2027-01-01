@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Count.Library
-public import LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+public import Spec.VerifierCircuit.Universal.Merkle
 import VerifierCircuit.Proof.FinishPoolOpenings
 
 /-!
@@ -12,13 +12,13 @@ close of the pool adds its units, free claims and sinks and a shuffle of all giv
 `Balanced`, so the two sides of each shuffle of a recorded circuit have one length.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Merkle (Pool)
 
 /-- The sizes of a hash of `n` words, a Keccak-f call and at most 12 gates for each block of 17 words. -/
@@ -82,8 +82,8 @@ theorem unit_costs (p : Pool) (node : Universal.Merkle.Node) :
 theorem hashCost_mono {a b : Nat} (h : a ≤ b) : hashCost a ≤ hashCost b :=
   Sizes.smul_le_smul_right _ (Nat.succ_le_succ (Nat.div_le_div_right h))
 
-theorem leaf_costs (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot) (leafWords : Nat) :
-    costs (Universal.Merkle.leaf path rowWords leafWords) ⟨rowWords.entries.length + 6 * path.leaf.length, 0, 0⟩
+theorem leaf_costs (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) :
+    costs (Universal.Merkle.leaf path rowWords) ⟨rowWords.entries.length + 6 * path.leaf.length, 0, 0⟩
       fun row ↦ row.length = path.leaf.length := by
   unfold Universal.Merkle.leaf
   refine costs_le (costs_bind (guard_costs _) fun _ ↦ costs_bind (oneHot_mask_costs _) fun _ ↦
@@ -98,8 +98,8 @@ theorem leaf_costs (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot) (l
     · exact costs_le (costs_bind (failure_costs (n := 0) (P := fun _ ↦ True)) fun _ ↦ costs_pure _) (by sizes_le)
   · simpa using hrow.1
 
-theorem readPaths_costs (sorted : List Nat) (height row leaf : Nat) :
-    costs (Universal.Merkle.readPaths sorted height row leaf) 0 fun ps ↦ ∀ p ∈ ps, p.leaf.length ≤ max leaf row := by
+theorem readPaths_costs (sorted : List Nat) (height row : Nat) :
+    costs (Universal.Merkle.readPaths sorted height row) 0 fun ps ↦ ∀ p ∈ ps, p.leaf.length ≤ row := by
   intro x ready s ⟨ps, y⟩ t hs run
   obtain ⟨rfl, same, -⟩ := Proof.paths_same run
   refine ⟨by sizes_le, hs, by simp only [Ready, ← same.1]; exact ready, ?_⟩
@@ -110,15 +110,15 @@ theorem readPaths_costs (sorted : List Nat) (height row leaf : Nat) :
     obtain ⟨_, _, rfl⟩ := List.mem_map.mp hp
     simp
   · intro p hp
-    rw [(Proof.read_shape sorted height row leaf _ _ _ _ _ run).2 p hp]
+    rw [(Proof.read_shape sorted height row _ _ _ _ _ run).2 p hp]
     omega
 
-theorem entries_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : List Val) (row leaf : Nat) :
-    costs (Universal.Merkle.entries pool tree queries row leaf) 0
-      fun r ↦ (∀ e ∈ r.1, e.path.leaf.length ≤ max leaf row) ∧ r.2.gives = pool.gives := by
+theorem entries_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : List Val) (row : Nat) :
+    costs (Universal.Merkle.entries pool tree queries row) 0
+      fun r ↦ (∀ e ∈ r.1, e.path.leaf.length ≤ row) ∧ r.2.gives = pool.gives := by
   unfold Universal.Merkle.entries
   refine costs_le (costs_bind (costs_mapM_le (n := 0) _ (Nat.le_refl _) fun _ _ ↦ by count_auto) fun _ ↦
-    Counted.bind (readPaths_costs _ _ _ _) fun paths hpaths ↦ Counted.bind (option_walk _)
+    Counted.bind (readPaths_costs _ _ _) fun paths hpaths ↦ Counted.bind (option_walk _)
     fun read hread ↦ Counted.pure ⟨?_, by rw [Proof.read_keeps hread]⟩) (by sizes_le)
   intro e he
   obtain ⟨⟨⟨_, _⟩, _, path⟩, mem, rfl⟩ := List.mem_map.mp he
@@ -134,9 +134,9 @@ def openingCost (q h m w : Nat) (fold : Sizes) : Sizes :=
 def entryCost (m w : Nat) (fold : Sizes) : Sizes := fold + hashCost w + ⟨m + 6 * w + 16, 0, 0⟩
 
 theorem opening_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : List Val)
-    (entries : List Universal.Merkle.Entry) (rowWords : OneHot) (leafWords w : Nat) (fold : List Word → Build Val)
+    (entries : List Universal.Merkle.Entry) (rowWords : OneHot) (w : Nat) (fold : List Word → Build Val)
     {foldCost : Sizes} (hfold : ∀ row, Costs (fold row) foldCost) (hw : ∀ e ∈ entries, e.path.leaf.length ≤ w) :
-    costs (Universal.Merkle.opening pool tree queries entries rowWords leafWords fold)
+    costs (Universal.Merkle.opening pool tree queries entries rowWords fold)
       (openingCost queries.length tree.height.entries.length rowWords.entries.length w foldCost)
       fun r ↦ r.1.length = queries.length ∧ r.2.gives.size ≤ pool.gives.size + queries.length := by
   unfold Universal.Merkle.opening
@@ -157,7 +157,7 @@ theorem opening_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : Li
     fun ⟨p, _, rows, cells⟩ ⟨hp, hr⟩ ↦ (?_ : costs _ ⟨5 * queries.length + 5, 0, queries.length⟩ _)
   · dsimp only
     have short := hw entry (List.of_mem_zip mem).2
-    exact costs_le (costs_bind (free_costs _) fun _ ↦ Counted.bind (leaf_costs entry.path rowWords leafWords)
+    exact costs_le (costs_bind (free_costs _) fun _ ↦ Counted.bind (leaf_costs entry.path rowWords)
       fun row hrow ↦ costs_bind (assertEqIf_costs _ _ _) fun _ ↦ costs_bind (hfold row) fun _ ↦
       costs_bind (mux_costs _ _ _) fun _ ↦ costs_bind (costs_le (hash_costs row) (hashCost_mono (hrow ▸ short)))
       fun _ ↦ costs_bind (add_costs _ _) fun _ ↦ costs_bind (mul_costs _ _) fun _ ↦
@@ -171,14 +171,13 @@ theorem opening_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : Li
 
 /-- An opening returns a value for each query and gives a claim to the pool for each query. -/
 theorem open_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot)
-    (leafWords : Nat) (fold : List Word → Build Val) {foldCost : Sizes} (hfold : ∀ row, Costs (fold row) foldCost) :
-    costs (Universal.Merkle.open pool tree queries rowWords leafWords fold)
-      (openingCost queries.length tree.height.entries.length rowWords.entries.length (max leafWords rowWords.value)
-        foldCost)
+    (fold : List Word → Build Val) {foldCost : Sizes} (hfold : ∀ row, Costs (fold row) foldCost) :
+    costs (Universal.Merkle.open pool tree queries rowWords fold)
+      (openingCost queries.length tree.height.entries.length rowWords.entries.length rowWords.value foldCost)
       fun r ↦ r.1.length = queries.length ∧ r.2.gives.size ≤ pool.gives.size + queries.length := by
   unfold Universal.Merkle.open
-  exact costs_le (Counted.bind (entries_costs pool tree queries rowWords.value leafWords) fun ⟨entries, read⟩
-    ⟨short, same⟩ ↦ Counted.mono (lift_costs (opening_costs read tree queries entries rowWords leafWords _ fold hfold
+  exact costs_le (Counted.bind (entries_costs pool tree queries rowWords.value) fun ⟨entries, read⟩
+    ⟨short, same⟩ ↦ Counted.mono (lift_costs (opening_costs read tree queries entries rowWords _ fold hfold
       short)) (Sizes.le_refl _) fun r hr ↦ ⟨hr.1, same ▸ hr.2⟩) (by sizes_le)
 
 /-- The selection of a pool keeps the pool of the step. -/

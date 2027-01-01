@@ -20,13 +20,11 @@ import Base.Facts
 - `cRep (c k)` read in `ZMod q` is `c k` (`cRep_cast`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-! ## SampleInBall -/
 

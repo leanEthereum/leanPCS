@@ -14,8 +14,6 @@ of the chain (`Pr_chain_le`), or a stop that never happens (`always_noStop`: a c
 made, a statement in scope is well-formed).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -27,8 +25,8 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs Spec.Field Spec.LeanIsa Spec Spec.Membership
-open LeanPCS.Security.Membership (proofCalls)
+open LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
+open Security.Membership (proofCalls)
 
 /-! ## The stops that never happen -/
 

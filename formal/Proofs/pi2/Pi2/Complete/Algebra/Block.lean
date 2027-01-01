@@ -19,13 +19,11 @@ the half row `b(x)` (`blockHalf`), draws `ρ`. Here:
   `Pi2.Complete.Algebra.BlockClaims`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop LeanPcs.Field
 
 /-! ## Lagrange interpolation at four points -/
 

@@ -1,14 +1,14 @@
 module
 
 public import LeanPcs.Complete.Honest
-public import LeanPcs.Protocol.Compile.Rom.Complete
+public import LeanVM.Protocol.Compile.Rom.Complete
 
 /-!
 # The rejections of the honest side in the random-oracle model
 
 Against the two random oracles, the honest side (`honestV`) says false only at a proof of work
-whose `2^25` nonces all fail. The potential of the oracles' log bounds it (`powPot`,
-`Compile/Rom/Complete.lean`): over the proof-of-work positions in the log, the chance that the
+whose `2^25` nonces all fail. The potential of the oracles' log bounds it (`powPot`, upstream's
+`LeanVM.Protocol.Compile.Rom.Complete`): over the proof-of-work positions in the log, the chance that the
 untried nonces all fail a grind of `Whir.queryGrindingBits` bits, which every grind of the
 opening is at most.
 
@@ -20,18 +20,17 @@ opening is at most.
   a valid shape with probability at most `(QA + 2^47) (1 - 2^-17)^(2^25)`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom
-open LeanPcs.Protocol.Rom
-open LeanPcs.Protocol.EndToEnd.Sound (Moves)
-open LeanPCS.Spec.Prover (Script nonceOf grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Compile.Rom
+open LeanPcs.Protocol.Rom LeanVM.Protocol.Rom
+open LeanVM.Protocol.EndToEnd.Sound (Moves)
+open LeanVM.Prover (Script nonceOf grindTries)
+open LeanVM.Prover (findNonceBelow)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -44,9 +43,9 @@ sponge the prover keeps. -/
 theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B : ℕ)
     {A B' : Type} {c : Prop} {Q G : A → Prop} :
     ∀ (P : VerifierProgram A) (S : Option (Script B')) (sp : Sponge) (cs : List (ℕ × Word))
-      (roots : List Digest320), Moves (· ≤ B) c Q G P → ProverSp sp →
+      (roots : List Digest320), EndToEnd.Sound.Moves (· ≤ B) c Q G P → Rom.ProverSp sp →
       grindRun (M := Option) F fuel P S sp cs roots = some false →
-      ∃ b sp', b ≤ B ∧ ProverSp sp' ∧ findNonceBelow F b sp' fuel = some none := by
+      ∃ b sp', b ≤ B ∧ Rom.ProverSp sp' ∧ findNonceBelow F b sp' fuel = some none := by
   intro P
   induction P with
   | ret a => intro S sp cs roots _ _ h; simp [grindRun] at h
@@ -55,12 +54,12 @@ theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B 
     intro S sp cs roots hm hsp h
     simp only [grindRun] at h
     obtain ⟨sp', hsp', h⟩ := Option.bind_eq_some_iff.mp h
-    exact ih _ _ _ _ _ (hm _) (proverSp_absorb hsp hsp') h
+    exact ih _ _ _ _ _ (hm _) (Rom.proverSp_absorb hsp hsp') h
   | sample k ih =>
     intro S sp cs roots hm hsp h
     simp only [grindRun] at h
     obtain ⟨⟨ch, sp'⟩, hr, h⟩ := Option.bind_eq_some_iff.mp h
-    exact ih ch _ _ _ _ (hm ch) (proverSp_squeeze hsp hr) h
+    exact ih ch _ _ _ _ (hm ch) (Rom.proverSp_squeeze hsp hr) h
   | grind bits k ih =>
     intro S sp cs roots hm hsp h
     simp only [grindRun] at h
@@ -68,16 +67,16 @@ theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B 
     rcases o with _ | n
     · exact ⟨bits, sp, hm.1, hsp, ho⟩
     · obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
-      have hsp' : ProverSp r.2 := by
-        obtain ⟨sp', -, u, -, rfl⟩ := (absorbNonce_option _ _ _ _).mp hr
+      have hsp' : Rom.ProverSp r.2 := by
+        obtain ⟨sp', -, u, -, rfl⟩ := (Rom.absorbNonce_option _ _ _ _).mp hr
         exact ⟨by simp, by simp⟩
       exact ih _ _ _ _ hm.2.2 hsp' h
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro S sp cs roots hm hsp h
     simp only [grindRun] at h
     obtain ⟨sp0, h0, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨sp1, h1, h⟩ := Option.bind_eq_some_iff.mp h
-    exact ih _ _ _ _ hm.2 (proverSp_absorb (proverSp_absorb hsp h0) h1) h
+    exact ih _ _ _ _ hm.2 (Rom.proverSp_absorb (Rom.proverSp_absorb hsp h0) h1) h
   | query i ps k ih =>
     intro S sp cs roots hm hsp h
     simp only [grindRun] at h
@@ -91,27 +90,27 @@ theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B 
 bits` bits finds no nonce below the fuel with every query answered from the log `ℓ`, the proof-of-work
 potential of `ℓ` is at least one. -/
 theorem one_le_powPot_of_findNonceBelow {bits fuel b : ℕ} (hfuel : fuel ≤ 2 ^ 64)
-    (hfuel0 : fuel ≠ 0) (hbB : b ≤ bits) {ℓ : Log 4} {sp : Sponge} (hsp : ProverSp sp)
+    (hfuel0 : fuel ≠ 0) (hbB : b ≤ bits) {ℓ : Log} {sp : Sponge} (hsp : Rom.ProverSp sp)
     (hf : findNonceBelow (lookF ℓ) b sp fuel = some none) : 1 ≤ powPot bits fuel ℓ := by
   have hall' := findNonceBelow_eq_some_none hf
-  have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (nonceOf n) = some r ∧
-      passK bits r.2.state = false ∧ r.1 = F1600.lane r.2.state 3 := fun n hn ↦ by
+  have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (LeanVM.Prover.nonceOf n) = some r ∧
+      Rom.passK bits r.2.state = false ∧ r.1 = LeanVM.Semantics.Keccak.lane r.2.state 3 := fun n hn ↦ by
     obtain ⟨r, hr, hp⟩ := hall' n hn
     obtain ⟨-, -, u, -, hru, hsu, -⟩ := absorbNonce_option' hr
     refine ⟨r, hr, ?_, by rw [hru, hsu]⟩
     by_contra hB
-    have := powOk_of_passK hbB (by simpa using hB)
+    have := Rom.powOk_of_passK hbB (by simpa using hB)
     rw [hru] at hp
     rw [hsu, hp] at this
     cases this
-  obtain ⟨κ, hκ, hnon⟩ : ∃ κ : PowKey, KeyOk κ ∧ ∀ n < fuel, ∃ u,
-      lookF ℓ (nonceInput κ.1 κ.2 n) = some u ∧ passK bits u = false := by
+  obtain ⟨κ, hκ, hnon⟩ : ∃ κ : Rom.PowKey, Rom.KeyOk κ ∧ ∀ n < fuel, ∃ u,
+      lookF ℓ (nonceInput κ.1 κ.2 n) = some u ∧ Rom.passK bits u = false := by
     by_cases h4 : sp.pending.length = 4
     · obtain ⟨r0, hr0, -⟩ := hall 0 (Nat.pos_of_ne_zero hfuel0)
       obtain ⟨c0, ps0, u0, -, -, -, -, hif⟩ := absorbNonce_option' hr0
       simp only [h4, ↓reduceIte] at hif
       obtain ⟨-, v, hv, -⟩ := hif
-      refine ⟨(capOf v, []), ⟨by simp, by simp⟩, fun n hn ↦ ?_⟩
+      refine ⟨(Rom.capOf v, []), ⟨by simp, by simp⟩, fun n hn ↦ ?_⟩
       obtain ⟨r, hr, hp, -⟩ := hall n hn
       obtain ⟨c, ps, u, hu, -, hsu, -, hif⟩ := absorbNonce_option' hr
       simp only [h4, ↓reduceIte] at hif
@@ -119,7 +118,7 @@ theorem one_le_powPot_of_findNonceBelow {bits fuel b : ℕ} (hfuel : fuel ≤ 2 
       rw [hv] at hv'
       cases hv'
       exact ⟨u, hu, by rw [← hsu]; exact hp⟩
-    · refine ⟨(capOf sp.state, sp.pending), ⟨by dsimp only; have := hsp.1; omega, hsp.2⟩,
+    · refine ⟨(Rom.capOf sp.state, sp.pending), ⟨by dsimp only; have := hsp.1; omega, hsp.2⟩,
         fun n hn ↦ ?_⟩
       obtain ⟨r, hr, hp, -⟩ := hall n hn
       obtain ⟨c, ps, u, hu, -, hsu, -, hif⟩ := absorbNonce_option' hr
@@ -154,13 +153,13 @@ theorem one_le_powPot_of_findNonceBelow {bits fuel b : ℕ} (hfuel : fuel ≤ 2 
 /-- **A false of the honest side costs a whole proof of work.** If, on a valid shape, with every
 query answered from the log `ℓ`, the honest side says false, the potential of `ℓ` is at least
 `1`. -/
-theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log 4}
+theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log}
     (h : simulateQ (lookImpl ℓ) (honestV t) = some false) :
-    1 ≤ powPot Spec.Verifier.Whir.queryGrindingBits grindTries ℓ := by
+    1 ≤ powPot LeanVM.Parameters.Whir.queryGrindingBits grindTries ℓ := by
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := exists_ladder hs
   rw [honestV, honestWith_natural (fun x ↦ simulateQ (lookImpl ℓ) x) (fun a ↦ simulateQ_pure _ a)
     (fun x f ↦ simulateQ_bind _ x f)] at h
-  have hF : (fun x ↦ simulateQ (lookImpl ℓ) (callKeccakF1600 x)) = lookF ℓ := by
+  have hF : (fun x ↦ simulateQ (lookImpl ℓ) (LeanVM.callKeccakF1600 x)) = lookF ℓ := by
     funext x
     rw [simulateQ_queryF]
     rfl
@@ -168,7 +167,7 @@ theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log 4}
   unfold honestWith at h
   simp only [hl] at h
   obtain ⟨seed, -, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨b, sp', hb, hsp', hf⟩ := grindRun_eq_some_false grindTries Spec.Verifier.Whir.queryGrindingBits _ _ _ _
+  obtain ⟨b, sp', hb, hsp', hf⟩ := grindRun_eq_some_false grindTries LeanVM.Parameters.Whir.queryGrindingBits _ _ _ _
     _ (moves_verifyWhir le_rfl _ hq _ _ _) ⟨by simp, by simp⟩ h
   exact one_le_powPot_of_findNonceBelow (by norm_num [grindTries]) (by norm_num [grindTries]) hb
     hsp' hf
@@ -176,10 +175,10 @@ theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log 4}
 /-- **The honest side's rejections in the random-oracle model**: after an adversary of at most
 `QA` queries to the two random oracles, the honest side says false on a ticket of a valid shape
 with probability at most `(QA + 2^47) (1 - 2^-17)^(2^25)`. -/
-theorem prEvent_romExperiment_le (A : OracleComp KeccakCalls Ticket) {QA : ℕ}
+theorem prEvent_romExperiment_le (A : OracleComp LeanVM.KeccakCalls Ticket) {QA : ℕ}
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A honestV}[z.1.1.shape.Valid ∧ z.1.2 = false] ≤
-      ((QA + 2 ^ 47 : ℕ) : ℝ≥0∞) * missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries :=
+      ((QA + 2 ^ 47 : ℕ) : ℝ≥0∞) * Rom.missProb LeanVM.Parameters.Whir.queryGrindingBits ^ grindTries :=
   prEvent_romExperiment_le_powPot (by decide) (by norm_num [grindTries]) A honestV hA
     isTotalQueryBound_honestV (fun t ↦ t.shape.Valid)
     fun _ _ hE _ hV ↦ one_le_powPot_of_honestV hE hV

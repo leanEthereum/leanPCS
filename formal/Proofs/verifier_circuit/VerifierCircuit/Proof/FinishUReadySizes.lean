@@ -3,7 +3,7 @@ module
 public import VerifierCircuit.Proof.SwitchReady
 public import VerifierCircuit.Proof.FinishMultilinearInputs
 public import VerifierCircuit.Proof.SizesUBase
-public import LeanPCS.Spec.VerifierCircuit.Universal.Shape
+public import Spec.VerifierCircuit.Universal.Shape
 import Batteries.Control.Lemmas
 
 /-! # Readiness of the size gadgets of a range
@@ -12,13 +12,13 @@ The one-hot of a size, its mask and its selection, the row count at a height tha
 the rejection keep the builder ready for the finisher and bound their outputs, for any hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A guard keeps the builder. -/
 theorem guard_ready (p : Prop) [Decidable p] (s : Builder) : ReadyStep s (guard p) (fun _ _ => True) := by

@@ -10,13 +10,13 @@ A big-endian word's eight bytes read back (`beWord_wordBe`), and a scalar of `E`
 (`length_scalarBytes`) read back (`scalarOfBytes_scalarBytes`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Bytes
 
-open Spec Spec.Chain Spec.Field
+open Spec Spec.Chain LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A big-endian word's eight bytes read back. -/
 theorem beWord_wordBe (w : UInt64) : beWord (wordBe w) = w := by

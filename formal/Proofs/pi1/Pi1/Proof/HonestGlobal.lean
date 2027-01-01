@@ -14,13 +14,13 @@ positions' pushes are their pulls after the bijection `σ`, which keeps the valu
 its pulls after `π`, which keeps the fields. So each pair cancels in characteristic `2`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable {L : Layout} {S : ℕ → ℕ → E} {ports : List E} {σ : ℕ → ℕ}
 

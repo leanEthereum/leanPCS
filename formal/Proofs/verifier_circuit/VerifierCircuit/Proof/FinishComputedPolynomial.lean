@@ -3,11 +3,11 @@ module
 public import VerifierCircuit.Proof.FinishComputedCells
 import VerifierCircuit.Proof.BusOffsetPolynomials
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 structure CellRun {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop where

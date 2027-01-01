@@ -15,13 +15,11 @@ scalars the verifier reads off three hashes are the public input's four words an
 (`scalarsOf_hashes`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete
 
-open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Sound LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Sound LeanPcs.Field
 
 /-! ## Finding a port -/
 

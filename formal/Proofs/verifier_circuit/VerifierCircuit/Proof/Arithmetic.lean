@@ -1,17 +1,17 @@
 module
 
 public import VerifierCircuit.Proof.Builder
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.CharP.Two
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def eval (w : Word → UInt64) (v : Val) : E := v.cells.elim 0 (readExt w) + v.offset
 

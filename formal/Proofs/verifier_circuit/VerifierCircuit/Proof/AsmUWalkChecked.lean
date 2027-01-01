@@ -16,16 +16,19 @@ A satisfying assignment of the recorded walk of a range reads a class of the ran
 class runs over the active front words to a stock boundary that the opening of the walk reads (`OpeningInputU`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables opKeccak)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Pi1 (Input digest)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Security.Pi1 (Input digest)
 
 /-- The bytes of the active front words of a front trace. -/
 def frontBytesU (w : Word → UInt64) (f : FrontTraceU) : Bytes :=
@@ -37,9 +40,9 @@ structure OpeningInputU (f : FrontTraceU) (w : Word → UInt64) (cut : StockBoun
     Prop where
   sponge : mid.sponge = readSponge w f.transcript.sponge
   config : ∃ (c : Universal.Whir.Config) (lanes : Nat), c.logN = cut.logN ∧
-    Spec.Verifier.Whir.ladder cut.logN cut.rate = some c.levels ∧ LadderReads w f.result.opening.ladder c ∧
+    LeanVM.Parameters.Whir.ladder cut.logN cut.rate = some c.levels ∧ LadderReads w f.result.opening.ladder c ∧
     OneHotReads w f.result.opening.ladder.lanes lanes ∧ lanes ≤ 2 ^ c.folds[0]! ∧
-    mid.roots = [(f.result.opening.root.map w,classHeight c 0,classLeaf c 0,lanes)]
+    mid.roots = [(f.result.opening.root.map w,classHeight c 0,lanes)]
   target : cut.target = eval w f.result.opening.target
   basis : WeightReadsAtU w f.result.opening.ladder.stack.high cut.logN f.result.opening.basis cut.basis
 
@@ -61,7 +64,7 @@ def FullFrontU (w : Word → UInt64) (t u : Transcript) (code : List K) (input :
     Prop :=
   ∃ (cut : StockBoundary) (c : Universal.Whir.Config) (lanes : Nat) (cells : List Word)
     (units : List (Nat × Nat × Val)) (scalars : List E),
-    c.logN = cut.logN ∧ Spec.Verifier.Whir.ladder cut.logN cut.rate = some c.levels ∧
+    c.logN = cut.logN ∧ LeanVM.Parameters.Whir.ladder cut.logN cut.rate = some c.levels ∧
     LadderReads w res.opening.ladder c ∧ OneHotReads w res.opening.ladder.lanes lanes ∧ lanes ≤ 2 ^ c.folds[0]! ∧
     cut.target = eval w res.opening.target ∧
     WeightReadsAtU w res.opening.ladder.stack.high cut.logN res.opening.basis cut.basis ∧
@@ -70,49 +73,42 @@ def FullFrontU (w : Word → UInt64) (t u : Transcript) (code : List K) (input :
     (∀ x ∈ units, t.front.size ≤ x.1 ∧ x.2.1 ≤ u.front.size) ∧
     ∀ rest roots log, stockRun (stockFront code (input.map w))
         (stockState w t (frontBytes w (activeWords w units t.front.size cells) ++ rest) roots log) =
-      some (cut,stockState w u rest (roots ++ [(res.opening.root.map w,classHeight c 0,classLeaf c 0,lanes)])
+      some (cut,stockState w u rest (roots ++ [(res.opening.root.map w,classHeight c 0,lanes)])
         {log with scalars := log.scalars ++ scalars})
 
 /-- The stock front program after the out-of-domain sample, word for word as `stockFront` has it. -/
-def stockAfterOod (layout : Layout) (rate : Nat) (input : Digest256) (ood : Spec.Verifier.StackClaim) :
+def stockAfterOod (layout : Layout) (rate : Nat) (input : Digest256) (ood : LeanVM.Protocol.Verifier.StackClaim) :
     VerifierProgram StockBoundary := do
-  let bus ← Spec.Verifier.verifyBusBalance layout
-  let ev ← Spec.Verifier.tablePhase layout bus
-  let cs := bus.claims ++ Spec.Verifier.tableColumnClaims ev
-  let pub ← Spec.Verifier.publicInputPhase layout input
-  let (o,slices) ← Spec.Verifier.keccakPhase layout ev
-  let (target,weight) ← Spec.Verifier.ringSwitch o slices
-  let claims := Spec.Verifier.ringSwitchClaim layout target weight :: (cs ++ pub).filterMap (·.onStack layout) ++ [ood]
+  let bus ← LeanVM.Protocol.Verifier.verifyBusBalance layout input
+  let ev ← LeanVM.Protocol.Verifier.tablePhase layout bus
+  let cs := bus.claims ++ LeanVM.Protocol.Verifier.tableColumnClaims ev
+  let (o,slices) ← LeanVM.Protocol.Verifier.keccakPhase layout ev
+  let (target,weight) ← LeanVM.Protocol.Verifier.ringSwitch o slices
+  let claims := LeanVM.Protocol.Verifier.ringSwitchClaim layout target weight :: cs.filterMap (·.onStack layout) ++
+    [ood]
   let (target,basis) ← stockBatch claims
   return ⟨layout.stackLog,rate,target,basis,layout.bytecode,⟨bus.bytecodePoint,bus.bytecodeValue⟩⟩
 
 /-- The stock front program is the sizes, the root, the out-of-domain sample and `stockAfterOod`. -/
 theorem stockFront_afterOod (code : List K) (input : Digest256) : stockFront code input = (do
-    let (layout,rate) ← Spec.Verifier.readAnnouncedSizes code
-    Spec.Verifier.commitStack layout.stackLog rate layout.stackLanes
-    let ood ← Spec.Verifier.readOod layout.stackLog
+    let (layout,rate) ← LeanVM.Protocol.Verifier.readAnnouncedSizes code
+    LeanVM.Protocol.Verifier.commitStack layout.stackLog rate layout.stackLanes
+    let ood ← LeanVM.Protocol.Verifier.readOod layout.stackLog
     stockAfterOod layout rate input ood) := by
   rfl
 
 /-- The walk of a range after the out-of-domain sample, word for word as `Universal.walk` has it. -/
 def afterOodU (l : Layout) (counts : Universal.Counts) (placements : Universal.Placements)
     (rows : List (List Val)) (input root : Digest) (ood : StackClaim) : Walk Universal.WalkResult := do
-  let bus ← Universal.verifyBusBalance l counts placements rows
-  let nc := (tables.map (·.nConstraints)).sum
-  let xi ← powers (← Transcript.sample) (nc + 3)
-  let (cp, fp) := xi.splitAt nc
-  let ev ← Universal.tableSumcheck tables counts bus.forms cp fp bus.point (← dot fp bus.totals)
-  let mut claims := bus.claims ++ (Spec.Verifier.globalColumnBases.zip ev).flatMap fun (base, pt, vs) =>
+  let bus ← Universal.verifyBusBalance l counts placements rows input
+  let fp ← powers (← Transcript.sample) LeanVM.Protocol.Verifier.nTrees
+  let ev ← Universal.tableSumcheck tables counts bus.forms fp bus.point (← dot fp bus.totals)
+  let mut claims := bus.claims ++ (LeanVM.Protocol.Verifier.globalColumnBases.zip ev).flatMap fun (base, pt, vs) =>
     vs.zipIdx.map fun (v,k) => ⟨base + k, pt, v⟩
-  let c ← Transcript.sample
-  let pt := c :: List.replicate ((l.placement Spec.Verifier.memory0).variableCount - 1) (.constant 0)
-  let w := input.map Val.ofWord
-  let z := Val.constant 0
-  for ((a, b), col) in [(w[0],w[2]), (w[1],w[3]), (z,z)].zipIdx do
-    claims := claims ++ [⟨col, pt, ← multilinearEval [a,b] [c]⟩]
   let (point, vs) := ev[opKeccak]!
-  let ((out, ov), ins, iv) ← keccakClaims ((vs.drop Spec.Verifier.keccakOut).take Spec.Verifier.keccakOutputWords)
-    ((vs.drop Spec.Verifier.keccakInw).take Spec.Verifier.keccakInputWords)
+  let ((out, ov), ins, iv) ← keccakClaims ((vs.drop LeanVM.Protocol.Verifier.keccakOut).take
+                                            LeanVM.Protocol.Verifier.keccakOutputWords)
+    ((vs.drop LeanVM.Protocol.Verifier.keccakInw).take LeanVM.Protocol.Verifier.keccakInputWords)
   let some height := counts.heights[opKeccak]? | failure
   let (kpt, slices) ← Universal.KeccakGkr.verifyKeccak height l.tableLogHeights[opKeccak]! point out ov ins iv
   let (target, weight) ← Universal.ringSwitch kpt slices height
@@ -125,12 +121,12 @@ def afterOodU (l : Layout) (counts : Universal.Counts) (placements : Universal.P
     return limbs
   let bytecodePoint ← liftM (bus.bytecodePoint.mapM expose)
   let bytecodeValue ← expose bus.bytecodeValue
-  guard (values.length ≤ Spec.Verifier.maxStackedClaims)
+  guard (values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims)
   let scales ← powers (← Transcript.sample) values.length
   let target ← dot scales values
   let basis := fun x => do
     let shared ← placements.atStack x
-    let first ← (← placements.above Spec.Verifier.qkeccak shared).mul (← weight x)
+    let first ← (← placements.above LeanVM.Protocol.Verifier.qkeccak shared).mul (← weight x)
     dot scales ([first] ++ (← placements.onStack claims shared) ++ [← ood x])
   return ⟨⟨root, counts.ladder, target, basis⟩, bytecodePoint, bytecodeValue⟩
 
@@ -156,19 +152,19 @@ theorem afterOodU_split (l : Layout) (counts : Universal.Counts) (placements : U
       let (bus, ev, claims) ← frontClaimsU l counts placements rows input
       let ring ← keccakRingU l counts ev
       batchTailU counts placements root bus claims ring ood) := by
-  simp only [afterOodU, frontClaimsU, keccakRingU, batchTailU, publicColumns, tableColumns, bind_assoc, pure_bind]
+  simp only [afterOodU, frontClaimsU, keccakRingU, batchTailU, tableColumns, bind_assoc, pure_bind]
   cases counts.heights[opKeccak]? with
   | none => simp only [walk_failure_bind]
   | some height => simp only [bind_assoc]
 
 /-- The stock program after the out-of-domain sample is the stock front claims, the Keccak phase with the ring
 switch, and the stock batch. -/
-theorem stockAfterOod_split (lc : Layout) (rate : Nat) (input : Digest256) (ood : Spec.Verifier.StackClaim) :
+theorem stockAfterOod_split (lc : Layout) (rate : Nat) (input : Digest256) (ood : LeanVM.Protocol.Verifier.StackClaim) :
     stockAfterOod lc rate input ood = (do
       let (bus, ev, claims) ← stockFrontClaims lc input
       let ring ← (do
-        let (o, slices) ← Spec.Verifier.keccakPhase lc ev
-        Spec.Verifier.ringSwitch o slices)
+        let (o, slices) ← LeanVM.Protocol.Verifier.keccakPhase lc ev
+        LeanVM.Protocol.Verifier.ringSwitch o slices)
       stockBatchTail lc rate bus claims ring ood) := by
   simp only [stockAfterOod, stockFrontClaims, stockBatchTail, stock_bind_assoc, program_pure_bind,
     List.append_assoc]
@@ -192,7 +188,7 @@ theorem afterOodU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (h
       res.opening.root = root ∧ res.opening.ladder = counts.ladder ∧
       ∀ w, BaseWords w → Holds w b → Holds w s ∧
         ∀ (c : Shape) (lc : Layout) (ns : List Nat) (value : Universal.Source → Nat)
-          (oodStock : Spec.Verifier.StackClaim),
+          (oodStock : LeanVM.Protocol.Verifier.StackClaim),
           r.has c = true → c.layout code = some lc → ns.length = tables.length → rowHeights ns = c.tableLogHeights →
           CountsRead w counts c lc → PlacementsReads w value placements (withRows lc ns) →
           rows.map (List.map (eval w)) = List.zipWith (fun o n => padBits n o.high) counts.heights ns →
@@ -322,17 +318,18 @@ theorem walkU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (ht : 
     rw [ladder_head_fold lad]
     exact countsRead.2.2.2.2.1.high.trans (ladderReads.2.2.1 ▸ facts.lanes.2.1)
   -- T3 the root, read at the first level of the class.
-  have commit : Spec.Verifier.commitStack (withRows lc ns).stackLog c.logInvRate (withRows lc ns).stackLanes =
-      VerifierProgram.readCommitment (classHeight c' 0) (classLeaf c' 0) lc.stackLanes := by
+  have commit : LeanVM.Protocol.Verifier.commitStack (withRows lc ns).stackLog c.logInvRate (withRows lc ns).stackLanes
+      =
+      VerifierProgram.readCommitment (classHeight c' 0) lc.stackLanes := by
     rw [show classLeaf c' 0 = 2 ^ a.fold from Nat.one_mul _]
-    change Spec.Verifier.commitStack lc.stackLog c.logInvRate lc.stackLanes = _
-    simp only [Spec.Verifier.commitStack, lad, Spec.Verifier.liftOption]
+    change LeanVM.Protocol.Verifier.commitStack lc.stackLog c.logInvRate lc.stackLanes = _
+    simp only [LeanVM.Protocol.Verifier.commitStack, lad, LeanVM.Protocol.Verifier.liftOption]
     rfl
-  obtain ⟨-,rootFront,rootStock⟩ := (nextDigest_stock w h.zero h.oneExt u₂ (classHeight c' 0) (classLeaf c' 0)
+  obtain ⟨-,rootFront,rootStock⟩ := (nextDigest_stock w h.zero h.oneExt u₂ (classHeight c' 0)
     lc.stackLanes).read rootRun holds₃.1
   obtain ⟨cells,units,scalars,front,unitsEq,within,stock⟩ := stockFront_root (code := code)
     (tail := fun layout rate => stockAfterOod layout rate (input.map w))
-    (e := (root.map w,classHeight c' 0,classLeaf c' 0,lc.stackLanes)) sizesFront (rootUnits.trans sizesUnits)
+    (e := (root.map w,classHeight c' 0,lc.stackLanes)) sizesFront (rootUnits.trans sizesUnits)
     rootFront (fun rest roots log => by rw [commit]; exact rootStock rest roots log) (oodFront.bind afterFront)
   unfold FullFrontU
   rw [ladderEq, ladderReads.1, ladderReads.2.2.1, rootEq]
@@ -357,7 +354,7 @@ theorem recordedFrontU_extract {l r code i u f} {cap : Nat} (capacity : Universa
   rw [pubRun] at pub'
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj pub')
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (seedRun.symm.trans seed'))
-  have seeds : PortsKept (Transcript.new u (Spec.Verifier.fiatShamirIv code) ws) := by
+  have seeds : PortsKept (Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws) := by
     unfold Transcript.new Sponge.new; repeat port_step
   have ports : b.circuit.ports.toList = f.builder.circuit.ports.toList.take 4 := by
     rw [walkU_port_order walkRun]
@@ -378,7 +375,7 @@ theorem recordedFrontU_extract {l r code i u f} {cap : Nat} (capacity : Universa
     rfl
   have size : t.front.size = 0 := by simpa using congrArg List.length empty
   simp only [empty,noUnits,List.nil_append] at frontEq unitsEq
-  let mid := stockState w f.transcript rest [(f.result.opening.root.map w,classHeight c 0,classLeaf c 0,lanes)]
+  let mid := stockState w f.transcript rest [(f.result.opening.root.map w,classHeight c 0,lanes)]
     {scalars := scalars}
   have initialEq : stockState w t (frontBytesU w f ++ rest) [] {} =
       initialStock code (digest pub) (frontBytesU w f ++ rest) := by

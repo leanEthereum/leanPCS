@@ -17,8 +17,6 @@ runs over the model's `π` (`PcsUse.Sponge`): the challenges' four chain hashes 
 `pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the frame check read (`ReadsRuns`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -27,15 +25,15 @@ namespace Plain.Soundness
 
 open PcsUse.Chain (always_true)
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol Spec.Plain
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol Spec.Plain LeanVM.Protocol
 open Membership.Soundness (BodyRuns always_recorded_chalsBody)
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 open PcsUse (Always mem_commitQueries_append_left mem_commitQueries_append_right)
 
 /-! ## Chain runs (membership's `BodyRuns`, `always_recorded_chalsBody`) -/
 
 /-- **The challenges a PIOP input gives, as runs of the transcript.** -/
-def ChalRuns (T : LeanPcs.PermutationTranscript) (index : Spec.LeanPcs.Commitment) (input : Bytes) (c : Chals) : Prop :=
+def ChalRuns (T : LeanVM.PermutationTranscript) (index : Spec.LeanPcs.Commitment) (input : Bytes) (c : Chals) : Prop :=
   ∃ st w0 w1 t0 t1 x c' sum nU nV wRoot tRoot,
     parseInput input = (st, [w0, w1, t0, t1, x, c', sum, nU, nV]) ∧
     halvesRoot (w0, w1) = some wRoot ∧ halvesRoot (t0, t1) = some tRoot ∧
@@ -43,7 +41,7 @@ def ChalRuns (T : LeanPcs.PermutationTranscript) (index : Spec.LeanPcs.Commitmen
       ([x, c', sum, nU, nV].flatMap elementBytes) c
 
 /-- The challenges' runs in a transcript are runs in any transcript holding it. -/
-theorem ChalRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {index : Spec.LeanPcs.Commitment}
+theorem ChalRuns.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {index : Spec.LeanPcs.Commitment}
     {input : Bytes} {c : Chals} (hr : ChalRuns T index input c) : ChalRuns T' index input c :=
   let ⟨st, w0, w1, t0, t1, x, c', sum, nU, nV, wRoot, tRoot, hp, hw, ht, hb⟩ := hr
   ⟨st, w0, w1, t0, t1, x, c', sum, nU, nV, wRoot, tRoot, hp, hw, ht, hb.mono h⟩
@@ -65,7 +63,7 @@ theorem always_recorded_chalsWith (index : Spec.LeanPcs.Commitment) (input : Byt
 
 /-- **What the frame check read, as runs of the transcript `Tv`**: the challenges, the PIOP's `pcs_statement` of its
 claims, and that of the openings' claims. -/
-def ReadsRuns (Tv : LeanPcs.PermutationTranscript) (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt)
+def ReadsRuns (Tv : LeanVM.PermutationTranscript) (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt)
     (reads : FrameReads) : Prop :=
   ∃ input, Spec.Frame.piopInput attempt.data = some input ∧ ChalRuns Tv index input reads.chals ∧
     (∀ claims, claimBytesOf index input reads.chals = some claims → PcsUse.StatementRun Tv claims reads.returned) ∧
@@ -121,7 +119,7 @@ theorem always_recorded_acceptsT (index : Spec.LeanPcs.Commitment) (attempt : Se
 
 /-- **The frame check's runs, for every traced outcome**: where the setup committed and the check read, it read runs
 of the transcript `Tv`. -/
-def VerifierRuns (Tv : LeanPcs.PermutationTranscript) (o : TraceOutcome) : Prop :=
+def VerifierRuns (Tv : LeanVM.PermutationTranscript) (o : TraceOutcome) : Prop :=
   ∀ index reads, o.index = some index → o.reads = some reads → ReadsRuns Tv index o.attempt reads
 
 /-- **The capped experiment, recorded**: its log is the traced outcome's log, then the verifier's, whose

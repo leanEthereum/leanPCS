@@ -15,13 +15,11 @@ most significant bit first, through `getD_flatMap_pair`); `old = Σ_{k<i} onehot
 (`applyPicks_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Ball
 
-open Spec.Field Mldsa.Bits
+open LeanVM.Parameters Mldsa.Bits
 
 /-- A coefficient of `c ∈ {−1, 0, 1}` as the circuit's `K` value: `0` for `0`, `2 = x` for `+1`, `1` for `−1`. -/
 def enc (v : Int) : K := if v = 1 then K.ofBits 2 else if v = -1 then 1 else 0

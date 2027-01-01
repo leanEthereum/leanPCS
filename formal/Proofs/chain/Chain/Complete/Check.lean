@@ -10,8 +10,6 @@ public import Chain.Eval.Check
 This file generalizes `Pi2.Eval.Complete.Witness.Check` to a target.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete

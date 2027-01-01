@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.SwitchPorts
-public import LeanPCS.Spec.VerifierCircuit.Universal.Transcript
+public import Spec.VerifierCircuit.Universal.Transcript
 
 /-! # The forms of the finisher families over the walk of a range
 
@@ -11,13 +11,13 @@ keeps a predicate when its step keeps it and flushes the sponge. The walk instan
 rules for each builder invariant that permutations keep.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Each run of a walk from a sponge where `P` holds ends at a sponge where `Q` holds. -/
 structure SpongePost (P Q : Sponge → Prop) {α : Type} (f : Walk α) : Prop where

@@ -12,16 +12,15 @@ import Pi1.Proof.HonestTablesShuffle
 `counts_universal` derives all of π1's circuit bounds from `VerifierCircuit.Count` and the counts of π1's nodes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 open VerifierCircuit
 open VerifierCircuit.Statement (Admitted)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 variable {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {c : Circuit}
   {e : Spec.VerifierCircuit.Universal.PoolEncoding}

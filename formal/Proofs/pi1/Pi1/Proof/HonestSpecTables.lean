@@ -15,14 +15,16 @@ of `C2` (`Prover.secondStack`) are the model's (`c2Words`) at the stacks of `C1`
 points by the additive transform, and the model by `polyAt` (`secondStack_getD`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Keccak Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit (Circuit)
 
 /-- The Spec prover's words of `C1` are the model's below the height of the trace and `C1`. -/
 theorem c1Words_agrees (s : Setup) (c : Circuit) (w : Array UInt64) :

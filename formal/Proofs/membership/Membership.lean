@@ -1,8 +1,8 @@
 module
 
 public import PcsUse
-public import LeanPCS.Security.Membership
-public import LeanPCS.Security.Contracts
+public import Security.Membership
+public import Security.Contracts
 public import Membership.F1.Cantor
 public import Membership.F0.Deployed
 public import Membership.Claims.Accepts

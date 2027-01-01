@@ -24,8 +24,6 @@ refusal experiment read in the real world of the zero-knowledge game (`pr_zkRefu
 gives.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security.LeanPcs Security

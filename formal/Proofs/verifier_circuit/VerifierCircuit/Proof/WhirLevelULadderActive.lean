@@ -8,8 +8,6 @@ public import VerifierCircuit.Proof.WhirLevelUFactsHeight
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.SizesUAnnouncedRecordsSpans
 
-open LeanPCS
-
 /-! # The activity bits of the levels of the ladder
 
 The activity bit of a level selects `bit (has c)` of each config. The configs of a row have one folds list, so the rate
@@ -23,10 +21,12 @@ the constant 0 (`Ladder.new_active`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Range)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
 
 /-- One entry, or entries with cells that all differ where there are more than two. -/
 def OneHot.SeparateCells (o : OneHot) : Prop :=

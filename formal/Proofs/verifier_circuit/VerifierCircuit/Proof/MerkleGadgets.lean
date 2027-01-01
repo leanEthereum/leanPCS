@@ -2,18 +2,20 @@ module
 
 public import VerifierCircuit.Proof.MerkleRun
 public import VerifierCircuit.Proof.Shuffle
-public import LeanPCS.Spec.VerifierCircuit.Merkle
+public import Spec.VerifierCircuit.Merkle
 import Mathlib.Algebra.CharP.Two
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem constant_bound (v : E) (s : Builder) : ValBound (Val.constant v) s := fun _ h => nomatch h
 

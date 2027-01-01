@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.ComposePinsWhirUSwitch
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 import Batteries.Control.Lemmas
 
 /-! # The pin facts of the WHIR fold state and the tail of a universal level
@@ -17,13 +17,13 @@ the sums of the residual, of the values and of the coordinates, keeps `FoldPins`
 with the values.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The values that the sum of slot `j` reads. They are the sum of the slot before the level and, where the selector of
 the last level is the constant 1, the row value of the slot. -/

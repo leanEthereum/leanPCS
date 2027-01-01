@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.BusPadding
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def arrayValues (w : Word → UInt64) (a : Array Val) := a.toList.map (eval w)
 

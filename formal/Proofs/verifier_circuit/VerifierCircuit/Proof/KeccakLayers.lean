@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.KeccakLayerCheck
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem CheckedAt.imp {α β : Type} {w : Word → UInt64} {s t} {f : Walk α} {p : VerifierProgram β}
     {v : α → β} {B C : α → Builder → Prop} {pre pre' : Prop} {post post' : α → Prop}

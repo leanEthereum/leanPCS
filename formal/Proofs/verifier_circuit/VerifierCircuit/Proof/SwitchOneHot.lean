@@ -4,7 +4,7 @@ public import VerifierCircuit.Proof.MerkleIndex
 public import VerifierCircuit.Proof.WalkFolds
 public import VerifierCircuit.Proof.WalkFoldAllocation
 public import VerifierCircuit.Proof.FinishHeight
-public import LeanPCS.Spec.VerifierCircuit.Class
+public import Spec.VerifierCircuit.Class
 import LeanPcs.Field
 import Mathlib.Tactic.Ring
 import Batteries.Control.Lemmas
@@ -17,13 +17,15 @@ one index `k ≤ high - low` (`oneHot_checked`). The equality table of the index
 run has its hint in `low..=high` and the largest value `high` (`OneHot.new_bounds`, `OneHot.new_high`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The indicator of `k` among the first `n` indices. -/
 def indicator (n k : Nat) : List E := (List.range n).map fun j => if j = k then 1 else 0
@@ -38,12 +40,13 @@ theorem bitsNat_append (xs : List Bool) (b : Bool) :
 
 /-- The equality table of bits is the indicator of their number, the first bit the lowest. -/
 theorem eqKernel_bits (bs : List Bool) :
-    Spec.Verifier.eqKernel (bs.map fun b => if b then 1 else 0) = indicator (2 ^ bs.length) (bitsNat bs) := by
+    LeanVM.Protocol.Verifier.eqKernel (bs.map fun b => if b then 1 else 0) = indicator (2 ^ bs.length) (bitsNat bs) :=
+                                                        by
   induction bs using List.reverseRecOn with
-  | nil => simp [Spec.Verifier.eqKernel, indicator, bitsNat]
+  | nil => simp [LeanVM.Protocol.Verifier.eqKernel, indicator, bitsNat]
   | append_singleton xs b ih =>
     have lt := bitsNat_lt xs
-    rw [List.map_append, Spec.Verifier.eqKernel, List.foldl_append, ← Spec.Verifier.eqKernel, ih,
+    rw [List.map_append, LeanVM.Protocol.Verifier.eqKernel, List.foldl_append, ← LeanVM.Protocol.Verifier.eqKernel, ih,
       bitsNat_append, List.length_append, List.length_singleton, pow_succ, Nat.mul_two]
     simp only [List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil, indicator, List.range_add,
       List.map_append, List.map_map]
@@ -97,7 +100,7 @@ theorem oneHot_checked {s : Builder} (hs : Allocated s) (low high value : Nat) :
     apply List.map_congr_left
     intro i hi
     simp only [Function.comp_apply, ofWord_eval w base.zero]
-    rcases bit i hi with h | h <;> rw [h] <;> simp [LeanPcs.Field.ofK_zero, LeanPcs.Field.ofK_one]
+    rcases bit i hi with h | h <;> rw [h] <;> simp [LeanVM.Parameters.ofK_zero, LeanVM.Parameters.ofK_one]
   have hwidth : bs.length = log2Ceil (high - low + 1) := by
     have := congrArg List.length (hids.symm.trans hbits')
     simp only [List.length_map] at this hlen

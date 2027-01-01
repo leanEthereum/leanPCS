@@ -12,13 +12,13 @@ is zero, its stock program does nothing, its step records from the empty proof, 
 (`nextScalarOr_forward`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- `ForwardPrefix` over the active front words. The reads flag stays. -/
 structure ForwardPrefixU (s : Builder) (t : Transcript) (b : Builder) (u : Transcript) : Prop where

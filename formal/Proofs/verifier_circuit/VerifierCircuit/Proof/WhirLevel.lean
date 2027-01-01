@@ -2,21 +2,22 @@ module
 
 public import Mathlib.Algebra.CharP.Two
 public import VerifierCircuit.Proof.WhirRun
-public import LeanPCS.Spec.Verifier.Whir
-public import LeanPCS.Spec.VerifierCircuit.Whir
+public import Spec.Verifier.Whir
+public import Spec.VerifierCircuit.Whir
 public import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WhirAlgebra
 public import VerifierCircuit.Proof.WhirFold
 public import VerifierCircuit.Proof.BusTablePhase
 import Mathlib.Tactic.Ring
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem Checked.reads {α : Type} {s : Builder} {f : Build α} {B : α → Builder → Prop}
     {P : (Word → UInt64) → α → Prop} (h : Checked s f B P) :
@@ -52,15 +53,15 @@ theorem rowLanes_lanes (i : Nat) (l : List K) :
   unfold rowLanes
   split <;> simp [List.map_reverse, Function.comp_def]
 
-theorem powers_length (b : E) (n : Nat) : (Spec.Verifier.powers b n).length = n := by
+theorem powers_length (b : E) (n : Nat) : (LeanVM.Protocol.Verifier.powers b n).length = n := by
   suffices ∀ a, (powersFrom a b n).length = n from this 1
   induction n with
   | zero => intro; rfl
   | succ n ih => intro a; simp [powersFrom, ih]
 
 theorem dot_map (G : List K → E) (qws : List E) (rows : List (List K)) :
-    Spec.Verifier.dot qws (rows.map G) = sumE (List.zipWith (fun r q => q * G r) rows qws) := by
-  simp only [Spec.Verifier.dot, sumE, List.zipWith_map_right]
+    LeanVM.Protocol.Verifier.dot qws (rows.map G) = sumE (List.zipWith (fun r q => q * G r) rows qws) := by
+  simp only [LeanVM.Protocol.Verifier.dot, sumE, List.zipWith_map_right]
   rw [List.zipWith_comm]
 
 /-- A walk recording that holds keeps the facts `P` of its result and end transcript. -/

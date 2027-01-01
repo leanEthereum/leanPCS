@@ -3,8 +3,6 @@ module
 
 public import Membership.F0.Chi.Rows
 
-open LeanPCS
-
 @[expose] public section
 
 /-!

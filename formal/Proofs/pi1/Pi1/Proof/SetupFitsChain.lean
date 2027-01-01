@@ -11,14 +11,12 @@ uses injectively (`sigma_use_inj`), so it permutes each finite set of words belo
 (**`sigma_bijOn`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
 open Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 section Chain
 

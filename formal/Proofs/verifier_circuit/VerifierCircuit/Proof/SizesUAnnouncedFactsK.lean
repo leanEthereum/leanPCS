@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelULadderK
 
-open LeanPCS
-
 /-! # The announced sizes in `K`
 
 From a builder whose cell zero is the constant zero, the size gadget `Universal.readAnnounced` keeps it, and the
@@ -15,7 +13,9 @@ one-hots of the rate (`OneHot.new_inK`) and of the stack log (`logSize_inK`) are
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeafClaims
 
 attribute [local instance high] LeafClaims.zeroInvariant
@@ -105,7 +105,7 @@ theorem logSize_inK (total : Universal.Total) (floor : Nat) :
     exacts [all _ (List.mem_of_mem_head? hfirst), he x hx]
 
 /-- The entries of the one-hot of the stack log of the stacking are in `K`. -/
-theorem Stacking.new_inK (memory : OneHot) (heights : List OneHot) (layout : Spec.Verifier.Layout) :
+theorem Stacking.new_inK (memory : OneHot) (heights : List OneHot) (layout : LeanVM.Protocol.Verifier.Layout) :
     ZeroKept (Universal.Stacking.new memory heights layout) (fun st => ∀ x ∈ st.stack.entries, InK x) := by
   unfold Universal.Stacking.new
   dsimp only
@@ -124,7 +124,9 @@ private theorem announcedSize_inK (low high value : Nat) (announced : Val) :
   exact (OneHot.new_inK _ _ _).bind fun _ h => (kept (by zero_port)).bind fun _ _ =>
     (kept (by zero_port)).bind fun _ _ => .pure h
 
-private theorem sizesOf_inK (l : Spec.Verifier.Layout) (r : Universal.Range) (announced : List Val) (c : Shape) :
+private theorem sizesOf_inK (l : LeanVM.Protocol.Verifier.Layout) (r : Universal.Range) (announced : List Val) (c :
+                                                                                                                 Shape)
+                                                                                                                     :
     ZeroKept (sizesOf l r announced c)
       (fun x => ∀ slot ∈ x.1.ladder.levels, InK slot.active ∧ ∀ y ∈ slot.height.entries, InK y) := by
   unfold sizesOf
@@ -148,7 +150,8 @@ private theorem chooseClass_same {r : Universal.Range} {announced : List Val} {b
 
 /-- Each run of `readAnnounced` from a builder whose cell zero is the constant zero keeps it, and the activity bit and
 the tree heights of each level of its ladder are in `K`. -/
-theorem readAnnouncedU_inK (l : Spec.Verifier.Layout) (r : Universal.Range) {s b : Builder} {t u : Transcript}
+theorem readAnnouncedU_inK (l : LeanVM.Protocol.Verifier.Layout) (r : Universal.Range) {s b : Builder} {t u :
+                                                                                                         Transcript}
     {x : Universal.Counts × List (List Val)}
     (zero : s.constants[(0 : UInt64)]? = some 0)
     (run : ((Universal.readAnnounced l r).run t).run s = some ((x, u), b)) :
@@ -156,7 +159,7 @@ theorem readAnnouncedU_inK (l : Spec.Verifier.Layout) (r : Universal.Range) {s b
       ∀ slot ∈ x.1.ladder.levels, LeafClaims.InK slot.active ∧ ∀ y ∈ slot.height.entries, LeafClaims.InK y := by
   rw [readAnnouncedU_form, StateT.run_bind] at run
   obtain ⟨⟨⟨announced, y⟩, b₁⟩, read, run⟩ := Option.bind_eq_some_iff.mp run
-  have scalars : PortsKept (Transcript.nextScalars (2 + Spec.Verifier.tables.length)) :=
+  have scalars : PortsKept (Transcript.nextScalars (2 + LeanVM.Protocol.Verifier.tables.length)) :=
     keepPorts_list _ fun _ => scalar_ports
   have zero₁ := (scalars t).eq read zero
   dsimp only at run

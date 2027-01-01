@@ -2,7 +2,7 @@ module
 
 public import Pi2.Circuit.Rounds
 public import Pi2.Circuit.Poly
-public import LeanPCS.Spec.Pi2.Compile.Keccak
+public import Spec.Pi2.Compile.Keccak
 public import Pi2.Eval.Circuit.S32
 
 /-!
@@ -25,13 +25,12 @@ table cell `x + 5y` its lane `(x, y)`. Cells and roles are numbered here in the 
 the slice rows' `χ + ι`, never a push; so `s32_keccakF`: on the bits of a state, the outputs are `keccakF1600` of it.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Keccak LeanPcs.Protocol.KeccakGkr Spec.Pi2.Compile LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2.Compile LeanPcs.Field LeanVM.Protocol.KeccakGkr
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-! ## The formulas of S32's rows -/
 

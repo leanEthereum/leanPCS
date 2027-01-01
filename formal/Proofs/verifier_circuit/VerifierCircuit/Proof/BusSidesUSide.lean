@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.BusSidesUWalk
 import VerifierCircuit.Proof.BusSide
 import VerifierCircuit.Proof.BusRaw
 
-open LeanPCS
-
 /-! # A side of the bus balance with its selectors given
 
 `accumulateWith` is the present `accumulateCells` after its selectors. With selectors that read as those of a stock side
@@ -17,17 +15,19 @@ the blocks of the largest class of a range give the terms of each class (`sideTe
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (BusBlock busBlocks tables)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (BusBlock busBlocks tables)
 
 /-- The part of a block that the table terms of a side use. -/
-def blockShape (b : BusBlock) : List Spec.Verifier.Form × Nat := (b.coordinates, b.owner)
+def blockShape (b : BusBlock) : List LeanVM.Protocol.Verifier.Form × Nat := (b.coordinates, b.owner)
 
 /-- Blocks with the same coordinates and owners give the same table terms. -/
 theorem sideTerms_shape {blocks blocks' : List BusBlock} (same : blocks.map blockShape = blocks'.map blockShape)
     (ts ws pads : List Val) (shift : Val) (side : Nat) (fs : FormGrid) :
     sideTerms blocks ts ws pads shift side fs = sideTerms blocks' ts ws pads shift side fs := by
-  let plain := fun (b : List Spec.Verifier.Form × Nat) =>
+  let plain := fun (b : List LeanVM.Protocol.Verifier.Form × Nat) =>
     ({ logRows := 0, rows := 0, coordinates := b.1, owner := b.2 } :
     BusBlock)
   have forget (bs : List BusBlock) : sideTerms bs ts ws pads shift side fs =
@@ -46,7 +46,7 @@ theorem busBlocks_shape (hs ns hs' ns' : List Nat) (h₁ : hs.length = tables.le
       (List.zip tables (List.zip hs ns)).map (·.1) = tables := by
     rw [← List.unzip_fst, List.unzip_zip (by simp [h, n])]
   have forget {α : Type} (hs ns : List Nat) (h : hs.length = tables.length) (n : ns.length = tables.length)
-      (f : Spec.Verifier.Table → List α) (coord : α → List Spec.Verifier.Form) :
+      (f : LeanVM.Protocol.Verifier.Table → List α) (coord : α → List LeanVM.Protocol.Verifier.Form) :
       ((List.zip tables (List.zip hs ns)).flatMap fun p => (f p.1).map fun c =>
           (⟨p.2.1, p.2.2, coord c, p.1.opcode⟩ : BusBlock)).map blockShape =
         tables.flatMap fun t => (f t).map fun c => (coord c, t.opcode) := by
@@ -83,13 +83,16 @@ theorem accumulateWith_raw (w : Word → UInt64) (h : BaseWords w) (fs : FormGri
 
 /-- With selectors that read as those of a stock side layout at `pt`, a side reads as the stock side. -/
 theorem accumulateWith_stock (w : Word → UInt64) (h : BaseWords w) (fs : FormGrid) (gs : StockGrid) (side : Nat)
-    (blocks : List BusBlock) (layout : Spec.Verifier.BusLayout) (sels ts knownForms ws : List Val) (shift : Val)
+    (blocks : List BusBlock) (layout : LeanVM.Protocol.Verifier.BusLayout) (sels ts knownForms ws : List Val) (shift :
+                                                                                                                Val)
     (pads : List Val) (tree : Val) (pt : List E) (rel : GridMatches w fs gs)
     (hsel : sels.map (eval w) = layout.framework.map (·.eqAbove pt))
     (hts : ts.map (eval w) = layout.tables.map (·.eqAbove pt))
-    (pad : ∀ b ∈ blocks, eval w pads[b.owner]! = Spec.Verifier.paddingWeight (pt.take b.logRows) b.rows) :
+    (pad : ∀ b ∈ blocks, eval w pads[b.owner]! = LeanVM.Protocol.Verifier.paddingWeight (pt.take b.logRows) b.rows) :
     Reads w (accumulateWith fs side blocks sels ts knownForms ws shift pads tree) (fun p => SideMatches w p
-      (Spec.Verifier.accumulateSide gs side blocks layout (knownForms.map (eval w)) (ws.map (eval w)) (eval w shift) pt
+      (LeanVM.Protocol.Verifier.accumulateSide gs side blocks layout (knownForms.map (eval w)) (ws.map (eval w)) (eval
+                                                                                                                   w
+                                                                                                                       shift) pt
         (eval w tree))) := by
   let vals := List.map (eval w)
   let fp := (vals knownForms).map (eval w shift + ·)
@@ -99,19 +102,19 @@ theorem accumulateWith_stock (w : Word → UInt64) (h : BaseWords w) (fs : FormG
   have terms := sideTerms_stock w h blocks ts ws pads shift side pt fs gs rel pad
   let sums := fun (a b : List E) k =>
     let t := sideTableValues blocks b (vals ws) (eval w shift) side pt gs
-    (t.1, eval w tree + k + (Spec.Verifier.sumE (a ++ b) + 1) + t.2)
-  have stock : Spec.Verifier.accumulateSide gs side blocks layout (knownForms.map (eval w)) (ws.map (eval w))
+    (t.1, eval w tree + k + (LeanVM.Protocol.Verifier.sumE (a ++ b) + 1) + t.2)
+  have stock : LeanVM.Protocol.Verifier.accumulateSide gs side blocks layout (knownForms.map (eval w)) (ws.map (eval w))
       (eval w shift) pt (eval w tree) = sums (layout.framework.map (·.eqAbove pt)) (layout.tables.map (·.eqAbove pt))
-        (Spec.Verifier.dot (layout.framework.map (·.eqAbove pt)) fp) := rfl
+        (LeanVM.Protocol.Verifier.dot (layout.framework.map (·.eqAbove pt)) fp) := rfl
   rw [stock, ← hsel, ← hts]
   unfold accumulateWith
   apply shifted.bind (Q := fun vs p => SideMatches w p
-    (sums (vals sels) (vals ts) (Spec.Verifier.dot (vals sels) (vals vs))))
+    (sums (vals sels) (vals ts) (LeanVM.Protocol.Verifier.dot (vals sels) (vals vs))))
   · intro vs
     apply (dot_reads w h sels vs).bind (Q := fun known p => SideMatches w p (sums (vals sels) (vals ts) (eval w known)))
     · intro known
       apply terms.bind (Q := fun t p => p.1 = t.1 ∧ eval w p.2 = eval w tree + eval w known +
-        (Spec.Verifier.sumE ((sels ++ ts).map (eval w)) + 1) + eval w t.2)
+        (LeanVM.Protocol.Verifier.sumE ((sels ++ ts).map (eval w)) + 1) + eval w t.2)
         (fun (grid, pad) => total_reads w h sels ts tree known pad grid)
       rintro ⟨grid, pad⟩ out ⟨hg, hv⟩ ⟨eq, he⟩
       exact ⟨eq ▸ hg, by simpa [sums, vals, hv] using he⟩

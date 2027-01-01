@@ -43,14 +43,15 @@ position, and on every executed `SHA3` row `t`, output lane `l` is block `t`'s o
 `l` its input port word `l`, plus `END_BIT` for `l = 16`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace KeccakVm
 
-open Spec.Field
-open LeanPcs.Protocol Spec.LeanIsa Lv42.Protocol Lv42.Arithmetization CompPoly CPoly
+open LeanVM.Parameters
+open LeanVM.Protocol.Verifier (gen)
+open LeanPcs.Protocol LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Lv42.Protocol Lv42.Arithmetization
+  LeanVM.Protocol
+  CompPoly CPoly
 open CMlPolynomialEval
 open Lv42.Parameters.Flock (kSkip)
 open Lv42.Protocol.LeanIsa (Sizes baseComponent baseTable sideOf minMu maxMu)

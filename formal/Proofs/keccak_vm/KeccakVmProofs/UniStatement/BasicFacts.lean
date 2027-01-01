@@ -12,13 +12,11 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 verifier's soundness and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) read them.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace KeccakVmProofs.UniStatement
 
-open Spec.Field Finset LeanPcs.Field
+open LeanVM.Parameters Finset LeanPcs.Field
 
 /-! ## `eqKernel` is the fingerprint's weights -/
 

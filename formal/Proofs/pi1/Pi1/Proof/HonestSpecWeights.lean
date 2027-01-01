@@ -15,13 +15,13 @@ are the same on each row of each table of `B` and of the raw lanes (`linearTable
 `rawTable_eq`). The Spec prover's twists (`Prover.terms`) are the model's bundle (`terms_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement LeanPcs.Field
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
     ((List.range n).map g).zipIdx = (List.range n).map fun i ↦ (g i, i) := by

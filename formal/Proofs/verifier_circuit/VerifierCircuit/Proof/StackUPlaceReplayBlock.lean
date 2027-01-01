@@ -7,8 +7,6 @@ import VerifierCircuit.Proof.StackUGroup
 import Batteries.Control.Lemmas
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # The honest candidates and places of a group
 
 A candidate of a group (`groupCandidate_honestly`) and the place of one block of its run (`groupBlock_honestly`)
@@ -20,8 +18,12 @@ block read their honest values.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (gpow prodE)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (gpow prodE)
 
 /-- A power of bits that read as the bits of `N` reads as `x^N`. -/
 theorem powerOf_eval {w : Word → UInt64} {bits : List Val} {p : Val} {N n : Nat}

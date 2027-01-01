@@ -15,13 +15,12 @@ the compiled circuit `Spec.Pi2.compileLayout rows graph iv`:
   χ slots, `keccakF1600` of the state its first rows hold.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Keccak Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 variable {rows : Rows} {graph : Spec.Record.Graph} {iv : Spec.Bytes} {w : Nat → K}
 

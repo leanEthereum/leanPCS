@@ -3,7 +3,7 @@ module
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import Base.Ntt.Novel
-public import LeanPCS.Security.Frame
+public import Security.Frame
 public import PcsUse.Basic
 public import PcsUse.Run
 public import PcsUse.Multi
@@ -24,16 +24,16 @@ public import PcsUse.Cost
 public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
-public import LeanPCS.Spec.Membership.Half
-public import LeanPcs.Common.FieldLaws
+public import Spec.Membership.Half
+public import Common.FieldLaws
 public import Base.Chi.Cantor
 public import LeanPcs.Zk.Alg.Layout
-public import LeanPCS.Spec.Membership.Verifier
+public import Spec.Membership.Verifier
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanPcs.Field
-public import LeanPCS.Security.Membership
-public import LeanPcs.Common.Probability
+public import Security.Membership
+public import Common.Probability
 public import Base.Keccak.Bytes
 
 /-!
@@ -50,8 +50,6 @@ What the chains' proofs share (the PIOPs' chains are the chain sponge's, `PcsUse
   (`not_bad_of_born`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -62,8 +60,8 @@ namespace PcsUse.Chain
 
 section
 open OracleComp OracleSpec
-open Spec Spec.Field Spec.Keccak LeanPcs.Protocol LeanPcs.Field
-open LeanPCS.Security.Frame (recorded)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open Security.Frame (recorded)
 open PcsUse (Always)
 export PcsUse (always_true)
 
@@ -224,18 +222,18 @@ end
 /-! ## Fresh answers -/
 
 section
-open Spec LeanPcs.Protocol
+open Spec LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 /-- `FreshBad` is monotone in the bad set. -/
-theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : LeanPcs.PermutationTranscript}
+theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : LeanVM.PermutationTranscript}
     (hB : FreshBad B T) : FreshBad B' T := by
   obtain ⟨t, ht, m, d, hd, h'⟩ := hB
   refine ⟨t, ht, m, d, hd, h'.imp (fun h'' ↦ ⟨h''.1, h _ _ _ h''.2⟩) id⟩
 
 /-- A fresh bad answer in a prefix of a transcript is one in the transcript. -/
-theorem freshBad_of_take {B : BadSet} {T : LeanPcs.PermutationTranscript} {j : ℕ} (hB : FreshBad B (T.take j)) :
+theorem freshBad_of_take {B : BadSet} {T : LeanVM.PermutationTranscript} {j : ℕ} (hB : FreshBad B (T.take j)) :
     FreshBad B T := by
   obtain ⟨t, ht, m, d, hd, h'⟩ := hB
   have htj : t < j := lt_of_lt_of_le ht (by simp)
@@ -245,7 +243,7 @@ theorem freshBad_of_take {B : BadSet} {T : LeanPcs.PermutationTranscript} {j : �
   exact ⟨t, htT, m, d, hd, h'⟩
 
 /-- **A message first answered at step `k`**, with the answer `d`. -/
-structure Born (T : LeanPcs.PermutationTranscript) (m : Bytes) (d : Digest320) (k : ℕ) : Prop where
+structure Born (T : LeanVM.PermutationTranscript) (m : Bytes) (d : Digest320) (k : ℕ) : Prop where
   lt : k < T.length
   before : answersOf (T.take k) m = none
   after : answersOf (T.take (k + 1)) m = some d
@@ -254,7 +252,7 @@ structure Born (T : LeanPcs.PermutationTranscript) (m : Bytes) (d : Digest320) (
 
 section Born
 
-variable {Bad : BadSet} {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshBad Bad T)
+variable {Bad : BadSet} {T : LeanVM.PermutationTranscript} (hf : ¬ FreshBad Bad T)
 include hf
 
 /-- **A message answered at the end was born at some step.** -/

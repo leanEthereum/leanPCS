@@ -11,13 +11,13 @@ window reads the first prefix pack, which is a bit itself. So each window of a s
 (`addWindows_classes`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 private theorem gateLt {s t : Builder} {a b c d : Ext} (run : (gate a b c).run s = some (d, t)) :

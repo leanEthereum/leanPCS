@@ -3,12 +3,12 @@ module
 public import VerifierCircuit.Proof.Builder
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem vectorFirst (out : E) {s b : Builder} {d : Ext} (raw : ((words out).mapM Word.free).run s=some (d,b)) :
     d[0]=s.values.size := by

@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.ComposePinsAssert
 public import VerifierCircuit.Proof.WalkGateWires
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The cells of a selection
 
 A selection over values that are zero or cells, where the values that are not zero are different, returns the selected
@@ -18,7 +16,11 @@ give the cells of the differences in the guards of `assertEqIf` in the row count
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The value has cells whose first word is at least `n`. -/
 def NewCells (n : Nat) (v : Val) : Prop := ∃ x, v.cells = some x ∧ n ≤ x[0]

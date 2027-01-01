@@ -3,13 +3,13 @@ module
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.ComposeTopology
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A hint-reading walk preserves the raw builder, sponge and recorded front cells. -/
 structure HintRead {α : Type} (f : Walk α) (P : α → Prop) : Prop where
@@ -74,14 +74,14 @@ private theorem read_back (n : Nat) : HintRead (Transcript.read .back n) (fun _ 
   constructor; intro x y s t v run
   cases run; exact ⟨rfl,⟨rfl,rfl⟩,trivial⟩
 
-theorem readPaths_hint (qs : List Nat) (height row leaf : Nat) : HintRead (Merkle.readPaths qs height row leaf)
-    (fun ps => qs.length = ps.length ∧ ∀ p ∈ ps, p.leaf.length = (leaf-row) + row) := by
+theorem readPaths_hint (qs : List Nat) (height width : Nat) : HintRead (Merkle.readPaths qs height width)
+    (fun ps => qs.length = ps.length ∧ ∀ p ∈ ps, p.leaf.length = width) := by
   simp only [Merkle.readPaths,Std.Legacy.Range.forIn_eq_forIn_range']
   apply hint_bind (hint_for _ _ (P := fun _ => True) trivial (fun _ _ _ => hint_pure trivial)); rintro ⟨is,len⟩ _
   apply hint_bind (read_back _); intro rest _
   apply hint_bind (hint_for _ _ (P := fun (a : Bytes × Array (Nat × List K)) =>
-    ∀ c ∈ a.2, c.2.length = (leaf-row) + row) (by simp) ?_); rintro ⟨rest,rows⟩ good
-  · cases h : Id.run (climbLevels (m := Id) Spec.Keccak.keccakF1600 height _ rest) with
+    ∀ c ∈ a.2, c.2.length = width) (by simp) ?_); rintro ⟨rest,rows⟩ good
+  · cases h : Id.run (climbLevels (m := Id) LeanVM.Semantics.keccakF1600 height _ rest) with
     | none => exact hint_fail _
     | some r =>
       obtain ⟨levels,nodes,tail⟩ := r
@@ -96,7 +96,7 @@ theorem readPaths_hint (qs : List Nat) (height row leaf : Nat) : HintRead (Merkl
           exact good (i,ws) (by simpa using List.mem_of_find?_eq_some found)
       · constructor; intro _ _ _ _ _ run; simp [empty,Option.failure_eq_none] at run
   · rintro q ⟨rest,rows⟩ prev
-    cases read : takeRowBack row rest with
+    cases read : takeRowBack width rest with
     | none => constructor; intro _ _ _ _ _ run; simp [Option.failure_eq_none] at run
     | some r =>
       obtain ⟨ws,t⟩ := r
@@ -108,13 +108,13 @@ theorem readPaths_hint (qs : List Nat) (height row leaf : Nat) : HintRead (Merkl
 
 
 /-- Reading and expanding the stock path hints leaves the builder unchanged. -/
-theorem readPaths_builder {qs : List Nat} {height row leaf : Nat} {t u : Transcript} {s b : Builder} {ps}
-    (run : ((Merkle.readPaths qs height row leaf).run t).run s = some ((ps,u),b)) : b = s := by
-  obtain ⟨rfl,_⟩ := (readPaths_hint qs height row leaf).run run
+theorem readPaths_builder {qs : List Nat} {height width : Nat} {t u : Transcript} {s b : Builder} {ps}
+    (run : ((Merkle.readPaths qs height width).run t).run s = some ((ps,u),b)) : b = s := by
+  obtain ⟨rfl,_⟩ := (readPaths_hint qs height width).run run
   rfl
 
-theorem readPaths_transcript {qs : List Nat} {h r l : Nat} {a b x y ps}
-    (run : ((Merkle.readPaths qs h r l).run x).run a = some ((ps,y),b)) : SameTranscript x y :=
-  ((readPaths_hint qs h r l).run run).2.1
+theorem readPaths_transcript {qs : List Nat} {h w : Nat} {a b x y ps}
+    (run : ((Merkle.readPaths qs h w).run x).run a = some ((ps,y),b)) : SameTranscript x y :=
+  ((readPaths_hint qs h w).run run).2.1
 
 end VerifierCircuit.Proof

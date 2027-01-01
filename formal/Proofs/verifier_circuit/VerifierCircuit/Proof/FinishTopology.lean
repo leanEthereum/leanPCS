@@ -1,18 +1,18 @@
 module
 
 public import VerifierCircuit.Proof.FinishShuffle
-public import LeanPCS.Spec.VerifierCircuit.Shape
+public import Spec.VerifierCircuit.Shape
 import Std.Data.TreeMap.Lemmas
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.FinishCells
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Only the hints of unpinned cells may differ between the two builders. -/
 structure SameTopology (s t : Builder) : Prop where
@@ -302,8 +302,8 @@ theorem keccak_topology (input : Lanes) : Mirrors (keccak_f input) (keccak_f inp
   · obtain ⟨pt,words⟩ := all h pin
     change Mirrors (if fixed s then _ else _) (if fixed t then _ else _) Eq
     rw [ite_eq_left pin,ite_eq_left pt]
-    change Mirrors ((Spec.Keccak.keccakF1600 (input.map (hints s))).mapM Word.constant)
-      ((Spec.Keccak.keccakF1600 (input.map (hints t))).mapM Word.constant) Eq
+    change Mirrors ((LeanVM.Semantics.keccakF1600 (input.map (hints s))).mapM Word.constant)
+      ((LeanVM.Semantics.keccakF1600 (input.map (hints t))).mapM Word.constant) Eq
     rw [words]
     exact const_vec _
   · have pt : fixed t ≠ true := fun e => pin (all h.symm e).1
@@ -320,7 +320,7 @@ theorem expose_topology (i : Word) : Mirrors (Word.expose i) (Word.expose i) Eq 
 theorem publicWords_topology (left right : Vector UInt8 32) : Mirrors (publicWords left) (publicWords right) Eq := by
   let ks := Vector.finRange 4
   let lane (bytes : Vector UInt8 32) (k : Fin 4) : Build Word := do
-    let word ← Word.free (Spec.Keccak.littleEndianLane ((bytes.toList.drop (8*k.val)).take 8).reverse 0)
+    let word ← Word.free (LeanVM.Protocol.KeccakHash.littleEndianLane ((bytes.toList.drop (8*k.val)).take 8).reverse 0)
     Word.expose word
     let bs ← bits word 0
     let rev := (List.range 64).map fun j => bs[8*(7-j/8)+j%8]!
@@ -335,7 +335,7 @@ theorem publicWords_topology (left right : Vector UInt8 32) : Mirrors (publicWor
     obtain ⟨a,b,e,t,r⟩ := hx.run top run
     exact ⟨a,b,e,t,Vector.toList_inj.mp (by simpa only [List.forall₂_eq_eq_eq] using r)⟩⟩
 
-theorem sponge_new_topology (iv : Spec.Keccak.Digest256) (input : Digest) :
+theorem sponge_new_topology (iv : LeanVM.Protocol.Digest256) (input : Digest) :
     Mirrors (Sponge.new iv input) (Sponge.new iv input) Eq :=
   Mirrors.bindEq (const_vec _) (fun _ => Mirrors.bindEq (keccak_topology _) (fun _ => .pure rfl))
 

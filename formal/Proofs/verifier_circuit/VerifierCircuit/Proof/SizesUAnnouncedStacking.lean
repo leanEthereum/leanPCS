@@ -5,8 +5,6 @@ import VerifierCircuit.Proof.SizesUStacking
 import Batteries.Control.Lemmas
 import Mathlib.Data.List.ReduceOption
 
-open LeanPCS
-
 /-! # The structural facts of the stacking of each run of the size gadget
 
 Each run of `Stacking.new` has the structural facts of `StackingFacts` when the stack of the least one-hots fits
@@ -19,8 +17,12 @@ the range of a capacity has these facts (`readAnnouncedU_stackingFacts`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables)
 
 attribute [local instance] lexOrd
 
@@ -42,7 +44,7 @@ private theorem layOut_prefix (kappas : List Source) {order order' : Order} {s t
   unfold Order.layOut at run
   obtain ⟨_, _, _, -, run⟩ := order_run_bind run
   obtain ⟨_, _, _, -, run⟩ := order_run_bind run
-  generalize Spec.Verifier.stackOffsets _ = offsets at run
+  generalize LeanVM.Protocol.Verifier.stackOffsets _ = offsets at run
   obtain ⟨indices, _⟩ := offsets
   dsimp only at run
   obtain ⟨_, _, _, -, run⟩ := order_run_bind run
@@ -94,7 +96,7 @@ private theorem next_kappas_prefix (sources : List (Option Source)) :
 each kappa of the largest one-hots is at most `l.stackLog`. `l` is the layout of the range, with a stack log in the
 window and the push blocks of the tables. -/
 theorem stacking_facts_run {s t : Builder} {memory : OneHot} {heights : List OneHot} {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
     (push : l.push.length = (tables.map (·.flushes.push.length)).sum)
     (lowFits : stackTotal l.logBytecode memory.low (heights.map (·.low)) ≤ 2 ^ l.stackLog)
     (highWithin : ∀ source ∈ (columnKappaSources l.logBytecode).reduceOption,
@@ -128,8 +130,8 @@ theorem stacking_facts_run {s t : Builder} {memory : OneHot} {heights : List One
   simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at run
   obtain ⟨rfl, rfl⟩ := run
   dsimp only at hOrder h1 h2 h3 hStack hDepth hBy hColumns ⊢
-  have floor : Spec.Verifier.Whir.minLogStack = 16 := rfl
-  have top : Spec.Verifier.Whir.maxLogStack = 30 := rfl
+  have floor : LeanVM.Parameters.Whir.minLogStack = 16 := rfl
+  have top : LeanVM.Parameters.Whir.maxLogStack = 30 := rfl
   -- The order, the three layouts and the stack and depth one-hots.
   have shape := order_new_shape hOrder
   obtain ⟨sizes1, found1, low1, high1⟩ := layOut_totals _ h1

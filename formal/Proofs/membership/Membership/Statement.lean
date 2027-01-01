@@ -2,8 +2,8 @@
 module
 
 public import Membership.F1.Wiring
-public import LeanPCS.Spec.Membership.Circuit
-public import LeanPCS.Spec.Membership.Verifier
+public import Spec.Membership.Circuit
+public import Spec.Membership.Verifier
 
 /-!
 # What the circuit, the claims and knowledge soundness share
@@ -13,11 +13,9 @@ circuit (`Membership.F0`), the claims (`Membership.Claims`) and the soundness ar
 apart, read them from here.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
-open Spec.Field Spec.Verifier Spec.Membership
+open LeanVM.Parameters LeanVM.Protocol.Verifier Spec.Membership
 
 /-- **A claim holds of words**: the multilinear extension of the words at the claim's point is its value
 (leanPCS's `PcsClaim.Holds` on a `Spec.Membership.Claim`). -/

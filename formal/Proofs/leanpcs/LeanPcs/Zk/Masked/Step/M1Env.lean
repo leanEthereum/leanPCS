@@ -19,8 +19,6 @@ support of one move.
 * `gamePost_log`: the end of the game appends queries of `H` only.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -32,10 +30,12 @@ variable {L : ZkLayout}
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural)
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+  LeanVM.Protocol.Verifier
+open LeanVM.Prover (grindTries)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -140,7 +140,7 @@ theorem hashOnly_buildTreeH (height : Nat) (word : Word) :
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH height word)
 
 theorem hashOnly_claimSeedWith (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) : HashOnly (claimSeedWith lazyOps.perm shape commitment claim) :=
+    (claim : PcsClaim shape.n) : HashOnly (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim) :=
   HashComp.hashOnly _ (claimSeedWith_natural (m := HashComp) (n := OracleComp LSpec)
     HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH shape commitment claim)
 
@@ -194,7 +194,7 @@ theorem driveLazy_query (fuel : Nat) (d : LazyDriver (List E)) :
     · exact ⟨_, rfl, fun ps h ↦ .inl (Prod.mk.inj h).2.symm⟩
     · refine ⟨_, rfl, fun ps' h ↦ ?_⟩
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
-      exact .inr ⟨by assumption, rfl, _, _, _, _, by assumption, by assumption, rfl⟩
+      exact .inr ⟨by assumption, rfl, _, _, _, by assumption, by assumption, rfl⟩
   · exact ⟨_, rfl, fun ps h ↦ .inl (Prod.mk.inj h).2.symm⟩
 
 /-- **A `rows` move programs points only**, and if the run awaits the rows of the matrix `0` at
@@ -209,12 +209,12 @@ theorem logs_rows (fuel : Nat) (opened : List (List K)) (d : LazyDriver (List E)
     split
     · rename_i htree
       refine (logs_pure _).mono fun _ w h ↦ ⟨h.2 ▸ allOpened_nil, ?_⟩
-      rintro ps' ⟨-, -, ps₀, k', tree', row', hprog', htree', -⟩
+      rintro ps' ⟨-, -, ps₀, k', tree', hprog', htree', -⟩
       rw [hprog] at hprog'
       obtain ⟨rfl, -, -⟩ := VerifierProgram.query.inj hprog'
       rw [htree] at htree'
       exact absurd htree' (by simp)
-    · rename_i tree row htree
+    · rename_i tree htree
       split
       · rename_i hi
         refine Logs.bind (logs_forM _ (fun y ↦ rowBytes y.2) (fun ⟨_, _⟩ ↦ logs_program _ _) _)
@@ -224,33 +224,33 @@ theorem logs_rows (fuel : Nat) (opened : List (List K)) (d : LazyDriver (List E)
         refine ⟨fun e he ↦ ?_, ?_⟩
         · obtain ⟨y, -, rfl⟩ := List.mem_map.mp he
           exact ⟨_, rfl⟩
-        · rintro ps' ⟨-, -, ps₀, k', tree', row', hprog', htree', rfl⟩ leaf hleaf
+        · rintro ps' ⟨-, -, ps₀, k', tree', hprog', htree', rfl⟩ leaf hleaf
           rw [hprog] at hprog'
           obtain ⟨-, rfl, -⟩ := VerifierProgram.query.inj hprog'
           subst hi
           rw [htree] at htree'
-          obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj htree')
+          obtain rfl := Option.some.inj htree'
           obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hleaf
           exact List.mem_map.mpr ⟨y, hy, rfl⟩
       · rename_i hi
         refine (logs_pure _).mono fun _ w h ↦ ⟨h.2 ▸ allOpened_nil, ?_⟩
-        rintro ps' ⟨-, -, ps₀, k', tree', row', hprog', -, -⟩
+        rintro ps' ⟨-, -, ps₀, k', tree', hprog', -, -⟩
         rw [hprog] at hprog'
         obtain ⟨rfl, -, -⟩ := VerifierProgram.query.inj hprog'
         exact absurd rfl hi
   · rename_i hne
     refine (logs_pure _).mono fun _ w h ↦ ⟨h.2 ▸ allOpened_nil, ?_⟩
-    rintro ps' ⟨hstop, hawait, ps₀, k', tree', row', hprog', -, -⟩
+    rintro ps' ⟨hstop, hawait, ps₀, k', tree', hprog', -, -⟩
     exact absurd hprog' (hne _ _ _ hstop hawait)
 
 /-- Planting a tree appends queries of `H` only. -/
-theorem hashOnly_plantStep (n logInvRate : Nat) : HashOnly (plantStep n logInvRate) := by
+theorem hashOnly_plantStep (n : Nat) : HashOnly (plantStep n) := by
   unfold plantStep
   exact hashOnly_plantLevels _
 
 /-- Starting an opening appends queries of `H` only. -/
-theorem hashOnly_openStep (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
-    (value : E) : HashOnly (openStep L n logInvRate commitment p value) := by
+theorem hashOnly_openStep (n : Nat) (commitment : Commitment) (p : Vector E n)
+    (value : E) : HashOnly (openStep L n commitment p value) := by
   unfold openStep
   exact hashOnly_claimSeedWith _ _ _
 
@@ -272,22 +272,22 @@ theorem logs_gameMove (choice : EnvChoice L) (q : GMove choice.n)
   cases q with
   | plant =>
     rw [gameMove_plant_run]
-    exact ((hashOnly_plantStep _ _).bind fun _ ↦ hashOnly_pure _).mono fun _ _ _ ↦ trivial
+    exact ((hashOnly_plantStep _).bind fun _ ↦ hashOnly_pure _).mono fun _ _ _ ↦ trivial
   | announce =>
     rw [gameMove_announce_run]
     refine Logs.bind (logs_env _) (S := fun _ _ _ ↦ True) (fun pd ↦ ?_)
       fun _ _ _ _ _ _ ↦ trivial
     split
-    · exact ((hashOnly_openStep _ _ _ _ _).bind fun _ ↦ hashOnly_pure _).mono
+    · exact ((hashOnly_openStep _ _ _ _).bind fun _ ↦ hashOnly_pure _).mono
         fun _ _ _ ↦ trivial
     · exact (hashOnly_pure _).mono fun _ _ _ ↦ trivial
   | iop mv =>
     exact (logs_gameMove_iop choice mv g (hashOnly_driveLazy _ _ mv (fun h ↦ hq (congrArg _ h))
       (fun opened h ↦ hrows opened (congrArg _ h)) g.driver)).mono fun _ _ _ ↦ trivial
 
-theorem hashOnly_lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
+theorem hashOnly_lazyEnd (n : Nat) (commitment : Commitment) (p : Vector E n)
     (value : E) (driver : LazyDriver (List E)) :
-    HashOnly (lazyEnd L n logInvRate commitment p value driver) := by
+    HashOnly (lazyEnd L n commitment p value driver) := by
   unfold lazyEnd
   split
   · exact hashOnly_pure _
@@ -303,7 +303,7 @@ theorem logs_gameEnd (choice : EnvChoice L) (g : GameState choice.n) :
   · exact (logs_pure _).mono fun _ _ _ ↦ trivial
   · split
     · exact logs_env _
-    · exact Logs.bind (hashOnly_lazyEnd _ _ _ _ _ _) (fun _ ↦ logs_env _)
+    · exact Logs.bind (hashOnly_lazyEnd _ _ _ _ _) (fun _ ↦ logs_env _)
         fun _ _ _ _ _ _ ↦ trivial
 
 /-! ## The environment -/

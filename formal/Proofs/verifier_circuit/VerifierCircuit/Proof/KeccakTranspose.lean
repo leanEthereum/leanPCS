@@ -2,24 +2,25 @@
 -- formal/Proofs/lean_vm/LeanVM/Protocol/Keccak/Linear.lean.
 module
 
-import LeanPcs.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
 import Mathlib.Tactic.Linarith
 import Mathlib.Data.List.GetD
 public import Mathlib.Tactic.ToDual
 public import Mathlib.Algebra.Ring.Defs
-public import LeanPCS.Spec.Keccak
+public import Spec.Keccak
 public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
-public import LeanPCS.Spec.Field
-public import LeanPCS.Spec.Verifier.Keccak
+public import Spec.Field
+public import Spec.Verifier.Keccak
 public import Mathlib.Algebra.Field.Defs
-public import LeanPcs.Common.FieldLaws
-
-open LeanPCS
+public import Common.FieldLaws
 
 @[expose] public section
 namespace VerifierCircuit.Proof.Transpose
 
-open Spec.Field Spec.Keccak Spec.Verifier Finset
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Finset
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem sum_range_list (f : Nat → E) (n : Nat) : ∑ i ∈ range n, f i = ((List.range n).map f).sum := by
   induction n with
@@ -121,7 +122,7 @@ private theorem columns_getD (A : Array E) {x z : ℕ} (hx : x < 5) (hz : z < 64
       (64 * x + z) 0 = colL (fun p ↦ A.getD p 0) x z := by
   rw [array_getD_toArray, flatMap_getD (fun x z ↦
     sumE ((List.range 5).map fun y ↦ A.getD (64 * (x + 5 * y) + z) 0)) 64 5 x z hx hz]
-  rw [LeanPcs.Protocol.Whir.Complete.sumE_eq, ← sum_range_list]
+  rw [LeanVM.Protocol.Whir.Complete.sumE_eq, ← sum_range_list]
   rfl
 
 /-- The list `keccakLinearTranspose` returns, from its first array `A`, in closed form. -/

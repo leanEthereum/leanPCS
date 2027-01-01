@@ -13,14 +13,14 @@ its nonce words (`grindCheckIf_frontClasses`), and the query slots and the rows 
 two branches of a level keep them (`lastBranch_frontClasses`, `nextBranch_frontClasses`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Openings Level)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Openings Level)
 attribute [local instance] growthInvariant
 
 /-- A step that keeps the classes of the input words keeps the front classes of a transcript. -/
@@ -179,21 +179,21 @@ theorem queriesU_frontClasses (first : Val) (level : Level) {s : Builder} {tr : 
 /-- The rows of a level keep the front classes. -/
 theorem rowsU_frontClasses {merkle : Openings} {bound : merkle.Pool → Builder → Prop} {walk : Builder → Word → Prop}
     (h : OpeningsClasses merkle bound walk) (pool : merkle.Pool) (tree : Universal.Merkle.Tree) (positions : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) {s : Builder} {tr : Transcript}
+    (rowWords : OneHot) (fold : List Word → Build Val) {s : Builder} {tr : Transcript}
     (hs : ForestReady s) (queue : QueueReady tr.sponge) (clear : tr.sponge.ground = none) (hp : bound pool s)
     (cells : ∀ v ∈ tree.active :: tree.height.entries.drop 1, ∀ c ∈ v.cells, ∀ i ∈ c.toList, walk s i)
     (hq : ∀ q ∈ positions, DataValue s q ∧ q.offset = 0) (ports : ∀ ws, KeepsPorts (fold ws))
     (quiet : ∀ ws, Pins.Quietly (fold ws)) (front : FrontClasses s tr) :
-    InputWalk s tr (Universal.Whir.rows merkle pool tree positions rowWords leafWords fold)
+    InputWalk s tr (Universal.Whir.rows merkle pool tree positions rowWords fold)
       (fun r u b => (QueueReady u.sponge ∧ u.sponge.ground = none ∧ bound r.2 b ∧
         ∀ v ∈ r.1, DataValue b v ∧ v.offset = 0) ∧ FrontClasses b u) := by
   refine ⟨fun {_ u _} run => ?_⟩
-  obtain ⟨g, k, p⟩ := (rowsU_classes h pool tree positions rowWords leafWords fold hs queue clear hp cells hq ports
+  obtain ⟨g, k, p⟩ := (rowsU_classes h pool tree positions rowWords fold hs queue clear hp cells hq ports
     quiet).run run
   refine ⟨g, k, p, front.same hs g k ?_⟩
-  have opens (tr' : Transcript) {x u' b'} (r : ((merkle.open pool tree positions rowWords leafWords fold).run
+  have opens (tr' : Transcript) {x u' b'} (r : ((merkle.open pool tree positions rowWords fold).run
       tr').run s = some ((x, u'), b')) : u'.front = tr'.front :=
-    ((h.open tr' pool tree positions rowWords leafWords fold hs hp cells hq ports quiet).run r).2.2.2.1
+    ((h.open tr' pool tree positions rowWords fold hs hp cells hq ports quiet).run r).2.2.2.1
   unfold Universal.Whir.rows at run
   by_cases one : tree.active = .constant 1
   · rw [one, switched_one] at run; exact opens tr run
@@ -209,11 +209,11 @@ theorem lastBranch_frontClasses (last : Val) (blocks : List Val) {s : Builder} {
     InputWalk s tr (Transcript.switched last (List.replicate (4 * blocks.length) (Val.constant 0), Val.constant 0) (do
       let residual ← blocks.mapM fun block =>
         Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-      Transcript.grindCheckIf last Spec.Verifier.Whir.queryGrindingBits
+      Transcript.grindCheckIf last LeanVM.Parameters.Whir.queryGrindingBits
       return (residual.flatten, ← Transcript.sample)))
       (fun p u b => (QueueReady u.sponge ∧ u.sponge.ground = none ∧ (∀ v ∈ p.1, DataValue b v ∧ v.offset = 0) ∧
         DataValue b p.2 ∧ p.2.offset = 0) ∧ FrontClasses b u) := by
-  have pos : 0 < Spec.Verifier.Whir.queryGrindingBits := by decide
+  have pos : 0 < LeanVM.Parameters.Whir.queryGrindingBits := by decide
   refine (lastBranch_classes last blocks hs queue clear).and (InputWalk.switchedFront hs front (fun a =>
     Mux.prod_classes (fun x y => Mux.list_classes (fun x y => Mux.val_ports x _ y)
       (fun x y => Pins.Mux.val_quiet x _ y) x y) (fun x y => Mux.val_classes x _ y) a _) fun tr' e f => ?_)
@@ -234,11 +234,11 @@ theorem nextBranch_frontClasses (next : Val) (ood : List Val) (root : Digest) (f
         let root ← Transcript.nextDigest
         let ood ← ood.mapM fun sample => Transcript.switched sample (Val.constant 0) Transcript.sample
         let value ← Transcript.nextScalar
-        Transcript.grindCheckIf next Spec.Verifier.Whir.queryGrindingBits
+        Transcript.grindCheckIf next LeanVM.Parameters.Whir.queryGrindingBits
         return ((root, ood), (value, ← Transcript.sample))))
       (fun p u b => (QueueReady u.sponge ∧ u.sponge.ground = none ∧ DataValue b p.2.1 ∧ p.2.1.offset = 0 ∧
         DataValue b p.2.2 ∧ p.2.2.offset = 0) ∧ FrontClasses b u) := by
-  have pos : 0 < Spec.Verifier.Whir.queryGrindingBits := by decide
+  have pos : 0 < LeanVM.Parameters.Whir.queryGrindingBits := by decide
   have val (sel : Val) (x y : Val) : ClassAction (Mux.mux x sel y) := Mux.val_classes x sel y
   refine (nextBranch_classes next ood root first hs queue clear hf zf).and (InputWalk.switchedFront hs front
     (fun a => Mux.prod_classes (fun x y => Mux.prod_classes (fun x y => Mux.vector_classes x _ y)

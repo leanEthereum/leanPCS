@@ -23,8 +23,6 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 * `lazyGame_cost`: the game costs at most `Q + 2^82`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -33,10 +31,11 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPCS.Spec.Prover (Script grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Prover (grindTries)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
@@ -135,14 +134,14 @@ include hH hlift in
 and lift of coins are free and whose hash and permutation cost as `HashCost` says: it plants its
 tree. -/
 theorem lazyCommit_cost_of (hnote : ∀ l, Common.QueryCostAtMost (ops.note l) w 0) {n : Nat}
-    (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
+    (pick : Pick n) (hv : L.Valid n)
     (masks : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit ops pick logInvRate masks) w (2 ^ 54) := by
+    Common.QueryCostAtMost (lazyCommit ops pick masks) w (2 ^ 54) := by
   unfold lazyCommit
   split
   · exact cost_pure _ _
   · obtain ⟨first, rest', hl, hcr⟩ := Calls.ladder_crude hv.zk.1
-    have hl' : ladder (n + 2) logInvRate = some (first :: rest') := hl
+    have hl' : Spec.LeanPcs.ladder (n + 2) = some (first :: rest') := hl
     have hh : levelHeight (n + 2) first.whir ≤ 54 := Calls.levelHeight_le hv.zk.1 hcr
     have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 54 :=
       Nat.pow_le_pow_right (by norm_num) hh
@@ -153,19 +152,14 @@ theorem lazyCommit_cost_of (hnote : ∀ l, Common.QueryCostAtMost (ops.note l) w
 
 end Generic
 
-/-- A planted tree of `2^height` leaves costs at most `2^height` queries of `H`. -/
-theorem plantLevels_cost (height : Nat) :
-    Common.QueryCostAtMost (plantLevels lazyOps height) askCost (2 ^ height) :=
-  plantLevels_cost_of lazyOps hashCost_lazyOps liftL_liftCoins_cost height
-
 /-! ## The commitment -/
 
 /-- **The Merkle-lazy commitment** costs at most `2^54` queries of `H`. -/
-theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
+theorem lazyCommit_cost {n : Nat} (pick : Pick n) (hv : L.Valid n)
     (masks : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate masks) askCost (2 ^ 54) :=
+    Common.QueryCostAtMost (lazyCommit lazyOps pick masks) askCost (2 ^ 54) :=
   lazyCommit_cost_of lazyOps hashCost_lazyOps liftL_liftCoins_cost
-    (fun _ ↦ Common.isWeightBound_query (spec := LSpec) askCost (.inr (.inr _))) pick logInvRate hv
+    (fun _ ↦ Common.isWeightBound_query (spec := LSpec) askCost (.inr (.inr _))) pick hv
     masks
 
 /-! ## The opening -/
@@ -234,11 +228,11 @@ theorem step_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : DriverOk b 
     ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback (.commit word)).run d) := by
   simp only [driveLazy, StateT.run]
   split
-  · next height width row k heqs heqa heqp =>
+  · next height width k heqs heqa heqp =>
     rcases hd with hd | hd
     · rw [heqs] at hd; exact absurd hd (by simp)
     · rw [heqp] at hd
-      obtain ⟨-, -, -, h1, h2⟩ := hd
+      obtain ⟨-, -, h1, h2⟩ := hd
       simp only [lazyCosts] at h1 h2
       refine ⟨2 ^ height * 2 + (1 + (1 + 0)), StepOk.bind (buildTreeH_cost height word)
         (by omega) fun tree ↦ ?_⟩
@@ -310,9 +304,9 @@ end Driver
 
 /-- **The Merkle-lazy opening** costs at most `2^81` queries of `H`: the seed, the prover's moves
 run by the driver, and the verifier's run. -/
-theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
+theorem lazyProve_cost {n : Nat} (pick : Pick n) (hv : L.Valid n)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
-    Common.QueryCostAtMost (lazyProve L lazyOps pick logInvRate committed p value) askCost
+    Common.QueryCostAtMost (lazyProve L lazyOps pick committed p value) askCost
       (2 ^ 81) := by
   refine Common.QueryCostAtMost.mono (Q := 8 + 7 * Calls.levelCost lazyCosts +
       (8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))) ?_ lazyProve_budget
@@ -320,9 +314,9 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Vali
   split
   · exact cost_pure _ _
   · obtain ⟨first, rest, hl, hcr⟩ := Calls.ladder_crude hv.zk.1
-    have hl' : ladder (n + 2) logInvRate = some (first :: rest) := hl
+    have hl' : Spec.LeanPcs.ladder (n + 2) = some (first :: rest) := hl
     have hn : n + 2 ≤ 32 := by
-      have := hv.zk.1.2.1
+      have := hv.zk.1.2
       unfold Spec.LeanPcs.maxVariables at this
       exact this
     have hcb := hcr.2
@@ -334,7 +328,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Vali
     refine cost_bind (a := 7 * Calls.levelCost lazyCosts)
       (b := 8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))
       (interp_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (Calls.pCost_stopInK _ 0 Spec.Verifier.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
+    · refine (Calls.pCost_stopInK _ 0 LeanVM.Parameters.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
         (fun _ _ _ ↦ le_rfl) le_rfl (first :: rest) _ _ _ hn
         (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_
       · intro a b hab
@@ -368,7 +362,7 @@ theorem lazyGame_cost (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
   · next hvalid =>
     refine liftL_liftCoins_bind_cost _ _ _ fun masks _ ↦ ?_
     refine (cost_bind_of_support (b := rest + 2 ^ 81)
-      (lazyCommit_cost _ _ hvalid masks) fun c hc ↦ ?_).mono (by
+      (lazyCommit_cost _ hvalid masks) fun c hc ↦ ?_).mono (by
         have h54 : (2 : Nat) ^ 54 ≤ 2 ^ 81 := Nat.pow_le_pow_right (by norm_num) (by norm_num)
         have h82 : (2 : Nat) ^ 82 = 2 ^ 81 + 2 ^ 81 := by norm_num
         rw [h82]
@@ -380,7 +374,7 @@ theorem lazyGame_cost (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     · refine embedE_bind_cost askCost askE_askCost (choice.choosePoint committed.commitment)
         (fun (proof : Option Proof) pd ↦ pd.2 proof) _ rest (2 ^ 81) none
         (fun proof ↦ hrest (committed.commitment, proof)) fun ⟨p, decide⟩ left hleft ↦ ?_
-      refine (cost_bind (a := 2 ^ 81) (b := left) (lazyProve_cost _ _ hvalid _ _ _)
+      refine (cost_bind (a := 2 ^ 81) (b := left) (lazyProve_cost _ hvalid _ _ _)
         (fun ⟨proof, _⟩ ↦ embedE_cost askCost askE_askCost _ _ (hleft proof)) le_rfl).mono
         (by omega)
   · exact cost_pure _ _

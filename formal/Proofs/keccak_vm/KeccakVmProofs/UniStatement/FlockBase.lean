@@ -14,13 +14,11 @@ The packing (`packing`, `kBits`), the PHI basis and points (`phi`, `fixedChallen
 not depend on the block's size, which the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) reads too.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace KeccakVmProofs.UniStatement.Flock
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- `PACKING`: 64 bits a `q_flock` word. -/
 def packing : ℕ := 6

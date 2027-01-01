@@ -4,12 +4,12 @@ public import VerifierCircuit.Proof.FinishMultilinearInputs
 public import VerifierCircuit.Proof.BusRecordFront
 import VerifierCircuit.Proof.FinishAnnouncedInputs
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem assertNonzero_ready {s : Builder} (a : Val) (ha : ValBound a s) :
     ReadyStep s a.assertNonzero (fun _ _ => True) := by

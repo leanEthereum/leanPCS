@@ -3,15 +3,17 @@ module
 public import VerifierCircuit.Proof.MerklePruned
 import LeanPcs.Protocol.Rpm.Lanes
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.Verifier.Compile LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Rpm (lanesBytes_ofFn_leLane)
-open LeanPCS.Spec.Prover (sibling)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.RpmVcv (lanesBytes_ofFn_leLane)
+open LeanVM.Prover (sibling)
 
 private theorem wordBytes_littleEndianLane {word : Bytes} (h : word.length = 8) :
     wordBytes (littleEndianLane word 0) = word :=
@@ -47,13 +49,12 @@ private theorem takeDigestBack_bytes {X Y : Bytes} {d : Digest256}
   obtain ⟨hl, rfl⟩ := takeBytesBack_eq_some hb
   exact congrArg (X0 ++ ·) (lanesBytes_ofFn_leLane pre 4 hl).symm
 
-private theorem readLeaves_labelled (width row : ℕ) : ∀ (qs : List ℕ) (acc : List (ℕ × List K))
+private theorem readLeaves_labelled (width : ℕ) : ∀ (qs : List ℕ) (acc : List (ℕ × List K))
     (X : Bytes) {leaves : List (ℕ × List K)} {Y : Bytes},
-    readLeaves width row qs acc X = some (leaves, Y) →
+    readLeaves width qs acc X = some (leaves, Y) →
     ∃ new : List (ℕ × List K), leaves = acc ++ new ∧ new.map (·.1) = qs ∧
-      (∀ x ∈ new, ∃ words : List K, words.length = row ∧
-        x.2 = List.replicate (width - row) 0 ++ words) ∧
-      X = Y ++ (new.map fun x ↦ (x.2.drop (x.2.length - row)).flatMap K.toBytes).reverse.flatten
+      (∀ x ∈ new, x.2.length = width) ∧
+      X = Y ++ (new.map fun x ↦ x.2.flatMap K.toBytes).reverse.flatten
   | [], acc, X, leaves, Y, h => by
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨[], (List.append_nil _).symm, rfl, fun _ hx ↦ absurd hx List.not_mem_nil,
@@ -61,22 +62,18 @@ private theorem readLeaves_labelled (width row : ℕ) : ∀ (qs : List ℕ) (acc
   | q :: qs, acc, X, leaves, Y, h => by
     unfold readLeaves at h
     rw [List.foldlM_cons] at h
-    rcases hw : takeRowBack row X with _ | ⟨ws, X0⟩
+    rcases hw : takeRowBack width X with _ | ⟨ws, X0⟩
     · simp [hw] at h
     simp only [hw, Option.map_some, bind, Option.bind_some] at h
-    obtain ⟨new, rfl, hidx, hform, rfl⟩ := readLeaves_labelled width row qs _ _ h
+    obtain ⟨new, rfl, hidx, hform, rfl⟩ := readLeaves_labelled width qs _ _ h
     have hlen := (takeRowBack_eq_some hw).1
-    have hd : (List.replicate (width - row) 0 ++ ws).drop
-        ((List.replicate (width - row) 0 ++ ws).length - row) = ws := by
-      rw [List.length_append, List.length_replicate, hlen, Nat.add_sub_cancel,
-        List.drop_left' (List.length_replicate ..)]
-    refine ⟨(q, List.replicate (width - row) 0 ++ ws) :: new, by rw [List.append_assoc]; rfl,
+    refine ⟨(q, ws) :: new, by rw [List.append_assoc]; rfl,
       by rw [List.map_cons, hidx], fun x hx ↦ ?_, ?_⟩
     · rcases List.mem_cons.mp hx with rfl | hx
-      · exact ⟨ws, hlen, rfl⟩
+      · exact hlen
       · exact hform x hx
     · rw [takeRowBack_bytes hw, List.map_cons, List.reverse_cons, List.flatten_append,
-        List.flatten_singleton, hd, List.append_assoc]
+        List.flatten_singleton, List.append_assoc]
 
 private theorem sibling_div_two (i : ℕ) : sibling i / 2 = i / 2 := by
   unfold sibling; split <;> omega
@@ -318,20 +315,19 @@ private theorem climbLevels_labelled (t : Digest256) : ∀ (height : ℕ)
 
 /-- The stock reader accepts only the pruned opening of a labelled tree. Its leaves, the nodes on
 the paths and the bytes that it reads come from one labelling. -/
-theorem openWith_labelled {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+theorem openWith_labelled {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {bytes rest : Bytes} {openings : List Opening}
-    (h : Id.run (openWith (m := Id) keccakF1600 root height width row ps bytes) =
+    (h : Id.run (openWith (m := Id) keccakF1600 root height width ps bytes) =
       some (openings, rest)) :
     ∃ (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K),
-      (∀ q ∈ ps, ∃ words : List K, words.length = row ∧
-        leafAt q = List.replicate (width - row) 0 ++ words) ∧
+      (∀ q ∈ ps, (leafAt q).length = width) ∧
       (∀ q ∈ ps, node 0 q = keccak256 ((leafAt q).flatMap K.toBytes)) ∧
       (∀ k < height, ∀ q ∈ ps, node (k + 1) (q / 2 ^ (k + 1)) =
         keccak256 (digestBytes (node k (2 * (q / 2 ^ (k + 1)))) ++
           digestBytes (node k (2 * (q / 2 ^ (k + 1)) + 1)))) ∧
       (∀ q ∈ ps, node height (q / 2 ^ height) = root) ∧
       openings = ps.map (fun q => ⟨q, leafAt q, pathAt node height q⟩) ∧
-      bytes = rest ++ prunedBytes node leafAt height row ps := by
+      bytes = rest ++ prunedBytes node leafAt height ps := by
   have hasc := distinctPositions_pairwise ps
   have hmem {q : ℕ} : q ∈ distinctPositions ps ↔ q ∈ ps := mem_distinctPositions
   rw [Id.run, openWith_id_eq] at h
@@ -346,7 +342,7 @@ theorem openWith_labelled {root : Digest256} {height width row : ℕ} {ps : List
   · cases h
   next htop =>
   cases h
-  obtain ⟨leaves, rfl, hidx, hform, hX⟩ := readLeaves_labelled width row _ _ _ hl
+  obtain ⟨leaves, rfl, hidx, hform, hX⟩ := readLeaves_labelled width _ _ _ hl
   have hfind {x : ℕ × List K} (hx : x ∈ leaves) :
       ((leaves.find? (·.1 = x.1)).map (·.2)).getD [] = x.2 := by
     rw [find?_of_pairwise (hidx ▸ hasc) hx]
@@ -371,18 +367,18 @@ theorem openWith_labelled {root : Digest256} {height width row : ℕ} {ps : List
     rw [hfind hx]
     exact hlab _ (List.mem_map_of_mem hx)
   · exact List.map_congr_left fun q hq ↦ by rw [hpath q (hnodes ▸ hmem.mpr hq)]
-  · have hrows : leafRows (fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD []) row
+  · have hrows : leafRows (fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD [])
         (distinctPositions ps) =
-        leaves.map fun x ↦ (x.2.drop (x.2.length - row)).flatMap K.toBytes := by
+        leaves.map fun x ↦ x.2.flatMap K.toBytes := by
       rw [leafRows, ← hidx, List.map_map]
       exact List.map_congr_left fun x hx ↦ by rw [Function.comp_apply, hfind hx]
     rw [hX, hbytes, hnodes, prunedBytes, prunedTokens, hrows, List.reverse_append,
       List.flatten_append, List.append_assoc]
 
 /-- Positions with the same members give the same pruned bytes. -/
-theorem prunedBytes_members (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height row : ℕ)
+theorem prunedBytes_members (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height : ℕ)
     {ps qs : List ℕ} (h : ∀ q, q ∈ ps ↔ q ∈ qs) :
-    prunedBytes node leafAt height row ps = prunedBytes node leafAt height row qs := by
+    prunedBytes node leafAt height ps = prunedBytes node leafAt height qs := by
   rw [prunedBytes, prunedTokens, prunedBytes, prunedTokens,
     (distinctPositions_pairwise ps).eq_of_mem_iff (distinctPositions_pairwise qs) fun q ↦ by
       rw [mem_distinctPositions, mem_distinctPositions, h]]

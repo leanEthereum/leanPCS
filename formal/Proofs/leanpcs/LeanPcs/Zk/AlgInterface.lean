@@ -17,11 +17,10 @@ stated on the specification's functions. `Masked/Instance.lean` reads them as th
   have the same moves.
 * `AlgFacts good`: for challenges that are `good`, every data that is zero at the point is
   completed by masks into an invisible table (`AlgFacts.cancel`), and masks alone make an invisible table
-  with any first hashed block at a leaf that is not opened, for challenges that are good with that
-  leaf among the opened positions (`AlgFacts.moveBlock`); and two facts on the layout.
+  whose row at a leaf that is not opened has any words at the lanes `47 … 63`, its last `17`, for
+  challenges that are good with that leaf among the opened positions (`AlgFacts.moveBlock`); and two
+  facts on the layout.
 -/
-
-open LeanPCS
 
 @[expose] public section
 
@@ -29,9 +28,10 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open LeanPCS.Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
 
 /-- **The challenges the view of level `0` depends on**: the fold challenges of level `0`, in
 order, and the opened positions of level `0`. -/
@@ -51,19 +51,19 @@ def level0Fold {m : Nat} (point : List E) (table : Vector K (2 ^ m)) (alphas : L
 /-- **A table of `2^m` words is invisible** at the claim's point, for the challenges `coins`: each
 of its six round messages of level `0` is zero, its table folded by the six challenges is zero, and
 its rows at the opened positions are zero. -/
-structure Invisible (m logInvRate : Nat) (point : List E) (coins : Level0Coins)
+structure Invisible (m : Nat) (point : List E) (coins : Level0Coins)
     (table : Vector K (2 ^ m)) : Prop where
-  rounds : ∀ i < Spec.Verifier.Whir.initialFold, ∀ x ∈ wire none (prodRound
+  rounds : ∀ i < LeanVM.Parameters.Whir.initialFold, ∀ x ∈ wire none (prodRound
     (level0Fold point table (coins.alphas.take i))), x = 0
   folded : ∀ x ∈ (level0Fold point table
-    (coins.alphas.take Spec.Verifier.Whir.initialFold)).2.toList, x = 0
-  rows : ∀ q ∈ coins.queries, ∀ x ∈ stackWordFast m logInvRate table.toArray q, x = 0
+    (coins.alphas.take LeanVM.Parameters.Whir.initialFold)).2.toList, x = 0
+  rows : ∀ q ∈ coins.queries, ∀ x ∈ stackWordFast m logInvRate 64 table.toArray q, x = 0
 
 /-- **The algebra of the layout**, for a set `good` of data points and challenges. -/
-structure AlgFacts (good : (n logInvRate : Nat) → Vector E n → Level0Coins → Prop) :
+structure AlgFacts (good : (n : Nat) → Vector E n → Level0Coins → Prop) :
     Prop where
   /-- The table takes at the point of the table the value of the data at the point. -/
-  layoutEval : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (data : Vector K (2 ^ n))
+  layoutEval : ∀ (n : Nat), ZkValid n → ∀ (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))) (p : Vector E n),
     evalWords (Zk.table data masks) (Zk.point p).toList = evalWords data p.toList
   /-- At a point that hides the data, some data takes any value. -/
@@ -71,25 +71,25 @@ structure AlgFacts (good : (n logInvRate : Nat) → Vector E n → Level0Coins �
     ∃ data : Vector K (2 ^ n), evalWords data p.toList = value
   /-- For good challenges, data that is zero at the point is completed by masks into an
   invisible table. -/
-  cancel : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (p : Vector E n)
-    (coins : Level0Coins), good n logInvRate p coins →
+  cancel : ∀ (n : Nat), ZkValid n → ∀ (p : Vector E n)
+    (coins : Level0Coins), good n p coins →
     ∀ data : Vector K (2 ^ n), evalWords data p.toList = 0 →
     ∃ masks : Vector K (2 ^ (n + 2)),
-      Invisible (n + 2) logInvRate (Zk.point p).toList coins (Zk.table data masks)
+      Invisible (n + 2) (Zk.point p).toList coins (Zk.table data masks)
   /-- For challenges that are good with a leaf added to the opened positions, masks alone make an
-  invisible table with any first hashed block, the first `17` words, at that leaf, which is not
-  opened. -/
-  moveBlock : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (p : Vector E n)
+  invisible table whose row at that leaf, which is not opened, has any words at the lanes
+  `47 … 63`. -/
+  moveBlock : ∀ (n : Nat), ZkValid n → ∀ (p : Vector E n)
     (coins : Level0Coins) (leaf : Nat),
-    good n logInvRate p { coins with queries := leaf :: coins.queries } →
+    good n p { coins with queries := leaf :: coins.queries } →
     leaf < 2 ^ (n - 4 + logInvRate) →
     (∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf) →
     ∀ block : List K, block.length = 17 →
     ∃ masks : Vector K (2 ^ (n + 2)),
-      Invisible (n + 2) logInvRate (Zk.point p).toList coins
+      Invisible (n + 2) (Zk.point p).toList coins
         (Zk.table (Vector.replicate _ 0) masks) ∧
-      (stackWordFast (n + 2) logInvRate (Zk.table (Vector.replicate _ 0) masks).toArray
-        leaf).take 17 = block
+      (stackWordFast (n + 2) logInvRate 64 (Zk.table (Vector.replicate _ 0) masks).toArray
+        leaf).drop 47 = block
 
 end LeanPcs.Zk
 

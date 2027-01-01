@@ -4,8 +4,6 @@ module
 public import Membership.F0.Padded.Relation
 public import Membership.F0.Basis
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -24,7 +22,7 @@ namespace Membership.F0.PaddedDeployed
 
 open Base.Ntt
 
-open Spec.Membership ChiClosed ChiWiring PaddedCircuit Spec.Field Finset Membership.F1 LeanPcs.Field
+open Spec.Membership ChiClosed ChiWiring PaddedCircuit LeanVM.Parameters Finset Membership.F1 LeanPcs.Field
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
@@ -86,7 +84,7 @@ theorem wIdx_idx (w : Cell R5 → K) (i : Cell R5) : wIdx w (idx i) = ofK (w i) 
   rfl
 
 theorem chi_gate_ofK (x y c v : K) : Chi.gate (ofK x) (ofK y) (ofK c) (ofK v) = ofK (Chi.gate x y c v) := by
-  simp only [Chi.gate, LeanPcs.Field.ofK_add, LeanPcs.Field.ofK_mul]
+  simp only [Chi.gate, LeanVM.Parameters.ofK_add, LeanVM.Parameters.ofK_mul]
 
 /-- **Cells satisfying the deployed instance spell a secret of the statement**: the secret the input rows' `V`
 cells spell, read `= 1`, hashes to the message. -/

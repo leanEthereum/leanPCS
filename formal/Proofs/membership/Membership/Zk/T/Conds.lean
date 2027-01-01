@@ -14,13 +14,12 @@ statements read `T`'s point. `tconds_of_not_bad`: for a point that hides the dat
 coordinate in `K` that are not leanPCS's bad ones at the shuffled point, `T`'s conditions hold.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs Spec.LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Protocol.Whir LeanPcs Spec.LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W LeanPcs.Field
+  LeanVM.Protocol.Whir
 
 variable {d : ℕ}
 

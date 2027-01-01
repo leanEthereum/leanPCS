@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.PoolEmptyWhir
 import VerifierCircuit.Proof.SizesUAnnouncedReplay
 import VerifierCircuit.Proof.FinishUPortsWalk
 
-open LeanPCS
-
 /-! # The one-hots of the ladder at the hints of each run of the walk
 
 Each run of the walk of a range, from an allocated builder with a ready transcript, ends with hints that read the
@@ -20,10 +18,12 @@ rest of the walk keeps the values of the builder.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables)
+open Spec.VerifierCircuit.Universal (Range)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 
 private theorem walkLift_run {α : Type} {f : Build α} {s b : Builder} {t u : Transcript} {a : α}
     (run : ((liftM f : Walk α).run t).run s = some ((a, u), b)) : f.run s = some (a, b) := by
@@ -80,7 +80,7 @@ theorem readAnnouncedU_hints {r : Range} {code : List K} {l : Layout} (hr : r.la
       OneHotReads w counts.rate counts.rate.value ∧
       OneHotReads w counts.stacking.lanes counts.stacking.lanes.value ∧
       (∀ slot ∈ counts.ladder.levels, OneHotReads w slot.height slot.height.value) ∧
-      ∃ levels, Spec.Verifier.Whir.ladder counts.stacking.stack.value counts.rate.value = some levels ∧
+      ∃ levels, LeanVM.Parameters.Whir.ladder counts.stacking.stack.value counts.rate.value = some levels ∧
         configAt counts.ladder counts.stacking.stack.value counts.rate.value =
           some ⟨counts.stacking.stack.value, levels⟩ ∧
         LadderReads w counts.ladder ⟨counts.stacking.stack.value, levels⟩ := by

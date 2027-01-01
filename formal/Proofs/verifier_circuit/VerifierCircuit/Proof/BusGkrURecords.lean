@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.KeccakUSponge
 public import VerifierCircuit.Proof.WalkHornerWires
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The records of the bus GKR of a range
 
 The children of a step record for any bounded claim, since the combined products of the new reads have wires
@@ -20,8 +18,10 @@ The children of a step record for any bounded claim, since the combined products
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (GkrSlots)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (GkrSlots)
 
 private theorem add_after {s : Builder} (hs : Allocated s) (a b : Val) (ha : ValBound a s) (hb : ValBound b s)
     {k : Nat} (le : k ≤ s.values.size) (wa : WiresAfter k a) (wb : WiresAfter k b) :

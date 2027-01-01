@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Circuit.Sem
-public import LeanPCS.Spec.Pi2.Compile.Builder
+public import Spec.Pi2.Compile.Builder
 public import Pi2.Circuit.Poly
 public import Base.Facts
 public import Pi2.Eval.Circuit.Flow
@@ -19,13 +19,11 @@ value) be its anchor. Then (`val_holds`), on any satisfying witness, every place
 its row holds (`val_produced`). The flow is a certificate: how it was computed does not matter, only that it passes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-! ## A tail-recursive `∀ i < n` -/
 

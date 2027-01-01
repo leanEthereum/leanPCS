@@ -10,13 +10,11 @@ A plan whose adapted circuit reads three claim hashes and nothing else gives `12
 (`Spec.Pi2.Plan.reads`): five big-endian limbs a hash, no root, no element (`plan_reads_length`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
 
-open Spec Spec.Pi2 Spec.Field
+open Spec Spec.Pi2 LeanVM.Parameters
 
 theorem mem_replicate_hash {r : Read} {n : ℕ} (h : r ∈ List.replicate n Read.hash) : r = .hash :=
   (List.mem_replicate.mp h).2

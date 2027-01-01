@@ -11,12 +11,12 @@ the absorb of a nonce move each held word to a held word and keep or renew the l
 `spongeSample_units`, `nonce_units`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 
 /-- A duplex from an allocated builder whose lanes 18 and 21 are no cached constants covers each held word and renews

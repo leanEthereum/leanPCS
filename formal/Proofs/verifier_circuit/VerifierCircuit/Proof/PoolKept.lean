@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.MerkleCap
 import VerifierCircuit.Proof.MerkleSteps
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # A satisfying assignment balances the pool
 
 `Pool.close` adds the units, the free claims and the sinks of the plan and states by one shuffle that the given
@@ -22,8 +20,12 @@ and the sinks, and the equality checks after the shuffle.
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle (Hint UnitCells Sizes)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Merkle (Hint UnitCells Sizes)
 
 /-- The claim of a hint, with its level word and its index word in `K`. -/
 def hintClaim (h : Hint) : Claim K K := ⟨K.ofLane h.level, K.ofLane h.index, h.digest⟩
@@ -218,11 +220,11 @@ private theorem unit_checked {s : Builder} (hs : Allocated s) (p : Universal.Mer
     rfl
   · have hg : gen = ofK g := rfl
     have eb' : eval w below = ofK (K.ofLane (w l) * g) := by
-      rw [eb, ofWord_eval w base.zero, eval_constant, hg, ← LeanPcs.Field.ofK_mul]
+      rw [eb, ofWord_eval w base.zero, eval_constant, hg, ← LeanVM.Parameters.ofK_mul]
     have ech' : eval w child = ofK (K.ofLane (w i) * g) := by
-      rw [ech, ofWord_eval w base.zero, eval_constant, hg, ← LeanPcs.Field.ofK_mul]
+      rw [ech, ofWord_eval w base.zero, eval_constant, hg, ← LeanVM.Parameters.ofK_mul]
     have ec' : eval w c = ofK (K.ofLane (w i) * g + 1) := by
-      rw [ec, ech', eval_constant, LeanPcs.Field.ofK_add, LeanPcs.Field.ofK_one]
+      rw [ec, ech', eval_constant, LeanVM.Parameters.ofK_add, LeanVM.Parameters.ofK_one]
     simp only [claimsAt_push, List.append_assoc, List.cons_append, List.nil_append, er₂, er₃, eb', ech', ec']
     simp [unitNode, Node.takes, Encoding.field, ofK]
 

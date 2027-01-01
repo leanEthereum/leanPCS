@@ -12,13 +12,11 @@ is (`valuesFraction_den_ne`), the public side's off `alphaBad`; the others are t
 `P_α = Z_V y₁ y₂ c_h` (`tPoly`), nonzero off `alphaBad`, of degree at most `5 · 2^m + 3` (`tBad`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Base.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Base.Novel
 
 local notation "sq" => QuotientSecurity.sq
 

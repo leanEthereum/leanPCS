@@ -21,15 +21,17 @@ is in range, and it keeps a compact address or reaches lane 18 or 21 of the last
 of a cell that reaches these lanes (`recordedU_unitAddresses`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Security.Pi1 (Input)
+open Security.Pi1 (Input)
 
 variable {W : Word → Prop}
 
@@ -54,7 +56,7 @@ private theorem forget_flushed {α : Type} {m : Nat} {Q : Builder → Transcript
 
 /-- The walk of a range keeps `UnitsCalm` and ends with no pending value, since its last transcript step is a
 sample. -/
-theorem walkU_flushed (m : Nat) (l : Spec.Verifier.Layout) (r : Range) (input : Digest) :
+theorem walkU_flushed (m : Nat) (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (input : Digest) :
     WalkPost (UnitsCalm W m) (fun b t => UnitsCalm W m b t ∧ t.sponge.pending = []) (Universal.walk l r input) := by
   unfold Universal.walk
   repeat first
@@ -77,18 +79,18 @@ theorem walkU_flushed (m : Nat) (l : Spec.Verifier.Layout) (r : Range) (input : 
 
 /-- The Merkle openings of the pool extend the recording and keep the sponge and the units. -/
 theorem poolOpeningsUnits : OpeningsUnits Universal.Merkle.openings :=
-  ⟨fun pool tree positions rowWords leafWords fold hf => ⟨open_ports pool tree positions rowWords leafWords fold hf,
-    open_keepsUnits pool tree positions rowWords leafWords fold,
-    fun run => (open_sponge pool tree positions rowWords leafWords fold).run run⟩,
+  ⟨fun pool tree positions rowWords fold hf => ⟨open_ports pool tree positions rowWords fold hf,
+    open_keepsUnits pool tree positions rowWords fold,
+    fun run => (open_sponge pool tree positions rowWords fold).run run⟩,
     fun pool sizes => Pool.close_ports pool sizes⟩
 
 end
 
 /-- A front recording is the public words, the transcript seed and a run of the walk of the range. -/
-theorem frontU_parts {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem frontU_parts {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
     {f : FrontTraceU} (front : recordedFrontU l r code i u f) :
     ∃ ws b t a, (publicWords i).run {} = some (ws,b) ∧
-      (Transcript.new u (Spec.Verifier.fiatShamirIv code) ws).run b = some (t,a) ∧
+      (Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws).run b = some (t,a) ∧
       ((Universal.walk l r ws).run t).run a = some ((f.result,f.transcript),f.builder) := by
   change ((publicWords i).run {}).bind _ = _ at front
   obtain ⟨⟨ws,b⟩,pub,run⟩ := Option.bind_eq_some_iff.mp front
@@ -101,7 +103,7 @@ attribute [local instance] growthInvariant
 end
 
 /-- The ladder of the opening of each run of the walk of a range is the ladder of its size gadget. -/
-theorem walk_ladder {l : Spec.Verifier.Layout} {r : Range} {input : Digest} {s b : Builder}
+theorem walk_ladder {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {input : Digest} {s b : Builder}
     {t u : Transcript} {res : Universal.WalkResult}
     (run : ((Universal.walk l r input).run t).run s = some ((res, u), b)) :
     ∃ counts rows t' s', ((Universal.readAnnounced l r).run t).run s = some (((counts, rows), t'), s') ∧
@@ -116,7 +118,7 @@ theorem walk_ladder {l : Spec.Verifier.Layout} {r : Range} {input : Digest} {s b
     | exact ⟨fun run => by simp [Option.failure_eq_none] at run⟩
 
 /-- Each fold of the largest config of the ladder of a front recording is positive. -/
-theorem front_folds {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem front_folds {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
     {f : FrontTraceU} (hr : r.layout code = some l) (front : recordedFrontU l r code i u f) :
     ∀ top, f.result.opening.ladder.top = some top → ∀ count ∈ top.folds, 0 < count := by
   obtain ⟨ws,b,t,a,pub,seed,walk⟩ := frontU_parts front

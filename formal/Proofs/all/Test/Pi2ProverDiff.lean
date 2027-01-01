@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi2.Prover
+public import Spec.Pi2.Prover
 public import Test.Fast.Pi2
 public import Test.Hex
 public import Test.Common
@@ -18,9 +18,7 @@ Reads the vectors `crates/leanvm/rec_2/tests/lean_pi2_prover.rs` writes (`Test/P
 `lake exe pi2-prover-diff Test/Pi2ProverVectors/example.txt`
 -/
 
-open LeanPCS
-
-open Spec Spec.Pi2 Test Spec.Field
+open Spec Spec.Pi2 Test LeanVM.Parameters
 
 /-- The vector's lines, `(key, rest)`. -/
 def fieldsOf (text : String) : List (String × String) :=

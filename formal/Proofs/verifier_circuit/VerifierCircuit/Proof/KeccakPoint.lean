@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.KeccakEquality
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.KeccakRowBounds
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private def bitVal (p : Val) (i : Nat) : Build Val :=
   if i=1 then pure p else (Val.constant 1).add p
@@ -99,7 +99,7 @@ private theorem memo_cell (w : Word → UInt64) (h : BaseWords w) (fs : List (Ar
     exact ⟨eq ▸ cache_set hc _ _ hv,by rw [hb,hv]⟩
 
 private def memoValue (terms : List (E × Nat)) (f : Nat → E) :=
-  Spec.Verifier.sumE (terms.map (fun (v,s) => v * f s))
+  LeanVM.Protocol.Verifier.sumE (terms.map (fun (v,s) => v * f s))
 
 private theorem memo_fold (w : Word → UInt64) (h : BaseWords w) (fs : List (Array Val)) (terms : List (Val × Nat))
     (a : CarryState) : Reads w (terms.foldlM (memoStep fs) a) (fun b => ∀ f : Nat → E,
@@ -113,11 +113,12 @@ private theorem memo_fold (w : Word → UInt64) (h : BaseWords w) (fs : List (Ar
     obtain ⟨hcache,x⟩ := hb f model ha
     obtain ⟨last,y⟩ := hc f model hcache
     refine ⟨last,?_⟩
-    simp only [memoValue,Spec.Verifier.sumE,← List.sum_eq_foldl,List.map_cons,List.sum_cons,shiftValue] at y ⊢
+    simp only [memoValue,LeanVM.Protocol.Verifier.sumE,← List.sum_eq_foldl,List.map_cons,List.sum_cons,shiftValue] at y
+        ⊢
     rw [y,x,add_assoc]
 
 def shiftedRowAt (terms : List (E × Nat)) (a b : List E) : E :=
-  Spec.Verifier.sumE (terms.map (fun (v,s) => v * shiftedProducts (a.zipWith bitFactors b) s))
+  LeanVM.Protocol.Verifier.sumE (terms.map (fun (v,s) => v * shiftedProducts (a.zipWith bitFactors b) s))
 
 private def pointCells (lanes point localPt scale : List Val) : Build Val := do
   let fs ← ((localPt.take 6).zip point).mapM factorCells

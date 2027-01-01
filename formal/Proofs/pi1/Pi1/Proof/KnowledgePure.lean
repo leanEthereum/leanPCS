@@ -10,14 +10,16 @@ On `E` every operation of `Spec.Pi1.Generic` is `pure`, so each Keccak function 
 the pure function of the same name in `Spec.Pi1.Keccak`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Generic
 
-open Spec.Field Spec.Keccak Spec.Pi1 Finset
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Finset
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (ChannelM)
 open Pi1.Flock (const_eq add_eq mul_eq zero_eq one_eq square_eq foldlM_pure' foldlM_congr_pure dot_eq)
 open KeccakVmProofs.UniStatement (eqKernel dot eqKernel_getD eqKernel_getElem size_eqKernel)
 

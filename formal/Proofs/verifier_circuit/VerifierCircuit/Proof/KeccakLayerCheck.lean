@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.KeccakLayerWalk
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (productBits keccakLocalBits)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (productBits keccakLocalBits)
 
 theorem scalars_sized {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (n : Nat) :
     CheckedWalk s t (Transcript.nextScalars n) (fun _ => VerifierProgram.readScalars n)
@@ -19,7 +19,8 @@ theorem scalars_sized {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
 
 theorem sumcheck_sized {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s)
     (c : Val) (n : Nat) (eqs : List (Option Val)) (hc : ValBound c s) (he : ∀ o ∈ eqs, ∀ x ∈ o, ValBound x s) :
-    CheckedWalk s t (sumcheck c n eqs) (fun w => Spec.Verifier.sumcheck (eval w c) n (eqs.map (Option.map (eval w))))
+    CheckedWalk s t (sumcheck c n eqs) (fun w => LeanVM.Protocol.Verifier.sumcheck (eval w c) n (eqs.map (Option.map
+                                                                                                           (eval w))))
       (fun w xy => (xy.1.map (eval w),eval w xy.2))
       (fun xy b => ListBound xy.1 b ∧ ValBound xy.2 b ∧ xy.1.length=eqs.length) := by
   have walk := CheckedWalk.ofStage (sumcheck_stage hs ht n c hc eqs he) (fun w h => sumcheck_stock w h c n eqs)

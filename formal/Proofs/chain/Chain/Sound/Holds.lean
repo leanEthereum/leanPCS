@@ -10,15 +10,13 @@ This file generalizes `Pi2.Sound.Holds` to a target. The checks (`Checks`) give 
 (`algebra_holds`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Target
 
 open Finset Polynomial Spec.Pi2 Pi2.Sound
 open Pi2 (hashLimbs)
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 
 variable (T : Target)
 

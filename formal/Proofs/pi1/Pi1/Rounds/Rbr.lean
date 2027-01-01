@@ -3,9 +3,7 @@ module
 
 public import KeccakVmProofs.UniStatement.Basic
 public import Pi2.Rounds
-public import LeanPcs.Protocol.FieldOracle
-
-open LeanPCS
+public import LeanVM.Protocol.FieldOracle
 
 @[expose] public section
 
@@ -26,7 +24,9 @@ namespace Pi1.Rounds
 
 export Pi2.Rounds (RoundSpec draws Opened Op RbrPiop)
 
-open Spec.Field
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## The transcript as the verifier's code reads it -/
 

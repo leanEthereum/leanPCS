@@ -2,8 +2,8 @@ module
 
 public import Test.Fast.Base
 public import Test.Fast.Packed
-public import LeanPCS.Spec.Membership.Prover
-public import LeanPCS.Spec.Pi2.Prover
+public import Spec.Membership.Prover
+public import Spec.Pi2.Prover
 
 /-!
 # The additive transforms of `K` on packed words
@@ -14,11 +14,9 @@ on packed words (`layerP`, each layer's entries by tasks), every entry the state
 computes `Spec.Pi2.subsetSums`' levels by tasks.
 -/
 
-open LeanPCS
-
 namespace Test.Fast
 
-open Spec.Field Spec.Membership
+open LeanVM.Parameters Spec.Membership
 
 @[expose] public section
 

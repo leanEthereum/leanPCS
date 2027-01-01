@@ -18,14 +18,16 @@ the one-hots and the query slots of an opening come from the walk, which gives t
 are the assertions against the fresh records of a shuffle, the guarded assertions and the Boolean checks.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Merkle
 attribute [local instance] growthInvariant
 
 /-- A run from `s` extends the recording, keeps the older descriptor classes and ends in `P`. -/
@@ -284,8 +286,8 @@ theorem Pool.unit_classes {p : Pool} {s : Builder} (hs : ForestReady s) (node : 
 
 /-- The row words of a leaf are fresh stored inputs or the cached zero, and its lane guard joins only a product with
 cell 0. -/
-theorem leaf_classes {s : Builder} (hs : ForestReady s) (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot)
-    (leafWords : Nat) : Classes s (leaf path rowWords leafWords) (fun row b => ∀ j ∈ row,
+theorem leaf_classes {s : Builder} (hs : ForestReady s) (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) :
+    Classes s (leaf path rowWords) (fun row b => ∀ j ∈ row,
       j < b.values.size ∧ (CoveredClass b j ∨ DescriptorClass b j ∧ SourceWord b j)) := by
   unfold leaf
   refine Classes.bind hs (Classes.quiet hs (keepPorts_guard _) (Pins.Quietly.guard _)) fun _ b₁ h₁ _ _ _ => ?_

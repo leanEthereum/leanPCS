@@ -9,13 +9,13 @@ The minimum stack log and the number of bus blocks ensure that both size checks 
 When the power has cells, the check pairs the new output of `powerOf` with the older cells of the scaled power.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem power_safe {s u : Builder} {a b : Val} (st : PinState s) (q : Quiet s u)
     (ha : GateOut s.parent.size u a) (hb : AloneVal s b) : ZeroSafe u a b := by
@@ -166,14 +166,15 @@ private theorem layOut_length {kappas : List Source} {s t : Builder} {o o' : Ord
   cases run
   exact lower (mapM_some found)
 
-private theorem bus_length (l : Spec.Verifier.Layout) :
-    1 < ((blockKappaSources l.logBytecode).splitAt (3 + l.push.length)).1.length := by
+private theorem bus_length (l : LeanVM.Protocol.Verifier.Layout) :
+    1 < ((blockKappaSources l.logBytecode).splitAt (4 + l.push.length)).1.length := by
   simp only [List.splitAt_eq,List.length_take,blockKappaSources,List.length_append,List.length_cons,List.length_nil]
   omega
 
 /-- Stacking the columns and bus blocks keeps nonzero constants out of the class of word 0. -/
 theorem stackingU_zero {old : List Word} {s₀ s : Builder} {memory : OneHot} {heights : List OneHot}
-    (l : Spec.Verifier.Layout) (hm : memory.low ≤ memory.value ∧ Marks (Late s₀.parent.size) s memory.entries)
+    (l : LeanVM.Protocol.Verifier.Layout) (hm : memory.low ≤ memory.value ∧ Marks (Late s₀.parent.size) s
+                                            memory.entries)
     (hh : ∀ o ∈ heights, o.low ≤ o.value ∧ Marks (Late s₀.parent.size) s o.entries) :
     ZBKeeps old s₀ s (Stacking.new memory heights l) := by
   intro result t run r z

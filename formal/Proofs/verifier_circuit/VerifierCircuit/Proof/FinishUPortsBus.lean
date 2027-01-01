@@ -12,13 +12,13 @@ depth that is data and the bus balance keep the predicate of the instance. The s
 with `flushes_children` and `flushes_layer`, and the bus selectors their ports from each state of the placements.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRulesU inv act]
 
@@ -89,12 +89,11 @@ theorem verifyGkrGrandProductsU_ports (slots : GkrSlots) : PortsKept (Universal.
 set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 /-- The bus balance at the depth and the heights of the class keeps the predicate. -/
-theorem busBalanceU_ports (l : Spec.Verifier.Layout) (counts : Counts) (placements : Placements)
-    (rows : List (List Val)) : PortsKept (Universal.verifyBusBalance l counts placements rows) := by
+theorem busBalanceU_ports (l : LeanVM.Protocol.Verifier.Layout) (counts : Counts) (placements : Placements)
+    (rows : List (List Val)) (input : Digest) : PortsKept (Universal.verifyBusBalance l counts placements rows input) := by
   dsimp only [Universal.verifyBusBalance]
   repeat first | monad_port | with_reducible apply verifyGkrGrandProductsU_ports
                | with_reducible apply GkrSlots.new_ports | with_reducible apply Placements.busSelectors_ports
-               | with_reducible apply sumcheck_ports
                | with_reducible apply rules.samples | with_reducible apply rules.nextScalars
                | with_reducible exact rules.sample | with_reducible exact rules.scalar
                | with_reducible apply nonzero_ports | with_reducible apply Bus.masked_ports

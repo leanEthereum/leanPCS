@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.ComposePinsUCore
 import LeanPcs.Field
-import LeanPcs.Generator
+import LeanVM.Parameters.Generator
 
 /-! # What the placements read of the stacking
 
@@ -12,40 +12,40 @@ below the top, the left side is the constant 1, so the power of that block must 
 `1 + b (x^(2^k) + 1)` of the checks are new gates since `x^(2^k)` is not 0 or 1.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- `x` has the order `2^64 - 1`, so a power `x^n` is 1 only where `2^64 - 1` divides `n`. -/
-theorem gpow_eq_one_dvd {n : Nat} (h : Spec.Verifier.gpow n = 1) : 2 ^ 64 - 1 ∣ n := by
+theorem gpow_eq_one_dvd {n : Nat} (h : LeanVM.Protocol.Verifier.gpow n = 1) : 2 ^ 64 - 1 ∣ n := by
   change ofK g ^ n = 1 at h
-  rw [← LeanPcs.Field.ofK_pow,← LeanPcs.Field.ofK_one] at h
-  exact LeanPcs.Generator.orderOf_g ▸ orderOf_dvd_of_pow_eq_one (LeanPcs.Field.ofK_injective h)
+  rw [← LeanVM.Parameters.ofK_pow,← LeanVM.Parameters.ofK_one] at h
+  exact LeanVM.Parameters.orderOf_g ▸ orderOf_dvd_of_pow_eq_one (LeanVM.Parameters.ofK_injective h)
 
 /-- `x` has the odd order `2^64 - 1`, so no power `x^(2^k)` is 1. -/
-theorem gpow_two_pow_ne_one (k : Nat) : Spec.Verifier.gpow (2 ^ k) ≠ 1 := fun h => by
+theorem gpow_two_pow_ne_one (k : Nat) : LeanVM.Protocol.Verifier.gpow (2 ^ k) ≠ 1 := fun h => by
   have := Nat.Coprime.eq_one_of_dvd (Nat.Coprime.pow_right k (by decide)) (gpow_eq_one_dvd h)
   omega
 
 /-- `x` has the order `2^64 - 1`, so no power `x^n` with `0 < n < 2^64 - 1` is 1. -/
-theorem gpow_ne_one {n : Nat} (h0 : 0 < n) (h1 : n < 2 ^ 64 - 1) : Spec.Verifier.gpow n ≠ 1 := fun h =>
+theorem gpow_ne_one {n : Nat} (h0 : 0 < n) (h1 : n < 2 ^ 64 - 1) : LeanVM.Protocol.Verifier.gpow n ≠ 1 := fun h =>
   absurd (Nat.le_of_dvd h0 (gpow_eq_one_dvd h)) (by omega)
 
 /-- No power of `x` is 0. -/
-theorem gpow_ne_zero (k : Nat) : Spec.Verifier.gpow k ≠ 0 := by
+theorem gpow_ne_zero (k : Nat) : LeanVM.Protocol.Verifier.gpow k ≠ 0 := by
   intro h
   change ofK g ^ k = 0 at h
-  rw [← LeanPcs.Field.ofK_pow,← LeanPcs.Field.ofK_zero] at h
-  exact pow_ne_zero k LeanPcs.Generator.g_ne_zero (LeanPcs.Field.ofK_injective h)
+  rw [← LeanVM.Parameters.ofK_pow,← LeanVM.Parameters.ofK_zero] at h
+  exact pow_ne_zero k LeanVM.Parameters.g_ne_zero (LeanVM.Parameters.ofK_injective h)
 
 /-- The blocks of the stack whose places `Placements.new` checks. A column in a slot of q_keccak has no check. -/
 def checkedStack (st : Stacking) : List Block :=
   ((st.columns.zipIdx.filterMap fun (block, column) => block.map (column, ·)).partition
-    fun (column, _) => (Spec.Verifier.keccakSlot column).isSome).2.map Prod.snd
+    fun (column, _) => (LeanVM.Protocol.Verifier.keccakSlot column).isSome).2.map Prod.snd
 
 /-- The runs of one kappa whose places `Placements.new` checks, those of the stack, of the push side and of the count
 side in this order. -/

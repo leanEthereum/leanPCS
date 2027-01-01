@@ -12,13 +12,16 @@ Each check compares its result with a claim on three separate nonzero words. The
 layer's claim start with a transcript scalar. The local and slot sumchecks end with an active round.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins
+open Proof.Pins.Front
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 section
 variable {s t : Builder} {tr : Transcript}
@@ -138,10 +141,11 @@ private theorem targetWords {v : Val} {count : Nat} {sels : List Val}
     fun _ _ ⟨_,_⟩ _ h => WEnds.pure h
 
 private theorem localTarget {v : Val} (hv : Marked Bound s v) :
-    WEnds (fun _ => True) s tr (sumcheck v 4 (List.replicate Spec.Verifier.keccakLocalBits none)) fun t p =>
+    WEnds (fun _ => True) s tr (sumcheck v 4 (List.replicate LeanVM.Protocol.Verifier.keccakLocalBits none)) fun t p =>
       AloneVal t p.2 ∧ NonzeroLimbs p.2 := by
   rw [← switchedSumcheck_ones,List.map_replicate]
-  have h := targetWords (tr := tr) (count := 4) hv (Marks.constants Spec.Verifier.keccakLocalBits 1) (by decide)
+  have h := targetWords (tr := tr) (count := 4) hv (Marks.constants LeanVM.Protocol.Verifier.keccakLocalBits 1) (by
+                                                                                                                  decide)
   rw [List.map_replicate] at h
   exact h
 
@@ -297,7 +301,7 @@ theorem keccakU_zero {old : List Word} {s₀ s : Builder} {tr : Transcript} (hei
   have q := q1.trans q13
   have hh3 := hh.quiet F (q0.trans q)
   have layers : Steps old s₀ s3 tr3
-      ((List.range Spec.Verifier.keccakDepth).foldlM
+      ((List.range LeanVM.Protocol.Verifier.keccakDepth).foldlM
         (fun c step => Universal.KeccakGkr.verifyLayer height h step c) first)
       (fun t c => ClaimOkU old s₀.parent.size t c ∧ ZeroPins t ∧ NonzeroLimbs c.value) := by
     refine Steps.fold ⟨hfirst,z.quiet r.state q,nz⟩ fun b trb claim step _ le ⟨hc,zb,nzb⟩ => ?_

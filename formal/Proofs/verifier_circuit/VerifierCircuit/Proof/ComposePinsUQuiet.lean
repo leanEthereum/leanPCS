@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.ComposePinsSwitch
-public import LeanPCS.Spec.VerifierCircuit.Universal.Walk
+public import Spec.VerifierCircuit.Universal.Walk
 import Batteries.Control.Lemmas
 
 /-! # Universal steps that perform no join
@@ -11,13 +11,13 @@ slots of the bus GKR, the round selectors of the Keccak reduction and the out-of
 lemma extends `quiet_step`. `StateQuietly` is `WalkQuietly` for any state over the recorder.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- `OneHot.addTo` performs no join. -/
 theorem OneHot.addTo_quiet (d : List (Val × Val)) (entry value : Val) : Quietly (OneHot.addTo d entry value) := by

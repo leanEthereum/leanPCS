@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Count.Library
-public import LeanPCS.Spec.VerifierCircuit.Universal.Counts
+public import Spec.VerifierCircuit.Universal.Counts
 public import Batteries.Data.List.Basic
 import VerifierCircuit.Proof.FinishHeight
 import Batteries.Control.Lemmas
@@ -15,13 +15,15 @@ The graded lemmas of the row counts, the kappas and their order, the stacking of
 and the reading of the announced sizes. A run of an action on the order of the kappas keeps its table of kappas.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 attribute [local instance] lexOrd
 
@@ -437,14 +439,14 @@ theorem logSize_costs (total : Total) (floor : Nat) (hhigh : max floor (log2Ceil
 
 /-- The level-0 lanes of a stack of the least stack log that holds it are at most 64. -/
 theorem committedLanes_le (placed : Nat) :
-    Verifier.committedLanes placed (max Verifier.Whir.minLogStack (log2Ceil placed)) ≤ 64 := by
-  unfold Verifier.committedLanes
-  have hs : 16 ≤ max Verifier.Whir.minLogStack (log2Ceil placed) := le_max_left _ _
-  have hp := (Proof.log2Ceil_le placed _).mp (le_max_right Verifier.Whir.minLogStack (log2Ceil placed))
-  generalize max Verifier.Whir.minLogStack (log2Ceil placed) = stackLog at hs hp
-  have hpow : 2 ^ stackLog = 2 ^ (stackLog - Verifier.Whir.initialFold) * 64 := by
-    rw [show (64 : Nat) = 2 ^ 6 from rfl, ← Nat.pow_add, Verifier.Whir.initialFold]; congr 1; omega
-  have := Nat.two_pow_pos (stackLog - Verifier.Whir.initialFold)
+    LeanVM.Protocol.Verifier.committedLanes placed (max LeanVM.Parameters.Whir.minLogStack (log2Ceil placed)) ≤ 64 := by
+  unfold LeanVM.Protocol.Verifier.committedLanes
+  have hs : 16 ≤ max LeanVM.Parameters.Whir.minLogStack (log2Ceil placed) := le_max_left _ _
+  have hp := (Proof.log2Ceil_le placed _).mp (le_max_right LeanVM.Parameters.Whir.minLogStack (log2Ceil placed))
+  generalize max LeanVM.Parameters.Whir.minLogStack (log2Ceil placed) = stackLog at hs hp
+  have hpow : 2 ^ stackLog = 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold) * 64 := by
+    rw [show (64 : Nat) = 2 ^ 6 from rfl, ← Nat.pow_add, LeanVM.Parameters.Whir.initialFold]; congr 1; omega
+  have := Nat.two_pow_pos (stackLog - LeanVM.Parameters.Whir.initialFold)
   apply Nat.le_of_lt_succ
   rw [Nat.div_lt_iff_lt_mul this]
   omega
@@ -460,34 +462,36 @@ theorem lanes_costs (stack : OneHot) (bits : List Val) (total : Total) (hstack :
   · have : log2Ceil (least - least + 1) = 0 := by rw [Nat.sub_self]; rfl
     exact costs_le (Counted.mono (oneHot_new_facts _ _ _) (Sizes.le_refl _) fun _ h ↦
       ⟨by omega, by rw [h.2.1]; exact hvalue⟩) (by rw [this]; sizes_le)
-  · refine costs_le (n := Verifier.Whir.initialFold • ⟨160, 0, 0⟩ + (2 ^ 6 • ⟨4, 0, 0⟩ + (0 + 0)))
+  · refine costs_le (n := LeanVM.Parameters.Whir.initialFold • ⟨160, 0, 0⟩ + (2 ^ 6 • ⟨4, 0, 0⟩ + (0 + 0)))
       (Counted.bind (costs_mapM (Q := fun _ ↦ True) _ fun _ _ ↦ ?_) fun digits hd ↦
       Counted.bind (eqKernel_costs digits (k := 6) ?_) fun entries he ↦ costs_bind (guard_costs _) fun _ ↦
-      Counted.pure ?_) (by simp only [Verifier.Whir.initialFold]; sizes_le)
+      Counted.pure ?_) (by simp only [LeanVM.Parameters.Whir.initialFold]; sizes_le)
     · exact costs_le (costs_bind (costs_mapM (n := 0) (Q := fun _ ↦ True) _ fun _ _ ↦ option_costs _) fun _ ↦
         oneHot_select_costs _ _) (by sizes_le)
-    · simp only [hd.1, List.length_range, Verifier.Whir.initialFold]; omega
+    · simp only [hd.1, List.length_range, LeanVM.Parameters.Whir.initialFold]; omega
     · refine ⟨?_, hvalue⟩
-      simp only [List.length_take, List.length_drop, he, hd.1, List.length_range, Verifier.Whir.initialFold]
+      simp only [List.length_take, List.length_drop, he, hd.1, List.length_range, LeanVM.Parameters.Whir.initialFold]
       omega
 
 /-! ## The stacking -/
 
 /-- The sources of the kappas of the committed columns, in column order. -/
-def stackedSources (l : Verifier.Layout) : List Source := (columnKappaSources l.logBytecode).reduceOption
+def stackedSources (l : LeanVM.Protocol.Verifier.Layout) : List Source := (columnKappaSources
+                                                                            l.logBytecode).reduceOption
 
 /-- The push side and the count side of the bus blocks. -/
-def sideSources (l : Verifier.Layout) : List Source × List Source :=
+def sideSources (l : LeanVM.Protocol.Verifier.Layout) : List Source × List Source :=
   let blocks := blockKappaSources l.logBytecode
-  (blocks.take (3 + l.push.length), (blocks.drop (3 + l.push.length)).drop (3 + l.pull.length))
+  (blocks.take (4 + l.push.length), (blocks.drop (4 + l.push.length)).drop (4 + l.pull.length))
 
 /-- The sources of the kappas of the stacked columns and of the bus blocks. -/
-def stackingSources (l : Verifier.Layout) : List Source := stackedSources l ++ blockKappaSources l.logBytecode
+def stackingSources (l : LeanVM.Protocol.Verifier.Layout) : List Source := stackedSources l ++ blockKappaSources
+                                                                            l.logBytecode
 
 /-- Each source of the layout `l` has an offset of at most 6, or its bytecode log on the constant source. -/
-theorem stackingSources_low (l : Verifier.Layout) (hbytecode : l.logBytecode ≤ 40) :
+theorem stackingSources_low (l : LeanVM.Protocol.Verifier.Layout) (hbytecode : l.logBytecode ≤ 40) :
     ∀ x ∈ stackingSources l, SourceLow x := by
-  have slot : Verifier.qkeccakSlotBits ≤ 6 := by decide
+  have slot : LeanVM.Protocol.Verifier.qkeccakSlotBits ≤ 6 := by decide
   intro x hx
   rcases List.mem_append.mp hx with hx | hx
   · obtain ⟨⟨source, column⟩, hmem, hsome⟩ := List.mem_map.mp (List.reduceOption_mem_iff.mp hx)
@@ -501,12 +505,12 @@ theorem stackingSources_low (l : Verifier.Layout) (hbytecode : l.logBytecode ≤
     simp only [List.mem_append, List.mem_cons, List.mem_nil_iff, or_false, List.mem_flatMap,
       List.mem_replicate] at hsrc
     rcases hsrc with (h | h | h | h | h | h) | ⟨_, _, _, h⟩ <;> subst h <;> simp [SourceLow, slot, hbytecode]
-  · have framework : ∀ x ∈ [((0 : Nat), (0 : Nat)), (1, 0), (0, l.logBytecode)], SourceLow x := by
+  · have framework : ∀ x ∈ [((0 : Nat), (0 : Nat)), (0, 1), (1, 0), (0, l.logBytecode)], SourceLow x := by
       intro x hx
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
-      rcases hx with rfl | rfl | rfl <;> simp [SourceLow, hbytecode]
-    have tables : ∀ (count : Verifier.Table → Nat),
-        ∀ x ∈ Verifier.tables.flatMap fun table ↦ List.replicate (count table) (2 + table.opcode, 0), SourceLow x := by
+      rcases hx with rfl | rfl | rfl | rfl <;> simp [SourceLow, hbytecode]
+    have tables : ∀ (count : LeanVM.Protocol.Verifier.Table → Nat), ∀ x ∈ LeanVM.Protocol.Verifier.tables.flatMap fun
+        table ↦ List.replicate (count table) (2 + table.opcode, 0), SourceLow x := by
       intro count x hx
       obtain ⟨_, -, hx⟩ := List.mem_flatMap.mp hx
       rw [(List.mem_replicate.mp hx).2]; simp [SourceLow]
@@ -516,11 +520,12 @@ theorem stackingSources_low (l : Verifier.Layout) (hbytecode : l.logBytecode ≤
 
 /-- The committed blocks that lie outside the slots of q_keccak, in column order. -/
 def stackedBlocks (columns : List (Option Block)) : List Block :=
-  columns.zipIdx.filterMap fun (block, column) => if (Verifier.keccakSlot column).isSome then none else block
+  columns.zipIdx.filterMap fun (block, column) => if (LeanVM.Protocol.Verifier.keccakSlot column).isSome then none else
+                                                   block
 
 /-- The sizes of a stacking of the layout `l` that the placements read. Each one-hot is small, each list of blocks has
 at most the blocks and the runs of one kappa of its sources, and the table has at most one kappa for each source. -/
-def StackingShape (l : Verifier.Layout) (s : Stacking) : Prop :=
+def StackingShape (l : LeanVM.Protocol.Verifier.Layout) (s : Stacking) : Prop :=
   s.stack.entries.length ≤ 32 ∧ s.stack.high ≤ 30 ∧ s.depth.high ≤ 30 ∧ s.lanes.entries.length ≤ 64 ∧
     KappasBounded s.kappas ∧ KappasLow s.kappas ∧ s.kappas.toList.length ≤ (stackingSources l).eraseDups.length ∧
     s.columns.length = (columnKappaSources l.logBytecode).length ∧
@@ -567,16 +572,17 @@ theorem consumes_mapM {α : Type} {f : α → StateT (List Block) Option (Option
 
 /-- The blocks outside the slots of a list that agrees with `bs` outside the slots lie in order in `bs`. -/
 theorem stackedBlocks_sublist : ∀ (bs cs : List (Option Block)) (i : Nat),
-    List.Forall₂ (fun (p : Option Block × Nat) y ↦ Verifier.keccakSlot p.2 = none → y = p.1) (bs.zipIdx i) cs →
+    List.Forall₂ (fun (p : Option Block × Nat) y ↦ LeanVM.Protocol.Verifier.keccakSlot p.2 = none → y = p.1) (bs.zipIdx
+                                                                                                               i) cs →
     ((cs.zipIdx i).filterMap fun (block, column) ↦
-      if (Verifier.keccakSlot column).isSome then none else block).Sublist bs.reduceOption
+      if (LeanVM.Protocol.Verifier.keccakSlot column).isSome then none else block).Sublist bs.reduceOption
   | [], cs, i, h => by cases h; simp
   | b :: bs, c :: cs, i, h => by
     simp only [List.zipIdx_cons] at h
     obtain ⟨hc, h⟩ := List.forall₂_cons.mp h
     have rest := stackedBlocks_sublist bs cs (i + 1) h
     simp only [List.zipIdx_cons, List.filterMap_cons]
-    cases hs : Verifier.keccakSlot i with
+    cases hs : LeanVM.Protocol.Verifier.keccakSlot i with
     | some _ =>
       simp only [Option.isSome_some, ↓reduceIte]
       cases b with
@@ -590,7 +596,8 @@ theorem stackedBlocks_sublist : ∀ (bs cs : List (Option Block)) (i : Nat),
   | b :: bs, [], i, h => by cases h
 
 /-- The facts of the layouts of the stacked columns and of the bus sides. -/
-def LayOutShape (l : Verifier.Layout) (x : List Block × Total × List Block × Total × List Block) : Prop :=
+def LayOutShape (l : LeanVM.Protocol.Verifier.Layout) (x : List Block × Total × List Block × Total × List Block) : Prop
+    :=
   x.1.length ≤ (stackedSources l).length ∧ blockRuns x.1 ≤ runs (stackedSources l) ∧
     x.2.1.low ≤ x.2.1.value ∧ x.2.1.high ≤ 2 ^ l.stackLog ∧
     x.2.2.1.length ≤ (sideSources l).1.length ∧ blockRuns x.2.2.1 ≤ runs (sideSources l).1 ∧
@@ -598,25 +605,26 @@ def LayOutShape (l : Verifier.Layout) (x : List Block × Total × List Block × 
     x.2.2.2.2.length ≤ (sideSources l).2.length ∧ blockRuns x.2.2.2.2 ≤ runs (sideSources l).2
 
 /-- The columns of the layout `l` in the slots of q_keccak. -/
-def slotColumns (l : Verifier.Layout) : Nat :=
-  ((List.range (columnKappaSources l.logBytecode).length).filter fun c ↦ (Verifier.keccakSlot c).isSome).length
+def slotColumns (l : LeanVM.Protocol.Verifier.Layout) : Nat :=
+  ((List.range (columnKappaSources l.logBytecode).length).filter fun c ↦ (LeanVM.Protocol.Verifier.keccakSlot
+                                                                           c).isSome).length
 
 /-- The sizes of the stacking of the layout `l`. -/
-def stackingCost (l : Verifier.Layout) : Sizes :=
+def stackingCost (l : LeanVM.Protocol.Verifier.Layout) : Sizes :=
   (stackingSources l).eraseDups.length • ⟨202, 0, 0⟩ +
     layOutCost (stackedSources l).length (runs (stackedSources l)) +
     layOutCost (sideSources l).1.length (runs (sideSources l).1) +
     layOutCost (sideSources l).2.length (runs (sideSources l).2) + ⟨2300, 0, 0⟩ + slotColumns l • ⟨163, 0, 0⟩
 
-theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : Verifier.Layout)
+theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : LeanVM.Protocol.Verifier.Layout)
     (hmemory : OneHotBounded memory ∧ memory.low ≤ 30) (hheights : ∀ h ∈ heights, OneHotBounded h ∧ h.low ≤ 30)
     (hstack : l.stackLog ≤ 30) (hbytecode : l.logBytecode ≤ 40) :
     costs (Stacking.new memory heights l) (stackingCost l) (StackingShape l) := by
-  have floor : Verifier.Whir.minLogStack = 16 := rfl
+  have floor : LeanVM.Parameters.Whir.minLogStack = 16 := rfl
   have hcap : ∀ total : Nat, min total (2 ^ l.stackLog) ≤ 2 ^ l.stackLog := fun _ ↦ Nat.min_le_right _ _
   have hlog : ∀ total floor : Nat, floor ≤ 30 → max floor (log2Ceil (min total (2 ^ l.stackLog))) ≤ 30 :=
     fun total floor h ↦ max_le h (((Proof.log2Ceil_le _ _).mpr (hcap total)).trans hstack)
-  have height : ∀ h, heights[Verifier.opKeccak]? = some h → OneHotBounded h :=
+  have height : ∀ h, heights[LeanVM.Protocol.Verifier.opKeccak]? = some h → OneHotBounded h :=
     fun h hh ↦ (hheights h (List.mem_of_getElem? hh)).1
   have inner : costs (do
       let a ← Order.layOut (stackedSources l)
@@ -635,8 +643,8 @@ theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : Verifi
   simp only [List.splitAt_eq]
   rw [show (columnKappaSources l.logBytecode).reduceOption = stackedSources l from rfl,
     show stackedSources l ++ blockKappaSources l.logBytecode = stackingSources l from rfl,
-    show List.take (3 + l.push.length) (blockKappaSources l.logBytecode) = (sideSources l).1 from rfl,
-    show List.drop (3 + l.pull.length) (List.drop (3 + l.push.length) (blockKappaSources l.logBytecode)) =
+    show List.take (4 + l.push.length) (blockKappaSources l.logBytecode) = (sideSources l).1 from rfl,
+    show List.drop (4 + l.pull.length) (List.drop (4 + l.push.length) (blockKappaSources l.logBytecode)) =
       (sideSources l).2 from rfl]
   refine costs_le (n := 0 + ((stackingSources l).eraseDups.length • ⟨202, 0, 0⟩ +
     ((layOutCost (stackedSources l).length (runs (stackedSources l)) +
@@ -671,15 +679,16 @@ theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : Verifi
   simp only at hys
   rw [hys] at hprefix hlength
   refine costs_bind (option_costs _) fun qkeccak ↦ Counted.bind (option_facts _) fun slotHeight hslotHeight ↦
-    costs_le (Counted.bind (costs_mapM_forall₂ (c := fun p ↦ if (Verifier.keccakSlot p.2).isSome then 163 else 0)
-      (R := fun (p : Option Block × Nat) y ↦ Verifier.keccakSlot p.2 = none → y = p.1) _ fun p _ ↦ ?_)
+    costs_le (Counted.bind (costs_mapM_forall₂ (c := fun p ↦ if (LeanVM.Protocol.Verifier.keccakSlot p.2).isSome then
+                                                          163 else 0)
+      (R := fun (p : Option Block × Nat) y ↦ LeanVM.Protocol.Verifier.keccakSlot p.2 = none → y = p.1) _ fun p _ ↦ ?_)
       fun columns hcolumns ↦ Counted.pure ?_) ?_
   · obtain ⟨block, column⟩ := p
     cases block with
     | some block => exact costs_le (Counted.pure fun _ ↦ rfl) (by sizes_le)
     | none =>
       dsimp only
-      cases hslot : Verifier.keccakSlot column with
+      cases hslot : LeanVM.Protocol.Verifier.keccakSlot column with
       | none => exact costs_le (Counted.pure fun _ ↦ rfl) (by sizes_le)
       | some slot =>
         have := (height slotHeight hslotHeight).1
@@ -698,9 +707,9 @@ theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : Verifi
     exact ⟨Nat.le_trans hstack'.1 (by omega), hstack'.2.1, hdepth.2.1, hlanes.1, hkappas ▸ horder.1,
       hkappas ▸ horder.2.1, hkappas ▸ horder.2.2, hcolumns_length.symm.trans hlength, runs_stacked, hlength₂, hruns₂,
       hlength₃, hruns₃, hlanes.2, within.length_le.trans hlength₁⟩
-  · have sum : ((byColumn.zipIdx.map fun p ↦ if (Verifier.keccakSlot p.2).isSome then 163 else 0).sum) =
+  · have sum : ((byColumn.zipIdx.map fun p ↦ if (LeanVM.Protocol.Verifier.keccakSlot p.2).isSome then 163 else 0).sum) =
         163 * slotColumns l := by
-      have := sum_ite_eq (fun c ↦ (Verifier.keccakSlot c).isSome) 163 (byColumn.zipIdx.map Prod.snd)
+      have := sum_ite_eq (fun c ↦ (LeanVM.Protocol.Verifier.keccakSlot c).isSome) 163 (byColumn.zipIdx.map Prod.snd)
       rw [List.map_map] at this
       refine this.trans ?_
       rw [List.zipIdx_map_snd, ← List.range_eq_range', hlength]
@@ -716,15 +725,15 @@ theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : Verifi
 def ladderOf (s : Stacking) (rate : OneHot) : Build Whir.Ladder := do
   let configs ← (List.range' s.stack.low (s.stack.high + 1 - s.stack.low)).mapM fun stackLog =>
     (List.range' rate.low (rate.high + 1 - rate.low)).mapM fun logInvRate => do
-      return (⟨stackLog, ← liftM (Verifier.Whir.ladder stackLog logInvRate)⟩ : Whir.Config)
+      return (⟨stackLog, ← liftM (LeanVM.Parameters.Whir.ladder stackLog logInvRate)⟩ : Whir.Config)
   Whir.Ladder.new s.stack rate s.lanes configs
 
 /-- The ladder of each stacking of the layout `l` and of each rate from 1 to 4 adds at most `ladder` and has the fact
 `Q`. -/
-def LadderCosts (l : Verifier.Layout) (ladder : Sizes) (Q : Whir.Ladder → Prop) : Prop :=
+def LadderCosts (l : LeanVM.Protocol.Verifier.Layout) (ladder : Sizes) (Q : Whir.Ladder → Prop) : Prop :=
   ∀ s rate, StackingShape l s → rate.low = 1 → rate.high = 4 → costs (ladderOf s rate) ladder Q
 
-theorem counts_new_costs (memory : OneHot) (heights : List OneHot) (rate : OneHot) (l : Verifier.Layout)
+theorem counts_new_costs (memory : OneHot) (heights : List OneHot) (rate : OneHot) (l : LeanVM.Protocol.Verifier.Layout)
     {ladder : Sizes} {Q : Whir.Ladder → Prop} (hladder : LadderCosts l ladder Q)
     (hmemory : OneHotBounded memory ∧ memory.low ≤ 30) (hheights : ∀ h ∈ heights, OneHotBounded h ∧ h.low ≤ 30)
     (hrate : rate.low = 1 ∧ rate.high = 4) (hstack : l.stackLog ≤ 30) (hbytecode : l.logBytecode ≤ 40) :
@@ -743,7 +752,8 @@ def RangeBounded (r : Range) : Prop :=
 
 /-- The sizes of the reading of the announced sizes, without the stacking and the ladder. -/
 def announcedCost : Sizes :=
-  (2 + Verifier.tables.length) • ⟨4, 1, 0⟩ + ⟨962, 0, 0⟩ + Verifier.tables.length • ⟨2320, 0, 0⟩
+  (2 + LeanVM.Protocol.Verifier.tables.length) • ⟨4, 1, 0⟩ + ⟨962, 0, 0⟩ + LeanVM.Protocol.Verifier.tables.length •
+      ⟨2320, 0, 0⟩
 
 theorem find_costs (r : Range) (announced : List Val) (bytecode : List K) : Costs (r.find announced bytecode) 0 := by
   unfold Range.find; count_auto
@@ -760,12 +770,13 @@ theorem found_costs {α : Type} (found : Option Shape) (low : Shape) (rest : Sha
     simp only [Transcript.reject, pure_bind]
     exact costs_le (k := n) (costs_bind (modify_costs fun _ ↦ rfl) fun _ ↦ h low) (by sizes_le)
 
-theorem readAnnounced_costs (l : Verifier.Layout) (r : Range) {ladder : Sizes} {Q : Whir.Ladder → Prop}
+theorem readAnnounced_costs (l : LeanVM.Protocol.Verifier.Layout) (r : Range) {ladder : Sizes} {Q : Whir.Ladder → Prop}
     (hladder : LadderCosts l ladder Q) (hr : RangeBounded r) (hstack : l.stackLog ≤ 30)
     (hbytecode : l.logBytecode ≤ 40) :
     costs (readAnnounced l r) (announcedCost + (stackingCost l + ladder))
       fun x ↦ StackingShape l x.1.stacking ∧ Q x.1.ladder ∧ x.1.memory.entries.length ≤ 32 ∧
-        x.1.heights.length = Verifier.tables.length ∧ ∀ h ∈ x.1.heights, h.entries.length ≤ 32 ∧ h.high ≤ 30 := by
+        x.1.heights.length = LeanVM.Protocol.Verifier.tables.length ∧ ∀ h ∈ x.1.heights, h.entries.length ≤ 32 ∧ h.high
+            ≤ 30 := by
   obtain ⟨hmemory, hlow, hhigh, hheights⟩ := hr
   have size (low high value : Nat) (announced : Val) (h : high ≤ 30) : costs (do
       let oneHot ← liftM (OneHot.new low high value)
@@ -781,8 +792,8 @@ theorem readAnnounced_costs (l : Verifier.Layout) (r : Range) {ladder : Sizes} {
         (by have := ho.2.2.2.2.2; sizes_le))) fun _ ↦
       costs_bind (lift_costs (assertEq_costs _ _)) fun _ ↦ Counted.pure ho) (by sizes_le)
   unfold Universal.readAnnounced
-  refine costs_le (n := (2 + Verifier.tables.length) • ⟨4, 1, 0⟩ + (0 + (⟨481, 0, 0⟩ + (⟨481, 0, 0⟩ +
-    (Verifier.tables.length • ⟨320, 0, 0⟩ + (Verifier.tables.length • ⟨2000, 0, 0⟩ +
+  refine costs_le (n := (2 + LeanVM.Protocol.Verifier.tables.length) • ⟨4, 1, 0⟩ + (0 + (⟨481, 0, 0⟩ + (⟨481, 0, 0⟩ +
+    (LeanVM.Protocol.Verifier.tables.length • ⟨320, 0, 0⟩ + (LeanVM.Protocol.Verifier.tables.length • ⟨2000, 0, 0⟩ +
     ((stackingCost l + ladder) + 0)))))))
     (costs_bind (nextScalars_costs _) fun announced ↦ costs_bind (lift_costs (find_costs _ _ _)) fun found ↦
       found_costs found r.low _ fun c ↦
@@ -790,11 +801,12 @@ theorem readAnnounced_costs (l : Verifier.Layout) (r : Range) {ladder : Sizes} {
     Counted.bind (size r.low.logInvRate r.high.logInvRate c.logInvRate _ (by omega)) fun rate hrate ↦
     Counted.bind (costs_mapM (n := ⟨320, 0, 0⟩)
       (Q := fun o : OneHot ↦ o.entries.length ≤ 32 ∧ o.low ≤ o.value ∧ o.high ≤ 30 ∧ o.low ≤ 30)
-      (List.range Verifier.tables.length) fun t _ ↦ lift_costs
+      (List.range LeanVM.Protocol.Verifier.tables.length) fun t _ ↦ lift_costs
         (Counted.mono (oneHot_new_small _ _ c.tableLogHeights[t]! (hheights t)) (Sizes.le_refl _)
         fun _ h ↦ ⟨h.2.2.2.2.2, by omega, by have := hheights t; omega, by have := hheights t; omega⟩))
       fun heights hh ↦
-    costs_bind (costs_mapM_le (n := ⟨2000, 0, 0⟩) (k := Verifier.tables.length) _ ?_ fun x hx ↦ ?_) fun rows ↦
+    costs_bind (costs_mapM_le (n := ⟨2000, 0, 0⟩) (k := LeanVM.Protocol.Verifier.tables.length) _ ?_ fun x hx ↦ ?_) fun
+                                                                                                          rows ↦
     Counted.bind (lift_costs (counts_new_costs memory heights rate l hladder ⟨⟨hm.2.2.2.2.2, by omega⟩, by omega⟩
       (fun h hh' ↦ ?_) ⟨by omega, by omega⟩ hstack hbytecode)) fun counts hc ↦ Counted.pure ?_)
     (by

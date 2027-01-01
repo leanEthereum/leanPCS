@@ -2,36 +2,19 @@ module
 
 public import VerifierCircuit.Proof.BusRecordBody
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Table tables)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Table tables)
 
-private theorem constraintsSized {s : Builder} (hs : Allocated s) (t : Table) (vs : List Val) (hv : ListBound vs s)
-    (table : t∈tables) : Replay s (constraints t vs) (fun xs b => ListBound xs b ∧ xs.length=t.nConstraints) := by
-  obtain ⟨xs,b,rec,hb,e,bounds⟩ := constraints_replay hs t vs hv
-  refine ⟨xs,b,rec,hb,e,bounds,?_⟩
-  have count : ∀ t ∈ tables, t.nConstraints= if t.opcode=Spec.Verifier.opJump then 2 else 0 := by decide
-  rw [count t table]
-  unfold constraints at rec
-  split at rec
-  · rename_i off
-    cases rec
-    simpa using off
-  · rename_i on'
-    have on : t.opcode=Spec.Verifier.opJump := by simpa using on'
-    iterate 4 (obtain ⟨⟨_,_⟩,_,rec⟩ := Option.bind_eq_some_iff.mp rec)
-    cases rec
-    simp [on]
-
-theorem tableTerm_replay {s : Builder} (hs : Allocated s) (cp fp : List Val) (t : Spec.Verifier.Table)
-    (fs : Array SymForm) (wt : Val) (vs : List Val) (p : Nat × Val) (hc : ListBound cp s) (hf : ListBound fp s)
-    (hg : FormRowBound fs s) (hw : ValBound wt s) (hv : ListBound vs s) (hp : ValBound p.2 s)
-    (table : t∈tables) (coeff : p.1+t.nConstraints≤cp.length) (width : fs.size=fp.length) :
-    Replay s (tableTermCells cp fp t fs wt vs p) (fun a b => ValBound a.2 b ∧ a.1=p.1+t.nConstraints) := by
+theorem tableTerm_replay {s : Builder} (hs : Allocated s) (fp : List Val)
+    (fs : Array SymForm) (wt : Val) (vs : List Val) (p : Val) (hf : ListBound fp s)
+    (hg : FormRowBound fs s) (hw : ValBound wt s) (hv : ListBound vs s) (hp : ValBound p s)
+    (width : fs.size=fp.length) :
+    Replay s (tableTermCells fp fs wt vs p) ValBound := by
   apply (constraintsSized hs t vs hv table).bind
   intro cs b hb sb ⟨hcs,len⟩
   have slice : ListBound ((cp.drop p.1).take cs.length) b := fun a ha =>
@@ -59,14 +42,13 @@ theorem tableTerm_replay {s : Builder} (hs : Allocated s) (cp fp : List Val) (t 
 private abbrev Entry := (Table × TableEvaluations) × Nat
 
 theorem tableTerminal_replay {s : Builder} (hs : Allocated s) (fs : FormGrid) (weights : Array Val)
-    (cp fp : List Val) (rs : List TableEvaluations) (hg : GridBound fs s) (hw : ListBound weights.toList s)
-    (hc : ListBound cp s) (hf : ListBound fp s) (hr : ∀ r ∈ rs, ListBound r.2 s)
-    (nrows : rs.length=tables.length) (grid : fs.toList.map Array.size=List.replicate tables.length fp.length)
-    (nc : (tables.map Table.nConstraints).sum≤cp.length) :
-    Replay s (tableTerminalCells fs weights cp fp rs) (fun a b => ValBound a.2 b) := by
+    (fp : List Val) (rs : List TableEvaluations) (hg : GridBound fs s) (hw : ListBound weights.toList s)
+    (hf : ListBound fp s) (hr : ∀ r ∈ rs, ListBound r.2 s)
+    (nrows : rs.length=tables.length) (grid : fs.toList.map Array.size=List.replicate tables.length fp.length) :
+    Replay s (tableTerminalCells fs weights fp rs) ValBound := by
   let entries := (tables.zip rs).zipIdx
   let arity (z : Entry) := z.1.1.nConstraints
-  let step := fun (p : Nat × Val) (z : Entry) => tableTermCells cp fp z.1.1 fs[z.2]! weights[z.2]! z.1.2.2 p
+  let step := fun (p : Val) (z : Entry) => tableTermCells fp fs[z.2]! weights[z.2]! z.1.2.2 p
   have go (xs : List Entry) (subset : ∀ x ∈ xs, x∈entries) (p : Nat × Val) {b : Builder} (hb : Allocated b)
       (sb : s.values.size≤b.values.size) (hp : ValBound p.2 b) (room : p.1+(xs.map arity).sum≤cp.length) :
       Replay b (xs.foldlM step p) (fun a d => ValBound a.2 d) := by
@@ -82,10 +64,10 @@ theorem tableTerminal_replay {s : Builder} (hs : Allocated s) (fs : FormGrid) (w
         have eq := congrArg (fun zs : List Nat => zs[i]!) grid
         simpa [getElem!_pos, it,show i<fs.size by omega] using eq
       simp only [List.map_cons,List.sum_cons,arity] at room
-      apply (tableTerm_replay hb cp fp t fs[i]! weights[i]! vs p (listBound_grow hc sb) (listBound_grow hf sb)
+      apply (tableTerm_replay hb fp fs[i]! weights[i]! vs p (listBound_grow hf sb)
         (fun f h q hq => valBound_grow (gridBound_row hg i f h q hq) sb)
         (by simpa only [Array.getElem!_toList] using valBound_grow (listBound_index hw i) sb)
-        (listBound_grow (hr _ (List.of_mem_zip row).2) sb) hp (List.of_mem_zip row).1 (by omega) width).bind
+        (listBound_grow (hr _ (List.of_mem_zip row).2) sb) hp width).bind
       intro a d hd bd ha
       exact ih (fun z h => subset z (.tail _ h)) a hd (sb.trans bd.size) ha.1 (by dsimp only [arity]; omega)
   have ids : (entries.map (fun z => z.1.1))=tables := by

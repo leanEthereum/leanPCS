@@ -11,14 +11,14 @@ A row of a copy block has the block's value polynomial at its tag (`value_block`
 uses of each node (**`use_value`**). `Tables` collects the hypotheses of `WitnessSound` on the parts of the setup.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset LeanPcs.Field
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
 
 /-- `ω` is injective below `2^36`. -/
 theorem tag_injective {a b : ℕ} (ha : a < 2 ^ 36) (hb : b < 2 ^ 36) (h : tag a = tag b) : a = b :=
@@ -185,7 +185,7 @@ structure Tables (L : Layout) (W : ℕ → ℕ → K) (ports : List E) (σ : ℕ
   gateHolds : GateHolds L (fun g x ↦ ofK (W g x))
   lanesHold : LanesHold L (fun g x ↦ ofK (W g x))
   keccakHolds : ∀ call < (packsOf c).tableCalls, Statement.output (packsOf c) (W Spec.Pi1.c1) call =
-    Spec.Keccak.keccakF1600 (Statement.input (packsOf c) (W Spec.Pi1.c1) call)
+    LeanVM.Semantics.keccakF1600 (Statement.input (packsOf c) (W Spec.Pi1.c1) call)
 
 variable {c bytecode} {L : Layout} {W : ℕ → ℕ → K} {ports : List E} {σ : ℕ → ℕ}
   (h : Tables c bytecode L W ports σ)

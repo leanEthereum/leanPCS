@@ -16,15 +16,13 @@ polynomial of `2^h` coefficients `c` (`tablePoly`):
   polynomials.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
 
 namespace Membership.Zk.Compose
 
-open Spec.Field Spec.Membership QuotientSecurity
+open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Base.Ntt (cubeIdx)
 open Membership.Completeness (chain_drop_one novelEval_eq)
 

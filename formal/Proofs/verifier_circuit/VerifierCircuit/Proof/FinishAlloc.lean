@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.FinishJoin
 import Std.Data.TreeMap.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Allocation reserves zero and one and maintains a table of allocated constant words. -/
 structure Allocated (b : Builder) : Prop where

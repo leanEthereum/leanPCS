@@ -4,7 +4,7 @@ module
 public import Mldsa.Run.Main.Run
 public import Mldsa.Fips.SigEncode
 public import Plain.Soundness.Holds
-public import LeanPCS.Security.Mldsa
+public import Security.Mldsa
 
 /-!
 # ML-DSA-87's v5p circuit is sound: an accepted frame's extracted cells spell a valid signature
@@ -38,14 +38,12 @@ The frame carries only `h40("mldsa87-msg", μ)`: that the `μ` the cells spell i
 collision resistance at the fixed Keccak-f[1600], which no theorem bounds.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Soundness
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link Mldsa.Run
-open LeanPCS.Security.Membership (Adversary)
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link Mldsa.Run
+open Security.Membership (Adversary)
 
 /-! ## The deployed run -/
 
@@ -131,11 +129,11 @@ cells (v5p's `plainExtractor`) do not both satisfy the circuit and spell a `64`-
 `h40("mldsa87-msg", μ)`'s five words are the statement's words and a signature that FIPS 204's Verify_internal on `μ`
 accepts for the circuit's key, with probability at most `Plain.Model.ksBound Q`. -/
 theorem knowledgeSoundness (hc : Checks) (adversary : Adversary) (Q : Nat)
-    (hQ : ∀ index, (adversary index).QueryCostAtMost Security.Rpm.permutationCallCost Q) :
-    Security.Rpm.Pr (Security.Rpm.run (Plain.Model.knowledgeSoundnessExperiment (deployedSigma ()) adversary))
+    (hQ : ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) :
+    Rpm.Pr (Rpm.run (Plain.Model.knowledgeSoundnessExperiment (deployedSigma ()) adversary))
       (Security.Mldsa.BreaksWith (Security.Mldsa.SpellsSignature (fipsKey key)) Plain.Soundness.plainExtractor) ≤
       Plain.Model.ksBound Q := by
-  refine (Security.Rpm.Pr_mono _ fun o ⟨hacc, hne⟩ =>
+  refine (Rpm.Pr_mono _ fun o ⟨hacc, hne⟩ =>
     ⟨hacc, fun ⟨claim, hcl, hsat⟩ => hne ⟨claim, hcl, hsat, ?_⟩⟩).trans
     (Plain.Soundness.knowledgeSoundness_of_checks _ hc.perm hc.pole adversary Q hQ)
   exact relation_of_sat hc.ok hc.wire hc.keyBound (wordsOf_length _) hsat
@@ -182,11 +180,11 @@ frame accepted whose extracted cells (v5p's `plainExtractor`) do not both satisf
 sigEncode is `sigBytes` bytes that ML-DSA.Verify_internal on bytes accepts for OpenSSL's public key `pk` on every `M′`
 with `H(H(pk, 64) ‖ M′, 64) = μ`, with probability at most `Plain.Model.ksBound Q`. -/
 theorem knowledgeSoundness_bytes (hc : Checks) (hpk : pkKeyCheck () = true) (adversary : Adversary) (Q : Nat)
-    (hQ : ∀ index, (adversary index).QueryCostAtMost Security.Rpm.permutationCallCost Q) :
-    Security.Rpm.Pr (Security.Rpm.run (Plain.Model.knowledgeSoundnessExperiment (deployedSigma ()) adversary))
+    (hQ : ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) :
+    Rpm.Pr (Rpm.run (Plain.Model.knowledgeSoundnessExperiment (deployedSigma ()) adversary))
       (Security.Mldsa.BreaksWith (Security.Mldsa.SpellsSignatureBytes (opensslPk ())) Plain.Soundness.plainExtractor) ≤
       Plain.Model.ksBound Q :=
-  (Security.Rpm.Pr_mono _ fun _ ⟨hacc, hne⟩ =>
+  (Rpm.Pr_mono _ fun _ ⟨hacc, hne⟩ =>
     ⟨hacc, fun ⟨claim, hcl, hsat, hsp⟩ => hne ⟨claim, hcl, hsat, spellsSignatureBytes_of hpk hsp⟩⟩).trans
     (knowledgeSoundness hc adversary Q hQ)
 

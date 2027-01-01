@@ -11,16 +11,19 @@ The staged prover (`proveG`) with its stream (`streamWith`) and its openings (`o
 (`streamTail`). The staged prover is its flat form (**`proveG_eq`**). Each opening's game is cut out of the flat form.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Game
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Pi1.Proof.FiatShamir Security
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.Honest
+open Pi1.Proof.FiatShamir Security
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
   Security.Pi1
-open LeanPCS.Spec.Transcript (KeccakChannel)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.Pi1 (KeccakChannel)
+open Spec.VerifierCircuit (Circuit)
 open Pi1.Proof.Knowledge (chainLayout tailChalsOf)
 open PcsUse.Honest (someOr run_someOr_bind)
 

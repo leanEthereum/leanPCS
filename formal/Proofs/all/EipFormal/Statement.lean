@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Security.Pi1
+public import Security.Pi1
 public import EipFormal.Class
 public import LeanPcs.Sound.PcsExtractor
 public import LeanPcs.Zk.IdealWorld
@@ -24,8 +24,6 @@ and the chain for each release with the stated checks. `Closed` specializes it t
 `Hypotheses` describes the intermediate deployment used by `EipFormal.theorems_hold`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace EipFormal
@@ -44,20 +42,20 @@ structure MembershipHypotheses : Prop where
 serializer. -/
 def CircuitIs (m : Protocol) (cap : Capacity) : Prop :=
   VerifierCircuit.Statement.Admitted m.program cap ∧ m.capacity = cap ∧
-    ∃ c e, VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords m.program) cap = some (c, e) ∧
+    ∃ c e, VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords m.program) cap = some (c, e) ∧
       ∃ h : m.Cells = Array UInt64,
         (∀ i w, m.satisfied i w ↔ VerifierCircuit.Statement.satisfied m.program c i (h ▸ w)) ∧
         ∀ w, m.serialize w = e.serialize (h ▸ w)
 
 /-- The program's bytecode as lanes. -/
-def bytecodeOf (p : LeanIsa.LeanIsaProgram) : List UInt64 := (LeanIsa.bytecodeWords p).map (·.lane)
+def bytecodeOf (p : LeanVM.Semantics.LeanIsaProgram) : List UInt64 := (LeanVM.bytecodeWords p).map (·.lane)
 
 /-- The layout of the data `k` at the fixed root `x`. -/
 abbrev layoutAt (k : Spec.Inner.Data.Class) (x : Bytes) : Spec.Pi1.Layout := { k.layout with fixed := x }
 
 /-- π1's verifier, setup and circuit digest at the deployment. -/
 structure Pi1Is (m : Protocol) (k : Parameters) (c : Spec.VerifierCircuit.Circuit)
-    (serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)) : Prop where
+    (serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)) : Prop where
   /-- π1 is `Pi1.Statement.protocolOf` at the circuit, with its own prover. -/
   verifier : m = Pi1.Statement.protocolOf m.program k.capacity c serialize (bytecodeOf m.program) k.data.shape
     m.prove
@@ -75,7 +73,7 @@ structure Pi1Is (m : Protocol) (k : Parameters) (c : Spec.VerifierCircuit.Circui
 and its serializer. The protocol is `Pi1.Statement.protocolOf` at the program's bytecode, with π1's own prover. The
 program has at most `2^27` instructions, and the circuit and the range bytes have the sizes that π1's setup takes. -/
 structure Pi1Sized (m : Protocol) (cap : Capacity) (shape : Bytes) (c : Spec.VerifierCircuit.Circuit)
-    (serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)) : Prop where
+    (serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)) : Prop where
   /-- π1 is `Pi1.Statement.protocolOf` at the circuit, with its own prover. -/
   verifier : m = Pi1.Statement.protocolOf m.program cap c serialize (bytecodeOf m.program) shape m.prove
   /-- The program has at most `2^27` instructions. -/
@@ -91,11 +89,11 @@ structure Deployed (d : Deployment) (r : Release) (k : Parameters) : Prop where
   /-- π1's circuit is the verifier circuit of its program at the capacity, which `Admitted` accepts. -/
   circuit : CircuitIs d.toProtocol k.capacity
   /-- π1's verifier is the specification's at that circuit. -/
-  pi1 : ∀ c e, VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity = some (c, e) →
+  pi1 : ∀ c e, VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords d.program) k.capacity = some (c, e) →
     Pi1Is d.toProtocol k c e.serialize
   /-- π1's prover is the Spec prover at that circuit, with the witness of the verifier circuit's generator at the
   capacity. Only completeness reads it. -/
-  honest : ∀ c e, VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity = some (c, e) →
+  honest : ∀ c e, VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords d.program) k.capacity = some (c, e) →
     Pi1.Statement.IsHonest d.toProtocol k.capacity c (bytecodeOf d.program) k.data.shape
   /-- In each fold, π2 compiles π1's recorded verifier. -/
   compiled : ∀ fold f, d.compiled fold f =
@@ -108,7 +106,7 @@ structure Deployed (d : Deployment) (r : Release) (k : Parameters) : Prop where
 /-- π2's target on π1's deployed recording and IV in a fold. `Chain.Complete.witnessCheck` reads no word of the first
 table (`Chain.Complete.witnessCheck_congr`), so this target holds a table of one zero word. -/
 def target (k : Parameters) (fold : Spec.Pi2.Fold) : Chain.Target :=
-  ⟨fold, ⟨0, Spec.Frame.logInvRate⟩, Vector.replicate 1 0, k.data.graph, k.data.ivAt⟩
+  ⟨fold, ⟨0⟩, Vector.replicate 1 0, k.data.graph, k.data.ivAt⟩
 
 /-- π2's verifier view on π1 at the deployment's released roots and each contract's seed prefix are the deployment's
 written-out ones (`lake exe pi2-release-check`). -/
@@ -141,16 +139,19 @@ structure Hypotheses (d : Deployment) (r : Release) (k : Parameters) : Prop exte
 /-- **π1's extractor** at the deployment `k`: `Pi1.Statement.extractor` at the verifier circuit of the program, the
 program's bytecode, the data's range bytes and the circuit's serializer, with the cells' witness. -/
 noncomputable def pi1Extractor (d : Deployment) (k : Parameters) : Extractor :=
-  match VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity with
+  match VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords d.program) k.capacity with
   | some (c, e) => Pi1.Statement.extractor LeanPcs.pcsExtractor c (bytecodeOf d.program) k.data.shape
     e.serialize (Pi1.Statement.witnessOf c)
   | none => fun _ _ _ _ ↦ none
 
-/-- π1's deployment at the deployment `k`, the program `p`, its verifier circuit `c` with the serializer and the rate
-exponent `rate` of the honest stock prover. π1's prover is the Spec prover with the witness of the verifier circuit's
+/-- M's deployment at the deployment `k`, the program `p`, its verifier circuit `c` with the serializer and the rate
+exponent `rate` of the honest stock prover. M's prover is the Spec prover with the witness of the verifier circuit's
 generator (`Pi1.Statement.honestProve`). π2 compiles the data's recorded verifier. -/
-def deploymentOf (k : Parameters) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
-    (serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)) (rate : Nat) (address : Vector UInt8 20)
+def deploymentOf (k : Parameters) (p : LeanVM.Semantics.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit) (serialize :
+                                                                                                             Array
+                                                                                                                 UInt64
+                                                                                                                     →
+                                                                                                                         Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)) (rate : Nat) (address : Vector UInt8 20)
     (nonzero : address.toList.any (· != 0) = true) : Deployment where
   toProtocol := Pi1.Statement.protocolOf p k.capacity c serialize (bytecodeOf p) k.data.shape
     (Pi1.Statement.honestProve p k.capacity c (bytecodeOf p) k.data.shape)
@@ -164,8 +165,9 @@ def deploymentOf (k : Parameters) (p : LeanIsa.LeanIsaProgram) (c : Spec.Verifie
 /-- π2's release on π1 at the deployment `k`. -/
 def releaseOf (k : Parameters) : Release := ⟨k.release.programIv, k.data.fixedRoot, k.release.sigma, k.release.contract⟩
 
-/-- Data to check against the guest, π1's setup and π2's two compiled circuits. -/
-structure ReleaseFacts (k : Parameters) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit) : Prop where
+/-- Data to check against the guest, M's setup and π2's two compiled circuits. -/
+structure ReleaseFacts (k : Parameters) (p : LeanVM.Semantics.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit) : Prop
+    where
   /-- Compare the circuit digest in the IV with the digest of the builder's circuit. -/
   digest : Spec.keccak256 (Spec.Pi1.serialized c) = k.data.circuitDigest
   /-- Compare the recorded layout with π1's computed setup at the released root. -/
@@ -176,7 +178,7 @@ structure ReleaseFacts (k : Parameters) (p : LeanIsa.LeanIsaProgram) (c : Spec.V
     Contracts.keccakCommitment (Pi1.Statement.stackShape st.layout Spec.Pi1.f)
       (Vector.ofFn fun x ↦ st.fixed.getD x 0) = some k.data.fixedRoot
   /-- Check the release's program IV against the guest's bytecode. -/
-  programIv : k.release.programIv = Verifier.fiatShamirIv (LeanIsa.bytecodeWords p)
+  programIv : k.release.programIv = LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords p)
   /-- Recompute both commitments of π2's setup words. -/
   sigma : ∀ fold, let inst := (target k fold).instanceAt ⟨k.data.fixedRoot, k.release.sigma fold, []⟩
     Contracts.keccakCommitment inst.circuit.setupShape (Spec.Pi2.setupWords inst.circuit) =
@@ -192,16 +194,16 @@ structure GenericClosed : Prop where
   /-- U needs no hypothesis on the deployment. -/
   stock : ∀ d : Deployment, StockTheorems d (Stock.extractor d.program) Stock.prover
   /-- π1's setup allows bytecode log at most 31, four more than the program log. -/
-  admitted : ∀ p : LeanIsa.LeanIsaProgram, p.logSize ≤ 27 →
-    VerifierCircuit.Statement.Admitted p Verifier.Whir.maxLogStack
+  admitted : ∀ p : LeanVM.Semantics.LeanIsaProgram, p.logSize ≤ 27 →
+    VerifierCircuit.Statement.Admitted p LeanVM.Parameters.Whir.maxLogStack
   /-- Stock acceptance checks the announced stack log before reading the opening. -/
-  fitsMax : ∀ p i u, acceptsU p i u = true → fits p Verifier.Whir.maxLogStack u = true
+  fitsMax : ∀ p i u, acceptsU p i u = true → fits p LeanVM.Parameters.Whir.maxLogStack u = true
   /-- π1 for every bounded guest and admitted capacity.
   The caller bounds the range bytes in the IV to fit π1's permutation budget.
   A capacity below the smallest class or above the stock maximum fails admission. -/
-  pi1 : ∀ (p : LeanIsa.LeanIsaProgram) (cap : Capacity), p.logSize ≤ 27 →
+  pi1 : ∀ (p : LeanVM.Semantics.LeanIsaProgram) (cap : Capacity), p.logSize ≤ 27 →
     VerifierCircuit.Statement.Admitted p cap →
-    ∃ c e, VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) cap = some (c, e) ∧
+    ∃ c e, VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) cap = some (c, e) ∧
       ∀ shape : Bytes, shape.length ≤ 2 ^ 16 →
         let b := bytecodeOf p
         let m := Pi1.Statement.protocolOf p cap c e.serialize b shape
@@ -213,11 +215,11 @@ structure GenericClosed : Prop where
   The caller checks the release data, certifies each contract and compares the verifier views and seed prefixes.
   The caller runs the layout and witness checks in each fold at the released root.
   The compiler branches on constants, so uniformity across roots remains an assumption. -/
-  chain : ∀ (k : Parameters) (p : LeanIsa.LeanIsaProgram) c
+  chain : ∀ (k : Parameters) (p : LeanVM.Semantics.LeanIsaProgram) c
       (e : Spec.VerifierCircuit.Universal.PoolEncoding) rate address nonzero,
     let d := deploymentOf k p c e.serialize rate address nonzero
     p.logSize ≤ 27 → VerifierCircuit.Statement.Admitted p k.capacity →
-    VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) k.capacity = some (c, e) →
+    VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) k.capacity = some (c, e) →
     k.data.shape.length ≤ 2 ^ 16 → ReleaseFacts k p c →
     Pi2.Contract.IsVerifier k.release k.view → Views k →
     (∀ fold, Chain.Complete.witnessCheck (target k fold) k.data.fixedRoot = true) →
@@ -226,10 +228,10 @@ structure GenericClosed : Prop where
 
 /-- The facts of π1's circuit and setup at the deployment `k`, the program `p` and its verifier circuit `(c, e)`
 (`lake exe pi1-setup-diff capacity`). -/
-structure Pi1Facts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
+structure Pi1Facts (k : Class) (p : LeanVM.Semantics.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
     (e : Spec.VerifierCircuit.Universal.PoolEncoding) : Prop where
   /-- `(c, e)` is the verifier circuit of the program at the capacity. -/
-  circuit : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) k.capacity = some (c, e)
+  circuit : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) k.capacity = some (c, e)
   /-- The capacity is admitted. -/
   admitted : VerifierCircuit.Statement.Admitted p k.capacity
   /-- The circuit is well formed. -/
@@ -242,10 +244,10 @@ structure Pi1Facts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCi
 
 /-- The published layout bounds gates, packed elements and constants more tightly than `Pi1.Statement.Counts`.
 `Pi1.Proof.counts_universal` proves the generic bounds and pin agreement. -/
-structure Pi1Counts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
+structure Pi1Counts (k : Class) (p : LeanVM.Semantics.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
     (e : Spec.VerifierCircuit.Universal.PoolEncoding) : Prop where
   /-- `(c, e)` is the verifier circuit of the program at the capacity. -/
-  circuit : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) k.capacity = some (c, e)
+  circuit : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) k.capacity = some (c, e)
   /-- The capacity is admitted. -/
   admitted : VerifierCircuit.Statement.Admitted p k.capacity
   /-- The program has at most `2^27` instructions. -/
@@ -264,14 +266,14 @@ structure Pi1Counts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierC
 /-- The facts of π1's circuit and setup, F's root and the program's IV (`lake exe pi1-setup-diff capacity`), and
 the facts of π2's release (`lake exe pi2-release-check`) at the deployment `k`, the program `p` and its verifier circuit
 `(c, e)`. -/
-structure Facts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
+structure Facts (k : Class) (p : LeanVM.Semantics.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
     (e : Spec.VerifierCircuit.Universal.PoolEncoding) : Prop extends Pi1Facts k p c e where
   /-- The data's fixed root is leanPCS's commitment with Keccak-f[1600] of the setup's words of `F`. -/
   fixedRoot : ∀ st, Spec.Pi1.Setup.new c (bytecodeOf p) k.data.shape k.data.layout.fixed = some st →
     Contracts.keccakCommitment (Pi1.Statement.stackShape st.layout Spec.Pi1.f)
       (Vector.ofFn fun x ↦ st.fixed.getD x 0) = some k.data.fixedRoot
   /-- The release's IV is the program's (Keccak-256 of the tag and the bytecode). -/
-  programIv : k.release.programIv = Verifier.fiatShamirIv (LeanIsa.bytecodeWords p)
+  programIv : k.release.programIv = LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords p)
   /-- In each fold, σ's root commits to π2's setup words at the released roots, and the instance has the fold, no
   inner claim and three hashed claims. -/
   release : ∀ fold, let inst := (target k fold).instanceAt ⟨k.data.fixedRoot, k.release.sigma fold, []⟩

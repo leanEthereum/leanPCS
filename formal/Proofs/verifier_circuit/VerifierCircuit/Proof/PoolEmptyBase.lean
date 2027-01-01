@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishPortActions
 public import VerifierCircuit.Proof.MerkleHonestSteps
 
-open LeanPCS
-
 /-! # Runs that keep the values of the builder
 
 The recording of the empty proof does not satisfy its circuit, so the close of the pool reads facts of the recorded

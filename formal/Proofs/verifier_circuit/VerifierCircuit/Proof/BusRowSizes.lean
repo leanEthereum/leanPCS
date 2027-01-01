@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.BusTablePhase
 public import VerifierCircuit.Proof.BusGridSize
 public import VerifierCircuit.Proof.RingSwitchWalk
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout Table tables)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout Table tables)
 
 structure WalkReturns {α : Type} (f : Walk α) (P : α → Prop) : Prop where
   run : ∀ {s b : Builder} {t u : Transcript} {a}, (f.run t).run s = some ((a,u),b) → P a

@@ -11,13 +11,11 @@ positions hold zero and whose ports' fingerprints are their public values, π2's
 `Pi2.Piop.Satisfies`), the terms it leaves out being zero.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Pi2.Circuit
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Pi2.Circuit
 
 variable {L : Layout.Circuit}
 

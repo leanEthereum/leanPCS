@@ -15,8 +15,6 @@ With at most `L k` choices of words at round `k` (two with a commitment, `survOf
 * `ncard_digest_eq_le`: a digest is `2^768` rate answers (`PcsUse.Rate.ncard_fst_eq_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 /- The enumerations of the byte vectors must never be unfolded by unification. -/
@@ -25,6 +23,7 @@ attribute [local irreducible] instFintypeVector
 namespace Pi2.Chain
 
 open Spec LeanPcs.Protocol LeanPcs PcsUse.Rate Pi2.Rounds
+open Spec LeanPcs.Protocol LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
 
 variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 

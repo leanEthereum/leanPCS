@@ -15,13 +15,11 @@ the same linear form on the public scalars). The copy argument at every `γ` (`S
 hash's five limbs its five scalars (`claimHash_limbs`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Polynomial Spec.Field Spec.Pi2 Pi2.Circuit
+open Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Circuit
 open Pi2.Piop (pairAt InPairAt pushesAt Shape omega cantorOK gammasOf)
 
 variable {L : Layout.Circuit}

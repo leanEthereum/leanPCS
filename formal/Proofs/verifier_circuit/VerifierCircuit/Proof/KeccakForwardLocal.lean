@@ -3,14 +3,14 @@ module
 public import VerifierCircuit.Proof.WalkForwardRounds
 public import VerifierCircuit.Proof.BusForwardGkrStep
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
-def NamedClaim (w : Word → UInt64) (c : Claim) (q : Spec.Verifier.KeccakClaim) :=
+def NamedClaim (w : Word → UInt64) (c : Claim) (q : LeanVM.Protocol.Verifier.KeccakClaim) :=
   weightShape w c.weights ∧ claimValue w c=q
 
 abbrev NamedList (s : Builder) (xs : List Val) (ys : List E) := NamedValue s (fun w => List.map (eval w)) xs ys

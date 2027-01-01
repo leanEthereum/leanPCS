@@ -13,13 +13,13 @@ and `w_v` vanishes exactly on the tags of `V_v` (`digitAt_eq_zero_iff`). So `Pi1
 column's pulls at `z` (`sum_div_tag`), and the sum of a column over `V_v` is the sum of its words (`sum_limbs_tag`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Polynomial
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Polynomial
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## Digits and tags -/
 

@@ -15,8 +15,6 @@ It is proved in the zero-knowledge proof (`LeanPcs.Zk.Masked.zkRefusal_le_zk`, `
 that proof, where the hashed inputs are fresh for the adversary, with errors that fit the bound.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security

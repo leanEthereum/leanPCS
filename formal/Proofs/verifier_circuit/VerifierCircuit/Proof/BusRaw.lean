@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.BusSide
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 abbrev RawAction {α : Type} (w : Word → UInt64) (f : Build α) := Reads w f (fun _ => True)
 
@@ -34,7 +34,7 @@ theorem RawAction.mapList {α β : Type} {w : Word → UInt64} (f : α → Build
     exact (hf x).bind (fun _ => ih.bind (fun _ => Reads.pure w _ trivial))
 
 theorem sideBlock_raw (w : Word → UInt64) (h : BaseWords w) (ws pads : List Val) (shift : Val) (side : Nat)
-    (p : FormGrid × Val) (z : Val × Spec.Verifier.BusBlock) :
+    (p : FormGrid × Val) (z : Val × LeanVM.Protocol.Verifier.BusBlock) :
     RawAction w (sideBlock ws pads shift side p z) := by
   rcases z with ⟨sel,b⟩
   unfold sideBlock

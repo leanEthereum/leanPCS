@@ -18,13 +18,13 @@ import Mathlib.Algebra.CharP.Two
   false.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1.Keccak Pi1.Statement Finset Polynomial
+open LeanVM.Parameters Spec.Pi1.Keccak Pi1.Statement Finset Polynomial
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open scoped ENNReal
 
 /-! ## Round-by-round soundness -/

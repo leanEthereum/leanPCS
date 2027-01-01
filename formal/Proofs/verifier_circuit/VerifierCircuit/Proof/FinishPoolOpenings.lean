@@ -11,17 +11,17 @@ one length, which the value of the row one-hot fixes. The first leaf of a succes
 successful runs with a fold of one width (`OneWidth`) read leaves of one length.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Merkle
 
 /-- All paths of a list have leaves of one length. -/
-def SameLeaves (ps : List Spec.Verifier.Compile.Opening) : Prop := ∃ n, ∀ p ∈ ps, p.leaf.length = n
+def SameLeaves (ps : List LeanVM.Protocol.Compile.Opening) : Prop := ∃ n, ∀ p ∈ ps, p.leaf.length = n
 
 private theorem bind_run {α β : Type} {f : Build α} {g : α → Build β} {s t : Builder} {b : β}
     (h : (f >>= g).run s = some (b, t)) : ∃ a u, f.run s = some (a, u) ∧ (g a).run u = some (b, t) := by
@@ -30,19 +30,19 @@ private theorem bind_run {α β : Type} {f : Build α} {g : α → Build β} {s 
   exact ⟨a, u, first, rest⟩
 
 /-- Both branches of `readPaths` keep the builder and the transcript and give leaves of one length. -/
-theorem paths_same {sorted : List Nat} {height row leaf : Nat} {x y : Transcript} {s t : Builder}
-    {ps : List Spec.Verifier.Compile.Opening}
-    (run : ((readPaths sorted height row leaf).run x).run s = some ((ps, y), t)) :
+theorem paths_same {sorted : List Nat} {height row : Nat} {x y : Transcript} {s t : Builder}
+    {ps : List LeanVM.Protocol.Compile.Opening}
+    (run : ((readPaths sorted height row).run x).run s = some ((ps, y), t)) :
     t = s ∧ SameTranscript x y ∧ SameLeaves ps := by
   simp only [readPaths, StateT.run_bind, StateT.run_get, pure_bind] at run
   split at run
   · cases run; exact ⟨rfl, ⟨rfl, rfl⟩, leaf, by simp⟩
-  · obtain ⟨-, leaves⟩ := read_shape sorted height row leaf _ _ _ _ _ run
+  · obtain ⟨-, leaves⟩ := read_shape sorted height row _ _ _ _ _ run
     exact ⟨readPaths_builder run, readPaths_transcript run, _, leaves⟩
 
 /-- `entries` of two trees with other hints and any row values reads leaves of one length in each run. -/
-theorem entries_leaves {p q : Pool} (same : SamePool p q) (t t' : Tree) (qs : List Val) (r r' n : Nat) :
-    WalkPair (entries p t qs r n) (entries q t' qs r' n) fun a b =>
+theorem entries_leaves {p q : Pool} (same : SamePool p q) (t t' : Tree) (qs : List Val) (r r' : Nat) :
+    WalkPair (entries p t qs r) (entries q t' qs r') fun a b =>
       SameLeaves (a.1.map (·.path)) ∧ SameLeaves (b.1.map (·.path)) ∧ SamePool a.2 b.2 := by
   unfold entries
   apply (values_pair qs).bind; intro _ _ _
@@ -56,7 +56,7 @@ theorem entries_leaves {p q : Pool} (same : SamePool p q) (t t' : Tree) (qs : Li
   apply (WalkPair.liftRuns (option_runs (R := SamePool) fun a b ha hb => by
     rw [read_keeps ha, read_keeps hb]; exact ⟨same.gives, same.takes, same.units, same.openings⟩)).bind
   intro a b sameRead
-  have leaves {ps : List Spec.Verifier.Compile.Opening} {m : Nat} (hp : ∀ x ∈ ps, x.leaf.length = m)
+  have leaves {ps : List LeanVM.Protocol.Compile.Opening} {m : Nat} (hp : ∀ x ∈ ps, x.leaf.length = m)
       (os : List (Nat × Nat)) (rs : List Bool) : ∀ e ∈ ((os.zip (rs.zip ps)).map
         (fun x => (⟨x.1.2, x.2.1, x.2.2⟩ : Entry))).map (·.path), e.leaf.length = m := by
     intro e he
@@ -65,8 +65,8 @@ theorem entries_leaves {p q : Pool} (same : SamePool p q) (t t' : Tree) (qs : Li
   exact .pure ⟨⟨m, leaves hp _ _⟩, ⟨m', leaves hp' _ _⟩, sameRead⟩
 
 /-- A successful `leaf` gives one word for each word of the path's leaf. -/
-private theorem leaf_words {path : Spec.Verifier.Compile.Opening} {rowWords : OneHot} {leafWords : Nat}
-    {s t : Builder} {row : List Word} (run : (leaf path rowWords leafWords).run s = some (row, t)) :
+private theorem leaf_words {path : LeanVM.Protocol.Compile.Opening} {rowWords : OneHot}
+    {s t : Builder} {row : List Word} (run : (leaf path rowWords).run s = some (row, t)) :
     row.length = path.leaf.length := by
   unfold leaf at run
   obtain ⟨_, _, -, run⟩ := bind_run run
@@ -105,9 +105,9 @@ private theorem opening_folds {p : Pool} {t : Tree} {qs : List Val} {es : List E
 width. -/
 theorem open_topology {p q : Pool} (same : SamePool p q) {a b : Tree}
     (tree : { a with height := Erase.oneHot a.height } = { b with height := Erase.oneHot b.height })
-    (positions : List Val) {r r' : OneHot} (rowWords : Erase.oneHot r = Erase.oneHot r') (leafWords : Nat)
+    (positions : List Val) {r r' : OneHot} (rowWords : Erase.oneHot r = Erase.oneHot r')
     {fold : List Word → Build Val} (fixed : ∀ ws, FixedBuild (fold ws)) (width : OneWidth fold) :
-    WalkPair («open» p a positions r leafWords fold) («open» q b positions r' leafWords fold)
+    WalkPair («open» p a positions r fold) («open» q b positions r' fold)
       fun x y => x.1 = y.1 ∧ SamePool x.2 y.2 := by
   have sameRow : SameOneHot r r' := by
     obtain ⟨_, _, _⟩ := r; obtain ⟨_, _, _⟩ := r'
@@ -118,7 +118,7 @@ theorem open_topology {p q : Pool} (same : SamePool p q) {a b : Tree}
     simp only [Erase.oneHot, Tree.mk.injEq, OneHot.mk.injEq] at tree
     exact ⟨tree.1, tree.2.1, ⟨tree.2.2.1.1, tree.2.2.1.2.2⟩, tree.2.2.2⟩
   unfold «open»
-  apply (entries_leaves same a b positions r.value r'.value leafWords).bind
+  apply (entries_leaves same a b positions r.value r'.value).bind
   rintro ⟨es, p⟩ ⟨fs, q⟩ ⟨⟨m, hl⟩, ⟨m', hl'⟩, same⟩
   apply WalkPair.liftRuns
   intro s t u v x y top left right
@@ -131,7 +131,7 @@ theorem open_topology {p q : Pool} (same : SamePool p q) {a b : Tree}
     List.forall₂_iff_get.mpr ⟨len.trans len'.symm, fun i _ _ =>
       (hl _ (List.mem_map_of_mem (List.getElem_mem _))).trans
         (one ▸ (hl' _ (List.mem_map_of_mem (List.getElem_mem _))).symm)⟩
-  exact (opening_topology same sameTree positions pairs sameRow leafWords fixed).sameRuns top left right
+  exact (opening_topology same sameTree positions pairs sameRow fixed).sameRuns top left right
 
 /-- The Merkle openings of the pool record one topology for pools that agree up to the hints. -/
 theorem poolOpenings_topology : OpeningsTopology Universal.Merkle.openings SamePool where

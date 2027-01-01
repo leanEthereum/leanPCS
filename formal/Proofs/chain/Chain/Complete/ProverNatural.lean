@@ -14,13 +14,17 @@ commitments lifted into it, `sampleWith`). A monad morphism `φ` commutes with i
 `Chain.Natural`'s channel morphism (`chanMap`), and leanPCS's prover's own (`LeanPcs.Natural`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa Chain.Natural LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Chain.Natural
+open LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
+  Recursion.Natural LeanPcs.Field
 
 section Morphism
 
@@ -66,7 +70,7 @@ theorem streamWith_natural (inst : Instance) (claim reads : Bytes) (w : Array K)
   refine bind_congr fun seed ↦ ?_
   rw [run_chanMap φ]
   refine congrArg (fun (x : ChanM n (Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩)) ↦
+      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩)) ↦
     OptionT.run (StateT.run x (Chan.init seed [])) >>= fun a ↦
       pure (Option.map (fun y ↦ (y.2.data, y.1.1, y.1.2)) a)) ?_
   simp only [chanMap_bind φ hpure hbind, chanMap_send φ hpure, chanMap_liftChan φ hpure hbind,

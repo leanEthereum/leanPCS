@@ -3,25 +3,26 @@ module
 public import VerifierCircuit.Proof.KeccakRowBounds
 public import VerifierCircuit.Proof.BusTableAllocation
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The window weights of bounded words are bounded and have the requested length. -/
 theorem ReplayRules.weightsOf {I : Builder → Prop} (r : ReplayRules I)
-    {s : Builder} (hs : I s) (windows : Nat → List Spec.Verifier.Window)
+    {s : Builder} (hs : I s) (windows : Nat → List LeanVM.Protocol.Verifier.Window)
     (ws : List Val) (hw : ListBound ws s) (n : Nat) :
     r.run s (weightsOf windows ws n) (fun ys b => ListBound ys b ∧ ys.length=n) := by
-  let step := fun (v : Val) (win : Spec.Verifier.Window) (a : Array Val) (z : Nat) => do
+  let step := fun (v : Val) (win : LeanVM.Protocol.Verifier.Window) (a : Array Val) (z : Nat) => do
     let i := 64*win.slot+win.fromBit+z
     return a.set! i (← a[i]!.add (← v.mul (.constant (eOfNat (2^(win.toBit+z))))))
-  let onWin := fun v (a : Array Val) (win : Spec.Verifier.Window) => (List.range win.len).foldlM (step v win) a
+  let onWin := fun v (a : Array Val) (win : LeanVM.Protocol.Verifier.Window) => (List.range win.len).foldlM (step v
+                                                                                                              win) a
   let onWord := fun (a : Array Val) (p : Val × Nat) => (windows p.2).foldlM (onWin p.1) a
   let init := Array.replicate n (Val.constant 0)
-  have inner (v : Val) (win : Spec.Verifier.Window) (a : Array Val) := forIn_fold (m :=
+  have inner (v : Val) (win : LeanVM.Protocol.Verifier.Window) (a : Array Val) := forIn_fold (m :=
       Build) (step v win) (List.range win.len) a
   have middle (v : Val) (i : Nat) (a : Array Val) := forIn_fold (m := Build) (onWin v) (windows i) a
   have outer := forIn_fold (m := Build) onWord ws.zipIdx init
@@ -59,14 +60,14 @@ theorem ReplayRules.weightsOf {I : Builder → Prop} (r : ReplayRules I)
   rw [Array.toList_set!] at hx
   exact (List.mem_or_eq_of_mem_set hx).elim (fun h => ((hArr.1 x h).lift ef).lift fg) (fun e => e ▸ hu)
 
-theorem weightsOf_replay {s : Builder} (hs : Allocated s) (windows : Nat → List Spec.Verifier.Window)
+theorem weightsOf_replay {s : Builder} (hs : Allocated s) (windows : Nat → List LeanVM.Protocol.Verifier.Window)
     (ws : List Val) (hw : ListBound ws s) (n : Nat) :
     Replay s (weightsOf windows ws n) (fun ys b => ListBound ys b ∧ ys.length=n) :=
   allocationRules.weightsOf hs windows ws hw n
 
 /-- A bounded vector of weights of the requested length, preserving the builder invariant. -/
 theorem ReplayFor.weightsOf {I : Builder → Prop} [KeccakSteps I] {s : Builder} (hs : I s)
-    (windows : Nat → List Spec.Verifier.Window) (ws : List Val) (hw : ListBound ws s) (n : Nat) :
+    (windows : Nat → List LeanVM.Protocol.Verifier.Window) (ws : List Val) (hw : ListBound ws s) (n : Nat) :
     ReplayFor I s (weightsOf windows ws n) (fun ys b => ListBound ys b ∧ ys.length=n) :=
   (KeccakSteps.rules (I := I)).weightsOf hs windows ws hw n
 

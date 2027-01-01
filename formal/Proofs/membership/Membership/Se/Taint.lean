@@ -20,8 +20,6 @@ A call no simulated proof programmed (`memFromProof` false for every proof) has 
 * **`inv_proof`**: a simulated proof extends `P` alone.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open LeanPcs Security

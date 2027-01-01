@@ -11,14 +11,14 @@ level keep the classes of the input words and a ready queue with no retained cha
 product with data values with no offset is a data value with no offset (`computed_dot`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Openings)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Openings)
 attribute [local instance] growthInvariant
 
 /-- The Merkle openings keep the classes of the input words. `bound` is the evidence of the pool and `walk` the
@@ -33,10 +33,10 @@ structure OpeningsClasses (merkle : Openings) (bound : merkle.Pool → Builder �
     walk t i
   default (b : Builder) : bound merkle.default b
   «open» {s : Builder} (tr : Transcript) (pool : merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) : ForestReady s → bound pool s →
+    (rowWords : OneHot) (fold : List Word → Build Val) : ForestReady s → bound pool s →
     (∀ v ∈ tree.active :: tree.height.entries.drop 1, ∀ c ∈ v.cells, ∀ i ∈ c.toList, walk s i) →
     (∀ q ∈ queries, DataValue s q ∧ q.offset = 0) → (∀ ws, KeepsPorts (fold ws)) → (∀ ws, Pins.Quietly (fold ws)) →
-    InputWalk s tr (merkle.open pool tree queries rowWords leafWords fold)
+    InputWalk s tr (merkle.open pool tree queries rowWords fold)
       (fun r u b => u.sponge = tr.sponge ∧ u.front = tr.front ∧ bound r.2 b ∧ ∀ v ∈ r.1, DataValue b v ∧ v.offset = 0)
   close {s : Builder} (tr : Transcript) (pool : merkle.Pool) (sizes : Universal.Merkle.Sizes) : ForestReady s →
     bound pool s → InputWalk s tr (liftM (merkle.close pool sizes)) (fun p _ b => bound p b)
@@ -64,18 +64,18 @@ queue with no retained challenge, keep the bound of the pool and give data value
 the tree. -/
 theorem rowsU_classes {merkle : Openings} {bound : merkle.Pool → Builder → Prop} {walk : Builder → Word → Prop}
     (h : OpeningsClasses merkle bound walk) (pool : merkle.Pool) (tree : Universal.Merkle.Tree) (positions : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) {s : Builder} {tr : Transcript}
+    (rowWords : OneHot) (fold : List Word → Build Val) {s : Builder} {tr : Transcript}
     (hs : ForestReady s) (queue : QueueReady tr.sponge) (clear : tr.sponge.ground = none) (hp : bound pool s)
     (cells : ∀ v ∈ tree.active :: tree.height.entries.drop 1, ∀ c ∈ v.cells, ∀ i ∈ c.toList, walk s i)
     (hq : ∀ q ∈ positions, DataValue s q ∧ q.offset = 0) (ports : ∀ ws, KeepsPorts (fold ws))
     (quiet : ∀ ws, Pins.Quietly (fold ws)) :
-    InputWalk s tr (Universal.Whir.rows merkle pool tree positions rowWords leafWords fold)
+    InputWalk s tr (Universal.Whir.rows merkle pool tree positions rowWords fold)
       (fun r u b => QueueReady u.sponge ∧ u.sponge.ground = none ∧ bound r.2 b ∧
         ∀ v ∈ r.1, DataValue b v ∧ v.offset = 0) := by
   unfold Universal.Whir.rows
   refine InputWalk.switched hs (fun a => Mux.prod_classes (fun x y => Mux.list_classes
       (fun x y => Mux.val_ports x _ y) (fun x y => Pins.Mux.val_quiet x _ y) x y) (fun x _ => ClassAction.pure x) a _)
-    (fun tr' e => (h.open tr' pool tree positions rowWords leafWords fold hs hp cells hq ports quiet).imp
+    (fun tr' e => (h.open tr' pool tree positions rowWords fold hs hp cells hq ports quiet).imp
       fun _ _ _ _ ⟨sp, _, hb, hv⟩ => ⟨by rw [sp, e]; exact queue, by rw [sp, e]; exact clear, hb, hv⟩)
     (fun _ _ _ _ => id) (fun _ => ⟨queue, clear, hp, fun v m => by
       obtain ⟨_, _, rfl⟩ := List.mem_map.mp m; exact ⟨ComputedVal.none rfl, rfl⟩⟩) ?_

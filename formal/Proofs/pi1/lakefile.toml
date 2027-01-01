@@ -16,14 +16,14 @@ linter.extra.unreachableTactic = true
 linter.extra.unnecessarySeqFocus = true
 weak.linter.flexible = true
 
-# The statement (`LeanPCS/Spec/`, `LeanPCS/Security/`) and leanPCS's proofs (`leanpcs`).
+# The statement (`Spec/`, `Security/`) and leanPCS's proofs (`leanpcs`).
 [[require]]
-name = "eip-spec"
-path = "../../LeanPCS/Spec"
+name = "leanpcs-spec"
+path = "../../Spec"
 
 [[require]]
-name = "eip-security"
-path = "../../LeanPCS/Security"
+name = "leanpcs-security"
+path = "../../Security"
 
 [[require]]
 name = "leanpcs"
@@ -92,4 +92,4 @@ roots = ["Pi1", "Pi1.Axioms"]
 [[lean_lib]]
 name = "Pi1Setup"
 srcDir = "../.."
-roots = ["LeanPCS.Spec.Pi1.Setup", "LeanPCS.Spec.Pi1.Prover"]
+roots = ["Spec.Pi1.Setup", "Spec.Pi1.Prover"]

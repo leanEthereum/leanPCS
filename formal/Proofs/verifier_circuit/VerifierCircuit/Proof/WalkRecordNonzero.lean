@@ -3,12 +3,12 @@ module
 public import VerifierCircuit.Proof.BusOffsetPolynomials
 public import VerifierCircuit.Proof.WalkForwardAssert
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem freeWire (x : E) : BuildReturns (Val.free x) (fun v => v.cells.isSome) := by
   unfold Val.free

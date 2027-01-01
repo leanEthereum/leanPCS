@@ -20,17 +20,19 @@ shape at a fold (`setupShape0`, `setupShape_eq`); its commitment's and honest op
 `2^31` calls); and the setup's bound as the sum of the events' bounds (`setupBound_ge`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2
-open LeanPCS.Security.Recursion (Setup Adversary)
-open LeanPCS.Security.Frame (recorded)
+open Spec LeanVM.Parameters Spec.Pi2
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup Adversary)
+open Spec LeanVM.Parameters Spec.Pi2
+open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
+open Security.Frame (recorded)
 open PcsUse (Always CommitKnown)
 
 /-! ## The two events -/
@@ -47,7 +49,7 @@ theorem not_logBad_nil : ¬ LogBad [] := by
 /-! ## The setups' log -/
 
 /-- π2's setup's shape at a deployment whose circuits have `2^(foldLogN fold)` positions. -/
-def setupShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨foldLogN fold, Spec.Frame.logInvRate⟩
+def setupShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨foldLogN fold⟩
 
 theorem setupShape_eq {fold : Fold} {C : Circuit} (hN : C.logN = foldLogN fold) : C.setupShape = setupShape0 fold := by
   simp only [Circuit.setupShape, stackVars, hN, minLogStack, setupShape0]
@@ -69,7 +71,7 @@ theorem Pr_commit_cast {s s0 : Spec.LeanPcs.Shape} (h : s = s0) (w : Vector K (2
 or `2^24` words at leanPCS's rate). -/
 theorem setupCosts (fold : Fold) :
     LeanPcs.Zk.Masked.Calls.commitCost (setupShape0 fold) ≤ 2 ^ 22 ∧
-      LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (setupShape0 fold) ≤ 2 ^ 31 := by
+      LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (setupShape0 fold) ≤ 2 ^ 31 := by
   cases fold <;> decide +kernel
 
 -- The bound's constants are powers of two past the default exponent threshold (256).

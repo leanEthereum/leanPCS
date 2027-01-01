@@ -7,12 +7,10 @@ public import VerifierCircuit.Proof.StackUPlaceFits
 public import VerifierCircuit.Proof.SizesUAnnouncedRecords
 import VerifierCircuit.Proof.SizesUBlocksBus
 
-open LeanPCS
-
 /-! # The placements after the size gadget
 
 Each run of `Universal.readAnnounced` at the range of a capacity from an allocated builder gives a stacking whose data
-fits `Placements.new` (`NewFits`), whose one-hots have entries, whose push side has three framework blocks before its
+fits `Placements.new` (`NewFits`), whose one-hots have entries, whose push side has four framework blocks before its
 tables and whose count side has none (`readAnnouncedU_placeFacts`). So `Placements.new` records after it for any hints,
 and its placements fit the bus selectors and the stack basis (`readAnnouncedU_placementsRecords`). From an honest end
 builder it leaves an honest builder (`readAnnouncedU_placementsReplay`).
@@ -22,15 +20,19 @@ builder it leaves an honest builder (`readAnnouncedU_placementsReplay`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout buildLayout tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout tables)
 
 /-- The facts of the stacking of a run of the size gadget that `placements_records`, `placements_replay` and
 `placements_fit` take. -/
 structure PlaceFacts (l : Layout) (st : Stacking) : Prop where
   fits : NewFits st l
   entries : ∀ (source : Source) (kappa : Kappa), st.kappas[source]? = some kappa → kappa.oneHot.entries ≠ []
-  pushFramework : st.sides[0].length - l.push.length = 3
+  pushFramework : st.sides[0].length - l.push.length = 4
   countFramework : st.sides[1].length ≤ l.count.length
 
 /-- Each run of the size gadget at the range of a capacity from an allocated builder has the facts of `PlaceFacts`,
@@ -82,12 +84,12 @@ theorem placeInputs_guard : ∃ (code : List K) (lc l : Layout) (memory : OneHot
     stackTotal l.logBytecode memory.value (heights.map (·.value)) ≤ 2 ^ l.stackLog ∧
     (∀ source, (columnKappaSources l.logBytecode).reduceOption.count source *
       2 ^ kappaValue memory.high (heights.map (·.high)) source ≤ 2 ^ l.stackLog) ∧
-    ∀ source, ((blockKappaSources l.logBytecode).take (3 + l.push.length)).count source *
+    ∀ source, ((blockKappaSources l.logBytecode).take (4 + l.push.length)).count source *
       2 ^ kappaValue memory.high (heights.map (·.high)) source ≤ 2 ^ l.stackLog := by
   have built : (buildLayout (List.replicate 16 (0 : K)) 16 (List.replicate 6 (2 ^ 10))).isSome := by decide +kernel
   obtain ⟨lc, hlc⟩ := Option.isSome_iff_exists.mp built
   obtain ⟨logLength, hlog, -, -, -, -, -, -, heights, -, -, bytecode, buses⟩ := buildLayout_parts hlc
-  have four : Spec.Verifier.log2Strict (List.replicate 16 (0 : K)).length = some 4 := by decide +kernel
+  have four : LeanVM.Protocol.Verifier.log2Strict (List.replicate 16 (0 : K)).length = some 4 := by decide +kernel
   rw [four, Option.some_inj] at hlog
   subst hlog
   have ten : lc.tableLogHeights = List.replicate 6 10 := by rw [heights]; decide +kernel
@@ -100,7 +102,8 @@ theorem placeInputs_guard : ∃ (code : List K) (lc l : Layout) (memory : OneHot
     decide +kernel
   have countLength : lc.count.length = (tables.map (·.countColumns.length)).sum := by
     obtain ⟨heightsLength, -, -, counts⟩ := stock_heights hlc
-    have countFirst : ((fun a => a.1) ∘ fun x : Spec.Verifier.Table × Nat => (x.1.countColumns.length, x.2)) =
+    have countFirst : ((fun a => a.1) ∘ fun x : LeanVM.Protocol.Verifier.Table × Nat => (x.1.countColumns.length, x.2))
+                                                                                         =
         (·.countColumns.length) ∘ Prod.fst := rfl
     have := congrArg List.length counts
     simp only [List.length_map, groupSizes, List.length_flatMap, List.length_replicate, List.map_map] at this

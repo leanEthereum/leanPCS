@@ -9,14 +9,12 @@ Each run of the walk of a range keeps the front words backed (`walkU_frontBacked
 (`walkU_frontAllocated`). Each fact is `walkU_effect` at the transcript rules of `FinishUAddresses`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Protocol.Verifier (Layout)
 
 attribute [local instance] growthInvariant
 

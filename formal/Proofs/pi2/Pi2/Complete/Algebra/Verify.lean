@@ -16,13 +16,12 @@ the honest stream (`streamOf`'s: the reads, `W`'s and `Q`'s commitments, the fol
 its parts, so the chain is the prover's and the reduction reads back what the prover sent.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field Spec.Keccak Spec Spec.Pi2 Pi2.Sound Pi2.Piop
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi2 Pi2.Sound Pi2.Piop
+open LeanVM.Semantics (KeccakState)
 
 /-- A commitment takes `40` bytes. -/
 theorem comBytes_length (c : Spec.LeanPcs.Commitment) : (comBytes c).length = 40 := by

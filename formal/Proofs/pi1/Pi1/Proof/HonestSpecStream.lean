@@ -13,15 +13,17 @@ The Spec prover of π1 (`Prover.streamWith`) commits the model's `C1` and `C2` (
 writes the honest prover's stream with the same commitments (**`streamWith_eq`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (KeccakChannel)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (KeccakChannel)
+open Spec.VerifierCircuit (Circuit)
 
 /-- **The Spec prover writes the honest stream** of every witness, with the same commitments of `C1` and `C2`. -/
 theorem streamWith_eq {m : Type → Type} [Monad m] [LawfulMonad m] (fs π : KeccakState → m KeccakState)

@@ -3,10 +3,8 @@ module
 public import VerifierCircuit.Proof.WalkOffsets
 public import VerifierCircuit.Proof.WalkRunU
 public import VerifierCircuit.Proof.Switch
-public import LeanPCS.Spec.VerifierCircuit.Universal.Transcript
+public import Spec.VerifierCircuit.Universal.Transcript
 import Batteries.Control.Lemmas
-
-open LeanPCS
 
 /-! # The sponge at the start of a switched sumcheck
 
@@ -18,7 +16,9 @@ carries such a fact along a walk. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Each run of `f` from a sponge with `P` ends at a sponge with `Q`. -/
 structure SpongeRuns {α : Type} (f : Walk α) (P Q : Sponge → Prop) : Prop where

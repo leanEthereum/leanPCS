@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Mldsa.Circuit.Deployed
-public import LeanPCS.Spec.Plain.Circuit
+public import Spec.Mldsa.Circuit.Deployed
+public import Spec.Plain.Circuit
 
 /-!
 # The wiring's evaluated check
@@ -28,8 +28,6 @@ bits `pub` (`Gb.run`'s result), that the cells the soundness argument reads lie 
 
 `deployedWireCheck ()` is `wireCheck` on the circuit for OpenSSL's key; `lake exe mldsa-wire-check` evaluates it.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

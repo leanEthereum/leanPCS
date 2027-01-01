@@ -15,17 +15,15 @@ first output (`fst_atPerm_deployedGameF`), the first half of `DeployedCoupled`; 
 **`realClosePre_of_provers`**: `RealClosePre` from `ProverCoupling` and `DeployedBad`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover
-  Spec.Membership LeanPcs.Field
-open LeanPCS.Spec.Prover (grindTries)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Zk.Masked
+  Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership LeanPcs.Field Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
 
@@ -89,7 +87,7 @@ theorem proveCellsHF_natural (draw : UInt64 → Nat → m' (List K)) (index : In
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,
         LeanPcs.Prover.proveH_natural φ hpure hbind,
-        openBad_natural φ hpure hbind, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind]))
+        openBad_natural φ hpure hbind, HashSig.OverPermutation.map_natural φ hpure hbind]))
 
 end Natural
 

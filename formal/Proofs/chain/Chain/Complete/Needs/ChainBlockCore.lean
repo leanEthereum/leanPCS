@@ -13,8 +13,6 @@ states' challenges (`Pi2.Complete.Alg.verifyCore_block_honest`); on the honest c
 (`verifyCore_block_refused`: `Pi2.Complete.alphaBad`, `Pi2.Complete.Alg.tBadBlock`, `Pi2.Complete.Alg.xBadBlock`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
@@ -22,7 +20,7 @@ namespace Chain.Complete
 /-- The algebra's commitment bytes. -/
 local notation "cB" => Pi2.Complete.Alg.comBytes
 
-open Polynomial Spec Spec.Pi2 Spec.Field LeanPcs.Field
+open Polynomial Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Field
 open Pi2.Sound (verifyCore results chunks blocksOf blockBlocks headBlocks streamLen coreOf coreBlock viewBlock)
 open Pi2.Complete.Alg (honestHead verifyCore_block_honest
   coefBytes halfBytes blockInputsOf foldInputsOf tBadBlock xBadBlock blockHead)

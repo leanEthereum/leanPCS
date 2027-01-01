@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.SizesUBase
 public import VerifierCircuit.Proof.KeccakUMask
 
-open LeanPCS
-
 /-! # Two readings of a one-hot
 
 `OneHotReads` and `OneHotAt` state the bound of the value in two forms. They are the same fact. -/
@@ -13,7 +11,9 @@ open LeanPCS
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem oneHotReads_iff_oneHotAt (w : Word → UInt64) (o : OneHot) (k : Nat) :
     OneHotReads w o k ↔ OneHotAt w o k := by

@@ -9,18 +9,18 @@ The Merkle openings of the pool extend the recording and keep each front word re
 leave the builder, the sponge and the front words unchanged.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- The path reads of the pool keep the front words reaching backed words. -/
-theorem reaching_paths (sorted : List Nat) (height row leaf : Nat) :
-    WalkPost FrontReaches FrontReaches (Universal.Merkle.readPaths sorted height row leaf) := by
+theorem reaching_paths (sorted : List Nat) (height row : Nat) :
+    WalkPost FrontReaches FrontReaches (Universal.Merkle.readPaths sorted height row) := by
   constructor; intro s b t u ps h run
   unfold Universal.Merkle.readPaths at run
   simp only [StateT.run_bind, StateT.run_get, pure_bind] at run
@@ -31,11 +31,11 @@ theorem reaching_paths (sorted : List Nat) (height row leaf : Nat) :
 
 /-- The Merkle openings of the pool extend the recording and keep the front words reaching backed words. -/
 theorem poolOpeningsReach : OpeningsReach Universal.Merkle.openings where
-  ports := ⟨fun pool tree positions rowWords leafWords fold hf =>
-    open_ports pool tree positions rowWords leafWords fold hf,
+  ports := ⟨fun pool tree positions rowWords fold hf =>
+    open_ports pool tree positions rowWords fold hf,
     fun pool sizes => Pool.close_ports pool sizes⟩
-  «open» pool tree positions rowWords leafWords fold hf :=
+  «open» pool tree positions rowWords fold hf :=
     let _ : PortActions Walk := preserving FrontReaches
-    open_effect reachesRulesU.liftBuild reaching_paths pool tree positions rowWords leafWords fold hf
+    open_effect reachesRulesU.liftBuild reaching_paths pool tree positions rowWords fold hf
 
 end VerifierCircuit.Proof

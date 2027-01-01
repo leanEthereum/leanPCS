@@ -13,12 +13,12 @@ challenge `sel * r` and the selection of the claim `sel * (next + claim) + claim
 a new gate, whose first output limb reaches the first limb of the challenge or of the claim (`finalRound_read`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 

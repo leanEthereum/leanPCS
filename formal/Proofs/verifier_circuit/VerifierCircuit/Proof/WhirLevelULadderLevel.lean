@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirLevelULadder
 public import VerifierCircuit.Proof.MerkleCap
 
-open LeanPCS
-
 /-! # A level of the ladder of the largest stack log
 
 The recording of `Ladder.level` keeps the facts of the level for each config of the ladder (`LevelBuilt`). Where the
@@ -16,8 +14,10 @@ level as the level of the config that the one-hots select (`Ladder.level_checked
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
 
 /-- The facts of the recording of level `i` of the ladder with the tree heights `heights`, with `top` the config of the
 largest stack log and rate. The tree height of a config that has the level is the height of `top` shifted by the stack

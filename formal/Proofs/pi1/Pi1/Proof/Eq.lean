@@ -1,7 +1,7 @@
 module
 
-public import LeanPCS.Spec.Pi1.Keccak
-public import LeanPcs.Common.FieldLaws
+public import Spec.Pi1.Keccak
+public import Common.FieldLaws
 public import Pi1.Rounds.FoldMle
 import Mathlib.Algebra.CharP.Two
 
@@ -14,13 +14,13 @@ moments are `Σ_p eq(r, p) x^p`, which is `moment r x` (`sum_eqAt_pow`), and its
 `64` bits of a lane (`sum_eqAt_shift`, `rot_step`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1.Keccak Finset
+open LeanVM.Parameters Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## Folds as sums -/
 

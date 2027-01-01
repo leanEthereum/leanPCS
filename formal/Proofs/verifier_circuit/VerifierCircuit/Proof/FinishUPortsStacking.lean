@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishUPortsSizes
-public import LeanPCS.Spec.VerifierCircuit.Universal.Multilinear
+public import Spec.VerifierCircuit.Universal.Multilinear
 
 /-! # Ports of the stacking of a range
 
@@ -10,13 +10,13 @@ the kappas and the stacking keep the relation of each builder invariant. The ste
 over the recorder (`statePortActions`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 -- An implicit invariant keeps each lemma for each instance without an instance assumption.
 variable {inv : BuilderInvariant}
@@ -91,7 +91,7 @@ theorem Order.layOut_ports (kappas : List Source) (p : Order) : PortsKept ((Orde
   statePorts_run (layOut_kept kappas) p
 
 /-- The stacking keeps the ports. -/
-theorem Stacking.new_ports (memory : OneHot) (heights : List OneHot) (layout : Spec.Verifier.Layout) :
+theorem Stacking.new_ports (memory : OneHot) (heights : List OneHot) (layout : LeanVM.Protocol.Verifier.Layout) :
     PortsKept (Stacking.new memory heights layout) := by
   unfold Stacking.new
   repeat first | monad_port | with_reducible apply Order.new_ports | with_reducible apply layOut_kept

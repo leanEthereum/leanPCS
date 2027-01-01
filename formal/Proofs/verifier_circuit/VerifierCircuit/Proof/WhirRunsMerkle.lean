@@ -7,13 +7,15 @@ public import VerifierCircuit.Proof.WalkRecordNonzero
 public import VerifierCircuit.Proof.WalkGateWires
 import LeanPcs.Protocol.OpenWithHash
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile LeanPcs.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- A recording that succeeds from `s`, keeps the allocation and gives `P`. -/
 def Records {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop :=
@@ -180,8 +182,8 @@ theorem takeRowBack_some {n : ℕ} {bytes : Bytes} (h : 8 * n ≤ bytes.length) 
   obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp (takeWords_some n (bytes.drop (bytes.length - 8 * n)) (by simp; omega))
   simp [takeRowBack, takeBytesBack, h, hr]
 
-theorem readLeaves_some (width row : ℕ) : ∀ (qs : List ℕ) (acc : List (ℕ × List K)) (bytes : Bytes),
-    8 * row * qs.length ≤ bytes.length → (readLeaves width row qs acc bytes).isSome
+theorem readLeaves_some (width : ℕ) : ∀ (qs : List ℕ) (acc : List (ℕ × List K)) (bytes : Bytes),
+    8 * width * qs.length ≤ bytes.length → (readLeaves width qs acc bytes).isSome
   | [], _, _, _ => rfl
   | q :: qs, acc, bytes, h => by
     obtain ⟨⟨ws, rest⟩, hw⟩ := Option.isSome_iff_exists.mp (takeRowBack_some (n := row) (bytes := bytes)
@@ -190,7 +192,7 @@ theorem readLeaves_some (width row : ℕ) : ∀ (qs : List ℕ) (acc : List (ℕ
     unfold readLeaves
     rw [List.foldlM_cons]
     simp only [hw, Option.map_some, bind, Option.bind_some]
-    exact readLeaves_some width row qs _ rest (by simp [Nat.mul_succ] at h; omega)
+    exact readLeaves_some width qs _ rest (by simp [Nat.mul_succ] at h; omega)
 
 /-- The digests that `pairUp` reads for the nodes at the indices `is`. -/
 def digestCount : List ℕ → ℕ
@@ -254,8 +256,8 @@ theorem climbLevels_some : ∀ (height : ℕ) (nodes : List (ℕ × Digest256)) 
 
 /-- The path reader succeeds for each proof. A short read gives zero bytes of the asked length,
 and the parsers consume them in full. -/
-theorem readPaths_runs (sorted : List Nat) (height row leaf : Nat) (hsorted : sorted.Pairwise (· ≤ ·))
-    (t : Transcript) (s : Builder) : ∃ x, ((Merkle.readPaths sorted height row leaf).run t).run s = some x := by
+theorem readPaths_runs (sorted : List Nat) (height leaf : Nat) (hsorted : sorted.Pairwise (· ≤ ·))
+    (t : Transcript) (s : Builder) : ∃ x, ((Merkle.readPaths sorted height leaf).run t).run s = some x := by
   have hD : distinctPositions sorted = sorted.eraseDups :=
     List.mergeSort_of_pairwise ((hsorted.sublist (eraseDups_sublist sorted)).imp decide_eq_true)
   have hasc : sorted.eraseDups.Pairwise (· < ·) := hD ▸ distinctPositions_pairwise sorted
@@ -278,8 +280,8 @@ theorem readPaths_runs (sorted : List Nat) (height row leaf : Nat) (hsorted : so
       siblingBytes height sorted.eraseDups)).run t = pure (bytes, { t with cursor := c }) := by
     simp [Transcript.read, hread]
   obtain ⟨⟨leaves, mid⟩, hl⟩ := Option.isSome_iff_exists.mp
-    (readLeaves_some leaf row sorted.eraseDups [] bytes (by omega))
-  obtain ⟨hidx, pre, hsplit, hpre, -⟩ := readLeaves_reads leaf row _ _ _ hl
+    (readLeaves_some leaf sorted.eraseDups [] bytes (by omega))
+  obtain ⟨hidx, pre, hsplit, hpre, -⟩ := readLeaves_reads leaf _ _ _ hl
   rw [StateT.run_bind, hrd, pure_bind, forIn_rows ?_ sorted.eraseDups #[] bytes hl, pure_bind]
   rotate_left
   · intro q st ws tail h

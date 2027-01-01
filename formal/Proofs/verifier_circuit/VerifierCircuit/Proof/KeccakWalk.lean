@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.KeccakFirst
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (keccakSegments keccakSegmentBits keccakDepth)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (keccakSegments keccakSegmentBits keccakDepth)
 
 theorem samples_sized {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (n : Nat) :
     CheckedWalk s t (Transcript.samples n) (fun _ => VerifierProgram.sampleChallenges n)

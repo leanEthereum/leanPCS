@@ -18,17 +18,15 @@ What the comparison of the Merkle-lazy run on the honest table with the ideal op
 * `fresh_terms_le`, `fresh_tail`: the terms of the steps are within the freshness term.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
-open LeanPCS.Spec.Prover (prodRound)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open scoped ENNReal
 

@@ -15,8 +15,6 @@ The forms of the log that the facts on the environment over `quietBase` (`EnvInv
 * `logs_forM`: programming a list of points appends them.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
@@ -24,10 +22,10 @@ namespace LeanPcs.Zk
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural)
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
-open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -43,8 +41,8 @@ stopped, and the verifier's program is at a query of the tree `0` whose position
 tree's height, are `ps`. -/
 def Awaiting (d : LazyDriver (List E)) (ps : List Nat) : Prop :=
   d.stopped = false ∧ d.awaiting = true ∧
-    ∃ (ps₀ : List Nat) (k : List (List K) → VerifierProgram (List E)) (tree : Tree) (row : Nat),
-      d.program = .query 0 ps₀ k ∧ d.trees[0]? = some (tree, row) ∧
+    ∃ (ps₀ : List Nat) (k : List (List K) → VerifierProgram (List E)) (tree : Tree),
+      d.program = .query 0 ps₀ k ∧ d.trees[0]? = some tree ∧
         ps = ps₀.map (· % 2 ^ tree.height)
 
 /-! ## What a computation of the game appends to the log -/

@@ -2,8 +2,8 @@ module
 
 public import LeanPcs.Protocol.Compile.Rom.RunC
 public import LeanPcs.Protocol.OpenWithHashC
-public import LeanPcs.Common.MonadMorphism
-public import LeanPCS.Spec.LeanPcs.Verifier
+public import Common.MonadMorphism
+public import LeanPcs.Verifier
 
 /-!
 # leanPCS's hashes and the compiled run, through a monad morphism
@@ -14,14 +14,13 @@ program (`runWithHashC_natural`): each over the hash `H` and the permutation `F`
 the same over `φ ∘ H` and `φ ∘ F`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Compile.Rom
 
 section Natural
 
@@ -44,7 +43,7 @@ omit [LawfulMonad m] [LawfulMonad n] in
 /-- **SHAKE256-320 over `F` through a monad morphism `φ`** is SHAKE256-320 over `φ ∘ F`. -/
 theorem shake256_320With_natural (d : Bytes) :
     φ (shake256_320With F d) = shake256_320With (fun x ↦ φ (F x)) d := by
-  simp only [shake256_320With, shakeStateWith, hbind, hpure, shakeAbsorbWith_natural φ hbind]
+  simp only [shake256_320With, hbind, hpure, shakeAbsorbWith_natural φ hbind]
 
 include hpure hbind
 
@@ -97,7 +96,7 @@ theorem runWithHashC_natural {α : Type} :
       · exact runWithHashC_natural _ _ _
       · exact hpure _
     · exact hpure _
-  | .commit ht w row k, s, h => by
+  | .commit ht w k, s, h => by
     simp only [runWithHashC]
     split
     · simp only [hbind, absorb_natural φ hpure hbind]

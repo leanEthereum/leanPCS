@@ -1,4 +1,4 @@
-import LeanPCS.Spec.Pi2.Compile
+import Spec.Pi2.Compile
 import Test.Fast.Pi2
 import Test.Common
 
@@ -17,9 +17,7 @@ be equal.
 - `pi2-circuit-diff pad P`: `layout::pad_counts`'s vectors.
 -/
 
-open LeanPCS
-
-open Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi2.Layout Spec.Field
+open Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi2.Layout LeanVM.Parameters
 
 namespace Pi2CircuitDiff
 

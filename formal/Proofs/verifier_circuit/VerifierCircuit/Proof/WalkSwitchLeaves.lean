@@ -1,8 +1,8 @@
 module
 
 public import VerifierCircuit.Proof.WalkSwitch
-public import LeanPCS.Spec.VerifierCircuit.Universal.Transcript
-import LeanPcs.Protocol.OpenPruned
+public import Spec.VerifierCircuit.Universal.Transcript
+import LeanVM.Protocol.OpenPruned
 import Batteries.Control.Lemmas
 
 /-! # The scalar read with padding
@@ -14,14 +14,16 @@ records as `nextScalar` does (`nextScalarOr_stage`) and keeps the units (`KeepsU
 walk over the active front words (`nextScalarOr_at`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPcs.Protocol.Compile (takeScalar_toBytes_append)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile (takeScalar_toBytes_append)
 
 /-- The read inside an inactive switched step. -/
 def padRead (padding : E) : Walk Val := do
@@ -79,7 +81,7 @@ theorem KeepsUnits.nextScalarOr (padding : E) : KeepsUnits (Transcript.nextScala
   · exact keepsPad
 
 /-- Three new front words that read as a scalar, then its observation, read as `readScalar`. -/
-private theorem observed_stock (w : Word → UInt64) (base : BaseWords w) {first : Walk Val} {t : Transcript}
+private theorem observed_stock (w : Spec.VerifierCircuit.Word → UInt64) (base : BaseWords w) {first : Walk Val} {t : Transcript}
     (h : Reads w (first.run t) (fun (v, u) => ∃ xs, u.front.toList = t.front.toList ++ xs ∧ u.sponge = t.sponge ∧
       frontBytes w xs = (eval w v).toBytes)) :
     Reads w ((do let v ← first; Transcript.observe v; return v).run t)
@@ -101,7 +103,7 @@ private theorem observed_stock (w : Word → UInt64) (base : BaseWords w) {first
     rw [ha]
     rfl
 
-private theorem pad_prefix (w : Word → UInt64) (padding : E) (t : Transcript) :
+private theorem pad_prefix (w : Spec.VerifierCircuit.Word → UInt64) (padding : E) (t : Transcript) :
     Reads w ((padRead padding).run t) (fun (v, u) => ∃ xs, u.front.toList = t.front.toList ++ xs ∧
       u.sponge = t.sponge ∧ frontBytes w xs = (eval w v).toBytes) := by
   refine ⟨fun {s x q} run hq => ?_⟩

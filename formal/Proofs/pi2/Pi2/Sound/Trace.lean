@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Security.Recursion
+public import Security.Recursion
 
 /-!
 # The traced frame check: what it reads and the block's verdict
@@ -10,15 +10,13 @@ reduction and the openings' verdicts. `blockOk` is the block's verdict on the op
 `TraceOutcome` is a traced experiment's outcome: the setups, the frame, the calls and what the check read.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.LeanIsa
+open Spec LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Security.Recursion
 
 /-- **What the frame check reads from the permutation**: π2's verifier's reduction (none where it rejects), and,

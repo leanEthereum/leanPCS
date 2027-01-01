@@ -4,7 +4,7 @@ public import VerifierCircuit.Proof.WalkSwitchSumcheck
 public import VerifierCircuit.Proof.WalkMask
 public import VerifierCircuit.Proof.KeccakUMask
 public import VerifierCircuit.Proof.StackUReads
-public import LeanPCS.Spec.VerifierCircuit.Universal.Walk
+public import Spec.VerifierCircuit.Universal.Walk
 public import VerifierCircuit.Proof.WhirQueriesUAt
 
 /-! # The out-of-domain sample with a sample count that is data
@@ -19,13 +19,13 @@ records (`readOodU_stage`).
 `WalkRelU` is the relational form of a walk with no switched step over the active front words.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- One sample for each selector. A sample whose selector is off is zero. -/
 def switchedSamples (sels : List Val) : Walk (List Val) :=
@@ -199,18 +199,18 @@ theorem oodPoint_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Read
   rw [len, ← List.length_map (f := eval w), hr, maskValues, List.length_map, List.length_range]
 
 private theorem eqEval_replicate : ∀ a b : Nat,
-    Spec.Verifier.eqEval (List.replicate a 0) (List.replicate b 0) = 1
+    LeanVM.Protocol.Verifier.eqEval (List.replicate a 0) (List.replicate b 0) = 1
   | 0, _ => rfl
   | _ + 1, 0 => rfl
   | a + 1, b + 1 => by
     have h := eqEval_replicate a b
-    unfold Spec.Verifier.eqEval at h ⊢
+    unfold LeanVM.Protocol.Verifier.eqEval at h ⊢
     simpa [List.replicate_succ] using h
 
 /-- The weight `eq(z, ·)` at a point `z` that reads as `zs` followed by zeros reads as the stock weight of `zs`. -/
 theorem eqEval_readsU {w : Word → UInt64} (base : BaseWords w) {z : List Val} {zs : List E} {k : Nat}
     (point : z.map (eval w) = zs ++ List.replicate k 0) :
-    WeightReadsU w zs.length (eqEval z) (Spec.Verifier.eqEval zs) := by
+    WeightReadsU w zs.length (eqEval z) (LeanVM.Protocol.Verifier.eqEval zs) := by
   intro xs y hy len
   refine (eqEval_reads w base z xs).imp fun v hv => ?_
   rw [hv, point, hy.2, eqEval_append _ _ _ _ len.symm, eqEval_replicate, mul_one]
@@ -222,7 +222,7 @@ theorem readOodU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Read
     {b : Builder} (run : ((Universal.readOod stack).run t).run s = some ((c, u), b)) :
     Allocated b ∧ s.values.size ≤ b.values.size ∧ Ready u b ∧ ValBound c.2 b ∧
       (Holds w b → Holds w s ∧ (OneHotReads w stack n →
-        ∃ d, FrontRunU w t u (Spec.Verifier.readOod n) d ∧ StackReadsU w n c d)) := by
+        ∃ d, FrontRunU w t u (LeanVM.Protocol.Verifier.readOod n) d ∧ StackReadsU w n c d)) := by
   rw [readOod_point] at run
   change (((oodPoint stack).run t).run s).bind _ = _ at run
   obtain ⟨⟨⟨q, u'⟩, b'⟩, first, last⟩ := Option.bind_eq_some_iff.mp run
@@ -244,7 +244,9 @@ theorem readOodU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Read
       pure (z ++ List.replicate (stack.high - n) 0, v)) = point >>= fun p => Pure.pure (pad p) := by
     simp only [point, program_bind_assoc]
     rfl
-  have stock : Spec.Verifier.readOod n = point >>= fun p => Pure.pure ((fun x => Spec.Verifier.eqEval p.1 x), p.2) := by
+  have stock : LeanVM.Protocol.Verifier.readOod n = point >>= fun p => Pure.pure ((fun x =>
+                                                                                        LeanVM.Protocol.Verifier.eqEval
+                                                                                            p.1 x), p.2) := by
     simp only [point, program_bind_assoc]
     rfl
   rw [shape] at front
@@ -255,9 +257,10 @@ theorem readOodU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Read
     simp only [List.length_append, List.length_replicate, List.length_map, len] at size
     have := onehot.high
     omega
-  refine ⟨((fun y => Spec.Verifier.eqEval zs y), x), ?_, zlen ▸ eqEval_readsU base hz.symm, hx.symm⟩
+  refine ⟨((fun y => LeanVM.Protocol.Verifier.eqEval zs y), x), ?_, zlen ▸ eqEval_readsU base hz.symm, hx.symm⟩
   rw [stock]
-  exact front.bind (k := fun p => Pure.pure ((fun y => Spec.Verifier.eqEval p.1 y), p.2)) (FrontRunU.pure w u _)
+  exact front.bind (k := fun p => Pure.pure ((fun y => LeanVM.Protocol.Verifier.eqEval p.1 y), p.2)) (FrontRunU.pure w
+                                                                                                       u _)
 
 /-- The mask of a one-hot is bounded and starts with `low` constant ones. -/
 theorem maskPrefix_replay {s : Builder} (hs : Allocated s) (o : OneHot) (ho : OneHotBound o s) :

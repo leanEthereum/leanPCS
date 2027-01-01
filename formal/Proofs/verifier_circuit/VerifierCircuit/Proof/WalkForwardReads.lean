@@ -2,14 +2,16 @@ module
 
 public import VerifierCircuit.Proof.WalkForward
 import LeanPcs.Protocol.Rpm.Lanes
-import LeanPcs.Protocol.OpenPruned
-
-open LeanPCS
+import LeanVM.Protocol.OpenPruned
 
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem scalar_read_bytes {bs rest : Bytes} {x : E} (cut : takeScalar bs=some (x,rest)) :
     bs=x.toBytes ++ rest := by
@@ -18,13 +20,13 @@ theorem scalar_read_bytes {bs rest : Bytes} {x : E} (cut : takeScalar bs=some (x
     | none => simp [takeWord,e] at cut
     | some pair =>
       obtain ⟨pre,tail⟩ := pair
-      obtain ⟨len,src⟩ := LeanPcs.Protocol.Compile.takeBytes_eq_some e
+      obtain ⟨len,src⟩ := LeanVM.Protocol.Compile.takeBytes_eq_some e
       simp only [takeWord,e,Option.map_some,Option.some.injEq,Prod.mk.injEq] at cut
       obtain ⟨rfl,rfl⟩ := cut
       rw [src]
       congr 1
-      have lanes := LeanPcs.Protocol.Rpm.lanesBytes_ofFn_leLane pre 1 len
-      simpa [List.ofFn_succ,LeanPcs.Protocol.Rpm.lanesBytes,K.toBytes] using lanes.symm
+      have lanes := LeanVM.RpmVcv.lanesBytes_ofFn_leLane pre 1 len
+      simpa [List.ofFn_succ,LeanVM.RpmVcv.lanesBytes,K.toBytes] using lanes.symm
   simp only [takeScalar,bind,Option.bind_eq_some_iff] at cut
   obtain ⟨⟨a,as⟩,ha,⟨b,bs'⟩,hb,⟨c,cs⟩,hc,last⟩ := cut
   change some (_,_) = some (_,_) at last

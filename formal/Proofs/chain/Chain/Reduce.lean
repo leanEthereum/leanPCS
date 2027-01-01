@@ -13,13 +13,15 @@ recorded (`pre`, `chainGame_eq`, `experimentT_eq`). With the permutation fixed (
 is a value of the first part's outcome (`gameAt`, `traceAt`). For π1's recorded reading this needs `RecordedPure`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain
 
-open OracleComp Spec Spec.Keccak
+open OracleComp Spec LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Security Security.Pi1 Chain.Couple
 open Pi2.Sound (Reads TraceOutcome blockOk)
 
@@ -30,7 +32,7 @@ abbrev Pre : Type := Option (Recursion.Setup × Frame.Attempt × Rpm.Log)
 
 section Parts
 
-variable (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentExtractor)
+variable (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : Security.LeanPcs.CommitmentExtractor)
 
 /-- The first part runs the setups, then the adversary with its calls recorded. -/
 def pre (a : FrameAdversary) : Rpm.Comp Pre := do
@@ -196,7 +198,7 @@ theorem atPerm_checked {m : Protocol} (h : RecordedPure m) (root : Root) (att : 
       rw [hc]
       rfl
 
-variable (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentExtractor)
+variable (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : Security.LeanPcs.CommitmentExtractor)
 
 /-- The traced check's outcome at `σ`. -/
 def traceAt : Pre → TraceOutcome

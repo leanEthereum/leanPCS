@@ -13,13 +13,13 @@ rate and of each row count joins the words of its own size, which are still alon
 touch no other size. The counts and the row bits are marked, and the stacking gives what the placements read.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {α : Type} {old : List Word} {s₀ s : Builder} {tr : Transcript} {R : Builder → α → Prop}
@@ -61,7 +61,7 @@ variable {old : List Word} {s₀ s : Builder}
 /-- `Counts.new` of one-hots with marked separate entries keeps the reach. Its counts are marked, and its stacking gives
 what the placements read. -/
 private theorem countsU_steps (fresh : StackingFresh) {memory rate : OneHot} {heights : List OneHot}
-    (l : Spec.Verifier.Layout) (stack : l.stackLog < 64)
+    (l : LeanVM.Protocol.Verifier.Layout) (stack : l.stackLog < 64)
     (hm : memory.low ≤ memory.value ∧ OneHot.Separate s memory ∧ Marks (Late s₀.parent.size) s memory.entries)
     (hh : ∀ o ∈ heights, o.low ≤ o.value ∧ OneHot.Separate s o ∧ Marks (Late s₀.parent.size) s o.entries) :
     BSteps old s₀ s (Counts.new memory heights rate l) fun t c =>
@@ -109,12 +109,14 @@ private theorem rows_steps {W : List Word} {s₀ : Builder} : ∀ (mid : List Na
 heights are separate and at most one for each table, and the stacking gives what the placements read. The caller
 gives `fresh` by `stackingFresh`. Its proof needs the stack log below 64 (`stack`), which keeps the exponent sums of
 the constant spans below the order `2^64 - 1` of `x`. -/
-theorem readAnnouncedU_steps (fresh : StackingFresh) (l : Spec.Verifier.Layout) (r : Range) (stack : l.stackLog < 64)
+theorem readAnnouncedU_steps (fresh : StackingFresh) (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (stack :
+                                                                                                         l.stackLog <
+                                                                                                             64)
     {s₀ s : Builder} {tr : Transcript} :
     Steps [] s₀ s tr (Universal.readAnnounced l r) fun t c =>
       CountsMarked (Late s₀.parent.size) t c.1 ∧ (∀ row ∈ c.2, Marks (Late s₀.parent.size) t row) ∧
         PlacementsInput (Late s₀.parent.size) t c.1.stacking ∧ (∀ h ∈ c.1.heights, OneHot.Separate t h) ∧
-        c.1.heights.length ≤ Spec.Verifier.tables.length := by
+        c.1.heights.length ≤ LeanVM.Protocol.Verifier.tables.length := by
   refine Steps.of_size fun lo => ?_
   unfold Universal.readAnnounced
   extract_lets size
@@ -135,7 +137,7 @@ theorem readAnnouncedU_steps (fresh : StackingFresh) (l : Spec.Verifier.Layout) 
       hx.touched)) fun u3 tr3 _ le3 _ => ?_
     exact Steps.pure ⟨lv,OneHot.Separate.grow sep (by omega),mk.grow (by omega)⟩
   refine Steps.bind (Steps.with (R' := fun t vs => ∃ ns : List Nat, vs = ns.map three ∧
-      ns.length = 2 + Spec.Verifier.tables.length ∧ ns.Pairwise (fun a b => a + 3 ≤ b) ∧
+      ns.length = 2 + LeanVM.Protocol.Verifier.tables.length ∧ ns.Pairwise (fun a b => a + 3 ≤ b) ∧
       ∀ n ∈ ns, s.parent.size ≤ n ∧ n + 3 ≤ t.parent.size ∧ AloneCells t (trip n))
     (Steps.calm (Calm.nextScalars _)) fun vs tr' t run st _ => by
       obtain ⟨ns,e,len,order,info,_⟩ := nextScalars_run run st
@@ -147,7 +149,7 @@ theorem readAnnouncedU_steps (fresh : StackingFresh) (l : Spec.Verifier.Layout) 
   obtain ⟨mid,last,rfl⟩ : ∃ mid last, rest = mid ++ [last] :=
     ⟨_,_,(List.dropLast_concat_getLast (show rest ≠ [] by
       rintro rfl; simp only [List.length_cons,List.length_nil] at len; omega)).symm⟩
-  have count : mid.length = Spec.Verifier.tables.length := by simp at len; omega
+  have count : mid.length = LeanVM.Protocol.Verifier.tables.length := by simp at len; omega
   have inW (k : Nat) (m : k ∈ n0 :: (mid ++ [last])) :
       ∀ w ∈ (trip k).toList, w ∈ (n0 :: (mid ++ [last])).flatMap fun n => (trip n).toList :=
     fun w hw => List.mem_flatMap.mpr ⟨k,m,hw⟩
@@ -164,7 +166,7 @@ theorem readAnnouncedU_steps (fresh : StackingFresh) (l : Spec.Verifier.Layout) 
       Steps ((n0 :: (mid ++ [last])).flatMap fun n => (trip n).toList) s₀ u tr' (jp c) fun t c =>
         CountsMarked (Late s₀.parent.size) t c.1 ∧ (∀ row ∈ c.2, Marks (Late s₀.parent.size) t row) ∧
           PlacementsInput (Late s₀.parent.size) t c.1.stacking ∧ (∀ h ∈ c.1.heights, OneHot.Separate t h) ∧
-          c.1.heights.length ≤ Spec.Verifier.tables.length := by
+          c.1.heights.length ≤ LeanVM.Protocol.Verifier.tables.length := by
     simp only [jp]
     refine Steps.bind (Steps.rebase (hsize n0 _ _ _ (by simp) (al n0 List.mem_cons_self)) (inW n0 List.mem_cons_self))
       fun u1 tr1 memory le1 ⟨r1,lm,sm,mm⟩ => ?_
@@ -179,18 +181,19 @@ theorem readAnnouncedU_steps (fresh : StackingFresh) (l : Spec.Verifier.Layout) 
     have al2 (k : Nat) (m : k ∈ mid) : AloneCells u2 (trip k) :=
       AloneCells.reach (al1 k (by simp [m])) r2 fun w wk wn => by
         have := pm.2.2 k m last (by simp); rw [mem_trip] at wk wn; omega
-    refine Steps.bind (Steps.with (R' := fun _ hs => hs.length = (List.range Spec.Verifier.tables.length).length)
+    refine Steps.bind (Steps.with (R' := fun _ hs => hs.length = (List.range
+                                                                   LeanVM.Protocol.Verifier.tables.length).length)
       (Steps.rebase (Steps.list (old := []) (s₀ := u2) (R := fun t (o : OneHot) => o.low ≤ o.value ∧ Shaped o ∧
           Marks (Late u2.parent.size) t o.entries ∧ OneHot.Separate t o)
         (fun le h => ⟨h.1,h.2.1,h.2.2.1.grow le,h.2.2.2.grow le⟩) fun _ _ _ _ _ => Steps.lift (oneHot_steps _ _ _))
         fun _ m => absurd m List.not_mem_nil) fun _ _ _ run _ _ => by exact walk_mapM_length run)
       fun u3 tr3 heights le3 ⟨⟨r3,hh⟩,hlen⟩ => ?_
-    have e2 : List.take Spec.Verifier.tables.length (List.drop 1 ((n0 :: (mid ++ [last])).map three)) =
+    have e2 : List.take LeanVM.Protocol.Verifier.tables.length (List.drop 1 ((n0 :: (mid ++ [last])).map three)) =
         mid.map three := by
       simp only [List.map_cons,List.drop_succ_cons,List.drop_zero,List.map_append]
       exact List.take_left' (by simp [count])
     rw [e2]
-    refine Steps.bind (rows_steps mid (heights.zip Spec.Verifier.tableLogFloors) (by omega) pm.1
+    refine Steps.bind (rows_steps mid (heights.zip LeanVM.Protocol.Verifier.tableLogFloors) (by omega) pm.1
       (fun k m => ⟨AloneCells.reach (al2 k m) r3 fun _ _ m => absurd m List.not_mem_nil,inW k (by simp [m])⟩)
       fun p m => (hh p.1 (List.of_mem_zip m).1).2.1) fun u4 tr4 rows le4 hrows => ?_
     refine Steps.bind (Steps.lift (countsU_steps fresh l stack

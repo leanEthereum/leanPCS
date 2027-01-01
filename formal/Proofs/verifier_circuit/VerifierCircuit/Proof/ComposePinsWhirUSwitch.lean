@@ -14,13 +14,13 @@ step keeps `Reach [] s₁` and `Held` where its step does, and a switched sample
 values whose words lie on two sides of a bound share no word (`Front.Apart`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The cells of `v` are none, the cells of a value of `xs`, or new alone cells. -/
 def CellsFrom (s t : Builder) (xs : List Val) (v : Val) : Prop :=

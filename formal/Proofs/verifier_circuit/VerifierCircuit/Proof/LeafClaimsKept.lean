@@ -8,8 +8,6 @@ import LeanPcs.Field
 import Mathlib.Algebra.CharP.Two
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-!
 # The circuit of one opening of the hash pool, read entry by entry
 
@@ -23,8 +21,12 @@ selects the index and the value of the entry before it.
 
 namespace VerifierCircuit.Proof.LeafClaims
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPcs.Field (ofK_injective ofK_zero ofK_one)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Parameters (ofK_injective ofK_zero ofK_one)
 
 /-- The state of the loop over the entries. It holds the pool, the index and the value of the entry before, the rows
 of the shuffle and the cells of the entries. -/
@@ -161,9 +163,10 @@ private theorem Checked.foldlM {α β : Type} (f : β → α → Build β) (xs :
     exact k
 
 /-- The words of a leaf before the last `row` read zero, where the one-hot of the row reads `row`. -/
-private theorem leaf_checked {s : Builder} (hs : Allocated s) (path : Spec.Verifier.Compile.Opening) {rowWords : OneHot}
+private theorem leaf_checked {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening) {rowWords :
+                                                                                                         OneHot}
     (hrow : OneHotBound rowWords s) {leafWords : ℕ} (hlen : path.leaf.length = leafWords) :
-    Checked s (Universal.Merkle.leaf path rowWords leafWords)
+    Checked s (Universal.Merkle.leaf path rowWords)
       (fun ws t => ws.length = leafWords ∧ ∀ i ∈ ws, i < t.values.size)
       (fun w ws => ∀ row, OneHotReads w rowWords row → ∃ words : List K, words.length = row ∧
         ws.map (K.ofLane ∘ w) = List.replicate (leafWords - row) 0 ++ words) := by
@@ -305,10 +308,10 @@ private theorem entry_checked {s : Builder} (hs : Allocated s) {pool p : Univers
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w))) :
     Checked s (do
         let index ← Word.free entry.path.leafIndex.toUInt64
-        let row ← Universal.Merkle.leaf entry.path rowWords leafWords
+        let row ← Universal.Merkle.leaf entry.path rowWords
         assertEqIf rep (.ofWord index) before.1
         let value ← mux rep before.2 (← fold row)
-        let p ← p.give ⟨← Merkle.hash row, .ofWord index, ← (← (Val.constant 1).add rep).mul leafLevel⟩
+        let p ← p.give ⟨← hashPrefix row rowWords, .ofWord index, ← (← (Val.constant 1).add rep).mul leafLevel⟩
         return (p, (Val.ofWord index, value), rows ++ [(Val.ofWord index, value)], cells ++ [(index, row, rep)]))
       (EntriesBound pool (k + 1))
       (fun w st => ∀ level row, eval w leafLevel = ofK level → OneHotReads w rowWords row →
@@ -442,7 +445,7 @@ theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.
     (hleaf : ∀ e ∈ entries, e.path.leaf.length = leafWords)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w))) :
-    Checked s (Universal.Merkle.opening pool tree queries entries rowWords leafWords fold)
+    Checked s (Universal.Merkle.opening pool tree queries entries rowWords fold)
       (fun r b => Appended pool r.2 tree rowWords queries entries.length b ∧ ListBound r.1 b ∧
         r.1.length = queries.length)
       (fun w r => ∀ (active : Bool) (height row : ℕ), eval w tree.active = (if active then 1 else 0) →

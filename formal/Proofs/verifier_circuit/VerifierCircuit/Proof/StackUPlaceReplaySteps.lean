@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.SwitchChecked
 import Batteries.Control.Lemmas
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # Honest steps of the placements
 
 A step of the placements is `Honestly` when it succeeds for any hints and, under a condition `pre` on the values of
@@ -22,8 +20,10 @@ selector or the bit reads zero (`candidateBit_honestly`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (gpow)
 
 namespace Honestly
 
@@ -235,8 +235,8 @@ theorem hints_honestly {s : Builder} (hs : Allocated s) {pre : (Word → UInt64)
     refine (List.map_congr_left fun i _ => ?_).trans (e.trans (List.map_congr_left fun c _ => ?_))
     · simp only [Function.comp_apply, ofWord_eval w (base_reads ht hw).1]
     · cases c
-      · exact LeanPcs.Field.ofK_zero
-      · exact LeanPcs.Field.ofK_one
+      · exact LeanVM.Parameters.ofK_zero
+      · exact LeanVM.Parameters.ofK_one
   rw [List.map_append, reads, natBits, List.range_add, List.map_append, List.map_map]
   congr 1
   · refine List.ext_getElem (by simp) fun k h₁ _ => ?_

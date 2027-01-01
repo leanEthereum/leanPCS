@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.SwitchPorts
-public import LeanPCS.Spec.VerifierCircuit.Universal.Shape
+public import Spec.VerifierCircuit.Universal.Shape
 import Batteries.Control.Lemmas
 
 /-! # Ports of the size gadgets of a range
@@ -13,13 +13,13 @@ and a pure value, and `bind_port` is `port_step` after it. Most goals of a recor
 first.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 macro "monad_port" : tactic => `(tactic| first
   | with_reducible apply PortActions.bind | intro _ | with_reducible apply PortActions.pure)

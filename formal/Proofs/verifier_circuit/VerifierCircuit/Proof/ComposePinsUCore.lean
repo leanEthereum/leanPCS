@@ -14,13 +14,13 @@ branches. The switched sumcheck performs no join and returns fenced values, and 
 last round that is not switched off.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Word 0, a word of `old` or a word from `n` on. -/
 abbrev Fence (old : List Word) (n : Nat) (w : Word) : Prop := w = 0 ∨ w ∈ old ∨ n ≤ w

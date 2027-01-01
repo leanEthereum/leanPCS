@@ -6,8 +6,6 @@ import VerifierCircuit.Proof.SizesUStackReplay
 import VerifierCircuit.Proof.SizesURowCountReplay
 public import VerifierCircuit.Proof.SizesUAnnouncedPlaceSim
 
-open LeanPCS
-
 /-! # The honest recording of the announced sizes
 
 From an honest builder at the start of a proof whose scalars hold the memory log, the row counts and the rate of an
@@ -20,10 +18,15 @@ sizes of `c` and the derived sizes of the layout of `c`, and its bits as the bit
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables tableLogFloors announcedLayoutAndRate)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables tableLogFloors announcedLayoutAndRate)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- The ladder of the counts has an honest run where the stack log, the rate and the lanes read as values and each
 stack log and rate of the one-hots has a WHIR ladder. The WHIR part of stage 2 proves it and chooses `Bound` and
@@ -34,7 +37,7 @@ structure LadderReplay (Bound : Universal.Whir.Ladder → Builder → Prop)
     OneHotBound rate s → OneHotBound lanes s → ∀ {k ρ n : Nat}, (∀ w, Agrees w s → OneHotReads w stack k) →
     (∀ w, Agrees w s → OneHotReads w rate ρ) → (∀ w, Agrees w s → OneHotReads w lanes n) →
     (∀ k', stack.low ≤ k' → k' ≤ stack.high → ∀ ρ', rate.low ≤ ρ' → ρ' ≤ rate.high →
-      (Spec.Verifier.Whir.ladder k' ρ').isSome) →
+      (LeanVM.Parameters.Whir.ladder k' ρ').isSome) →
     HonestBuild s (ladderOf stack rate lanes)
       (fun ladder t => Bound ladder t ∧ ∀ w, Agrees w t → Reads w stack rate lanes ladder)
 
@@ -42,7 +45,7 @@ structure LadderReplay (Bound : Universal.Whir.Ladder → Builder → Prop)
 theorem layout_bytecode {r : Range} {code : List K} {l : Layout} (hr : r.layout code = some l) :
     l.bytecode = code := by
   obtain ⟨_, _, _, _, highLayout, highBuilt, rfl⟩ := range_layout_facts hr
-  unfold Spec.Verifier.buildLayout at highBuilt
+  unfold LeanVM.Protocol.Verifier.buildLayout at highBuilt
   split at highBuilt
   · contradiction
   · split at highBuilt
@@ -77,7 +80,7 @@ theorem range_layout_pull {r : Range} {code : List K} {l : Layout} (hr : r.layou
   have heightsLength : highLayout.tableLogHeights.length = tables.length := by
     rw [heights]; simp only [List.length_zipWith, List.length_map] at rowsLength ⊢
     rw [rowsLength]; decide
-  have first : ((fun a => a.1) ∘ fun x : Spec.Verifier.Table × Nat => (x.1.flushes.pull.length, x.2)) =
+  have first : ((fun a => a.1) ∘ fun x : LeanVM.Protocol.Verifier.Table × Nat => (x.1.flushes.pull.length, x.2)) =
       (·.flushes.pull.length) ∘ Prod.fst := rfl
   rw [first, ← List.map_map, List.map_fst_zip (by omega)]
 

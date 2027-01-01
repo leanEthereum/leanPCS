@@ -8,8 +8,6 @@ import VerifierCircuit.Proof.MerkleHonestSteps
 import VerifierCircuit.Proof.BusOffsetPolynomials
 import Mathlib.Data.List.SplitBy
 
-open LeanPCS
-
 /-! # The recording of the order at any hints
 
 `Order.new` and `Order.layOut` record runs from any allocated builder where each lookup finds its kappa
@@ -22,8 +20,10 @@ total power of `layOut` is a constant only as `x` to its total.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open Spec.Verifier (gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (gpow)
 
 attribute [local instance] lexOrd
 

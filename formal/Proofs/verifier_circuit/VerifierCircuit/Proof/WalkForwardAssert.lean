@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.WalkForwardSumcheck
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem Forward.test {s : Builder} {t : Transcript} (f : Build Unit) (P : Prop) [Decidable P]
     (step : Allocated s → Honest s → P → ∃ b, f.run s=some ((),b) ∧ Allocated b ∧ Honest b ∧

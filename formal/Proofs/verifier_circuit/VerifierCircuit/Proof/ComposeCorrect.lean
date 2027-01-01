@@ -8,21 +8,24 @@ public import VerifierCircuit.Proof.FinishWhirPorts
 public import VerifierCircuit.Proof.FinishPinClasses
 public import VerifierCircuit.Proof.ComposeBytecode
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Pi1 (Input digest)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Security.Pi1 (Input digest)
 
 def inputWords (i : Input) :=
-  (List.range 4).map fun k => Spec.Keccak.littleEndianLane ((i.toList.drop (8*k)).take 8).reverse 0
+  (List.range 4).map fun k => LeanVM.Protocol.KeccakHash.littleEndianLane ((i.toList.drop (8*k)).take 8).reverse 0
 
 theorem initial_prefix {i code u ps ws s t a} (buf : (publicWords i).run {} = some (ws,s))
-    (seed : (Transcript.new u (Spec.Verifier.fiatShamirIv code) ws).run s = some (t,a))
+    (seed : (Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws).run s = some (t,a))
     (eq : s.circuit.ports.toList = ps) :
     Allocated a ∧ Ready t a ∧ Bounded ws a ∧ t.front.toList = [] ∧
       ∀ w, BaseWords w → Holds w a → ∀ pub : Input, ps.map w = inputWords pub →
@@ -33,7 +36,7 @@ theorem initial_prefix {i code u ps ws s t a} (buf : (publicWords i).run {} = so
   change ((Sponge.new _ ws).run s).bind _ = _ at seed
   obtain ⟨⟨sp,d⟩,spRun,finish⟩ := Option.bind_eq_some_iff.mp seed
   cases finish
-  obtain ⟨_,_,seeded,ha,ext,hsp⟩ := seed_replay alloc (Spec.Verifier.fiatShamirIv code) ws bound
+  obtain ⟨_,_,seeded,ha,ext,hsp⟩ := seed_replay alloc (LeanVM.Protocol.Verifier.fiatShamirIv code) ws bound
   rw [spRun] at seeded; cases seeded
   refine ⟨ha,hsp,bound.lift ext,rfl,?_⟩
   intro w base holds pub assigned

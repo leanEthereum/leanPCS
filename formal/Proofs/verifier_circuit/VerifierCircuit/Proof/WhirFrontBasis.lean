@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.WhirFrontBasisDimensions
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def bitsRow (p : Val × Array Val) (v : Val × Val) : Build (Val × Array Val) := do
   let a ← (← (Val.constant 1).add v.1).add v.2

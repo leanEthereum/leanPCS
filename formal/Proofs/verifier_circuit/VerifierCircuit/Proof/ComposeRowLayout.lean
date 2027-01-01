@@ -3,13 +3,14 @@ module
 public import VerifierCircuit.Proof.ComposeShape
 public import VerifierCircuit.Proof.BusLayoutRows
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field Spec.Keccak Spec.Verifier
+open Spec.VerifierCircuit LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 def rowHeights (ns : List Nat) := ns.zipWith (fun n f => max (log2Ceil n) f) tableLogFloors
 
@@ -103,7 +104,7 @@ theorem layout_of_row_classes {s : Shape} {code : List K} {l : Layout} (fixed : 
     intro h hh
     have hpow := of_decide_eq_true (List.all_eq_true.mp small (2^h) (List.mem_map.mpr ⟨h,hh,rfl⟩))
     exact (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp hpow
-  have rows : ns.all (· ≤ 2^30) := List.all_eq_true.mpr (fun n hn => decide_eq_true
+  have rows : ns.all (· ≤ 2^maxLogRows) := List.all_eq_true.mpr (fun n hn => decide_eq_true
     (each_row_le (fs := tableLogFloors) (len.trans (by rfl)) (fun _ hh => heightBound _ (classes ▸ hh)) n hn))
   have blocks := busBlocks_rows s.tableLogHeights ns upper lenH len lenUpper
   simp only [buildLayout,log,codeMin,memMin,memMax,rows,codeMax,len,and_self,ite_true]

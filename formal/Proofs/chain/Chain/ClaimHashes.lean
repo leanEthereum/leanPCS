@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Security.Recursion
+public import Security.Recursion
 import PcsUse.Frame
 
 /-!
@@ -12,13 +12,13 @@ the contract's with different `h40` inputs (`h40Inputs_statement`), or two diffe
 (`exists_pair_of_map_eq`, `h40Inputs_of_map_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain
 
-open OracleComp Spec Spec.Keccak Spec.LeanIsa LeanPcs.Field
+open OracleComp Spec LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
 open Security.Recursion
 
 /-! ## Lists of claims and their hashes -/

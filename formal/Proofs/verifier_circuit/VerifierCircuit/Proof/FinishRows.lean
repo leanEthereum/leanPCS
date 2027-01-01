@@ -4,13 +4,15 @@ public import VerifierCircuit.Proof.FinishHeight
 import LeanPcs.Field
 import Mathlib.Algebra.CharP.Two
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field Spec.Keccak
+open Spec.VerifierCircuit LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The ordinary integer encoded by the first slots of the row-count gadget. -/
 def rowPrefix (w : Word → UInt64) (ids : List Word) (n : Nat) : Nat :=
@@ -59,13 +61,13 @@ private def number (n : Nat) := ofK (K.ofBits n)
 private theorem number_ne_zero {n : Nat} (bound : n < 2^64) : number n ≠ 0 ↔ n ≠ 0 := by
   unfold number
   simp only [ne_eq]
-  rw [← LeanPcs.Field.ofK_zero,LeanPcs.Field.ofK_injective.eq_iff,K.ofBits_eq_zero_iff bound]
+  rw [← LeanVM.Parameters.ofK_zero,LeanVM.Parameters.ofK_injective.eq_iff,K.ofBits_eq_zero_iff bound]
 
 private theorem append_digit (n h : Nat) (small : n < 2^h) (fits : h < 64) (bit : Bool) :
     number n + digit bit * number (2^h) = number ((if bit then 2^h else 0)+n) := by
   cases bit
   · simp [digit]
-  · simp only [digit,ite_true,one_mul,number,← LeanPcs.Field.ofK_add]
+  · simp only [digit,ite_true,one_mul,number,← LeanVM.Parameters.ofK_add]
     apply congrArg ofK
     apply congrArg K.ofLane
     apply UInt64.toNat_inj.mp
@@ -146,7 +148,7 @@ theorem rowCount_honest (height floor low below : Nat) (top next : Bool)
     have empty := topLow topOne
     have parts := splitLow above
     simp [empty] at parts
-    rw [← parts,K.ofBits_zero,LeanPcs.Field.ofK_zero,zero_mul]
+    rw [← parts,K.ofBits_zero,LeanVM.Parameters.ofK_zero,zero_mul]
     rfl
 
 end VerifierCircuit.Proof

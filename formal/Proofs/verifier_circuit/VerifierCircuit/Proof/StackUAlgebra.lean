@@ -8,8 +8,6 @@ import Batteries.Control.Lemmas
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
-open LeanPCS
-
 /-! # The stock weights of a block and their readings
 
 The weight of a block with an aligned index is the equality weight of its index bits above its size
@@ -23,7 +21,9 @@ selection as the value at its entry (`oneHotSelect_value`), a lookup as the valu
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A lookup reads as the value that it finds. -/
 theorem Reads.option {α : Type} (w : Word → UInt64) (o : Option α) :
@@ -69,7 +69,7 @@ theorem Reads.vectorMapM {α β : Type} {n : Nat} {w : Word → UInt64} {f : α 
   ⟨fun run raw => h.read (vectorMapM_run v run) raw⟩
 
 
-open LeanPCS.Spec.Verifier (Placement Layout)
+open LeanVM.Protocol.Verifier (Placement Layout)
 
 private theorem shiftRight_mod_two (x i : Nat) : (x >>> i) % 2 = if x.testBit i then 1 else 0 := by
   rw [Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
@@ -80,10 +80,10 @@ private theorem shiftRight_mod_two (x i : Nat) : (x >>> i) % 2 = if x.testBit i 
 
 /-- The bits of a multiple of `2^s` below `s` are zeros. -/
 theorem selectorPoint_low (N s m : Nat) (aligned : 2 ^ s ∣ N) (le : m ≤ s) :
-    Spec.Verifier.selectorPoint N m = List.replicate m 0 := by
+    LeanVM.Protocol.Verifier.selectorPoint N m = List.replicate m 0 := by
   obtain ⟨q, rfl⟩ := aligned
   rw [List.eq_replicate_iff]
-  refine ⟨by simp [Spec.Verifier.selectorPoint], fun x hx => ?_⟩
+  refine ⟨by simp [LeanVM.Protocol.Verifier.selectorPoint], fun x hx => ?_⟩
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
   obtain ⟨r, rfl⟩ : ∃ r, s = j + 1 + r := ⟨s - j - 1, by have := List.mem_range.mp hj; omega⟩
   rw [show 2 ^ (j + 1 + r) * q = 2 ^ j * (2 * (2 ^ r * q)) by ring, Nat.shiftRight_eq_div_pow,
@@ -92,8 +92,8 @@ theorem selectorPoint_low (N s m : Nat) (aligned : 2 ^ s ∣ N) (le : m ≤ s) :
 
 /-- The bits below `k` of `2^k q + W` with `W < 2^k` are those of `W`. -/
 private theorem selectorPoint_low_bits (q W k m : Nat) (window : W < 2 ^ k) (le : m ≤ k) :
-    Spec.Verifier.selectorPoint (2 ^ k * q + W) m = Spec.Verifier.selectorPoint W m := by
-  unfold Spec.Verifier.selectorPoint
+    LeanVM.Protocol.Verifier.selectorPoint (2 ^ k * q + W) m = LeanVM.Protocol.Verifier.selectorPoint W m := by
+  unfold LeanVM.Protocol.Verifier.selectorPoint
   refine List.map_congr_left fun j hj => ?_
   have := List.mem_range.mp hj
   rw [shiftRight_mod_two, shiftRight_mod_two, Nat.testBit_two_pow_mul_add _ window]
@@ -101,32 +101,33 @@ private theorem selectorPoint_low_bits (q W k m : Nat) (window : W < 2 ^ k) (le 
 
 /-- The bits of an index inside the cube of `n` coordinates, read on `n + k` coordinates, end with `k` zeros. -/
 private theorem selectorPoint_fits (N n k : Nat) (fits : N < 2 ^ n) :
-    Spec.Verifier.selectorPoint N (n + k) = Spec.Verifier.selectorPoint N n ++ List.replicate k 0 := by
+    LeanVM.Protocol.Verifier.selectorPoint N (n + k) = LeanVM.Protocol.Verifier.selectorPoint N n ++ List.replicate k 0
+        := by
   rw [selectorPoint_append, Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt fits,
     selectorPoint_low 0 k k (Nat.dvd_zero _) le_rfl]
 
-private theorem selectorPoint_length (N m : Nat) : (Spec.Verifier.selectorPoint N m).length = m := by
-  simp [Spec.Verifier.selectorPoint]
+private theorem selectorPoint_length (N m : Nat) : (LeanVM.Protocol.Verifier.selectorPoint N m).length = m := by
+  simp [LeanVM.Protocol.Verifier.selectorPoint]
 
 private theorem eqEval_zero_zero (m : Nat) :
-    Spec.Verifier.eqEval (List.replicate m 0) (List.replicate m 0) = 1 := by
-  simpa [Spec.Verifier.eqEval] using eqEval_zeros [] [] [] [] m rfl
+    LeanVM.Protocol.Verifier.eqEval (List.replicate m 0) (List.replicate m 0) = 1 := by
+  simpa [LeanVM.Protocol.Verifier.eqEval] using eqEval_zeros [] [] [] [] m rfl
 
-private theorem eqEval_nil (left : List E) : Spec.Verifier.eqEval left [] = 1 := by
-  simp [Spec.Verifier.eqEval]
+private theorem eqEval_nil (left : List E) : LeanVM.Protocol.Verifier.eqEval left [] = 1 := by
+  simp [LeanVM.Protocol.Verifier.eqEval]
 
 /-- `eqEval` reads the right point only as far as the left one. -/
 theorem eqEval_take_right (left right : List E) (k : Nat) (le : left.length ≤ k) :
-    Spec.Verifier.eqEval left (right.take k) = Spec.Verifier.eqEval left right := by
-  unfold Spec.Verifier.eqEval
+    LeanVM.Protocol.Verifier.eqEval left (right.take k) = LeanVM.Protocol.Verifier.eqEval left right := by
+  unfold LeanVM.Protocol.Verifier.eqEval
   rw [List.zipWith_eq_zipWith_take_min, List.zipWith_eq_zipWith_take_min (l₂ := right), List.take_take,
     List.length_take]
   congr 3 <;> omega
 
 /-- `eqEval` reads the left point only as far as the right one. -/
 theorem eqEval_take_left (left right : List E) (k : Nat) (le : right.length ≤ k) :
-    Spec.Verifier.eqEval (left.take k) right = Spec.Verifier.eqEval left right := by
-  unfold Spec.Verifier.eqEval
+    LeanVM.Protocol.Verifier.eqEval (left.take k) right = LeanVM.Protocol.Verifier.eqEval left right := by
+  unfold LeanVM.Protocol.Verifier.eqEval
   rw [List.zipWith_eq_zipWith_take_min, List.zipWith_eq_zipWith_take_min (l₁ := left), List.take_take,
     List.length_take]
   congr 3 <;> omega
@@ -134,8 +135,12 @@ theorem eqEval_take_left (left right : List E) (k : Nat) (le : right.length ≤ 
 /-- The product `Π (1 + N_k + [s ≤ k] x_k)` of a multiple `N` of `2^s` is the equality weight of the bits of `N` from
 `s` up and the coordinates of `xs` from `s` up. -/
 theorem eqEval_aligned (N s : Nat) (xs : List E) (aligned : 2 ^ s ∣ N) :
-    Spec.Verifier.eqEval (Spec.Verifier.selectorPoint N xs.length) (List.replicate (min s xs.length) 0 ++ xs.drop s) =
-      Spec.Verifier.eqEval (Spec.Verifier.selectorPoint (N >>> s) (xs.length - s)) (xs.drop s) := by
+    LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.Verifier.selectorPoint N xs.length) (List.replicate (min s
+                                                                                                           xs.length) 0
+                                                                                                               ++
+                                                                                                                   xs.drop s) =
+      LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.Verifier.selectorPoint (N >>> s) (xs.length - s)) (xs.drop s) :=
+          by
   rcases le_total s xs.length with le | le
   · have split := selectorPoint_append N s (xs.length - s)
     rw [Nat.add_sub_cancel' le, selectorPoint_low N s s aligned le_rfl] at split
@@ -147,8 +152,9 @@ theorem eqEval_aligned (N s : Nat) (xs : List E) (aligned : 2 ^ s ∣ N) :
 `2^(size + width)`, is the equality weight of `W` at the coordinates from the size, times that of `U` above them. -/
 theorem eqAbove_grouped (p : Placement) (U W width : Nat) (xs : List E) (window : W < 2 ^ width)
     (aligned : 2 ^ (p.variableCount + width) ∣ U) (index : p.index = U + W * 2 ^ p.variableCount) :
-    Spec.Verifier.eqEval (Spec.Verifier.selectorPoint W width) ((xs.drop p.variableCount).take width) *
-      Spec.Verifier.eqEval (Spec.Verifier.selectorPoint (U >>> (p.variableCount + width))
+    LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.Verifier.selectorPoint W width) ((xs.drop p.variableCount).take
+                                                                                       width) *
+      LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.Verifier.selectorPoint (U >>> (p.variableCount + width))
         (xs.length - (p.variableCount + width))) (xs.drop (p.variableCount + width)) = p.eqAbove xs := by
   obtain ⟨q, rfl⟩ := aligned
   have shifted : p.index >>> p.variableCount = 2 ^ width * q + W := by
@@ -170,7 +176,7 @@ theorem eqAbove_grouped (p : Placement) (U W width : Nat) (xs : List E) (window 
   · rw [List.drop_eq_nil_of_le le, Nat.sub_eq_zero_of_le le, List.take_of_length_le le, eqEval_nil, mul_one,
       selectorPoint_low_bits q W width _ window le, ← eqEval_take_left _ ys ys.length le_rfl]
     congr 1
-    simp only [Spec.Verifier.selectorPoint, ← List.map_take, List.take_range, Nat.min_eq_left le]
+    simp only [LeanVM.Protocol.Verifier.selectorPoint, ← List.map_take, List.take_range, Nat.min_eq_left le]
 
 /-- Zero coordinates past the point leave `eqAbove` unchanged, for an index inside the cube of the point. -/
 theorem eqAbove_append_zeros (p : Placement) (y : List E) (k : Nat) (fits : p.index < 2 ^ y.length) :
@@ -198,8 +204,8 @@ theorem eqAbove_append_zeros (p : Placement) (y : List E) (k : Nat) (fits : p.in
 the point. -/
 theorem stackPoint_append_zeros (p : Placement) (point y : List E) (k : Nat) (hpoint : point.length = p.variableCount)
     (le : p.variableCount ≤ y.length) (fits : p.index < 2 ^ y.length) :
-    Spec.Verifier.eqEval (p.stackPoint point (y.length + k)) (y ++ List.replicate k 0) =
-      Spec.Verifier.eqEval (p.stackPoint point y.length) y := by
+    LeanVM.Protocol.Verifier.eqEval (p.stackPoint point (y.length + k)) (y ++ List.replicate k 0) =
+      LeanVM.Protocol.Verifier.eqEval (p.stackPoint point y.length) y := by
   have inside : p.index >>> p.variableCount < 2 ^ (y.length - p.variableCount) := by
     rw [Nat.shiftRight_eq_div_pow, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add, Nat.sub_add_cancel le]
     exact fits
@@ -210,43 +216,46 @@ theorem stackPoint_append_zeros (p : Placement) (point y : List E) (k : Nat) (hp
 
 
 private theorem eqEval_prod (left right : List E) :
-    Spec.Verifier.eqEval left right = (List.zipWith (fun x z ↦ 1 + x + z) left right).prod := by
-  rw [Spec.Verifier.eqEval, List.prod_eq_foldl]
+    LeanVM.Protocol.Verifier.eqEval left right = (List.zipWith (fun x z ↦ 1 + x + z) left right).prod := by
+  rw [LeanVM.Protocol.Verifier.eqEval, List.prod_eq_foldl]
 
 /-- Two runs of zeros have the equality weight one, whatever their lengths. -/
 theorem eqEval_replicate_zeros (k m : Nat) :
-    Spec.Verifier.eqEval (List.replicate k 0) (List.replicate m 0) = 1 := by
+    LeanVM.Protocol.Verifier.eqEval (List.replicate k 0) (List.replicate m 0) = 1 := by
   rw [eqEval_prod, List.zipWith_replicate]
   simp
 
 /-- `eqEval` of two points with a first coordinate each. -/
 theorem eqEval_cons_cons (a b : E) (left right : List E) :
-    Spec.Verifier.eqEval (a :: left) (b :: right) = (1 + a + b) * Spec.Verifier.eqEval left right := by
+    LeanVM.Protocol.Verifier.eqEval (a :: left) (b :: right) = (1 + a + b) * LeanVM.Protocol.Verifier.eqEval left right
+        := by
   rw [eqEval_prod, eqEval_prod, List.zipWith_cons_cons, List.prod_cons]
 
 private theorem eq_fold (w : Word → UInt64) (left right : List Val) (c : E) :
     (left.zip right).foldl (fun a t => a * (1 + eval w t.1 + eval w t.2)) c =
-      c * Spec.Verifier.eqEval (left.map (eval w)) (right.map (eval w)) := by
+      c * LeanVM.Protocol.Verifier.eqEval (left.map (eval w)) (right.map (eval w)) := by
   induction left generalizing right c with
-  | nil => simp [Spec.Verifier.eqEval]
+  | nil => simp [LeanVM.Protocol.Verifier.eqEval]
   | cons x left ih =>
     cases right with
-    | nil => simp [Spec.Verifier.eqEval]
+    | nil => simp [LeanVM.Protocol.Verifier.eqEval]
     | cons y right =>
       simp only [List.zip_cons_cons, List.foldl_cons, List.map_cons, eqEval_cons_cons, ih]
       ring
 
 private theorem stacked_fold (w : Word → UInt64) (bits point x : List Val) (c : E) :
     ((bits.zip point).zip x).foldl (fun a t => a * (1 + eval w t.1.2 + eval w t.1.1 + eval w t.2)) c =
-      c * Spec.Verifier.eqEval (List.zipWith (· + ·) (point.map (eval w)) (bits.map (eval w))) (x.map (eval w)) := by
+      c * LeanVM.Protocol.Verifier.eqEval (List.zipWith (· + ·) (point.map (eval w)) (bits.map (eval w))) (x.map (eval
+                                                                                                                   w))
+                                                                                                                       := by
   induction bits generalizing point x c with
-  | nil => simp [Spec.Verifier.eqEval]
+  | nil => simp [LeanVM.Protocol.Verifier.eqEval]
   | cons b bits ih =>
     cases point with
-    | nil => simp [Spec.Verifier.eqEval]
+    | nil => simp [LeanVM.Protocol.Verifier.eqEval]
     | cons p point =>
       cases x with
-      | nil => simp [Spec.Verifier.eqEval]
+      | nil => simp [LeanVM.Protocol.Verifier.eqEval]
       | cons y x =>
         simp only [List.zip_cons_cons, List.foldl_cons, List.map_cons, List.zipWith_cons_cons, eqEval_cons_cons, ih]
         ring
@@ -255,7 +264,7 @@ private theorem stacked_fold (w : Word → UInt64) (bits point x : List Val) (c 
 theorem eqFold_reads (w : Word → UInt64) (base : BaseWords w) (f : Val → Val × Val → Build Val)
     (hf : ∀ acc x y, f acc (x, y) = do acc.mul (← (← (Val.constant 1).add x).add y)) (left right : List Val) :
     Reads w ((left.zip right).foldlM f (.constant 1))
-      (fun v => eval w v = Spec.Verifier.eqEval (left.map (eval w)) (right.map (eval w))) := by
+      (fun v => eval w v = LeanVM.Protocol.Verifier.eqEval (left.map (eval w)) (right.map (eval w))) := by
   refine (Reads.fold w f (eval w) (fun a t => a * (1 + eval w t.1 + eval w t.2)) (fun acc t => ?_) _ _).imp
     fun v hv => by rw [hv, eq_fold, eval_constant, one_mul]
   obtain ⟨x, y⟩ := t
@@ -268,7 +277,7 @@ theorem eqFold_reads (w : Word → UInt64) (base : BaseWords w) (f : Val → Val
 /-- `stackedWeight` reads as `eqEval` of the claim's point plus the index bits against `x`, at equal lengths. -/
 theorem stackedWeight_reads (w : Word → UInt64) (base : BaseWords w) (bits point x : List Val) :
     Reads w (stackedWeight bits point x) (fun v => bits.length = point.length ∧ point.length = x.length ∧
-      eval w v = Spec.Verifier.eqEval (List.zipWith (· + ·) (point.map (eval w)) (bits.map (eval w)))
+      eval w v = LeanVM.Protocol.Verifier.eqEval (List.zipWith (· + ·) (point.map (eval w)) (bits.map (eval w)))
         (x.map (eval w))) := by
   unfold stackedWeight
   refine Reads.guarded _ fun ⟨bitsLength, pointLength⟩ => ?_
@@ -336,8 +345,8 @@ theorem zipWith_zeros (bits : List E) :
   | cons b bits ih => simp [List.replicate_succ, ih]
 
 theorem selectorPoint_take (N m n : Nat) (le : n ≤ m) :
-    (Spec.Verifier.selectorPoint N m).take n = Spec.Verifier.selectorPoint N n := by
-  simp only [Spec.Verifier.selectorPoint, ← List.map_take, List.take_range, Nat.min_eq_left le]
+    (LeanVM.Protocol.Verifier.selectorPoint N m).take n = LeanVM.Protocol.Verifier.selectorPoint N n := by
+  simp only [LeanVM.Protocol.Verifier.selectorPoint, ← List.map_take, List.take_range, Nat.min_eq_left le]
 
 /-- The coordinates of `xs` times a window above `v` are the coordinates from `v` up, zeros below. -/
 theorem zipWith_above (v : Nat) (above xs : List E)

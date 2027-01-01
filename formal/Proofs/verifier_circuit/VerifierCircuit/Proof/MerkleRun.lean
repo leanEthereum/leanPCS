@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.WalkChecks
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Each successful run from `s` keeps the allocation and bounds its result. Each satisfying
 assignment of the end state satisfies the start state and the property. -/

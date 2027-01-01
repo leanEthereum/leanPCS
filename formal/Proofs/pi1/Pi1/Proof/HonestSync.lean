@@ -1,7 +1,7 @@
 module
 
 public import Pi1.Proof.FiatShamir.Prog
-public import LeanPCS.Spec.Pi1.Verifier
+public import Spec.Pi1.Verifier
 public import Pi2.Bytes
 
 /-!
@@ -18,13 +18,15 @@ challenges (**`runRoundsW_writeRounds`**), if the layout reads no integer and no
 require no value zero.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Spec.Scalar Spec.Transcript Pi1.Proof.FiatShamir Pi2.Rounds
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Proof.FiatShamir Pi2.Rounds
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The channel after `bytes` are written and read (`ChainWriter::send`). -/
 def writeBytes (c : KeccakChannel) (bytes : Bytes) : KeccakChannel :=

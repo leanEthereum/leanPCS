@@ -14,12 +14,12 @@ new gate, so the last term of a dot product whose last scale has cells is new, a
 stacked basis ends with such a dot product (`stackBasis_new`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pins.Front (build_bind)
 
 private theorem offset_one_ne_zero : (Val.constant 1).offset ≠ 0 := fun h =>

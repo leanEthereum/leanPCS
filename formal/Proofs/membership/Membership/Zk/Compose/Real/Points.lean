@@ -18,13 +18,13 @@ Pieces of `UnifCoupling`:
   (`toPoint 28`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.Membership
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Zk.Masked
+  Spec.Membership
+open LeanPcs hiding Statement
 
 /-- **`W`'s point**: at a point of `26` coordinates with `1, 0` at coordinates `19, 20`, the layout's point of the
 data point is the point. -/

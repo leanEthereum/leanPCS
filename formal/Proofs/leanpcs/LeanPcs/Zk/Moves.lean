@@ -1,27 +1,25 @@
 module
 
-public import LeanPCS.Security.LeanPcs
+public import Security.LeanPcs
 
 /-!
 # A script as a strategy
 
 `Prover.runFrom` runs the prover's script beside the verifier's program by recursion on the
 program. Here the script is a computation that asks its moves (`Script.moves`, in the free monad
-`Security.Rpm.Free`), which an environment answers.
+`Rpm.Free`), which an environment answers.
 
 * `Move`, `Move.Answer`: the moves of a script and their answers.
 * `Script.moves shown`: the script as a computation asking them, a commitment showing `shown` of its
   matrix: the matrix itself (`Word`), or nothing (`Unit`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs
 
-open Spec.Field Spec.LeanIsa Spec.Verifier Spec.Keccak
-open Spec.Verifier.Compile Spec.Prover
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol.Compile LeanVM.Prover
 
 /-- **A move of a script.** A commitment shows a `W`: the matrix itself (`Word`), or nothing in
 the IOP view (`Unit`). At a query the script asks which rows to open, then sends them. -/
@@ -43,8 +41,8 @@ def Move.Answer {W : Type} : Move W → Type
 /-- **A script as a computation that asks its moves**, from the matrices committed so far, a
 commitment showing `shown` of its matrix. At a query it asks for the opening, sends the rows of
 that matrix at those positions, and continues with them. -/
-def _root_.LeanPCS.Spec.Prover.Script.moves {W α : Type} (shown : Word → W) :
-    Script α → List Word → Security.Rpm.Free (Move W) Move.Answer α
+def _root_.LeanVM.Prover.Script.moves {W α : Type} (shown : Word → W) :
+    Script α → List Word → Rpm.Free (Move W) Move.Answer α
   | .ret a, _ => .pure a
   | .send x k, words => .query (.send x) fun _ ↦ k.moves shown words
   | .sample k, words => .query .sample fun c ↦ (k c).moves shown words

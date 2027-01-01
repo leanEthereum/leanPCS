@@ -19,8 +19,6 @@ The channel's steps never fail (`NoFail`: `noFail_midWQ`, `noFail_tailQ`), and a
 always made (`always_honestCommitment`). A frame failure never stops before π2's prover makes its proof (`neverNeeds`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -31,7 +29,7 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Pi2.Sound (quotientShape)
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
@@ -126,10 +124,14 @@ theorem always_honestCommitment {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) 
 
 end
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Pi2.Sound (quotientShape)
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
   alwaysE_lift_bind always_commit_some)

@@ -14,13 +14,15 @@ records with its point (`readOodU_point`), and the exposures of the limbs of the
 (`exposeWalk_records`, `exposeWalkAll_records`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- A recording of a walk that succeeds, keeps the allocation and gives `P` of its result, its transcript and its
 builder. -/
@@ -133,15 +135,13 @@ theorem RecordingRun.guard {β : Type} {s : Builder} {t : Transcript} {p : Prop}
   simpa [hp] using h
 
 /-- The words that the walk reads from the Keccak columns are the output and the input words. -/
-theorem keccakWords {vs : List Val} (h : vs.length = Spec.Verifier.keccakColumns.length) :
-    ((vs.drop Spec.Verifier.keccakOut).take Spec.Verifier.keccakOutputWords).length =
-        Spec.Verifier.keccakOutputWords ∧
-      ((vs.drop Spec.Verifier.keccakInw).take Spec.Verifier.keccakInputWords).length =
-        Spec.Verifier.keccakInputWords := by
-  simp only [Spec.Verifier.keccakColumns, Spec.Verifier.laneNames, List.length_append, List.length_map,
+theorem keccakWords {vs : List Val} (h : vs.length = LeanVM.Protocol.Verifier.keccakColumns.length) : ((vs.drop
+                                                                                                         LeanVM.Protocol.Verifier.keccakOut).take LeanVM.Protocol.Verifier.keccakOutputWords).length = LeanVM.Protocol.Verifier.keccakOutputWords ∧ ((vs.drop LeanVM.Protocol.Verifier.keccakInw).take LeanVM.Protocol.Verifier.keccakInputWords).length = LeanVM.Protocol.Verifier.keccakInputWords := by
+  simp only [LeanVM.Protocol.Verifier.keccakColumns, LeanVM.Protocol.Verifier.laneNames, List.length_append,
+              List.length_map,
     List.length_range] at h
   simp only [List.length_take, List.length_drop, h]
-  unfold Spec.Verifier.keccakInw Spec.Verifier.keccakOut Spec.Verifier.keccakIn
+  unfold LeanVM.Protocol.Verifier.keccakInw LeanVM.Protocol.Verifier.keccakOut LeanVM.Protocol.Verifier.keccakIn
   omega
 
 /-- The exposures of the limbs of bounded values record in a walk. -/

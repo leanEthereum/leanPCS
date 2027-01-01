@@ -4,12 +4,12 @@ public import VerifierCircuit.Proof.KeccakWindowBounds
 public import VerifierCircuit.Proof.KeccakSliceTerminal
 public import VerifierCircuit.Proof.BusSideAllocation
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem multilinear_partial {s : Builder} (hs : Allocated s) (xs pt : List Val) (hx : ListBound xs s)
     (hp : ListBound pt s) : PartialReplay s (multilinearEval xs pt) ValBound := by
@@ -108,7 +108,7 @@ theorem ReplayFor.sliceTerminalBound {I : Builder → Prop} [KeccakSteps I]
     {s : Builder} (hs : I s) (n : Nat) (c first : Claim) (inst ins : List Val)
     (g : Val) (pt slices : List Val) (hc : ClaimBound c s) (hf : ClaimBound first s) (hi : ListBound inst s)
     (hw : ListBound ins s) (hg : ValBound g s) (hp : ListBound pt s) (hz : ListBound slices s)
-    (ptSize : pt.length=n+Spec.Verifier.qkeccakSlotBits) (slicesSize : slices.length=64)
+    (ptSize : pt.length=n+LeanVM.Protocol.Verifier.qkeccakSlotBits) (slicesSize : slices.length=64)
     (instSize : inst.length=n) (muSize : c.mu.length=2^(min 4 n)) (pointSize : n-4≤c.point.length) :
     ReplayFor I s (sliceTerminal n c first inst ins g pt slices) ValBound := by
   simp only [sliceTerminal,List.splitAt_eq]
@@ -148,7 +148,7 @@ theorem ReplayFor.sliceTerminalBound {I : Builder → Prop} [KeccakSteps I]
 theorem sliceTerminal_replay {s : Builder} (hs : Allocated s) (n : Nat) (c first : Claim) (inst ins : List Val)
     (g : Val) (pt slices : List Val) (hc : ClaimBound c s) (hf : ClaimBound first s) (hi : ListBound inst s)
     (hw : ListBound ins s) (hg : ValBound g s) (hp : ListBound pt s) (hz : ListBound slices s)
-    (ptSize : pt.length=n+Spec.Verifier.qkeccakSlotBits) (slicesSize : slices.length=64)
+    (ptSize : pt.length=n+LeanVM.Protocol.Verifier.qkeccakSlotBits) (slicesSize : slices.length=64)
     (instSize : inst.length=n) (muSize : c.mu.length=2^(min 4 n)) (pointSize : n-4≤c.point.length) :
     Replay s (sliceTerminal n c first inst ins g pt slices) ValBound :=
   ReplayFor.sliceTerminalBound (I := Allocated) hs n c first inst ins g pt slices hc hf hi hw hg hp hz ptSize

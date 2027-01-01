@@ -12,24 +12,25 @@ The walk, the WHIR verification and the compaction at the end give a circuit wit
 `2^19` shuffle records, and the two sides of each shuffle have one length.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open Spec LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 open Statement (circuit)
 
 variable {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {c : Circuit} {e : Universal.PoolEncoding}
 
 /-- The recording of `Universal.run` before the compaction. -/
-def record (code : List K) (l : Spec.Verifier.Layout) (r : Universal.Range) (input : Vector UInt8 32)
+def record (code : List K) (l : LeanVM.Protocol.Verifier.Layout) (r : Universal.Range) (input : Vector UInt8 32)
     (proof : List UInt8) :=
   (do
     let ws ← publicWords input
-    let t ← Transcript.new proof (Spec.Verifier.fiatShamirIv code) ws
+    let t ← Transcript.new proof (LeanVM.Protocol.Verifier.fiatShamirIv code) ws
     let (result, t) ← (Universal.walk l r ws).run t
     let ((_, pool), t) ← (Universal.Whir.verifyWhir Universal.Merkle.openings result.opening).run t
     pure (result, pool, t) : Build _)
@@ -51,13 +52,13 @@ theorem publicWords_costs (input : Vector UInt8 32) : Costs (publicWords input) 
   refine costs_le (vector_mapM (k := ⟨438, 0, 0⟩) _ fun k ↦ ?_) (by sizes_le)
   count_auto
 
-theorem sponge_new_costs (iv : Spec.Keccak.Digest256) (input : Digest) :
+theorem sponge_new_costs (iv : LeanVM.Protocol.Digest256) (input : Digest) :
     costs (Sponge.new iv input) ⟨0, 1, 0⟩ fun s ↦ s.pending = [] := by
   unfold Sponge.new
   exact costs_le (costs_bind (vector_mapM iv constant_costs) fun ws ↦ Counted.bind (keccak_costs _) fun st _ ↦
     Counted.pure rfl) (by sizes_le)
 
-theorem transcript_new_costs (proof : List UInt8) (iv : Spec.Keccak.Digest256) (input : Digest) :
+theorem transcript_new_costs (proof : List UInt8) (iv : LeanVM.Protocol.Digest256) (input : Digest) :
     costs (Transcript.new proof iv input) ⟨0, 1, 0⟩ Ready := by
   unfold Transcript.new
   exact costs_le (Counted.bind (sponge_new_costs iv input) fun s hs ↦ Counted.pure (by simp [Ready, hs]))
@@ -119,7 +120,8 @@ theorem finish_sizes (b : Builder) (hb : Balanced b) :
     simpa [← eq.1, ← eq.2] using hb t (Array.mem_toList_iff.mp ht)
 
 
-theorem recording_costs (code : List K) (l : Spec.Verifier.Layout) (r : Universal.Range) (input : Vector UInt8 32)
+theorem recording_costs (code : List K) (l : LeanVM.Protocol.Verifier.Layout) (r : Universal.Range) (input : Vector
+                                                                                                      UInt8 32)
     (proof : List UInt8) {walkSizes whirSizes : Sizes} {P : Universal.WalkResult → Prop}
     (hwalk : ∀ ws, costs (Universal.walk l r ws) walkSizes P)
     (hwhir : ∀ w, P w → Costs (Universal.Whir.verifyWhir Universal.Merkle.openings w.opening) whirSizes) :
@@ -170,7 +172,8 @@ theorem exposeWalk_costs (v : Val) : Costs (m := Walk) (do
     fun _ ↦ costs_pure _) (by sizes_le)
 
 /-- The gates of the bus balance grow with the bus depth. -/
-theorem busBalance_mono {l : Verifier.Layout} {depth width heights selectors degree : Nat} {select : Sizes}
+theorem busBalance_mono {l : LeanVM.Protocol.Verifier.Layout} {depth width heights selectors degree : Nat} {select :
+                                                                                                             Sizes}
     (h : depth ≤ 30) :
     busBalanceCost l depth width heights select selectors degree ≤
       busBalanceCost l 30 width heights select selectors degree := by
@@ -186,19 +189,20 @@ theorem busBalance_mono {l : Verifier.Layout} {depth width heights selectors deg
 /-- The sizes of the walk. They are the sums of the announced sizes, the placements, the bus balance, the table
 sumcheck, the Keccak claims and reduction, the ring switch and the batching of the stacked claims. -/
 def walkCost (h : Nat) (read place bus table : Sizes) : Sizes :=
-  read + place + bus + ((Verifier.tables.map (·.nConstraints)).sum + 3) • ⟨3, 0, 0⟩ + table +
+  read + place + bus + ((LeanVM.Protocol.Verifier.tables.map (·.nConstraints)).sum + 3) • ⟨3, 0, 0⟩ + table +
     Verifier.keccakWordBits • ⟨5, 1, 0⟩ + 2 ^ Verifier.keccakWordBits • ⟨4, 0, 0⟩ + ⟨18432, 0, 0⟩ +
-    (Verifier.keccakOutputWords + Verifier.keccakInputWords) • ⟨4, 0, 0⟩ +
+    (LeanVM.Protocol.Verifier.keccakOutputWords + LeanVM.Protocol.Verifier.keccakInputWords) • ⟨4, 0, 0⟩ +
     keccakCost h +
     ⟨8 + 32 + 31 * 89 + 4 + 5 + 12 + 5 + 15 + 9200 + 34 + 1 + 5 + 512 * 7, 2 + 31 + 1 + 1 + 1 + 16 + 1, 0⟩
 
 /-- The walk adds at most the sum of its phases. The stacking, the placements and their steps enter through their
 bounds, with the shapes `Shape` and `Placed` that their lemmas keep. -/
-theorem walk_costs (l : Verifier.Layout) (r : Range) (input : Digest) {read place select atSize above on : Sizes}
+theorem walk_costs (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (input : Digest) {read place select atSize above
+                                                                                        on : Sizes}
     {Q : Whir.Ladder → Prop} {Shape : Stacking → Prop} {Placed : Placements → Prop}
     {selectors : Nat}
     (hread : costs (readAnnounced l r) read fun x ↦ Shape x.1.stacking ∧ Q x.1.ladder ∧
-      x.1.memory.entries.length ≤ 32 ∧ x.1.heights.length = Verifier.tables.length ∧
+      x.1.memory.entries.length ≤ 32 ∧ x.1.heights.length = LeanVM.Protocol.Verifier.tables.length ∧
       ∀ h ∈ x.1.heights, h.entries.length ≤ 32 ∧ h.high ≤ 30)
     (hshape : ∀ s, Shape s → s.stack.low + (s.stack.entries.length - 1) ≤ 31 ∧ s.stack.entries.length ≤ 32 ∧
       s.depth.high ≤ 30)
@@ -207,17 +211,20 @@ theorem walk_costs (l : Verifier.Layout) (r : Range) (input : Digest) {read plac
       costs ((Placements.busSelectors side point).run p) select
         fun r ↦ Placed r.2 ∧ r.1[0].length ≤ selectors ∧ r.1[1].length ≤ selectors)
     (hat : ∀ p (x : List Val), Placed p → x.length ≤ 30 → costs (p.atStack x) atSize fun shared ↦ shared.point = x)
-    (habove : ∀ p (shared : At), Placed p → shared.point.length ≤ 30 → Costs (p.above Verifier.qkeccak shared) above)
+    (habove : ∀ p (shared : At), Placed p → shared.point.length ≤ 30 → Costs (p.above LeanVM.Protocol.Verifier.qkeccak
+                                                                               shared) above)
     (hon : ∀ p claims (shared : At), Placed p → claims.length ≤ 510 → shared.point.length ≤ 30 →
       Costs (p.onStack claims shared) on)
     (hblocks : BlocksWithin l 2) :
     costs (Universal.walk l r input)
-      (walkCost l.tableLogHeights[Verifier.opKeccak]! read place
-        (busBalanceCost l 30 32 Verifier.tables.length select selectors 2)
-        (tableCost Verifier.tables Verifier.tables.length 30 32 (formsBound l) 2 3))
+      (walkCost l.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! read place
+        (busBalanceCost l 30 32 LeanVM.Protocol.Verifier.tables.length select selectors 2)
+        (tableCost LeanVM.Protocol.Verifier.tables LeanVM.Protocol.Verifier.tables.length 30 32 (formsBound l) 2 3))
       fun w ↦ Q w.opening.ladder ∧
       ∀ x : List Val, x.length ≤ 30 → Costs (w.opening.basis x)
-        (atSize + above + ringWeightCost l.tableLogHeights[Verifier.opKeccak]! + ⟨3, 0, 0⟩ + on + ⟨155, 0, 0⟩ +
+        (atSize + above + ringWeightCost l.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! + ⟨3, 0, 0⟩ + on + ⟨155,
+                                                                                                                    0,
+                                                                                                                        0⟩ +
           512 • ⟨4, 0, 0⟩) := by
   unfold Universal.walk
   apply costs_le
@@ -233,11 +240,11 @@ theorem walk_costs (l : Verifier.Layout) (r : Range) (input : Digest) {read plac
    
   rintro ⟨oodWeight, oodValue⟩ hood
   replace hood : ∀ x, Costs (oodWeight x) ⟨155, 0, 0⟩ := fun x ↦ costs_le (hood x) (by sizes_le)
-  apply Counted.bind (costs_le (verifyBusBalance_costs l counts placements rows (width := 32) hp hblocks hmemory
+  apply Counted.bind (costs_le (verifyBusBalance_costs l counts placements rows input (width := 32) hp hblocks hmemory
     (fun h hh ↦ (hheights h hh).1) (select := select) (selectors := selectors)
     fun side point pl hv hlen ↦ Counted.mono (hselect side point pl hv (by omega)) (Sizes.le_refl _)
       fun _ h ↦ ⟨h.2.1, h.2.2, h.1⟩)
-    (k := busBalanceCost l 30 32 Verifier.tables.length select selectors 2)
+    (k := busBalanceCost l 30 32 LeanVM.Protocol.Verifier.tables.length select selectors 2)
     (by rw [← hlength]; exact busBalance_mono hdepth))
   rintro bus hbus
   obtain ⟨hpoint, hbytecode, -, hforms⟩ := hbus
@@ -248,7 +255,8 @@ theorem walk_costs (l : Verifier.Layout) (r : Range) (input : Digest) {read plac
   simp only [List.splitAt_eq]
   apply Counted.bind (lift_costs (dot_costs _ _ (k := 3) (by simp [hxi])))
   rintro target₀ _
-  apply Counted.bind (costs_le (tableSumcheck_costs Verifier.tables counts bus.forms _ _ bus.point target₀
+  apply Counted.bind (costs_le (tableSumcheck_costs LeanVM.Protocol.Verifier.tables counts bus.forms _ bus.point
+                                 target₀
     (rounds := 30) (entries := 32) (fun h hh ↦ ⟨(hheights h hh).2, (hheights h hh).1⟩) hforms)
     (by rw [hlength, List.length_drop, hxi, Nat.add_sub_cancel_left]; exact Sizes.le_refl _))
   rintro ev hev
@@ -264,7 +272,7 @@ theorem walk_costs (l : Verifier.Layout) (r : Range) (input : Digest) {read plac
    
   rintro ⟨⟨out, ov⟩, ins, iv⟩ _
   dsimp only
-  apply Counted.bind (verifyKeccak_costs height l.tableLogHeights[Verifier.opKeccak]! _ _ _ _ _)
+  apply Counted.bind (verifyKeccak_costs height l.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! _ _ _ _ _)
    
   rintro ⟨kpt, slices⟩ ⟨hhigh, hkpt, hslices⟩
   dsimp only at hhigh hkpt hslices ⊢
@@ -273,7 +281,7 @@ theorem walk_costs (l : Verifier.Layout) (r : Range) (input : Digest) {read plac
   dsimp only
   rw [liftM_walk]
   apply Counted.bind (costs_mapM_le (n := ⟨1, 0, 0⟩) _ (k := 34)
-    (by rw [hbytecode]; simp only [Verifier.busBits]; omega) fun v _ ↦ exposeWalk_costs v)
+    (by rw [hbytecode]; simp only [LeanVM.Protocol.Verifier.busBits]; omega) fun v _ ↦ exposeWalk_costs v)
    
   rintro bytecodePoint _
   apply Counted.bind (exposeWalk_costs _)
@@ -282,7 +290,8 @@ theorem walk_costs (l : Verifier.Layout) (r : Range) (input : Digest) {read plac
   rintro _ hvalues
   apply Counted.bind sample_costs
   rintro scaleBase _
-  simp only [List.length_append, List.length_cons, List.length_nil, List.length_map, Verifier.maxStackedClaims]
+  simp only [List.length_append, List.length_cons, List.length_nil, List.length_map,
+              LeanVM.Protocol.Verifier.maxStackedClaims]
     at hvalues
   apply Counted.bind (costs_le (lift_costs (powers_length _ _)) (k := 512 • ⟨3, 0, 0⟩)
     (Sizes.smul_le_smul_right _ (by
@@ -350,8 +359,8 @@ theorem whir_costs (opening : Universal.Opening) (hladder : LadderOk opening.lad
   refine costs_le (verifyWhir_costs Merkle.openings opening s sized lows inv (by simp [inv, Merkle.openings])
     (fun n pool h ↦ Nat.le_trans h (sum_take_le_succ _ _ n)) openBound ?_ (closeBound s 7000) ?_ basis
     fun x hx ↦ hbasis x (by omega)) ?_
-  · intro i l pool tree positions rowWords leafWords fold hl hinv _ hpos hheights _ hleaf hrow hvalue hfold
-    refine Counted.mono (open_costs pool tree positions rowWords leafWords fold hfold) ?_ fun r hr ↦ ?_
+  · intro i l pool tree positions rowWords fold hl hinv _ hpos hheights _ hleaf hrow hvalue hfold
+    refine Counted.mono (open_costs pool tree positions rowWords fold hfold) ?_ fun r hr ↦ ?_
     · refine openingCost_mono hpos (by omega) (by omega) ?_
       have : 64 ≤ max 64 (3 * 2 ^ l.count) := Nat.le_max_left _ _
       omega
@@ -389,13 +398,13 @@ theorem new_empty (stack rate lanes : OneHot) {n : Sizes} {P : Whir.Ladder → P
   simp [Whir.Ladder.new, guard] at run
 
 /-- The ladder of each stacking of `l` and each rate from 1 to 4 fits `LadderOk`. -/
-theorem ladderOf_costs (l : Verifier.Layout) : LadderCosts l ⟨210000, 0, 0⟩ LadderOk := by
+theorem ladderOf_costs (l : LeanVM.Protocol.Verifier.Layout) : LadderCosts l ⟨210000, 0, 0⟩ LadderOk := by
   intro s rate hs hlow hhigh
   unfold ladderOf
   simp only [hlow, hhigh, Nat.add_sub_cancel]
   refine costs_le (n := 0 + ⟨210000, 0, 0⟩) (Counted.bind (mapM_option (g := fun k ↦ (List.range' 1 4).mapM
-    fun r ↦ do return (⟨k, ← Verifier.Whir.ladder k r⟩ : Whir.Config)) (fun k ↦ mapM_option (fun r ↦
-      Counted.bind (option_eq (Verifier.Whir.ladder k r)) fun x hx ↦ Counted.pure (by rw [hx]; rfl)) _) _)
+    fun r ↦ do return (⟨k, ← LeanVM.Parameters.Whir.ladder k r⟩ : Whir.Config)) (fun k ↦ mapM_option (fun r ↦
+      Counted.bind (option_eq (LeanVM.Parameters.Whir.ladder k r)) fun x hx ↦ Counted.pure (by rw [hx]; rfl)) _) _)
     fun configs hconfigs ↦ ?_) (by sizes_le)
   by_cases hne : configs = []
   · subst hne; exact new_empty _ _ _
@@ -419,8 +428,8 @@ theorem circuit_builder (hlog : p.logSize ≤ 27) (hc : circuit (bytecodeWords p
   obtain ⟨r, l, x, b, hr, hl, hrun, rfl⟩ := circuit_record hc
   have hb := layout_bounds hlog hr hl
   obtain ⟨hnc, htables, -⟩ := tables_bounds
-  have hlen : Verifier.opKeccak < l.tableLogHeights.length := by rw [hb.heightsLength, htables]; decide
-  have hkeccak : l.tableLogHeights[Verifier.opKeccak]! ≤ 30 := by
+  have hlen : LeanVM.Protocol.Verifier.opKeccak < l.tableLogHeights.length := by rw [hb.heightsLength, htables]; decide
+  have hkeccak : l.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! ≤ 30 := by
     rw [getElem!_pos l.tableLogHeights _ hlen]; exact hb.heights _ (List.getElem_mem hlen)
   have hwalk (ws : Digest) := costs_le (walk_costs l r ws (Shape := StackingShape l) (Placed := PlacementsShape l)
     (selectors := 60) (costs_le (readAnnounced_costs l r (ladderOf_costs l) hb.range hb.stackLog
@@ -434,7 +443,8 @@ theorem circuit_builder (hlog : p.logSize ≤ 27) (hc : circuit (bytecodeWords p
       (by have := hb.groups; have := hb.kappas; simp only [atCost]; sizes_le) (k := atCost 11 11 30))
     (fun pl shared hp hk ↦ above_costs l pl _ shared hp hk)
     (fun pl claims shared hp hc hk ↦ onStack_costs l pl claims shared hp hc hk) hb.blocks)
-    (k := walkCost l.tableLogHeights[Verifier.opKeccak]! (announcedCost + (⟨48696, 0, 0⟩ + ⟨210000, 0, 0⟩))
+    (k := walkCost l.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! (announcedCost + (⟨48696, 0, 0⟩ + ⟨210000, 0,
+                                                                                                             0⟩))
       ⟨52240, 0, 0⟩ ⟨157932, 1754, 0⟩ ⟨17245, 384, 0⟩)
     (by unfold walkCost; have := hb.balance; have := hb.table; sizes_le)
   obtain ⟨hle, hbal, -⟩ := recording_costs _ l r _ _ hwalk (fun w hw ↦ whir_costs w.opening hw.1 hw.2)

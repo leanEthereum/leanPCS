@@ -28,7 +28,7 @@ namespace Membership.Completeness.Novel
 
 open Base.Novel
 
-open LeanPCS.Spec.Membership (lowBit mulX divX)
+open Spec.Membership (lowBit mulX divX)
 open Base.Ntt (cubeIdx)
 
 /-! ## The novel basis at a level -/

@@ -3,8 +3,8 @@ module
 public import Pi1.Proof.Eq
 public import Pi1.Proof.Fold
 public import Pi1.Proof.Rmfe
-public import LeanPcs.MulN
-public import LeanPcs.PowN
+public import LeanVM.Parameters.MulN
+public import LeanVM.Parameters.PowN
 public import LeanPcs.Field
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.CharP.Lemmas
@@ -18,13 +18,13 @@ modulus of `K`. On words they are `K.ofBits` of `muDownN`, a recursion on native
 (`sum_mu_pow`), and `raw_moments`' closed form is `Θ(t) = Σ_z μ_z t^z` and its cyclic shift (`rawMoments_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1.Keccak Finset Polynomial LeanPcs.MulNBits LeanPcs.MulN LeanPcs.Field
+open LeanVM.Parameters Spec.Pi1.Keccak Finset Polynomial LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## `μ` on words -/
 

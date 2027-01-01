@@ -12,14 +12,17 @@ The walk facts of the stacked basis that the honest and the records directions o
 the top of the stack one-hot of each run of the size gadget at the range of a capacity (`readAnnouncedU_claimSizes`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout tables opKeccak buildLayout memory0 columnKappas)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak buildLayout memory0 columnKappas)
 
 attribute [local instance] lexOrd
 
@@ -38,15 +41,15 @@ private theorem memory_variables {code : List K} {m : Nat} {rows : List Nat} {L 
   split at built <;> try contradiction
   split at built <;> try contradiction
   cases built
-  have slot : Spec.Verifier.keccakSlot 0 = none := by decide
-  have virtual : 0 ∉ Spec.Verifier.keccakVirtualColumns := by decide
+  have slot : LeanVM.Protocol.Verifier.keccakSlot 0 = none := by decide
+  have virtual : 0 ∉ LeanVM.Protocol.Verifier.keccakVirtualColumns := by decide
   simp [Layout.placement, columnKappas, List.getD_eq_getElem?_getD, memory0, slot, virtual]
 
 /-- The top of the stack one-hot of a run of the stacking is at least `minLogStack`, and each stacked column whose
 kappa fits the stack log lies below it. -/
 private theorem stacking_stacked {s t : Builder} {memory : OneHot} {heights : List OneHot} {l : Layout}
     {st : Stacking} (run : (Stacking.new memory heights l).run s = some (st, t)) :
-    Spec.Verifier.Whir.minLogStack ≤ st.stack.high ∧ ∀ source ∈ (columnKappaSources l.logBytecode).reduceOption,
+    LeanVM.Parameters.Whir.minLogStack ≤ st.stack.high ∧ ∀ source ∈ (columnKappaSources l.logBytecode).reduceOption,
       ∃ o, KappaShape memory heights source o ∧ (o.high ≤ l.stackLog → o.high ≤ st.stack.high) := by
   unfold Stacking.new at run
   dsimp only at run
@@ -95,7 +98,7 @@ theorem readAnnouncedU_claimSizes {code : List K} {cap : Nat} {r : Range} {l : L
       x.1.memory.high ≤ x.1.stacking.stack.high ∧
       l.logBytecode ≤ x.1.stacking.stack.high ∧ (∀ o ∈ x.1.heights, o.high ≤ x.1.stacking.stack.high) ∧
       1 ≤ x.1.stacking.stack.high ∧
-      (l.placement Spec.Verifier.memory0).variableCount ≤ x.1.stacking.stack.high) := by
+      (l.placement LeanVM.Protocol.Verifier.memory0).variableCount ≤ x.1.stacking.stack.high) := by
   obtain ⟨-, -, -, highWithin⟩ := capacity_stacking_inputs hc hr
   obtain ⟨-, highLength, -⟩ := range_window hr
   obtain ⟨-, -, -, -, high, built, layout⟩ := range_layout_facts hr

@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.PoolFits
 public import VerifierCircuit.Proof.PoolValues
 import Mathlib.Data.List.Nodup
 
-open LeanPCS
-
 /-!
 # The honest pool
 
@@ -25,8 +23,12 @@ pruned siblings, so the serializer writes the stock bytes.
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.Keccak Spec.Verifier.Compile LeanPcs.Protocol.Compile
-open LeanPCS.Spec.Prover (sibling)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Prover (sibling)
 
 variable {L I : Type}
 

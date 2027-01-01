@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.ComposeSerialize
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

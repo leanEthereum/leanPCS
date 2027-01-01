@@ -6,13 +6,13 @@ import Mathlib.Tactic.Abel
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.Values
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def joinAll (pairs : List (Word × Word)) : Build Unit := do
   for (x,y) in pairs do join x y

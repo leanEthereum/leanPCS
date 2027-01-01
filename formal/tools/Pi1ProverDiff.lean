@@ -1,4 +1,4 @@
-import LeanPCS.Spec.Pi1.Prover
+import Spec.Pi1.Prover
 import Pi1SetupFast
 import Pi1ProverFast
 
@@ -12,9 +12,9 @@ openings. It makes the setup with `Spec.Pi1.Setup.new` at the root of `F`'s comm
 Rust's byte for byte.
 -/
 
-open LeanPCS
-
-open Spec Spec.Field Spec.Pi1
+open Spec LeanVM.Parameters Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def bytesOfFile (p : System.FilePath) : IO Bytes := return (← IO.FS.readBinFile p).data.toList
 
@@ -68,7 +68,8 @@ def main (args : List String) : IO UInt32 := do
   let start ← IO.monoMsNow
   let some draft := Setup.new c bytecode shape [] | throw <| IO.userError "no setup"
   let fixedShape := Prover.stackShape draft.layout f
-  let some fixed := Id.run (LeanPcs.Prover.commit keccakPerm fixedShape (Prover.stackVector fixedShape draft.fixed))
+  let some fixed := Id.run (Spec.LeanPcs.Prover.commit keccakPerm fixedShape (Prover.stackVector fixedShape
+      draft.fixed))
     | throw <| IO.userError "no commitment of F"
   let root := LeanPcs.digestBytes fixed.commitment.root
   let some st := Setup.new c bytecode shape root | throw <| IO.userError "no setup"

@@ -7,21 +7,19 @@ public import PcsUse.Prefix
 # A log's coins and repeated calls
 
 leanPCS's extractor reads a log through its permutation queries (`LeanPcs.commitQueries`: coins left out), replayed
-by the indifferentiability simulator's bookkeeping (`LeanPcs.Common.replay`), whose step ignores a call already answered
-(`LeanPcs.Common.replayStep`). So calls that repeat earlier ones, inserted anywhere after them, change nothing:
+by the indifferentiability simulator's bookkeeping (`Common.replay`), whose step ignores a call already answered
+(`Common.replayStep`). So calls that repeat earlier ones, inserted anywhere after them, change nothing:
 
-* `LeanPcs.Common.replay_insert`: a replay is unchanged by entries whose queries an earlier part already holds;
+* `Common.replay_insert`: a replay is unchanged by entries whose queries an earlier part already holds;
 * **`pcsExtractor_insert`**: leanPCS's extractor reads `L₁ ++ D ++ L₂` as `L₁ ++ L₂` when every call of `D` is one
   of `L₁`'s (its answer aside), and `D`'s coins are anything.
 -/
-
-open LeanPCS
 
 @[expose] public section
 
 open Security
 
-namespace LeanPcs.Common
+namespace Common
 
 variable {Dg E C : Type} [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
 
@@ -134,11 +132,11 @@ theorem replay_insert (iv : SpState Dg E C) (T₁ D T₂ : List (PermutationQuer
   rw [← hq]
   exact answered_foldl _ T₁ e' he'
 
-end LeanPcs.Common
+end Common
 
 namespace PcsUse
 
-open LeanPcs LeanPcs.Protocol
+open LeanPcs LeanPcs.Protocol LeanVM.Protocol
 
 /-- **leanPCS's hash evaluations are unchanged by repeated calls**: calls of `D` that `L₁` holds, after it. -/
 theorem commitEvals_insert {L₁ D L₂ : Rpm.Log}

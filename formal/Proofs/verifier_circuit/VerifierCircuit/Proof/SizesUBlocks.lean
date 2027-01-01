@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.SizesUBaseReplay
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
 
-open LeanPCS
-
 /-! # The blocks of the stacking read as the stock placements
 
 A satisfying assignment of `Stacking.new` reads, besides the sizes of `stacking_checked`, the blocks of the stacking
@@ -20,16 +18,21 @@ as the stock placements of each stock layout of the class whose memory log and t
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout buildLayout gpow)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout gpow)
 
 /-- The bus sources have the push blocks, then the pull blocks of the same count, then the count blocks. -/
 private theorem blockSources_length (b : Nat) :
     (Universal.blockKappaSources b).length =
-      2 * (3 + (Spec.Verifier.tables.map (·.flushes.push.length)).sum) +
-        (Spec.Verifier.tables.map (·.countColumns.length)).sum := by
-  have pull : (Spec.Verifier.tables.map (·.flushes.pull.length)).sum =
-      (Spec.Verifier.tables.map (·.flushes.push.length)).sum := by decide +kernel
+      2 * (4 + (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum) +
+        (LeanVM.Protocol.Verifier.tables.map (·.countColumns.length)).sum := by
+  have pull : (LeanVM.Protocol.Verifier.tables.map (·.flushes.pull.length)).sum = (LeanVM.Protocol.Verifier.tables.map
+                                                                                    (·.flushes.push.length)).sum := by
+                                                                                                                     decide +kernel
   simp only [Universal.blockKappaSources, List.length_append, List.length_cons, List.length_nil, List.length_flatMap,
     List.length_replicate, pull]
   omega
@@ -40,17 +43,17 @@ of that class, whose kappa of each source is `kappaValue m hs`. `lc` has the byt
 bytecode block. -/
 theorem stacking_blocks_checked {s : Builder} (hs : Allocated s) {memory : OneHot} {heights : List OneHot}
     {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack)
-    (push : l.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (push : l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum)
     (hm : OneHotBound memory s) (hh : ∀ o ∈ heights, OneHotBound o s) :
     Checked s (Universal.Stacking.new memory heights l) StackingBound
       (fun w st => ∀ m hs, OneHotReads w memory m → List.Forall₂ (OneHotReads w) heights hs →
         stackTotal l.logBytecode m hs < 2 ^ 64 → pushTotal l.logBytecode m hs < 2 ^ 64 →
         ((∃ high, stackTotal l.logBytecode m hs ≤
-          2 ^ max Spec.Verifier.Whir.minLogStack (log2Ceil (min high (2 ^ l.stackLog)))) ∧
-        OneHotReads w st.stack (max Spec.Verifier.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs))) ∧
-        OneHotReads w st.lanes (Spec.Verifier.committedLanes (stackTotal l.logBytecode m hs)
-          (max Spec.Verifier.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs)))) ∧
+          2 ^ max LeanVM.Parameters.Whir.minLogStack (log2Ceil (min high (2 ^ l.stackLog)))) ∧
+        OneHotReads w st.stack (max LeanVM.Parameters.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs))) ∧
+        OneHotReads w st.lanes (LeanVM.Protocol.Verifier.committedLanes (stackTotal l.logBytecode m hs)
+          (max LeanVM.Parameters.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs)))) ∧
         OneHotReads w st.depth (log2Ceil (pushTotal l.logBytecode m hs))) ∧
         ∀ (code : List K) (rows : List Nat) (lc : Layout), buildLayout code m rows = some lc →
           lc.logBytecode = l.logBytecode → lc.tableLogHeights = hs → StackingBlocks w (kappaValue m hs) st lc) := by
@@ -72,12 +75,12 @@ theorem stacking_blocks_checked {s : Builder} (hs : Allocated s) {memory : OneHo
       r.1.map (·.kappa) = stacked ∧ r.2.2.1.map (·.kappa) = pushed ∧ r.2.2.2.2.map (·.kappa) = counted
   let offsets := fun (w : Word → UInt64) (value : Universal.Source → Nat) (blocks : List Universal.Block)
       (kappas : List Universal.Source) =>
-    blocks.map (fun block => eval w block.power) = (Spec.Verifier.stackOffsets (kappas.map value)).1.map gpow
+    blocks.map (fun block => eval w block.power) = (LeanVM.Protocol.Verifier.stackOffsets (kappas.map value)).1.map gpow
   let layOutReads := fun (w : Word → UInt64) (value : Universal.Source → Nat) (r : List Universal.Block ×
       Universal.Total × List Universal.Block × Universal.Total × List Universal.Block) =>
     (r.2.1.low ≤ total stacked value ∧ (total stacked value ≤ 2 ^ l.stackLog → total stacked value ≤ r.2.1.high) ∧
-      eval w r.2.1.power = Spec.Verifier.gpow (total stacked value)) ∧
-    (r.2.2.2.1.low ≤ total pushed value ∧ eval w r.2.2.2.1.power = Spec.Verifier.gpow (total pushed value)) ∧
+      eval w r.2.1.power = LeanVM.Protocol.Verifier.gpow (total stacked value)) ∧
+    (r.2.2.2.1.low ≤ total pushed value ∧ eval w r.2.2.2.1.power = LeanVM.Protocol.Verifier.gpow (total pushed value)) ∧
     offsets w value r.1 stacked ∧ offsets w value r.2.2.1 pushed ∧ offsets w value r.2.2.2.2 counted
   refine Checked.seq (B := fun r t => r.2.kappas = order.kappas ∧ OrderBound r.2 t ∧ layOutBound r.1 t)
     (P := fun w r => ∀ value, OrderReads w value order → OrderReads w value r.2 ∧ layOutReads w value r.1) ?_
@@ -92,13 +95,13 @@ theorem stacking_blocks_checked {s : Builder} (hs : Allocated s) {memory : OneHo
         ⟨lowA, highA, powerA, offA⟩ => ⟨⟨lowA, fun cap => le_min highA cap, powerA⟩, ⟨lowB, powerB⟩, offA, offB, offC⟩
   obtain ⟨stackedBound, stackPower, pushedBound, pushPower, countBound, ⟨stackHigh, capStack⟩,
     ⟨pushHigh, capPush⟩, stackedKappas, pushedKappas, countedKappas⟩ := hx
-  have smallStack : max Spec.Verifier.Whir.minLogStack (log2Ceil x.1.2.1.high) ≤ 63 := by
+  have smallStack : max LeanVM.Parameters.Whir.minLogStack (log2Ceil x.1.2.1.high) ≤ 63 := by
     rw [capStack]
     exact (log_capped_le window.1 _).trans (window.2.trans (by decide))
   refine Checked.seq (logSize_checked hu stackPower _ smallStack) fun sb v hv uv hsb => ?_
   obtain ⟨stack, bits⟩ := sb
   obtain ⟨hstack, hbits, _, hlen⟩ := hsb
-  have cap : x.1.2.1.high ≤ 2 ^ Spec.Verifier.Whir.maxLogStack := by
+  have cap : x.1.2.1.high ≤ 2 ^ LeanVM.Parameters.Whir.maxLogStack := by
     rw [capStack]
     exact (Nat.min_le_right _ _).trans (Nat.pow_le_pow_right (by omega) window.2)
   refine Checked.seq (lanes_checked hv x.1.2.1 hstack hbits cap) fun lanes v2 hv2 uv2 hlanes => ?_
@@ -121,7 +124,7 @@ theorem stacking_blocks_checked {s : Builder} (hs : Allocated s) {memory : OneHo
     exact List.mem_of_getElem? found
   refine Checked.seq (Checked.option hv4 _) fun qkeccak v5 hv5 v45 hqk => ?_
   have qkeccakBound : ValBound qkeccak.power v5 := by
-    cases found : columns'[Spec.Verifier.qkeccak]? with
+    cases found : columns'[LeanVM.Protocol.Verifier.qkeccak]? with
     | none => simp [found] at hqk
     | some column =>
       have e : column = some qkeccak := by simpa [found] using hqk
@@ -147,7 +150,7 @@ theorem stacking_blocks_checked {s : Builder} (hs : Allocated s) {memory : OneHo
       · rw [e] at h
         cases h
     · rename_i e
-      cases slot : Spec.Verifier.keccakSlot y.2 with
+      cases slot : LeanVM.Protocol.Verifier.keccakSlot y.2 with
       | none =>
         refine Checked.pure ht (fun b hb => by cases hb) fun _ _ _ _ => ?_
         refine ⟨fun b hb => ?_, fun _ _ => rfl, fun _ _ h => ?_⟩
@@ -206,19 +209,19 @@ theorem stacking_blocks_checked {s : Builder} (hs : Allocated s) {memory : OneHo
   · simpa using (depthReads _ (pushTotal_eq ▸ lowPush) fitsPush (pushTotal_eq ▸ powerPush)).2.1
   subst sameHeights
   obtain ⟨heightValue, heightAt, heightReads⟩ := forall₂_getElem? hhr hheight
-  have heightValue' : lc.tableLogHeights.getD Spec.Verifier.opKeccak 0 = heightValue := by
+  have heightValue' : lc.tableLogHeights.getD LeanVM.Protocol.Verifier.opKeccak 0 = heightValue := by
     simp [List.getD_eq_getElem?_getD, heightAt]
   have pushedTake : pushed = (Universal.blockKappaSources l.logBytecode).take
-      (3 + (Spec.Verifier.tables.map (·.flushes.push.length)).sum) := by
+      (4 + (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum) := by
     simp [pushed, push]
   have countedDrop : counted = ((Universal.blockKappaSources l.logBytecode).drop
-      (3 + (Spec.Verifier.tables.map (·.flushes.push.length)).sum)).drop
-      (3 + (Spec.Verifier.tables.map (·.flushes.push.length)).sum) := by
+      (4 + (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum)).drop
+      (4 + (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum) := by
     have total := blockSources_length l.logBytecode
     have lengths := congrArg List.length pushPull
     simp only [List.splitAt_eq, List.length_take, List.length_drop, total, push] at lengths
     simp only [counted, List.splitAt_eq, push]
-    by_cases same : l.pull.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum
+    by_cases same : l.pull.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum
     · rw [same]
     · rw [List.drop_eq_nil_of_le, List.drop_eq_nil_of_le] <;> simp only [List.length_drop, total] <;> omega
   refine ⟨fun source kappa e => orderReads.1 source kappa e, ?_, ?_, ?_, ?_⟩
@@ -239,8 +242,8 @@ theorem stacking_blocks_checked {s : Builder} (hs : Allocated s) {memory : OneHo
 that agrees with its end reads the blocks of the stacking as the stock placements of each stock layout `lc` of the
 class (`stacking_blocks_checked`). The stack of the class fits the stack log of the circuit. -/
 theorem stacking_blocks_replay {s : Builder} (hs : Allocated s) {memory : OneHot} {heights : List OneHot} {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack)
-    (push : l.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (push : l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum)
     (hm : OneHotBound memory s) (hh : ∀ o ∈ heights, OneHotBound o s) {m : Nat} {hs' : List Nat}
     (memoryReads : ∀ w, Agrees w s → OneHotReads w memory m)
     (heightsReads : ∀ w, Agrees w s → List.Forall₂ (OneHotReads w) heights hs')
@@ -262,25 +265,25 @@ memory of `2^16` words and tables of `2^10` rows give a stock layout `lc`, and t
 blocks of `lc` fits its stack. -/
 theorem stacking_blocks_guard : ∃ (code : List K) (m : Nat) (rows : List Nat) (lc l : Layout),
     buildLayout code m rows = some lc ∧ l.stackLog = 27 ∧
-    (Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack) ∧
-    l.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum ∧ lc.logBytecode = l.logBytecode ∧
+    (LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack) ∧
+    l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum ∧ lc.logBytecode = l.logBytecode ∧
     stackTotal l.logBytecode m lc.tableLogHeights ≤ 2 ^ l.stackLog ∧
     stackTotal l.logBytecode m lc.tableLogHeights < 2 ^ 64 ∧ pushTotal l.logBytecode m lc.tableLogHeights < 2 ^ 64 := by
   have built : (buildLayout (List.replicate 16 (0 : K)) 16 (List.replicate 6 (2 ^ 10))).isSome := by decide +kernel
   obtain ⟨lc, hlc⟩ := Option.isSome_iff_exists.mp built
   obtain ⟨logLength, hlog, -, -, -, -, -, -, heights, -, -, bytecode, buses⟩ := buildLayout_parts hlc
-  have four : Spec.Verifier.log2Strict (List.replicate 16 (0 : K)).length = some 4 := by decide +kernel
+  have four : LeanVM.Protocol.Verifier.log2Strict (List.replicate 16 (0 : K)).length = some 4 := by decide +kernel
   rw [four, Option.some_inj] at hlog
   subst hlog
   have ten : lc.tableLogHeights = List.replicate 6 10 := by rw [heights]; decide +kernel
-  have pushLength : lc.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum := by
+  have pushLength : lc.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum := by
     have := congrArg (·.1.length) buses
     rw [ten] at this
     simp only at this
     rw [this]
     decide +kernel
   refine ⟨_, 16, _, lc, { lc with stackLog := 27 }, hlc, rfl,
-    ⟨show 16 ≤ 27 by decide, show 27 ≤ 30 by decide⟩, pushLength, rfl, ?_⟩
+    ⟨show 16 ≤ 27 by decide, show 27 ≤ 32 by decide⟩, pushLength, rfl, ?_⟩
   simp only [bytecode, ten, stackTotal_groups, pushTotal_value, stackGroups]
   decide
 

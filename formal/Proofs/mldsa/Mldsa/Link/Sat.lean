@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Mldsa.Circuit.Gb
+public import Spec.Mldsa.Circuit.Gb
 public import Mldsa.Bits.Gadgets
 
 /-!
@@ -27,13 +27,11 @@ This is the target of the wiring's side of the proof (cells satisfying v5p's rel
 valuation satisfying every row and asserted equality of the builder's last state).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Link
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 
 /-- The gate's value `V = Y + C + X·C` of a row under `val`. -/
 def gateV (val : Src → K) (r : Row) : K := Mldsa.Bits.gate (val r.x) (val r.y) (val r.c)

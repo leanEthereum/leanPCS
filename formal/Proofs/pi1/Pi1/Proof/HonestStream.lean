@@ -21,16 +21,18 @@ The witness is a function of the input and the stock proof (`wit`). The Rust tak
 generator, which replays the stock proof.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (KeccakChannel ChannelM)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
-open LeanPCS.Security.Pi1 (Input Root)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (KeccakChannel ChannelM)
+open Spec.VerifierCircuit (Circuit)
+open Security.Pi1 (Input Root)
 open Pi1.Proof.Knowledge (chainLayout tailChalsOf)
 
 section With

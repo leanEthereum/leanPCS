@@ -14,12 +14,12 @@ output limbs of two gates. So the first limb of the claim reaches a kept class (
 is such a value where the evaluation has new cells (`terminalValue_new`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 
 private theorem constant_cached {v : UInt64} {s t : Builder} {i : Word}

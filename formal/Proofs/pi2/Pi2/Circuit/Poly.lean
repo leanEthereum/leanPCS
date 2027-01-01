@@ -1,7 +1,7 @@
 module
 
-public import LeanPCS.Spec.Pi2.Compile.Builder
-public import LeanPcs.Common.FieldLaws
+public import Spec.Pi2.Compile.Builder
+public import Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.Abel
 public import Mathlib.Tactic.Ring
@@ -16,20 +16,18 @@ of every term ever added (`build_eval`, `sem_linear`, `sem_quadratic`, `sem_add`
 regions mean what their construction says, whatever cancels.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2.Compile LeanPcs.Field
+open LeanVM.Parameters Spec.Pi2.Compile LeanPcs.Field
 
 /-- One term's value: a linear term's (its key's second cell `linearKey`) or a quadratic term's. -/
 def termValue (cells : Nat → K) (t : (Nat × Nat) × UInt64) : K :=
   K.ofLane t.2 * (if t.1.2 = linearKey then cells t.1.1 else cells t.1.1 * cells t.1.2)
 
 /-- **A builder's value**: the sum of its terms. -/
-def _root_.LeanPCS.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K) : K :=
+def _root_.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K) : K :=
     (p.terms.map (termValue cells)).sum
 
 /-- The word of lane `1` is `1`. -/
@@ -47,7 +45,7 @@ theorem sem_insertTerm (cells : Nat → K) (key : Nat × Nat) (k : UInt64) (l : 
     · have h' : key' = key := by simpa using h
       subst h'
       simp only [h, ↓reduceIte]
-      simp only [List.map_cons, List.sum_cons, termValue, LeanPcs.Field.ofLane_xor, add_mul]
+      simp only [List.map_cons, List.sum_cons, termValue, LeanVM.Protocol.KeccakGkr.ofLane_xor, add_mul]
       abel
     · simp only [h, Bool.false_eq_true, ↓reduceIte]
       split

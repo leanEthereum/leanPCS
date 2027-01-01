@@ -10,8 +10,6 @@ At the invariant of the recording the walk of a range keeps the predicate of eac
 `walkU_allocated`). It records no shuffle (`walkU_shuffles`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
@@ -26,11 +24,12 @@ set_option linter.concreteInstances false in
 /-- At the invariant of the recording, the walk of a range keeps the predicate of each instance of
 `TranscriptRulesU`. -/
 theorem walkU_effect [act : PortActions Walk] [rules : TranscriptRulesU growthInvariant act]
-    (l : Spec.Verifier.Layout) (r : Universal.Range) (input : Digest) : PortsKept (Universal.walk l r input) :=
+    (l : LeanVM.Protocol.Verifier.Layout) (r : Universal.Range) (input : Digest) : PortsKept (Universal.walk l r input)
+        :=
   walkU_expose_effect (inv := growthInvariant) growth_expose l r input
 
 /-- Each run of the walk of a range extends the recording. -/
-theorem walkU_growth (l : Spec.Verifier.Layout) (r : Universal.Range) (input : Digest) :
+theorem walkU_growth (l : LeanVM.Protocol.Verifier.Layout) (r : Universal.Range) (input : Digest) :
     ∀ t, KeepsPorts ((Universal.walk l r input).run t) := walkU_effect l r input
 
 /-- A run of the walk of a range keeps the allocation table and its copy forest ready. -/

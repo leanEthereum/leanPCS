@@ -3,28 +3,32 @@ module
 public import VerifierCircuit.Proof.ComposeCorrect
 public import VerifierCircuit.Proof.WalkForward
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Pi1 (Input digest)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Security.Pi1 (Input digest)
 
 /-- The real public-input and seed operations construct a synchronized initial stock state. -/
 theorem honest_front_start (code : List K) (i : Input) (u : Bytes) :
     ∃ (ws : Digest) (b : Builder) (t : Transcript) (a : Builder),
-      (publicWords i).run {} = some (ws,b) ∧ (Transcript.new u (Spec.Verifier.fiatShamirIv code) ws).run b = some
+      (publicWords i).run {} = some (ws,b) ∧ (Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws).run b =
+          some
       (t,a) ∧
       Synchronized a t (initialStock code (digest i) u) ∧ Bounded ws a ∧ t.front.toList = [] ∧
       a.circuit.ports.size = 4 ∧ ∀ w, Agrees w a → a.circuit.ports.toList.map w = inputWords i ∧
       ws.map w = digest i := by
   obtain ⟨ps,ws,b,pub,alloc,ids,ports,back,forward⟩ := publicWords_spec i initial_allocated
-  obtain ⟨sp,a,seed,ready,ext,spBound,ground⟩ := seed_replay alloc (Spec.Verifier.fiatShamirIv code) ws ids
+  obtain ⟨sp,a,seed,ready,ext,spBound,ground⟩ := seed_replay alloc (LeanVM.Protocol.Verifier.fiatShamirIv code) ws ids
   let t : Transcript := { cursor := ⟨u,false⟩, sponge := sp }
-  have tr : (Transcript.new u (Spec.Verifier.fiatShamirIv code) ws).run b = some (t,a) := by
+  have tr : (Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws).run b = some (t,a) := by
     simp [Transcript.new,t,seed]
   have data {w : Word → UInt64} (ha : Agrees w a) : Holds w b ∧ ps.map w = inputWords i ∧ ws.map w = digest i := by
     have hb := ext.agrees ha
@@ -39,7 +43,7 @@ theorem honest_front_start (code : List K) (i : Input) (u : Bytes) :
     intro w agree
     have before := (data agree).1
     exact ⟨ext.raw w agree before.1,(ext.copies w).mpr before.2⟩
-  have portStep : PortsKept (Transcript.new u (Spec.Verifier.fiatShamirIv code) ws) := by
+  have portStep : PortsKept (Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws) := by
     unfold Transcript.new Sponge.new; repeat port_step
   have portList : a.circuit.ports.toList = ps := by
     rw [(show KeepsPorts _ from portStep).eq tr,ports]; simp

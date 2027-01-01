@@ -13,13 +13,13 @@ alone word alone for any list of old words. `readIf` and `switched` keep the fra
 frame `Steps` of `assertEqIf` and `switched` follows.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A selection performs no join. -/
 theorem mux_quiet (sel on off : Val) : Quietly (mux sel on off) := by unfold mux; repeat quiet_step

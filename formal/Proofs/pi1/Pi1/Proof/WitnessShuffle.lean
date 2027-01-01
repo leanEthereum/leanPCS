@@ -10,14 +10,14 @@ Shuffle `k` has the rows `o_k … o_k + n_k` of each half of the record table, a
 of each row read its record (`record_value`). So each shuffle holds on the witness (**`shuffles_hold`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement LeanPcs.Field
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate Permutation Shuffle readExt words)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation Shuffle readExt words)
 
 /-- Each row of a flattened list is a row of one part. -/
 theorem flatMap_index {α β : Type} (l : List β) (f : β → List α) {z : ℕ} (hz : z < (l.flatMap f).length) :

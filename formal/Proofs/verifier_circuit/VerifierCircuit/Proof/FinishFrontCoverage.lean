@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.FinishQueue
 import Batteries.Control.Lemmas
 import Mathlib.Tactic.IntervalCases
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.ComposeTopology
-public import LeanPCS.Spec.VerifierCircuit.Universal.Counts
+public import Spec.VerifierCircuit.Universal.Counts
 import Batteries.Control.Lemmas
 
 /-! # The sizes of two runs up to their hint values
@@ -13,13 +13,13 @@ with the same entries can differ in shape. The gadgets that read a one-hot only 
 are equal at a one-hot and at its erasure.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] lexOrd
 
@@ -49,7 +49,7 @@ def stacking (s : Stacking) : Stacking :=
            columns := s.columns.map (Option.map block), sides := s.sides.map (List.map block) }
 
 /-- A level of the ladder without the value of its height. -/
-def level (v : Whir.Level) : Whir.Level := { v with height := oneHot v.height }
+def level (v : Universal.Whir.Level) : Universal.Whir.Level := { v with height := oneHot v.height }
 
 /-- A ladder without the values of its one-hots. -/
 def ladder (l : Whir.Ladder) : Whir.Ladder :=

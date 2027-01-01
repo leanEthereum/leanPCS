@@ -13,13 +13,11 @@ algebra of solving a check affine in `σ(t)` (`solved_eq_iff`), and `num1_eq`: w
 numerator `w_m c_h C_n B + Θ` of the block fold's claim on `Q` is D8t's.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2
+open LeanVM.Parameters Spec.Pi2
 
 /-! ## The channel's failures -/
 

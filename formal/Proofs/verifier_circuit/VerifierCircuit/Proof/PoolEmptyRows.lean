@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.PoolEmptyCursor
 import VerifierCircuit.Proof.WhirOpeningUOpenEntries
 import VerifierCircuit.Proof.WhirLevelUKeptRows
 
-open LeanPCS
-
 /-! # The rows of a level at the hints of the empty proof
 
 `Whir.rows` opens the tree of a level under its activity bit. Where the bit reads one, the transcript reads and has no
@@ -20,8 +18,12 @@ after the level (`rows_emptyPool`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Level)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Level)
 
 attribute [local irreducible] KeptRun
 
@@ -37,11 +39,11 @@ private theorem level_some {n d : ℕ} (hn : n < 2 ^ 31) (hd : d < 64) :
     Universal.Merkle.level n d = some (HashPool.Encoding.field.level n d) := by
   simp [Universal.Merkle.level, HashPool.Encoding.field, hd, show n < 2147483648 from hn]
 
-private theorem HonestEntries.length {xs : List ℕ} {f : ℕ → Spec.Verifier.Compile.Opening}
+private theorem HonestEntries.length {xs : List ℕ} {f : ℕ → LeanVM.Protocol.Compile.Opening}
     {es : List Universal.Merkle.Entry} (he : HonestEntries xs f es) : es.length = xs.length := by
   simpa using he.slots.length_eq
 
-private theorem HonestEntries.zeros {xs : List ℕ} {f : ℕ → Spec.Verifier.Compile.Opening}
+private theorem HonestEntries.zeros {xs : List ℕ} {f : ℕ → LeanVM.Protocol.Compile.Opening}
     {es : List Universal.Merkle.Entry} (he : HonestEntries xs f es) {width : ℕ}
     (zero : ∀ q, (f q).leaf = List.replicate width 0) (n : ℕ) : ∀ e ∈ es, ∀ j < n, e.path.leaf.getD j 0 = 0 := by
   intro e hes j _
@@ -51,15 +53,15 @@ private theorem HonestEntries.zeros {xs : List ℕ} {f : ℕ → Spec.Verifier.C
 
 /-- An opening runs its entries, then its records from the pool and the transcript after the entries. -/
 private theorem open_entries {pool pool' : Universal.Merkle.Pool} {tree : Universal.Merkle.Tree} {queries : List Val}
-    {rowWords : OneHot} {leafWords : ℕ} {fold : List Word → Build Val} {t t' u : Transcript} {s b : Builder}
+    {rowWords : OneHot} {fold : List Word → Build Val} {t t' u : Transcript} {s b : Builder}
     {es : List Universal.Merkle.Entry} {r : List Val × Universal.Merkle.Pool}
-    (entries : ((Universal.Merkle.entries pool tree queries rowWords.value leafWords).run t).run s =
+    (entries : ((Universal.Merkle.entries pool tree queries rowWords.value).run t).run s =
       some (((es, pool'), t'), s))
-    (run : ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s = some ((r, u), b)) :
-    u = t' ∧ (Universal.Merkle.opening pool' tree queries es rowWords leafWords fold).run s = some (r, b) := by
+    (run : ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = some ((r, u), b)) :
+    u = t' ∧ (Universal.Merkle.opening pool' tree queries es rowWords fold).run s = some (r, b) := by
   unfold Universal.Merkle.open at run
   rw [run_bind_of entries] at run
-  change (Universal.Merkle.opening pool' tree queries es rowWords leafWords fold >>= fun a => pure (a, t')).run s =
+  change (Universal.Merkle.opening pool' tree queries es rowWords fold >>= fun a => pure (a, t')).run s =
     _ at run
   rw [StateT.run_bind] at run
   obtain ⟨⟨a, d⟩, h, e⟩ := Option.bind_eq_some_iff.mp run
@@ -108,14 +110,14 @@ private theorem open_live {s : Builder} {t : Transcript} (hs : Allocated s) (cur
     (inside : ∀ q ∈ positions.map (fun v => (eval (hints s) v).c0.lane.toNat), q < 2 ^ height)
     (count : ∃ ys : List ℕ, ys.length = c.queries[tree.number]! ∧
       ∀ x, x ∈ positions.map (fun v => (eval (hints s) v).c0.lane.toNat) ↔ x ∈ ys)
-    {rowWords : OneHot} {leafWords : ℕ} (fits : rowWords.value ≤ leafWords) {fold : List Word → Build Val}
+    {rowWords : OneHot} {fold : List Word → Build Val}
     (hfold : ∀ ws, @KeepsPorts allocatedKept _ (fold ws)) {r : List Val × Universal.Merkle.Pool} {u : Transcript}
-    {b : Builder} (run : ((Universal.Merkle.open pool tree positions rowWords leafWords fold).run t).run s =
+    {b : Builder} (run : ((Universal.Merkle.open pool tree positions rowWords fold).run t).run s =
       some ((r, u), b)) :
     EmptyCursor b u ∧ EmptyPool c levels (tree.number + 1) r.2 b := by
   set xs := positions.map fun v => (eval (hints s) v).c0.lane.toNat
   obtain ⟨es, nodes, c', proof, entries, he, perm⟩ := entries_empty (s := s) pool tree positions rowWords.value
-    leafWords xs cursor.1 cursor.2 few (by omega) fits rfl (hvalue ▸ inside)
+    xs cursor.1 cursor.2 few (by omega) rfl (hvalue ▸ inside)
   obtain ⟨rfl, opening⟩ := open_entries entries run
   obtain ⟨-, nodesEq, -, bound, gives, takes⟩ :=
     (opening_values (pool := { pool with nodes := pool.nodes ++ nodes.toArray }) hs hpool.bound hfold hroot hactive
@@ -139,12 +141,12 @@ private theorem open_dead {s : Builder} {t : Transcript} (hs : Allocated s) (off
     {tree : Universal.Merkle.Tree} (few : tree.number < 2 ^ 31) (hroot : Bounded tree.root s)
     (hactive : ValBound tree.active s) (hheight : OneHotBound tree.height s) (active : eval (hints s) tree.active = 0)
     {height : ℕ} (reads : OneHotReads (hints s) tree.height height) (deep : height < 64) {positions : List Val}
-    (length : positions.length = slot.queries.length) {rowWords : OneHot} {leafWords : ℕ}
+    (length : positions.length = slot.queries.length) {rowWords : OneHot}
     {fold : List Word → Build Val} (hfold : ∀ ws, @KeepsPorts allocatedKept _ (fold ws))
     {r : List Val × Universal.Merkle.Pool} {u : Transcript} {b : Builder}
-    (run : ((Universal.Merkle.open pool tree positions rowWords leafWords fold).run t).run s = some ((r, u), b)) :
+    (run : ((Universal.Merkle.open pool tree positions rowWords fold).run t).run s = some ((r, u), b)) :
     u = t ∧ EmptyPool c levels (k + 1) r.2 b := by
-  obtain ⟨es, entries, he⟩ := entries_inactive (s := s) pool tree positions rowWords.value leafWords off
+  obtain ⟨es, entries, he⟩ := entries_inactive (s := s) pool tree positions rowWords.value off
   obtain ⟨rfl, opening⟩ := open_entries entries run
   obtain ⟨-, nodesEq, -, bound, gives, takes⟩ := (opening_values hs hpool.bound hfold hroot hactive hheight reads
     (.inl active) he.first (he.zeros (fun _ => rfl) _) (level_some few deep) (level_some few (by omega))).run opening
@@ -172,7 +174,7 @@ theorem rows_emptyPool {s : Builder} {t : Transcript} (hs : Allocated s) (cursor
     {rowWords : OneHot} {leafWords : ℕ} (fits : rowWords.value ≤ leafWords) {fold : List Word → Build Val}
     (hfold : ∀ ws, @KeepsPorts allocatedKept _ (fold ws)) :
     ∀ {r : List Val × Universal.Merkle.Pool} {u : Transcript} {b : Builder},
-      ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold).run t).run s =
+      ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold).run t).run s =
         some ((r, u), b) →
       Keeps s b ∧ Allocated b ∧ EmptyCursor b u ∧ EmptyPool c levels (k + 1) r.2 b := by
   -- The fold of the rows shadows the hypothesis `fold` on the levels of the class.
@@ -180,18 +182,18 @@ theorem rows_emptyPool {s : Builder} {t : Transcript} (hs : Allocated s) (cursor
   intro r u b run
   subst number
   have ports : ∀ t₀, @KeepsPorts allocatedKept _
-      ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold).run t₀) :=
+      ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold).run t₀) :=
     switched_ports (inv := allocatedKept) _ _ (open_ports (inv := allocatedKept) pool tree positions rowWords
-      leafWords fold hfold) fun a => Mux.prod_ports (Mux.list_ports fun a b => Mux.val_ports a _ b)
+      fold hfold) fun a => Mux.prod_ports (Mux.list_ports fun a b => Mux.val_ports a _ b)
         (fun a _ => KeepsPorts.pure (inv := allocatedKept) a) a _
   obtain ⟨keeps, allocated⟩ := (KeptRun.ofAllocated (ports t) hs).run run
   refine ⟨keeps, allocated, ?_⟩
   have live (hk : tree.number < c.folds.length) {r : List Val × Universal.Merkle.Pool} {u : Transcript}
-      {b : Builder} (run : ((Universal.Merkle.open pool tree positions rowWords leafWords fold).run t).run s =
+      {b : Builder} (run : ((Universal.Merkle.open pool tree positions rowWords fold).run t).run s =
         some ((r, u), b)) : EmptyCursor b u ∧ EmptyPool c levels (tree.number + 1) r.2 b := by
     obtain ⟨hclass, hvalue, pos, le⟩ := classLevel hk
     exact open_live hs cursor hslot hpool hk few hroot hactive hheight (by simp [active, hk]) reads deep hclass
-      hvalue length nonempty (lanes_below deep small) (lanes_count pos (length ▸ le) (copies hk)) fits hfold run
+      hvalue length nonempty (lanes_below deep small) (lanes_count pos (length ▸ le) (copies hk)) hfold run
   unfold Universal.Whir.rows at run
   by_cases one : tree.active = .constant 1
   · rw [one, switched_one] at run

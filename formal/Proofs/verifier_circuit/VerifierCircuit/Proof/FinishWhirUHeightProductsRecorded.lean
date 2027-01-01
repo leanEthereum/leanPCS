@@ -13,19 +13,19 @@ keeps a compact address, also where it is a two-use product output. This is the 
 `PendingRecords`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Security.Pi1 (Input)
+open Security.Pi1 (Input)
 attribute [local instance] growthInvariant
 
 /-- Each complete recording has a pin state, so two cached words share a copy class only in the class of word 0. -/
-theorem recordedU_pinState {l : Spec.Verifier.Layout} {r : Range} {code : List K} {cap : Nat}
+theorem recordedU_pinState {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {cap : Nat}
     (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     Pins.PinState o.builder := by
@@ -44,7 +44,7 @@ theorem recordedU_pinState {l : Spec.Verifier.Layout} {r : Range} {code : List K
 
 /-- The height entries after entry 0 of each level of the ladder that are two-use product outputs have compact
 addresses (the field `heightProducts` of `PendingRecords`). -/
-theorem recordedU_heightProducts : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
+theorem recordedU_heightProducts : ∀ {code : List K} {cap : Nat} {r : Range} {l : LeanVM.Protocol.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →
     ∀ slot ∈ f.result.opening.ladder.levels, ∀ x ∈ slot.height.entries.drop 1, ∀ c ∈ x.cells, ∀ j ∈ c.toList,

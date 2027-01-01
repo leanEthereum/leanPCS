@@ -24,16 +24,14 @@ when a last part whose value is discarded is dropped (`Pr_run'_map_const`), whic
 be accepted is (`Pr_traced_capped`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Se
 
-open Spec Spec.Membership Spec.Field Spec.LeanIsa
-open LeanPCS.Security.Membership (Adversary Outcome BreaksKnowledgeSoundness ksBound knowledgeSoundnessExperiment)
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open Security.Membership (Adversary Outcome BreaksKnowledgeSoundness ksBound knowledgeSoundnessExperiment)
 open Membership.Soundness (TraceOutcome experimentT experimentC acceptsT acceptsC checkWith capped)
 open LeanPcs.Zk.Masked Membership.Zk.Compose
 open LeanPcs.Zk (embedZ lazyImpl liftZ liftZ_cost plainBase runRom toModel)
@@ -146,7 +144,7 @@ theorem ofReal_Pr_simulator (c : Rpm.Comp Bool) :
 /-- **An event in the random-permutation model** is the game's with SHAKE256-320 the sponge over `π`. -/
 theorem ofReal_Pr_run (c : Rpm.Comp Bool) :
     ENNReal.ofReal (Rpm.Pr (Rpm.run c) (· = true)) =
-      Pr{let b ← LeanPcs.Common.runWithRandomPermutation (simulateQ LeanPcs.Zk.toModel (LeanPcs.Zk.liftZ c))}[b =
+      Pr{let b ← Common.runWithRandomPermutation (simulateQ LeanPcs.Zk.toModel (LeanPcs.Zk.liftZ c))}[b =
         true] := by
   rw [toModel_liftZ, Rpm.Pr_run]
 

@@ -12,13 +12,13 @@ classes against a constant. `readIf` and `switched` keep the classes when their 
 do. `grindCheckIf` is not here, since `bits` joins the nonce word with its packed bits.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- A selection keeps the descriptor classes. -/

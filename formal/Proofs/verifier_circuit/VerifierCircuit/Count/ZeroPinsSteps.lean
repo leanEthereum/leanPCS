@@ -10,8 +10,6 @@ ends with `ZeroPins`. Quiet steps keep it, and the `Steps` facts of the first pa
 second part.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count

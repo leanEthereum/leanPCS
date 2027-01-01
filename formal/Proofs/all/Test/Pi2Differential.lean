@@ -14,8 +14,6 @@ roots (`Test.Pi2Release.deployed`), and that only the real proof gives its state
 a revert fails `LEANPCS_VERIFIER`.
 -/
 
-open LeanPCS
-
 open Spec Spec.Pi2
 
 def classes : List (String × Spec.Inner.Data.Class × Spec.Inner.Release.Class) :=

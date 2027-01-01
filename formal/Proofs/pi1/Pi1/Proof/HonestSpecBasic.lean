@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi1.Prover
+public import Spec.Pi1.Prover
 public import Pi1.Proof.Joint
 public import Pi1.Proof.Rounds
 public import Pi1.Proof.Eq
@@ -15,13 +15,13 @@ coefficients (`pairMessage_eq`, `tripleMessage_eq`). The kernel's entries are `e
 is `rowValue` (`wordsAt_eq`), and `chain` gives the digits (`chain_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds Pi1.Statement
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- An array as a table, zero past its end. -/
 def tableOf (t : Array E) (i : ℕ) : E := t.getD i 0

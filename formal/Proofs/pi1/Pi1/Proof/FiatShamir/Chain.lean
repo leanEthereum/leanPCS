@@ -17,8 +17,6 @@ Off the bad rate answers, such a chain is not lost at the start and won at the e
 `ncard_chals_le` counts the rate answers whose challenges are in a set.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -28,15 +26,17 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs PcsUse.Rate Pi2.Rounds Pi2.Chain
-open LeanPcs (PermutationTranscript)
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs PcsUse.Rate Pi2.Rounds Pi2.Chain
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 
 variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 
 /-- **A chain of the transcript**: the label's answer, then each message's, each message starting with the state
 its predecessor's answer leaves. -/
-def ChainIn (T : LeanPcs.PermutationTranscript) (lab : Spec.Bytes) (msgs : List (Spec.Bytes × RateAns)) : Prop :=
+def ChainIn (T : LeanVM.PermutationTranscript) (lab : Spec.Bytes) (msgs : List (Spec.Bytes × RateAns)) : Prop :=
   ∃ a₀, rateAnswersOf T (lab ++ [chainTag]) = some a₀ ∧
     ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [chainTag]) = some msgs[k].2 ∧
       msgs[k].1.take Spec.Chain.stateBytes = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2
@@ -78,7 +78,7 @@ theorem getD_range (ws : List (Option Words)) (n k : ℕ) (hk : k < n) :
 /-! ## The chain is not lost and won -/
 
 /-- **A chain of a transcript off its bad answers is not lost at the start and won at the end.** -/
-theorem not_lostWon {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
+theorem not_lostWon {T : LeanVM.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
     (hstab : ¬ FreshBad PcsUse.stableBad T) {lab : Spec.Bytes} {msgs : List (Spec.Bytes × RateAns)}
     (hc : ChainIn T lab msgs) (hlen : msgs.length ≤ S.rounds.length) {s : St} (hlab : S.label lab = some s)
     {log : Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
@@ -149,7 +149,7 @@ theorem not_lostWon {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (a
 
 /-- **A transcript holds a chain lost at the start and won at the end**, read with the words extracted from a log of
 a prefix of it. -/
-def LostWonIn (T : LeanPcs.PermutationTranscript) : Prop :=
+def LostWonIn (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ (lab : Spec.Bytes) (msgs : List (Spec.Bytes × RateAns)) (s : St) (log : Rpm.Log) (tc : ℕ)
     (ws : List (Option Words)), ChainIn T lab msgs ∧ msgs.length ≤ S.rounds.length ∧ S.label lab = some s ∧
       LeanPcs.commitQueries log = T.take tc ∧ tc ≤ T.length ∧

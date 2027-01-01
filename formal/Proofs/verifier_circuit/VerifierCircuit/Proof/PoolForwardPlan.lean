@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+public import Spec.VerifierCircuit.Universal.Merkle
 
 /-! # The planner of the pool
 
@@ -16,8 +16,8 @@ and `matching` sends the given claims to equal taken claims by a permutation (`m
 
 namespace VerifierCircuit.Proof.HashPool
 
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle (Hint Node Sizes plan matching)
-open LeanPCS.Spec.Keccak (Digest256)
+open Spec.VerifierCircuit.Universal.Merkle (Hint Node Sizes plan matching)
+open LeanVM.Protocol (Digest256)
 
 /-- The claims that the units give. -/
 def unitGives (units : List Node) : List Hint := units.map (·.claims.1)
@@ -176,7 +176,7 @@ private theorem failure_eq {α} : (failure : Option α) = none := rfl
 
 private theorem chainStep_claims (d : Digest256) :
     ({ children := #v[d, default] } : Node).claims.2 = ({ digest := d }, { index := 1 }) := by
-  have zero : (LeanPCS.Spec.Field.K.ofLane 0 * LeanPCS.Spec.Field.g).lane = 0 := by decide
+  have zero : (LeanVM.Parameters.K.ofLane 0 * LeanVM.Parameters.g).lane = 0 := by decide
   simp only [Node.claims, zero]
   rfl
 

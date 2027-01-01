@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirLevelUKeptRows
 public import VerifierCircuit.Proof.WhirLevelUKeptSteps
 public import VerifierCircuit.Proof.WhirLevel
 
-open LeanPCS
-
 /-! # The part of a level after its query slots
 
 `levelTail` is the text of `FoldState.level` after the query slots: the equality table of the folds, `λ`, the rows of
@@ -17,8 +15,11 @@ the level's tree and `levelEnd`.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- `FoldState.level` after the query slots, with `rowWords` the one-hot of the row length. -/
 def levelTail (state : FoldState) (pool : Universal.Merkle.Pool) (k count logN : Nat) (slot : Level) (claim : Val)
@@ -34,7 +35,7 @@ def levelTail (state : FoldState) (pool : Universal.Merkle.Pool) (k count logN :
     Spec.VerifierCircuit.dot eq lanes
   let lambda ← Transcript.switched slot.next (Val.constant 0) Transcript.sample
   let tree : Universal.Merkle.Tree := ⟨k, state.root, slot.height, slot.active⟩
-  let (values, pool) ← Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold
+  let (values, pool) ← Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold
   levelEnd state slot logN claim folds residual root ood value lambda positions values pool
 
 /-- The part of a level after its query slots: the equality table of the level's folds, `λ`, the switched opening of
@@ -65,17 +66,20 @@ theorem levelTail_kept (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : 
             eval w slot.active = (if active then 1 else 0) → OneHotReads w slot.height height →
             OneHotReads w rowWords row →
             LeafClaims.Opens w pool r.1.2 values active height row (if k = 0 then 2 ^ count else 3 * 2 ^ count)
-              (fun l => Spec.Verifier.dot (Spec.Verifier.eqKernel ((folds.drop state.folds.length).map (eval w)))
+              (fun l => LeanVM.Protocol.Verifier.dot (LeanVM.Protocol.Verifier.eqKernel ((folds.drop
+                                                                                           state.folds.length).map
+                                                                                               (eval w)))
                 (rowLanes k (l.map K.lane))))) ∧
         eval w r.1.1.claim = eval w claim + eval w lambda * (eval w value + eval w lambda *
-          Spec.Verifier.dot (List.zipWith (· * ·) (Spec.Verifier.powers (eval w lambda) positions.length)
+          LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda)
+                                                               positions.length)
             (slot.queries.map (eval w))) (values.map (eval w))) ∧
         (lambda = .constant 0 → r.1.1.glued = state.glued) ∧
         (lambda ≠ .constant 0 → ∃ normalized weights,
           r.1.1.glued = state.glued ++ [⟨folds.length, lambda, ood, normalized, weights⟩] ∧
           SlotCoords w (logN - folds.length) positions normalized ∧
           weights.length = min positions.length slot.queries.length ∧
-          weights.map (eval w) = List.zipWith (· * ·) (Spec.Verifier.powers (eval w lambda) positions.length)
+          weights.map (eval w) = List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
             (slot.queries.map (eval w))) ∧
         r.1.1.residual.map (eval w) = List.zipWith (· + ·) (state.residual.map (eval w)) (residual.map (eval w)) ++
           (state.residual.drop residual.length).map (eval w) ∧
@@ -112,7 +116,7 @@ theorem levelTail_kept (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : 
   rw [StateT.run_bind]
   refine Checked.seq (rows_kept merkle hb₁ hu₁ pool ⟨k, state.root, slot.height, slot.active⟩ positions rowWords
     (if k = 0 then 2 ^ count else 3 * 2 ^ count) _
-    (fun w ws => Spec.Verifier.dot (eq.map (eval w)) (rowLanes k ws))
+    (fun w ws => LeanVM.Protocol.Verifier.dot (eq.map (eval w)) (rowLanes k ws))
     (listBound_grow hpos (sb₀.trans sb₁)) (fun i hi => Nat.lt_of_lt_of_le (hb.root i hi) (sb₀.trans sb₁))
     (valBound_grow hact (sb₀.trans sb₁)) (hheight.grow (sb₀.trans sb₁)) (hrow.grow (sb₀.trans sb₁)) fits
     (fun ws q hq sq hws => rowFold_checked hq k eq (listBound_grow heq (by omega)) ws hws)

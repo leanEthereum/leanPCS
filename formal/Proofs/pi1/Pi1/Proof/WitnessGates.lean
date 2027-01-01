@@ -11,14 +11,14 @@ permutations, the pins and the ports hold on the witness (**`gates_hold`**, **`p
 **`ports_hold`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement LeanPcs.Field
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate Permutation readExt words)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation readExt words)
 
 theorem operand_some {y : Ext} {gate : Bool} {nodes : Nodes} (hy : HasNode y gate nodes) :
     nodes.operand y gate = some (nodes.node y gate) := by

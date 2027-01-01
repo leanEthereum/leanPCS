@@ -30,14 +30,12 @@ hashes are those. The steps:
   holds at its cells (`streamOf_eq`); its hashed claims' ports give the hashes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Polynomial Spec.Field Spec Spec.Pi2 Pi2.Circuit
-open LeanPCS.Spec.Pi2.Compile (Trace)
+open Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Circuit
+open Spec.Pi2.Compile (Trace)
 open Pi2.Piop (pushesAt Shape omega cantorOK gammasOf CopyValid)
 
 /-- A recorded graph's run returns one claim a call. -/

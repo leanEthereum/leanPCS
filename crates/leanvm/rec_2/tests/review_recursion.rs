@@ -12,7 +12,7 @@
 //!   verifier (one of each kind), a hash of a π1 claim that is not the circuit's, another public input, a
 //!   zero port's limbs forced to zero against their producers, a hole moved, a `one` slot's consumer cleared. In every
 //!   case π2's claim on `Q` is false on the committed table, its opening by the honest opener is rejected by
-//!   `lean_pcs_verifier`, and the statement the contract returns hashes exactly that false claim (so the block cannot
+//!   `lean_pcs`, and the statement the contract returns hashes exactly that false claim (so the block cannot
 //!   prove it).
 //!
 //! `LEANVM_GUEST=<prepared guest> cargo test --release -p leanvm_rec_2 --test review_recursion -- --include-ignored --nocapture`
@@ -211,8 +211,8 @@ fn false_statements_end_to_end() {
             Cheat::None,
             Cheat::AbsorbInG,
             Cheat::OverflowInQ,
-            Cheat::AbsorbInK(12),
-            Cheat::AbsorbInK(15),
+            Cheat::AbsorbInK(3),
+            Cheat::AbsorbInK(0),
         ];
         let inner_honest = pi1::claims(layout, &recorded1.iv, &pass.public, &stream1).expect("π1's proof");
         let (public_input, values) = adapt::public_values(&honest.public);
@@ -392,7 +392,7 @@ fn false_statements_end_to_end() {
                 let mut changed = word;
                 changed[byte] ^= 0x10;
                 bad[k] = PublicValue::Hash(changed);
-                for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(12)] {
+                for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(3)] {
                     let (hold, verified, _) = attempt(
                         &format!("claim hash {k}'s byte {byte} changed"),
                         &witness,

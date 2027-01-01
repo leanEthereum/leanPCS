@@ -12,14 +12,14 @@ at or after its start (`place_start_le_offset`), so the columns of `C1` are apar
 column takes its values at the tags (`polyAt_c1Write`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 /-! ## `place` -/
 

@@ -5,7 +5,7 @@ public import VerifierCircuit.Proof.SwitchTopology
 public import VerifierCircuit.Proof.RingSwitchUFinish
 import Batteries.Control.Lemmas
 import LeanPcs.Field
-import LeanPcs.Generator
+import LeanVM.Parameters.Generator
 
 /-! # Topology of the size gadgets
 
@@ -15,13 +15,13 @@ change. The search of the class and the bits of an exponent read hint values: th
 and the bits of a constant power are the same at each hint below `2^63`, because `x` has order `2^64 - 1`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem any_value (a : Val) : Mirrors a.value a.value (fun _ _ => True) :=
   ⟨fun h run => by cases run; exact ⟨_, _, rfl, h, trivial⟩⟩
@@ -109,12 +109,13 @@ theorem powerOf_topology (bits : List Val) : FixedBuild (powerOf bits) :=
   Mirrors.foldEq _ _ fun _ _ => (mul_topology _ _).bindEq fun _ => (add_topology _ _).bindEq fun _ =>
     mul_topology _ _
 
-private theorem gpow_inj {a b : Nat} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1) (h : Spec.Verifier.gpow a =
-    Spec.Verifier.gpow b) : a = b := by
-  apply LeanPcs.Generator.gpow_injOn ha hb
-  apply LeanPcs.Field.ofK_injective
+private theorem gpow_inj {a b : Nat} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1) (h : LeanVM.Protocol.Verifier.gpow a =
+                                                                                   LeanVM.Protocol.Verifier.gpow b) : a
+                                                                                       = b := by
+  apply LeanVM.Parameters.gpow_injOn ha hb
+  apply LeanVM.Parameters.ofK_injective
   change ofK g ^ _ = ofK g ^ _ at h
-  rwa [← LeanPcs.Field.ofK_pow, ← LeanPcs.Field.ofK_pow] at h
+  rwa [← LeanVM.Parameters.ofK_pow, ← LeanVM.Parameters.ofK_pow] at h
 
 /-- The bits of an exponent of `power` record the same cells at each exponent below `2^stop`. A constant power has one
 exponent below `2^63`, so its constant bits are the same. -/

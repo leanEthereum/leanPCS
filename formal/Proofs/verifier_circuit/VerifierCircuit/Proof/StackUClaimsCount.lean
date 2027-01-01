@@ -3,13 +3,11 @@ module
 public import VerifierCircuit.Proof.WalkOodU
 public import VerifierCircuit.Proof.WalkPublic
 
-open LeanPCS
-
 /-! # The count of the stacked claims of a range
 
 The walk of a range batches the ring claim, the kept claims on columns of the stack and the out-of-domain claim. The
 guard of the batch allows at most `maxStackedClaims` of them. The claims before the filter are the five claims of the
-bus, one claim for each value of each table and the three public claims (`publicColumns_count`), so the guard holds at
+bus and one claim for each value of each table, so the guard holds at
 each run, for any hints (`walkU_claims_count`). The scales of the batch have one entry for each batched claim
 (`scales_count`), and the out-of-domain point has one coordinate for each value below the top of the stack one-hot
 (`oodPoint_length`).
@@ -19,7 +17,9 @@ each run, for any hints (`walkU_claims_count`). The scales of the batch have one
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The powers have the count that the call gives. -/
 theorem powers_returns (base : Val) (count : Nat) : BuildReturns (powers base count) (·.length = count) := by
@@ -38,19 +38,10 @@ theorem powers_returns (base : Val) (count : Nat) : BuildReturns (powers base co
     Nat.add_sub_cancel, Nat.div_one, loop]
   exact (go _ _ _).bind fun _ h => BuildReturns.pure (by simpa using h)
 
-/-- The public memory claims add three claims. -/
-theorem publicColumns_count (l : Spec.Verifier.Layout) (input : Digest) (before : List ColumnClaim) :
-    WalkReturns (publicColumns l input before) (·.length = before.length + 3) := by
-  unfold publicColumns
-  refine WalkReturns.skip _ fun _ => ?_
-  simp only [List.zipIdx_cons, List.zipIdx_nil, List.forIn_cons, List.forIn_nil, bind_assoc, pure_bind]
-  iterate 3 refine WalkReturns.skip _ fun _ => ?_
-  exact WalkReturns.pure (by simp)
-
 private theorem tableColumns_length (rs : List TableEvaluations) :
     (tableColumns rs).length ≤ (rs.map (·.2.length)).sum := by
   unfold tableColumns
-  generalize Spec.Verifier.globalColumnBases = bases
+  generalize LeanVM.Protocol.Verifier.globalColumnBases = bases
   induction bases generalizing rs with
   | nil => simp
   | cons base bases ih =>
@@ -63,17 +54,18 @@ private theorem tableColumns_length (rs : List TableEvaluations) :
 
 /-- The count guard of the stacked batch holds. The ring claim, the kept claims and the out-of-domain claim of each run
 of the walk of a range are at most `maxStackedClaims`. The claims before the filter are the claims of the bus, the
-column claims of the tables and the public claims, with the counts that each phase returns. -/
+column claims of the tables, with the counts that each phase returns. -/
 theorem walkU_claims_count {bus : BusResult} {ev : List TableEvaluations} {claims : List ColumnClaim}
     {placements : Universal.Placements} {target oodValue : Val} (busCount : bus.claims.length = 5)
-    (widths : ev.map (·.2.length) = Spec.Verifier.tableWidths)
-    (publicCount : claims.length = (bus.claims ++ tableColumns ev).length + 3) :
+    (widths : ev.map (·.2.length) = LeanVM.Protocol.Verifier.tableWidths)
+    (publicCount : claims.length = (bus.claims ++ tableColumns ev).length) :
     ([target] ++ (claims.filter (placements.commits ·.column)).map (·.value) ++ [oodValue]).length ≤
-      Spec.Verifier.maxStackedClaims := by
+      LeanVM.Protocol.Verifier.maxStackedClaims := by
   have columns := tableColumns_length ev
   rw [widths] at columns
   have kept := List.length_filter_le (placements.commits ·.column) claims
-  have room : Spec.Verifier.tableWidths.sum + 10 ≤ Spec.Verifier.maxStackedClaims := by decide +kernel
+  have room : LeanVM.Protocol.Verifier.tableWidths.sum + 10 ≤ LeanVM.Protocol.Verifier.maxStackedClaims := by decide
+                                                                                                               +kernel
   simp only [List.length_append, List.length_map, List.length_singleton] at publicCount ⊢
   omega
 

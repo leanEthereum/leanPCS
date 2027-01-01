@@ -1,8 +1,8 @@
 module
 
 public import Base.Ntt.Basis
-public import LeanPCS.Spec.Membership.Half
-public import LeanPcs.Common.FieldLaws
+public import Spec.Membership.Half
+public import Common.FieldLaws
 public import Base.Chi.Cantor
 public import Base.Facts
 
@@ -18,8 +18,6 @@ butterfly layer per basis vector, and `coefficients` undoes it:
   (`X_j = ∏_{bit t of j} w_t`, `w_t = S^t`), the basis being a Cantor basis.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Base.Ntt
@@ -27,7 +25,7 @@ namespace Base.Ntt
 /-! ## The transform -/
 
 section
-open Spec.Field Spec.Membership QuotientSecurity Finset LeanPcs.Field
+open LeanVM.Parameters Spec.Membership QuotientSecurity Finset LeanPcs.Field
 section Core
 variable {M : Type} [CommRing M] [Algebra K M] [CharP M 2]
 /-- **Stage `k` of the transform on a sequence**, as `layer` computes each entry: in the

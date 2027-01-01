@@ -5,7 +5,7 @@ public import VerifierCircuit.Proof.FinishUReadyAnnounced
 public import VerifierCircuit.Proof.FinishUReadyKeccak
 public import VerifierCircuit.Proof.FinishURingWeightReady
 public import VerifierCircuit.Proof.FinishUPortsGrowth
-public import LeanPCS.Spec.VerifierCircuit.Universal.Walk
+public import Spec.VerifierCircuit.Universal.Walk
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.AsmUWalkRecordsSteps
 
@@ -17,15 +17,15 @@ later bounded point. The Keccak reduction needs facts of the runs besides bounds
 builder cover the permutation inputs, so the end of the walk also meets `PermutationsReady`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout tables opKeccak)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range Counts Placements)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak)
+open Spec.VerifierCircuit.Universal (Range Counts Placements)
 
 /-- Facts of the runs of the walk of `r` at the layout `l` that the Keccak reduction needs besides bounds. -/
 structure KeccakRunsU (l : Layout) (r : Range) : Prop where
@@ -35,8 +35,8 @@ structure KeccakRunsU (l : Layout) (r : Range) : Prop where
   heights : WalkReturns (Universal.readAnnounced l r) fun x =>
     ∀ o ∈ x.1.heights[opKeccak]?, 0 < o.entries.length ∧ o.high = l.tableLogHeights[opKeccak]!
   /-- The Keccak point of the table sumcheck has one coordinate for each row bit below the top of the one-hot. -/
-  points : ∀ counts forms cp fp point target,
-    WalkReturns (Universal.tableSumcheck tables counts forms cp fp point target) fun ev =>
+  points : ∀ counts forms fp point target,
+    WalkReturns (Universal.tableSumcheck tables counts forms fp point target) fun ev =>
       ∀ o ∈ counts.heights[opKeccak]?, 0 < o.entries.length → (ev[opKeccak]!).1.length = o.high
 
 private theorem ReadyWalk.withReturns {α : Type} {s : Builder} {t : Transcript} {f : Walk α}
@@ -140,15 +140,15 @@ theorem walkU_ready (l : Layout) (r : Range) {ws : Digest} (s : Builder) (t : Tr
   refine (ReadyWalk.liftBuild (dot_ready (drops _) (listBound_grow hbus.totals (by omega)))).bind
     fun target u₈ b₈ z₈ htarget => ?_
   refine ((tableSumcheckU_ready b₈ u₈ tables (fun o m => (hc.2.1 o m).grow (by omega))
-    (hbus.forms.grow (by omega)) (listBound_grow (takes _) z₈) (listBound_grow (drops _) z₈)
-    (listBound_grow hbus.point (by omega)) htarget).withReturns (runs.points _ _ _ _ _ _)).bind
+    (hbus.forms.grow (by omega)) (listBound_grow (drops _) z₈)
+    (listBound_grow hbus.point (by omega)) htarget).withReturns (runs.points _ _ _ _ _)).bind
     fun ev u₉ b₉ z₉ hev => ?_
   refine (sample_ready b₉ u₉).bind fun c u₁₀ b₁₀ z₁₀ hcb => ?_
   have words (k : Nat) (hk : k < 4) : ValBound (ws.map Val.ofWord)[k] b₁₀ := by
     rw [Vector.getElem_map]
     have z : s.values.size ≤ b₁₀.values.size := by omega
     exact valBound_ofWord (Nat.lt_of_lt_of_le (hw _ (Vector.mem_toList_iff.mpr (Vector.getElem_mem hk))) z)
-  have initial : ∀ x ∈ bus.claims ++ (Spec.Verifier.globalColumnBases.zip ev).flatMap (fun (base, pt, vs) =>
+  have initial : ∀ x ∈ bus.claims ++ (LeanVM.Protocol.Verifier.globalColumnBases.zip ev).flatMap (fun (base, pt, vs) =>
       vs.zipIdx.map fun (v, k) => (⟨base + k, pt, v⟩ : ColumnClaim)), ListBound x.point b₁₀ ∧ ValBound x.value b₁₀ := by
     intro x m
     rcases List.mem_append.mp m with m | m
@@ -187,9 +187,11 @@ theorem walkU_ready (l : Layout) (r : Range) {ws : Digest} (s : Builder) (t : Tr
       · exact valBound_grow hcb (by omega)
       · exact constant_bound _ _
   obtain ⟨hpt, hvs⟩ := rowsIndex (hev.1.grow (by omega) : RowsBound ev b₁₁) opKeccak
-  have hout : ListBound ((ev[opKeccak]!.2.drop Spec.Verifier.keccakOut).take Spec.Verifier.keccakOutputWords) b₁₁ :=
+  have hout : ListBound ((ev[opKeccak]!.2.drop LeanVM.Protocol.Verifier.keccakOut).take
+                          LeanVM.Protocol.Verifier.keccakOutputWords) b₁₁ :=
     fun v m => hvs v (List.mem_of_mem_drop (List.mem_of_mem_take m))
-  have hins : ListBound ((ev[opKeccak]!.2.drop Spec.Verifier.keccakInw).take Spec.Verifier.keccakInputWords) b₁₁ :=
+  have hins : ListBound ((ev[opKeccak]!.2.drop LeanVM.Protocol.Verifier.keccakInw).take
+                          LeanVM.Protocol.Verifier.keccakInputWords) b₁₁ :=
     fun v m => hvs v (List.mem_of_mem_drop (List.mem_of_mem_take m))
   refine (keccakClaims_ready b₁₁ u₁₁ hout hins).bindSponge (keccakClaims_ground _ _) trivial
     fun kc u₁₂ b₁₂ z₁₂ hkc ground => ?_

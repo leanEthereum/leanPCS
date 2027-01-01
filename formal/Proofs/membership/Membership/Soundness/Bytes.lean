@@ -11,13 +11,11 @@ import PcsUse.Claim
 element. (A claim's bytes decode to the claim by `PcsUse.decodeClaim_claimBytes`.)
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Soundness
 
-open Spec Spec.Field
+open Spec LeanVM.Parameters
 
 /-- The `k`-th element of elements' bytes. -/
 theorem element_flatMap (xs : List E) (k : Nat) (hk : k < xs.length) :

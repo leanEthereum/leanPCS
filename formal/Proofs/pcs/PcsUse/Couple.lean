@@ -12,16 +12,14 @@ states related (`Rel`): when each query's two answers are one draw's (`Coupled`:
 related again on every path) or the first run's state goes bad for good (`Bad`), an event of the first run, false on
 bad states, is at most as likely as one of the second that it implies (`Pr_interp_le`).
 
-* `Security.Rpm.Free.AllLeaves`, `Security.Rpm.Free.AllQueries`: every path ends in a value with a property, asks only
+* `Rpm.Free.AllLeaves`, `Rpm.Free.AllQueries`: every path ends in a value with a property, asks only
 queries with a
   property; `Pr_bind_le_of_allLeaves`, `Pr_bind_eq_zero_of_allLeaves`;
-* `Security.Rpm.Coins.ofProbComp` keeps maps and VCVio's support (`allLeaves_ofProbComp`);
+* `Rpm.Coins.ofProbComp` keeps maps and VCVio's support (`allLeaves_ofProbComp`);
 * `coinLog`: coins asked as the model's coin queries and recorded (`run_liftCoins_recorded`);
 * `run_interp_compose`: a computation run by a handler into the model, recorded, then run by a handler of the model,
   is the computation run by one handler on the three states.
 -/
-
-open LeanPCS
 
 @[expose] public section
 
@@ -29,7 +27,7 @@ open Security
 
 open OracleComp OracleSpec
 
-namespace LeanPCS.Security.Rpm.Free
+namespace Rpm.Free
 
 variable {Q : Type} {A : Q → Type} {α β : Type}
 
@@ -61,11 +59,11 @@ theorem allLeaves_map {P : β → Prop} {f : α → β} {c : Free Q A α} (h : c
   rw [map_eq_bind_pure_comp]
   exact allLeaves_bind h fun _ ha ↦ ha
 
-end LeanPCS.Security.Rpm.Free
+end Rpm.Free
 
 namespace PcsUse
 
-open LeanPCS.Security.Rpm.Free (AllLeaves AllQueries)
+open Rpm.Free (AllLeaves AllQueries)
 
 /-! ## Probabilities along every path -/
 
@@ -93,7 +91,7 @@ theorem Pr_bind_eq_zero_of_allLeaves {α β : Type} {I : α → Prop} {c : Rpm.C
 
 /-! ## VCVio's coins -/
 
-/-- `Security.Rpm.Coins.ofProbComp` commutes with `map`. -/
+/-- `Rpm.Coins.ofProbComp` commutes with `map`. -/
 theorem ofProbComp_map {α β : Type} (f : α → β) (oa : ProbComp α) :
     Rpm.Coins.ofProbComp (f <$> oa) = f <$> Rpm.Coins.ofProbComp oa := by
   induction oa with

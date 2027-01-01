@@ -16,15 +16,15 @@ placements and its padding at heights that are data keep the builder ready for t
 (`BusBound`), for any hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Placements Counts)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Placements Counts)
 
 /-- Adding bounded terms to a bounded form keeps it bounded. -/
 theorem SymForm.addTerms_ready {s : Builder} {f : SymForm} (hf : FormBound f s) {terms : List (List Nat × Val)}
@@ -60,9 +60,9 @@ theorem paddingWeight_ready {s : Builder} {point bs : List Val} (hp : ListBound 
 
 /-- The bus balance at bounded counts, placements and row bits keeps the builder ready and bounds the bus result. -/
 theorem verifyBusBalanceU_ready (s : Builder) (t : Transcript) (l : Layout) {counts : Counts}
-    {placements : Placements} {rows : List (List Val)} (hc : CountsBound counts s)
+    {placements : Placements} {rows : List (List Val)} {input : Digest} (hc : CountsBound counts s)
     (hP : PlacementsBound placements s) (hr : ∀ r ∈ rows, ListBound r s) :
-    ReadyWalk s t (Universal.verifyBusBalance l counts placements rows) BusBound := by
+    ReadyWalk s t (Universal.verifyBusBalance l counts placements rows input) BusBound := by
   obtain ⟨hmem, hheights, _, hst⟩ := hc
   unfold Universal.verifyBusBalance
   apply (samples_ready _ _ _).bind; intro weights u₁ b₁ z₁ hw
@@ -95,9 +95,9 @@ theorem verifyBusBalanceU_ready (s : Builder) (t : Transcript) (l : Layout) {cou
   have fingerprints (pc mc bc : Val) {u : Transcript} {d : Builder} (zd : b₁₉.values.size ≤ d.values.size)
       (hpc : ValBound pc d) (hmc : ValBound mc d) (hbc : ValBound bc d) :
       ReadyWalk d u (do
-        let a ← liftM (dot (List.take 3 weights) [Val.constant Spec.Verifier.sepState, pc, Val.constant 1])
-        let m ← liftM (dot (List.take 6 weights) ([Val.constant Spec.Verifier.sepMem, mi, mc] ++ memory))
-        let x ← liftM (dot (List.take 3 weights) [Val.constant Spec.Verifier.sepBytecode, bi, bc])
+        let a ← liftM (dot (List.take 3 weights) [Val.constant LeanVM.Protocol.Verifier.sepState, pc, Val.constant 1])
+        let m ← liftM (dot (List.take 6 weights) ([Val.constant LeanVM.Protocol.Verifier.sepMem, mi, mc] ++ memory))
+        let x ← liftM (dot (List.take 3 weights) [Val.constant LeanVM.Protocol.Verifier.sepBytecode, bi, bc])
         let b ← liftM (x.add share)
         pure [a, m, b] : Walk (List Val)) ListBound := by
     have take (k : Nat) {c : Builder} (zc : d.values.size ≤ c.values.size) : ListBound (weights.take k) c :=
@@ -145,7 +145,8 @@ theorem verifyBusBalanceU_ready (s : Builder) (t : Transcript) (l : Layout) {cou
   apply (fingerprints _ _ _ (by omega) (constant_bound _ _) (valBound_grow hmf (by omega))
     (valBound_grow hbf (by omega))).bind
   intro q u₂₂ b₂₂ z₂₂ hq
-  have grid0 : GridBound (Array.replicate Spec.Verifier.tables.length (Array.replicate 3 (∅ : SymForm))) b₂₂ := by
+  have grid0 : GridBound (Array.replicate LeanVM.Protocol.Verifier.tables.length (Array.replicate 3 (∅ : SymForm))) b₂₂
+      := by
     intro row mrow f mf p mp
     simp only [Array.toList_replicate, List.mem_replicate] at mrow
     obtain ⟨_, rfl⟩ := mrow

@@ -3,11 +3,11 @@ module
 import VerifierCircuit.Proof.FinishFrontCoverage
 public import VerifierCircuit.Proof.FinishQueue
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- All previously buffered words are still recorded or buffered at the new transcript. -/

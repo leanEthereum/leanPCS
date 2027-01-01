@@ -18,22 +18,22 @@ Proofs/stock/Stock/Realization.lean	import all	the transport checks the pinned u
 # Lines over 120 columns: generated data, written by the tool its header names.
 Proofs/all/Test/Chacha/Data.lean	long lines	generated (`lean_chacha_vectors.rs`): the vectors' hex strings
 Proofs/all/Test/EipVectors/Data.lean	long lines	generated (`lean_eip_vectors.rs`): the vectors' hex strings
-LeanPCS/Spec/Membership/Data/Circuit.lean	long lines	generated: the circuit's data
-LeanPCS/Spec/Membership/Data/Graph.lean	long lines	generated: the contract's graph
-LeanPCS/Spec/Membership/Data/Index.lean	long lines	generated: the index's data
-LeanPCS/Spec/Mldsa/Circuit/Index.lean	long lines	generated: ML-DSA-87's index commitment
+Spec/Membership/Data/Circuit.lean	long lines	generated: the circuit's data
+Spec/Membership/Data/Graph.lean	long lines	generated: the contract's graph
+Spec/Membership/Data/Index.lean	long lines	generated: the index's data
+Spec/Mldsa/Circuit/Index.lean	long lines	generated: ML-DSA-87's index commitment
 #
 #
 # Lines over 120 columns, pending: files not yet wrapped (each a debt, like the options above).
-LeanPCS/Spec/Frame/Frame.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/KeccakVm/Machine.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/Membership/Half.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/Membership/Prover.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/Pi2/Compile.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/Pi2/Compile/Builder.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/Pi2/Compile/Keccak.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/Pi2/Compile/Units.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/Pi2/Verifier.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Frame/Frame.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/KeccakVm/Machine.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Membership/Half.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Membership/Prover.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Compile.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Compile/Builder.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Compile/Keccak.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Compile/Units.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Verifier.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 Proofs/pi2/Pi2/Contract/Xmss.lean	maxRecDepth	the kernel's evaluation of S32's contract facts (`s32_check`, `decide +kernel`)
-LeanPCS/Spec/Inner/Release/	long lines	generated (`crates/leanvm/rec_2/tests/lean_release_data.rs`): the contracts' graphs
-LeanPCS/Spec/Inner/Release.lean	long lines	generated (`crates/leanvm/rec_2/tests/lean_release_data.rs`): the contracts' graphs
+Spec/Inner/Release/	long lines	generated (`crates/leanvm/rec_2/tests/lean_release_data.rs`): the contracts' graphs
+Spec/Inner/Release.lean	long lines	generated (`crates/leanvm/rec_2/tests/lean_release_data.rs`): the contracts' graphs

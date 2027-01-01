@@ -15,35 +15,35 @@ challenges (`roundBad_iff`). Round `0`'s segment names `W`'s commitment, round `
 words extracted under the named commitments are the choices there (`mem_choices_of_extract`, `forall₂_wordsList`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf RunIn FwdIn)
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 
 /-! ## Prefixes of transcripts -/
 
 /-- A prefix of a capacity-clean transcript is clean. -/
-theorem capBad_prefix' {T T' : LeanPcs.PermutationTranscript} (hp : T' <+: T) (h : ¬ PcsUse.CapBad T) :
+theorem capBad_prefix' {T T' : LeanVM.PermutationTranscript} (hp : T' <+: T) (h : ¬ PcsUse.CapBad T) :
     ¬ PcsUse.CapBad T' := by
   obtain ⟨u, rfl⟩ := hp
   have := PcsUse.not_capBad_take h T'.length
   rwa [List.take_left] at this
 
-theorem freshRateBad_mono {B B' : RateBadSet} {T : LeanPcs.PermutationTranscript} (h : FreshRateBad B T)
+theorem freshRateBad_mono {B B' : RateBadSet} {T : LeanVM.PermutationTranscript} (h : FreshRateBad B T)
     (hB : ∀ H m a, B H m a → B' H m a) : FreshRateBad B' T := by
   obtain ⟨t, ht, m, a, h1, h2, h3⟩ := h
   exact ⟨t, ht, m, a, h1, h2, hB _ _ _ h3⟩
 
-theorem not_bad_of_born' {B : RateBadSet} {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad B T) {m : Bytes}
+theorem not_bad_of_born' {B : RateBadSet} {T : LeanVM.PermutationTranscript} (hf : ¬ FreshRateBad B T) {m : Bytes}
     {a : RateAns} {k : ℕ} (hb : Born T m a k) : ¬ B (rateEvals (T.take k)) m a :=
   fun hB ↦ hf ⟨k, hb.lt, m, a, hb.after, hb.before, hB⟩
 
@@ -162,7 +162,7 @@ theorem roundBad_q {fold : Fold} {bad : BadSets} {inst : Instance} {statement : 
 /-- **A chain's messages are born in order**, off the bad answers: each after the label and after every message
 before it (each starts with its predecessor's answer's state, `born_before`). -/
 theorem born_ordered {St : Type} (S : ChainSpec St) (R : Pi2.Rounds.RbrPiop S.rounds St Words)
-    {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Bytes} {a₀ : RateAns} {kl : ℕ}
+    {T : LeanVM.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Bytes} {a₀ : RateAns} {kl : ℕ}
     (hl : Born T (lab ++ [LeanPcs.chainTag]) a₀ kl) {msgs : List (Bytes × RateAns)}
     (hs : ∀ k (hk : k < msgs.length),
       msgs[k].1.take Spec.Chain.stateBytes = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
@@ -196,7 +196,7 @@ theorem map_fst_take_succ {msgs : List (Bytes × RateAns)} {j : ℕ} (hj : j < m
 /-- **The verifier's chain in a transcript**: its label answered `a₀`, its seed `a₀`'s state, and one message a
 segment, answered in `T`: message `k` is the state before it (the seed for `k = 0`, else rate `k − 1`'s first `40`
 bytes) followed by segment `k`, and the chain's rate `k` is its answer's. -/
-structure ChainMsgs (T : LeanPcs.PermutationTranscript) (c : ChainView) (a₀ : RateAns) (msgs : List (Bytes × RateAns)) :
+structure ChainMsgs (T : LeanVM.PermutationTranscript) (c : ChainView) (a₀ : RateAns) (msgs : List (Bytes × RateAns)) :
     Prop where
   label : rateAnswersOf T (c.seedMsg ++ [LeanPcs.chainTag]) = some a₀
   seed : c.seed = stateOfA a₀
@@ -208,7 +208,7 @@ structure ChainMsgs (T : LeanPcs.PermutationTranscript) (c : ChainView) (a₀ : 
 
 /-- **The verifier's recorded runs give its chain's messages** in any capacity-clean transcript holding the runs'
 calls. -/
-theorem chainMsgs_of_verRuns {T T' : LeanPcs.PermutationTranscript} (hc : ¬ PcsUse.CapBad T) (hsub : ∀ e ∈ T', e ∈ T)
+theorem chainMsgs_of_verRuns {T T' : LeanVM.PermutationTranscript} (hc : ¬ PcsUse.CapBad T) (hsub : ∀ e ∈ T', e ∈ T)
     {x : Option (Option ChainView × Option Reduced)} (hver : VerRuns T' x) {c : ChainView} {r : Option Reduced}
     (hx : x = some (some c, r)) : ∃ a₀ msgs, ChainMsgs T c a₀ msgs := by
   obtain ⟨⟨t0, ht0, hseed⟩, hlen, hruns⟩ := hver c r hx
@@ -224,7 +224,7 @@ theorem chainMsgs_of_verRuns {T T' : LeanPcs.PermutationTranscript} (hc : ¬ Pcs
 
 namespace ChainMsgs
 
-variable {T : LeanPcs.PermutationTranscript} {c : ChainView} {a₀ : RateAns} {msgs : List (Bytes × RateAns)}
+variable {T : LeanVM.PermutationTranscript} {c : ChainView} {a₀ : RateAns} {msgs : List (Bytes × RateAns)}
 
 /-- Message `k + 1` starts with rate `k`'s answer's state. -/
 theorem stateAt_succ (h : ChainMsgs T c a₀ msgs) {k : ℕ} (hk : k < msgs.length) :
@@ -294,7 +294,7 @@ theorem commit_segs {spec : VerifierSpec} {statement : List E} {s : Bytes} {sts 
 
 /-- **Words extracted under the commitment a chain message names are among its choices** from its birth on: the
 sole survivor under the commitment it names (`mem_survOf`), at the shape the commitment names. -/
-theorem mem_choices_of_extract {T : LeanPcs.PermutationTranscript}
+theorem mem_choices_of_extract {T : LeanVM.PermutationTranscript}
     (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
     {x : Bytes}
     {a : RateAns} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) a k) {i : ℕ} (hi : i < roundCount fold)
@@ -336,7 +336,7 @@ theorem roundBad_wordsList {bad : BadSets} {inst : Instance} {statement : List E
 
 /-- **The words extracted under the chain's commitments are a choice for its first `j + 1` messages**, all born by
 step `n`: `W` under round `0`'s, `Q` under round `1`'s. -/
-theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
+theorem forall₂_wordsList {T : LeanVM.PermutationTranscript}
     (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
     {c : ChainView} {a₀ : RateAns} {msgs : List (Bytes × RateAns)} (hm : ChainMsgs T c a₀ msgs) {s : Bytes}
     (hslen : s.length = streamLen fold) (hsegs : c.segs = segs s 0 0 (blocksOf fold)) {spec : VerifierSpec}

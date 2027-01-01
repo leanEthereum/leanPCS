@@ -22,17 +22,15 @@ No `a (1 + a)⁻¹` is `1` (characteristic two), `ζ = z s` is not zero where th
 **`hides_of_claimsAt`**.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity
 
 namespace Membership.Zk.Compose
 
-open Spec.Field Spec.Membership LeanPcs.Field
+open LeanVM.Parameters Spec.Membership LeanPcs.Field
 open Membership.Zk.W (wHides)
-open LeanPCS.Spec.LeanPcs (inK)
+open Spec.LeanPcs (inK)
 
 attribute [local irreducible] Spec.Membership.deployedIndex
 
@@ -62,7 +60,7 @@ theorem card_filter_inK_eval_le (P : E[X]) (hP : 1 ≤ P.natDegree) :
       ≤ ∑ _a : K, P.natDegree := sum_le_sum fun a _ ↦
         (Multiset.toFinset_card_le _).trans ((card_roots' _).trans (le_of_eq (natDegree_sub_C)))
     _ = P.natDegree * 2 ^ 64 := by
-        rw [sum_const, card_univ, Spec.Field.K.card, smul_eq_mul, mul_comm]
+        rw [sum_const, card_univ, LeanVM.Parameters.K.card, smul_eq_mul, mul_comm]
 
 /-- **At most `7 · 2^64` challenges are set apart.** -/
 theorem card_sNear_le : sNear.card ≤ 2 ^ 67 := by

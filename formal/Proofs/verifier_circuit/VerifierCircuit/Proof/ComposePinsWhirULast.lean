@@ -13,13 +13,13 @@ and keeps the later values alone. The final sumcheck ends with a new alone claim
 `verifyWhirU_pins` runs the levels, `last` and the close of the Merkle pool and keeps the pin separation.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {s t : Builder} {tr : Transcript} {a b v : Val}

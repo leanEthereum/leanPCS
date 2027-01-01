@@ -17,12 +17,12 @@ walk of a range keeps this (`reachesRulesU`), a switched step from any queue whe
 dependency (`FrontReaches.raw`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- A word reaches a word of `P` through the gates of the builder: it is in `P`, or it is in the slots of a gate whose

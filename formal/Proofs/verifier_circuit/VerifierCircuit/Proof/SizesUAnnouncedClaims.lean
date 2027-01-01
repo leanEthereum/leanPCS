@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.SizesUAnnouncedFacts
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The stack log hint of the size gadget
 
 Each kappa of `Order.new` has the one-hot of the memory, of a table height, or a one-hot of one value, shifted by an
@@ -18,8 +16,12 @@ this order, so the stack one-hot of each run of the size gadget has its value at
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables)
 
 attribute [local instance] lexOrd
 
@@ -89,7 +91,7 @@ theorem layOut_lowValue (kappas : List Source) {order order' : Order} {s t : Bui
     revert e
     cases (kappas.mapM fun kappa => (·.oneHot) <$> order.kappas[kappa]?) <;> intro e <;> cases e
     rfl
-  generalize Spec.Verifier.stackOffsets _ = offsets at run
+  generalize LeanVM.Protocol.Verifier.stackOffsets _ = offsets at run
   obtain ⟨indices, _⟩ := offsets
   dsimp only at run
   obtain ⟨_, _, _, -, run⟩ := order_run_bind run

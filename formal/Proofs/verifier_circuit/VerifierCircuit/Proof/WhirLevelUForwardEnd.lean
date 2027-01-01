@@ -8,8 +8,6 @@ import LeanPcs.Field
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.BusSidesUForwardFront
 
-open LeanPCS
-
 /-! # The part after the levels from an accepting stock run
 
 After the levels, the residual checks, the final sumcheck and the terminal check replay the stock's last level after
@@ -22,8 +20,12 @@ replays the stock sumcheck of the final variables of `c`, and its point reads as
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile LeanPcs.Field
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 private theorem forIn_honest {α : Type} {s : Builder} (xs : List α) (body : α → PUnit → Build (ForInStep PUnit))
     (step : ∀ x ∈ xs, ∀ q, Allocated q → Honest q → s.values.size ≤ q.values.size → (∀ w, Agrees w q → Agrees w s) →
@@ -82,7 +84,7 @@ theorem switchedSumcheck_window {s : Builder} (t : Transcript) (empty : t.sponge
     (hc : ValBound claim s) (ec : NamedValue s eval claim x) {rounds : List Val} (bounds : ListBound rounds s)
     {m : Nat} (hm : m ≤ rounds.length) (masks : rounds.map (eval (hints s)) = ones rounds.length m) :
     ForwardU s t (Universal.switchedSumcheck claim 3 (rounds.map fun sel => (sel, none)))
-      (Spec.Verifier.sumcheck x 3 (List.replicate m none)) (fun r b => ListBound r.1 b ∧ ValBound r.2 b)
+      (LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate m none)) (fun r b => ListBound r.1 b ∧ ValBound r.2 b)
       (fun w r y => r.1.map (eval w) = y.1 ++ List.replicate (rounds.length - m) 0 ∧ eval w r.2 = y.2 ∧
         y.1.length = m) := by
   have hbounds : ∀ r ∈ rounds.map fun sel => (sel, (none : Option Val)),
@@ -312,7 +314,7 @@ theorem last_forwardU {s : Builder} {t : Transcript} (clear : Clear t.sponge)
     fun weight u₇ b₇ pre₇ ⟨hwt₇, zero₇⟩ hwr => ?_
   have s₇ := pre₇.size
   refine ForwardU.liftThen (fun w v => eval w v =
-      Spec.Verifier.multilinearEval (st.residual.map (eval w)) (tail.map (eval w)))
+      LeanVM.Protocol.Verifier.multilinearEval (st.residual.map (eval w)) (tail.map (eval w)))
     ((ForwardU.lift _ () (fun h => multilinearEval_replay h st.residual tail
       (listBound_grow hb.residual.1 (by omega)) (listBound_grow htail₂ (by omega)) (by rw [hb.residual.2, htl]))
       fun w base _ => multilinearEval_reads w base.oneExt base.zeroExt st.residual tail).keepZero

@@ -10,14 +10,14 @@ with at least `height.high` coordinates has the length of the Keccak point, so t
 (`ringWeightU_replay`, the form of `WeightReplay` in `WhirFrontBasis`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (window)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (window)
 
 /-- The weight of the universal ring switch replays in each later allocated builder at each bounded point with at
 least `height.high` coordinates. -/

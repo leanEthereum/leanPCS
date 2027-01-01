@@ -31,13 +31,11 @@ messages whose meaning is forced by every satisfying valuation (`Forced`, assert
   hypothesis on the wires is proved here: `run`'s public wires are `publicWordWires` of the message's);
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 open Membership.F0.PcsCircuit (h40_length)
 
 /-! ## Bytes read from bits -/

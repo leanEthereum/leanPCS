@@ -16,13 +16,11 @@ revealed values (the verifier recomputes the prover's challenges and finds no de
   `wiringCheck`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa
+open OracleComp OracleSpec LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (RomCache RomSim lazyImpl plainBase runRom runS runS_bind runS_pure)
 open Membership.Zk.W (wZkLayout)

@@ -12,8 +12,6 @@ import PcsUse.Basic
 (`chainNeeds`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -26,7 +24,7 @@ open Security
 
 open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 open Security.Recursion
 open PcsUse.Honest (AlwaysR alwaysR_bind mergeE)
 
@@ -59,8 +57,8 @@ end
 
 open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
-open LeanPCS.Security.Frame (recorded)
-open LeanPCS.Security.Recursion (Setup)
+open Security.Frame (recorded)
+open Security.Recursion (Setup)
 open PcsUse.Honest (AlwaysR alwaysR_bind mergeE)
 
 /-- The chain of each fold. -/

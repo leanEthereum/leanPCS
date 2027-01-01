@@ -23,8 +23,6 @@ in the **capped experiment** (`experimentC`, `Pr_capped`), which verifies the op
 accepted: at most 64 claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -35,8 +33,8 @@ namespace Plain.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field Spec.Plain
-open LeanPCS.Security.Frame (recorded)
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field Spec.Plain LeanVM.Protocol
+open Security.Frame (recorded)
 open Plain.Model (setupCalls indexOpenCalls)
 
 /-! ## The traced experiment's parts -/
@@ -136,7 +134,7 @@ theorem commitCost_index : LeanPcs.Zk.Masked.Calls.commitCost plainIndexShape = 
 
 /-- leanPCS's opening at the index's `2^24` words makes at most `indexOpenCalls` calls. -/
 theorem openCost_index :
-    LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries plainIndexShape = indexOpenCalls :=
+    LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries plainIndexShape = indexOpenCalls :=
   Membership.Soundness.openCost_index
 
 /-- The capped setup costs at most `setupCalls`. -/

@@ -9,8 +9,6 @@ The recorder steps of a phase chain with `BSteps`. `SSteps` is `BSteps` of the r
 with a property of the output and the end state. The order of the kappas and the placements are such states.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front

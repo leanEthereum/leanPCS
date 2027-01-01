@@ -10,8 +10,6 @@ completeness charges the first two to their own fixed-function runs. So it follo
 `OuterComplete` (`completeness_of`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain

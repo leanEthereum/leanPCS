@@ -11,8 +11,6 @@ public import Chain.Complete
 (`outerComplete_of_needs`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -23,7 +21,8 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open LeanVM (bytecodeWords)
 open Security.Recursion
 open PcsUse.Honest (mergeE)
 
@@ -58,7 +57,7 @@ end
 
 open Spec Spec.Pi2
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 
 /-- The honest run's stops and degenerate challenges. The frame fails, and π2's proof is
 not made or the frame check's `α` is degenerate. -/

@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.RingSwitch
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem walkMapM_length {α β : Type} (f : α → Walk β) (xs : List α) (s : Builder) (t : Transcript)
     {ys : List β} {u : Transcript} {b : Builder} (run : ((xs.mapM f).run t).run s = some ((ys,u),b)) :
@@ -52,22 +52,23 @@ def RingReads (w : Word → UInt64) (v : Val × Weight) (b : E × (List E → E)
   eval w v.1 = b.1 ∧ WeightReads w v.2 b.2
 
 theorem ringSwitch_stock (w : Word → UInt64) (h : BaseWords w) (pt s : List Val) :
-    WalkRel w (ringSwitch pt s) (Spec.Verifier.ringSwitch (pt.map (eval w)) (s.map (eval w))) (RingReads w) := by
+    WalkRel w (ringSwitch pt s) (LeanVM.Protocol.Verifier.ringSwitch (pt.map (eval w)) (s.map (eval w))) (RingReads w)
+        := by
   apply (samples_stock w h 16).bindRel_of_run (P := fun xs => xs.length = 16)
   · intro t b xs u c run
     simpa using walkMapM_length (fun _ => Transcript.sample) (List.range 16) b t run
   intro xs len
   let f := xs.take 8
   let g := xs.drop 8
-  have hf : f.length = Spec.Verifier.ringMapWidth := by simp [f,len,Spec.Verifier.ringMapWidth]
+  have hf : f.length = LeanVM.Protocol.Verifier.ringMapWidth := by simp [f,len,LeanVM.Protocol.Verifier.ringMapWidth]
   let vf := f.map (eval w)
   let vg := g.map (eval w)
-  let target := Spec.Verifier.ringTarget (s.map (eval w)) vf vg
-  let weight := Spec.Verifier.ringWeight (pt.map (eval w))
-  simp only [List.splitAt_eq,← List.map_take,← List.map_drop,Spec.Verifier.ringMapWidth]
+  let target := LeanVM.Protocol.Verifier.ringTarget (s.map (eval w)) vf vg
+  let weight := LeanVM.Protocol.Verifier.ringWeight (pt.map (eval w))
+  simp only [List.splitAt_eq,← List.map_take,← List.map_drop,LeanVM.Protocol.Verifier.ringMapWidth]
   change WalkRel w (do let cs ← liftM (ringCoefficients f g); let v ← liftM (ringTarget s f g)
                        pure (v,fun x => ringWeight pt x cs))
-    (Pure.pure (target,fun x => weight x (Spec.Verifier.ringCoefficients vf vg))) _
+    (Pure.pure (target,fun x => weight x (LeanVM.Protocol.Verifier.ringCoefficients vf vg))) _
   apply (WalkReads.lift (ringCoefficients_reads w h f g)).bindRel
     (k := fun cs => pure (target,fun x => weight x cs))
   intro cs

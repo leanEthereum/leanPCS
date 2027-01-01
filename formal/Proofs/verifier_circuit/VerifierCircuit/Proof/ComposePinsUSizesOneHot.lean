@@ -11,13 +11,13 @@ check that pins an entry past the interval to zero joins only with word 0, and `
 are new words and keep each alone word alone.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A transcript or hint word is allocated and new. -/
 theorem ofWord_late {n w : Nat} {t : Builder} (st : PinState t) (lo : n ≤ w) (hi : w < t.parent.size) :

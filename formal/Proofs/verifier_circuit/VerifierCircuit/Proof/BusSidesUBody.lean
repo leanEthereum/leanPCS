@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.BusSidesUSide
 public import VerifierCircuit.Proof.BusSidesUZeros
 public import VerifierCircuit.Proof.BusBalanceBounds
 
-open LeanPCS
-
 /-! # The body of the bus balance of a range at each satisfying assignment
 
 The selectors of a side come from the placements, and their reading is the hypothesis `SelectorReads`. The padding
@@ -19,9 +17,11 @@ the class (`busBodyU_checked`), with the claims and the point of the circuit rea
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout BusBlock busBlocks tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout BusBlock busBlocks tables)
+open Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
 
 /-- The reading of the bus selectors, which `StackUBus` proves. From placements that satisfy `Inv`, the
 recording of the bus selectors of side `side` at a bounded point keeps them bounded and the next placements satisfy
@@ -68,15 +68,18 @@ theorem sideU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → Bui
       (fun r b => SideBound r.1 b ∧ Inv r.2 b)
       (fun w r => ∀ gs, GridMatches w fs gs → R w placements →
         (∀ b ∈ stock, eval w pads[b.owner]! =
-          Spec.Verifier.paddingWeight ((point.map (eval w)).take b.logRows) b.rows) →
-        SideMatches w r.1 (Spec.Verifier.accumulateSide gs side stock (stockSide lc side) (knownForms.map (eval w))
+          LeanVM.Protocol.Verifier.paddingWeight ((point.map (eval w)).take b.logRows) b.rows) →
+        SideMatches w r.1 (LeanVM.Protocol.Verifier.accumulateSide gs side stock (stockSide lc side) (knownForms.map
+                                                                                                       (eval w))
           (ws.map (eval w)) (eval w shift) (point.map (eval w)) (eval w tree)) ∧ R w r.2) := by
   unfold sideU
   refine Checked.bind (Q := fun r w c => c.2 = r.2 ∧ ∀ gs, GridMatches w fs gs →
       r.1[0].map (eval w) = (stockSide lc side).framework.map (·.eqAbove (point.map (eval w))) →
       r.1[1].map (eval w) = (stockSide lc side).tables.map (·.eqAbove (point.map (eval w))) →
-      (∀ b ∈ stock, eval w pads[b.owner]! = Spec.Verifier.paddingWeight ((point.map (eval w)).take b.logRows) b.rows) →
-      SideMatches w c.1 (Spec.Verifier.accumulateSide gs side stock (stockSide lc side) (knownForms.map (eval w))
+      (∀ b ∈ stock, eval w pads[b.owner]! = LeanVM.Protocol.Verifier.paddingWeight ((point.map (eval w)).take
+                                                                                     b.logRows) b.rows) →
+      SideMatches w c.1 (LeanVM.Protocol.Verifier.accumulateSide gs side stock (stockSide lc side) (knownForms.map
+                                                                                                     (eval w))
         (ws.map (eval w)) (eval w shift) (point.map (eval w)) (eval w tree)))
     (selectors.checked side point hside hs inv hp) (fun ⟨sels, next⟩ t ht st ⟨h0, h1, inv'⟩ => ?_)
     fun w r c _ hr ⟨eq, read⟩ gs rel rp pads => ?_
@@ -92,8 +95,9 @@ theorem sideU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → Bui
           sels[0].map (eval w) = (stockSide lc side).framework.map (·.eqAbove (point.map (eval w))) →
           sels[1].map (eval w) = (stockSide lc side).tables.map (·.eqAbove (point.map (eval w))) →
           (∀ b ∈ stock, eval w pads[b.owner]! =
-            Spec.Verifier.paddingWeight ((point.map (eval w)).take b.logRows) b.rows) →
-          SideMatches w x (Spec.Verifier.accumulateSide gs side stock (stockSide lc side) (knownForms.map (eval w))
+            LeanVM.Protocol.Verifier.paddingWeight ((point.map (eval w)).take b.logRows) b.rows) →
+          SideMatches w x (LeanVM.Protocol.Verifier.accumulateSide gs side stock (stockSide lc side) (knownForms.map
+                                                                                                       (eval w))
             (ws.map (eval w)) (eval w shift) (point.map (eval w)) (eval w tree))) :=
       Reads.forallOf fun gs => Reads.cond raw fun rel => Reads.cond raw fun hsel => Reads.cond raw fun hts =>
         Reads.cond raw fun hpads => accumulateWith_stock w base fs gs side stock (stockSide lc side) sels[0] sels[1]
@@ -114,7 +118,7 @@ theorem sidesU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → Bu
     (ht : ListBound trees s) (hpush : ListBound push s) (hpull : ListBound pull s) (inv : Inv placements s) :
     Checked s (sidesU l placements point pads ws beta trees push pull) (fun r b => GridBound r.1 b ∧ ListBound r.2 b)
       (fun w r => R w placements → (∀ b ∈ lc.push ++ lc.pull ++ lc.count, eval w pads[b.owner]! =
-          Spec.Verifier.paddingWeight ((point.map (eval w)).take b.logRows) b.rows) →
+          LeanVM.Protocol.Verifier.paddingWeight ((point.map (eval w)).take b.logRows) b.rows) →
         GridMatches w r.1 (stockThree lc (point.map (eval w)) (ws.map (eval w)) (eval w beta) (trees.map (eval w))
           (push.map (eval w)) (pull.map (eval w))).1 ∧
         r.2.map (eval w) = (stockThree lc (point.map (eval w)) (ws.map (eval w)) (eval w beta) (trees.map (eval w))
@@ -142,7 +146,9 @@ theorem sidesU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → Bu
     · exact valBound_grow hy e₃
     · exact hz
   have init : GridMatches w grid0 stockGrid0 := by
-    simpa only [grid0, stockGrid0, List.map_const', show List.replicate 3 ({} : Spec.Verifier.Form) = [{}, {}, {}]
+    simpa only [grid0, stockGrid0, List.map_const', show List.replicate 3 ({} : LeanVM.Protocol.Verifier.Form) = [{},
+                                                                                                                   {},
+                                                                                                                       {}]
       from rfl] using emptyGrid_stock w tables.length 3
   obtain ⟨⟨m₁, v₁⟩, r₁⟩ := read₁ _ init rp fun b hb => pads b (by simp [hb])
   obtain ⟨⟨m₂, v₂⟩, r₂⟩ := read₂ _ m₁ r₁ fun b hb => pads b (by simp [hb])
@@ -157,7 +163,7 @@ theorem maskedPads_reads (w : Word → UInt64) (base : BaseWords w) (point : Lis
     (bits : rows.map (List.map (eval w)) = List.zipWith (fun o n => (List.range (o.high + 1)).map (rowBit n)) os ns)
     (fits : List.Forall₂ (fun n k => n ≤ 2 ^ k) ns hs) :
     Reads w ((rows.zip os).mapM fun (bs, h) => do paddingWeight (← Bus.masked point (← h.mask)) bs) (fun pads =>
-      pads.map (eval w) = List.zipWith (fun k n => Spec.Verifier.paddingWeight
+      pads.map (eval w) = List.zipWith (fun k n => LeanVM.Protocol.Verifier.paddingWeight
         ((point.map (eval w)).take k) n) hs ns) := by
   induction heights generalizing rows ns with
   | nil =>
@@ -198,7 +204,7 @@ theorem maskedPads_partial {s : Builder} (hs : Allocated s) (point : List Val) (
 
 /-- A bus result of the circuit reads as a stock bus result. Its claims and its point read as the stock ones followed
 by zeros, and the rest reads as the stock values. -/
-structure BusMatchesU (w : Word → UInt64) (b : BusResult) (a : Spec.Verifier.BusResult) : Prop where
+structure BusMatchesU (w : Word → UInt64) (b : BusResult) (a : LeanVM.Protocol.Verifier.BusResult) : Prop where
   claims : List.Forall₂ (ClaimReads w) b.claims a.claims
   bytecodePoint : b.bytecodePoint.map (eval w) = a.bytecodePoint
   bytecodeValue : eval w b.bytecodeValue = a.bytecodeValue
@@ -209,9 +215,11 @@ structure BusMatchesU (w : Word → UInt64) (b : BusResult) (a : Spec.Verifier.B
 theorem frameworkClaims_reads (w : Word → UInt64) (m b memory : List Val) (mf bf : Val) (y yb : List E)
     (three : memory.length = 3) (hm : PointReads w m y) (hb : PointReads w b yb) :
     List.Forall₂ (ClaimReads w) (frameworkClaims m b memory mf bf)
-      (List.zipWith (fun column value => (⟨column, y, value⟩ : Spec.Verifier.ColumnClaim))
-          [Spec.Verifier.memory0, Spec.Verifier.memory1, Spec.Verifier.memory2] (memory.map (eval w)) ++
-        [⟨Spec.Verifier.memoryFinalCounters, y, eval w mf⟩, ⟨Spec.Verifier.bytecodeFinalCounters, yb, eval w bf⟩]) := by
+      (List.zipWith (fun column value => (⟨column, y, value⟩ : LeanVM.Protocol.Verifier.ColumnClaim))
+                                          [LeanVM.Protocol.Verifier.memory0, LeanVM.Protocol.Verifier.memory1,
+                                              LeanVM.Protocol.Verifier.memory2] (memory.map (eval w)) ++
+        [⟨LeanVM.Protocol.Verifier.memoryFinalCounters, y, eval w mf⟩, ⟨LeanVM.Protocol.Verifier.bytecodeFinalCounters,
+                                                                         yb, eval w bf⟩]) := by
   match memory, three with
   | [_, _, _], _ =>
     exact .cons ⟨rfl, hm, rfl⟩ (.cons ⟨rfl, hm, rfl⟩ (.cons ⟨rfl, hm, rfl⟩ (.cons ⟨rfl, hm, rfl⟩
@@ -244,7 +252,9 @@ theorem busBodyU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → 
         List.Forall₂ (OneHotAt w) counts.heights lc.tableLogHeights →
         rows.map (List.map (eval w)) = List.zipWith (fun o n => (List.range (o.high + 1)).map (rowBit n))
           counts.heights ns →
-        pads.map (eval w) = List.zipWith (fun k n => Spec.Verifier.paddingWeight ((v.point.map (eval w)).take k) n)
+        pads.map (eval w) = List.zipWith (fun k n => LeanVM.Protocol.Verifier.paddingWeight ((v.point.map (eval
+                                                                                                            w)).take k)
+                                                                                                                n)
           lc.tableLogHeights ns) :=
     checked_ofPartial (maskedPads_partial hs v.point rows counts.heights bound.point hr entries) fun w base =>
       Reads.cond (maskedPads_raw w base v.point rows counts.heights) fun heights =>
@@ -281,7 +291,8 @@ theorem busBodyU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → 
     rw [← zeros, List.take_append_drop]
   have padValues := readPads heights bits
   have perBlock (b : BusBlock) (hb : b ∈ lc.push ++ lc.pull ++ lc.count) :
-      eval w pads[b.owner]! = Spec.Verifier.paddingWeight ((v.point.map (eval w)).take b.logRows) b.rows := by
+      eval w pads[b.owner]! = LeanVM.Protocol.Verifier.paddingWeight ((v.point.map (eval w)).take b.logRows) b.rows :=
+          by
     rw [show lc.push = _ from congrArg (·.1) blocks, show lc.pull = _ from congrArg (·.2.1) blocks,
       show lc.count = _ from congrArg (·.2.2) blocks] at hb
     exact paddingForBlock w v.point pads lc.tableLogHeights ns b hh hn hb padValues

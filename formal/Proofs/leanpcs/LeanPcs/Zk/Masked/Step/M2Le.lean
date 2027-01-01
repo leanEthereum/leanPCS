@@ -22,7 +22,7 @@ variable {L : ZkLayout}
 
 /-- **`M2` is rare.** -/
 theorem m2_le_proved [ZkLayoutM2 L] : M2Le L := fun env ↦
-  prEvent_m2_le (fun _ _ data hv ↦ ZkLayoutM2.plantedCollide hv data) env
+  prEvent_m2_le (fun _ data hv ↦ ZkLayoutM2.plantedCollide hv data) env
 
 end LeanPcs.Zk.Masked
 

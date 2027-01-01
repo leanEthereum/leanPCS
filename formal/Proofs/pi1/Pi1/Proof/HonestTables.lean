@@ -17,14 +17,16 @@ and the pins of the witness zero the gate table's relations (`gate_holds`), the 
 raw lanes (`lanes_hold`), and the honest trace zeroes each residual (`transition_honest`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit readExt)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit (Circuit readExt)
 
 /-- The positions of a copy layout are below `2^36`. -/
 theorem positions_lt_of_copy {L : Layout} {S : ℕ → ℕ → E} {σ : ℕ → ℕ} (hcl : CopyLayout L S σ) {p : ℕ}
@@ -114,7 +116,7 @@ theorem sigma_eq (hb : bytecode.length = 2 ^ bits bytecode.length) {σ : ℕ →
       rw [show fixedColumn c x = sigmaColumn c x by simp only [fixedColumn, hx, ↓reduceIte], sigmaColumn,
         List.getElem!_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi, Option.map_some, Option.getD_some]
     rw [hcol] at h
-    exact (LeanPcs.Field.ofK_injective h).symm
+    exact (LeanVM.Parameters.ofK_injective h).symm
   · obtain ⟨j, rfl⟩ : ∃ j, p = s.layout.«public» + j := ⟨p - s.layout.«public», by omega⟩
     have hj : j < (portNodes c).length := by rw [hL, layoutOf_ports_length] at h2; omega
     rw [← hcl.ports j (by omega), hL, layoutOf_ports, layoutOf_public]
@@ -289,7 +291,7 @@ theorem gate_holds (hb : bytecode.length = 2 ^ bits bytecode.length)
     simp only [fixedColumn, show ¬64 + x < 61 by omega, show ¬64 + x < 64 by omega, show 64 + x < 68 by omega,
       ↓reduceIte, Nat.add_sub_cancel_left]
     rw [maskColumn_getElem hi, allLists_row (show x < 63 by omega) (show i < 2 ^ varsAt c x by rw [hG]; exact hi)]
-    have hzero : ofK (K.ofLane 0) = 0 := LeanPcs.Field.ofK_zero
+    have hzero : ofK (K.ofLane 0) = 0 := LeanVM.Parameters.ofK_zero
     cases hn : nodeAt c x i with
     | none => simp only [hzero, zero_mul]
     | some n =>
@@ -310,7 +312,7 @@ theorem gate_holds (hb : bytecode.length = 2 ^ bits bytecode.length)
             rcases hj with rfl | rfl
             · exact cell_pin hpins h1
             · exact cell_pin hpins h2
-          rw [hz, LeanPcs.Field.ofK_zero, mul_zero]
+          rw [hz, LeanVM.Parameters.ofK_zero, mul_zero]
         · cases he
 
 /-- **The lanes are the raw lanes** on the honest tables. -/
@@ -344,7 +346,7 @@ theorem transition_honest (u v : E) : transition s.layout.packs (traceOf s (c1Wo
   rw [Finset.mem_range] at hp hj hl hz
   change wt u v p j l z * ofK (res (packsOf c) (traceOf s (c1Words s c w)) p j l z) = 0
   rw [res_congr (packsOf c) (fun y hy ↦ traceOf_eq hs (by rwa [c1Start_eq])) hp hj hl hz,
-    res_honest (packsOf c) (inputsOf c w) (three_le_log_forCalls _) hp hj hl hz, LeanPcs.Field.ofK_zero, mul_zero]
+    res_honest (packsOf c) (inputsOf c w) (three_le_log_forCalls _) hp hj hl hz, LeanVM.Parameters.ofK_zero, mul_zero]
 
 omit hs in
 /-- **The honest tables hold π1's relations.** -/

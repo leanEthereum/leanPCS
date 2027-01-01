@@ -14,6 +14,52 @@ public import EipFormal.Statement
 public import EipFormal.Pi1Data
 public import Chain.Complete.Needs.Calls
 public import Pi1.Proof.SetupSizes
+public import Security.Contracts
+public import Security.EipTheorems
+public import Security.Frame
+public import Security.LeanPcs
+public import Security.Membership
+public import Security.Model
+public import Security.Recursion
+public import Spec.Bytes
+public import Spec.Chacha
+public import Spec.Evm.Graph
+public import Spec.Evm.Run
+public import Spec.Frame.Claim
+public import Spec.Frame.Frame
+public import Spec.Frame.H40
+public import Spec.Frame.Oracle
+public import Spec.KeccakVm.Holds
+public import Spec.KeccakVm.Isa
+public import Spec.KeccakVm.Machine
+public import Spec.KeccakVm.Tables
+public import Spec.Membership.Circuit
+public import Spec.Membership.Contract
+public import Spec.Membership.Data.Circuit
+public import Spec.Membership.Data.Graph
+public import Spec.Membership.Data.Index
+public import Spec.Membership.Data.Layout
+public import Spec.Membership.Domain
+public import Spec.Membership.Half
+public import Spec.Membership.Index
+public import Spec.Membership.Layout
+public import Spec.Membership.Prover
+public import Spec.Membership.Relation
+public import Spec.Membership.Transcript
+public import Spec.Membership.Verifier
+public import Spec.Pi2.Cantor
+public import Spec.Pi2.Circuit
+public import Spec.Pi2.Compile
+public import Spec.Pi2.Compile.Builder
+public import Spec.Pi2.Compile.Graph
+public import Spec.Pi2.Compile.Keccak
+public import Spec.Pi2.Compile.Units
+public import Spec.Pi2.Layout
+public import Spec.Pi2.Prover
+public import Spec.Pi2.Stream
+public import Spec.Pi2.Validate
+public import Spec.Pi2.Verifier
+public import Spec.Pi2.VerifierSpec
 
 /-!
 # EipFormal
@@ -31,8 +77,6 @@ proved from its own hypotheses alone: leanPCS's (`leanPcs_holds`) and U's (`stoc
 completeness.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace EipFormal
@@ -41,8 +85,8 @@ open Spec Security Security.Pi1
 
 /-- The verifier circuit of the program `p` at the capacity `cap` is correct.
 `VerifierCircuit.Statement.CircuitCorrect` is this at every program and every admitted capacity. -/
-def CircuitCorrectAt (p : LeanIsa.LeanIsaProgram) (cap : Capacity) : Prop :=
-  ∃ c e, VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) cap = some (c, e) ∧
+def CircuitCorrectAt (p : LeanVM.Semantics.LeanIsaProgram) (cap : Capacity) : Prop :=
+  ∃ c e, VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords p) cap = some (c, e) ∧
     CircuitCorrect p cap (VerifierCircuit.Statement.satisfied p c) e.serialize
 
 variable {d : Deployment} {r : Release} {k : Parameters}
@@ -90,7 +134,7 @@ theorem stock_holds (d : Deployment) : StockTheorems d (Stock.extractor d.progra
 section Pi1
 
 variable {m : Protocol} {cap : Capacity} {shape : Bytes} {c : Spec.VerifierCircuit.Circuit}
-  {serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)}
+  {serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)}
 
 /-- The setup at each fixed root fits π1's argument and its error bound, and `F` has at least `16` variables. -/
 theorem setupFits (h : Pi1Sized m cap shape c serialize) (root : Root) : ∃ st,
@@ -121,7 +165,7 @@ theorem sizesFit (h : Pi1Sized m cap shape c serialize) (root : Root) (st : Spec
 
 /-- The builder equation and the bounds on the program and range bytes give the sizes at any deployment. -/
 theorem sized (h : Deployed d r k) {e : Spec.VerifierCircuit.Universal.PoolEncoding}
-    (hc : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity = some (c, e)) :
+    (hc : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords d.program) k.capacity = some (c, e)) :
     Pi1Sized d.toProtocol k.capacity k.data.shape c e.serialize :=
   let hm := h.pi1 c e hc
   ⟨hm.verifier, hm.size, Pi1.Proof.counts_universal h.circuit.1 hm.size hc, hm.length⟩
@@ -146,7 +190,9 @@ theorem ivAt_eq (h : Pi1Is m k c serialize) : m.iv = k.data.ivAt := by
 /-- π1's recorded reading is the run of its graph, over every permutation. -/
 theorem recorded_eq (h : Pi1Is m k c serialize) (hs : Pi1Sized m k.capacity k.data.shape c serialize)
     {n : Type → Type} [Monad n] [LawfulMonad n]
-    (π : Keccak.KeccakState → n Keccak.KeccakState) (iv : Bytes) (root : Root) (i : Input) (stream : Bytes) :
+    (π : LeanVM.Semantics.KeccakState → n LeanVM.Semantics.KeccakState) (iv : Bytes) (root : Root) (i : Input) (stream
+                                                                                                                 :
+                                                                                                                     Bytes) :
     (·.map Vector.toList) <$> m.reduce .recorded π iv root i stream =
       (k.data.graph root).runWith π iv i.toList stream := by
   obtain ⟨st, hnew, hlay⟩ := h.setup root
@@ -209,7 +255,7 @@ theorem pi1Prover (h : Deployed d r k) : Chain.Complete.Pi1Prover d := by
 /-- **The generator replays** each input in scope of π1 at the capacity (`ComposeU.buildReplays`). -/
 theorem replays {m : Protocol} {cap : Capacity} (hcirc : CircuitIs m cap) {c : Spec.VerifierCircuit.Circuit}
     {e : Spec.VerifierCircuit.Universal.PoolEncoding}
-    (hce : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords m.program) cap = some (c, e)) :
+    (hce : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords m.program) cap = some (c, e)) :
     Pi1.Statement.Replays m cap c := by
   obtain ⟨c', e', hce', hrep⟩ := VerifierCircuit.Proof.ComposeU.buildReplays
     (VerifierCircuit.Proof.walkFacts_of_pending VerifierCircuit.Proof.pendingRecordsU) m.program cap hcirc.1
@@ -244,7 +290,7 @@ theorem contract_holds (h : ChainHypotheses d r k) (fold : Spec.Pi2.Fold) :
 /-- **π1's end theorems** at π1's extractor, for a circuit of bounded size. -/
 theorem pi1Theorems {m : Protocol} {cap : Capacity} {shape : Bytes} {c : Spec.VerifierCircuit.Circuit}
     {e : Spec.VerifierCircuit.Universal.PoolEncoding} (hcirc : CircuitIs m cap)
-    (hce : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords m.program) cap = some (c, e))
+    (hce : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords m.program) cap = some (c, e))
     (hm : Pi1Sized m cap shape c e.serialize)
     (honest : Pi1.Statement.IsHonest m cap c (bytecodeOf m.program) shape) :
     Pi1Theorems m (Pi1.Statement.extractor LeanPcs.pcsExtractor c (bytecodeOf m.program) shape e.serialize
@@ -262,7 +308,7 @@ theorem pi1Theorems {m : Protocol} {cap : Capacity} {shape : Bytes} {c : Spec.Ve
   have hcommit : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 30 := by
     rw [hshape]
     exact Chain.Complete.commitCost_le hfix hF
-  have hopen : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries m.fixedShape ≤ 2 ^ 32 := by
+  have hopen : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ 2 ^ 32 := by
     rw [hshape]
     exact Chain.Complete.openCost_le_wide hfix hF
   exact { circuit := circuitCorrect_of ⟨c, e, hce, hcorr⟩ hcirc
@@ -273,7 +319,7 @@ theorem pi1Theorems {m : Protocol} {cap : Capacity} {shape : Bytes} {c : Spec.Ve
 
 /-- π1's extractor at the verifier circuit of the program. -/
 theorem pi1Extractor_eq {c : Spec.VerifierCircuit.Circuit} {e : Spec.VerifierCircuit.Universal.PoolEncoding}
-    (hce : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity = some (c, e)) :
+    (hce : VerifierCircuit.Statement.circuit (LeanVM.bytecodeWords d.program) k.capacity = some (c, e)) :
     pi1Extractor d k = Pi1.Statement.extractor LeanPcs.pcsExtractor c (bytecodeOf d.program) k.data.shape
       e.serialize (Pi1.Statement.witnessOf c) := by
   rw [pi1Extractor, hce]

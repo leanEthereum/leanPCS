@@ -8,17 +8,15 @@ public import LeanPcs.Zk.Step.LeafEnv
 What the comparison of a distinguisher with one whose point hides the data
 (`turnsLeafBadPlain_le_hiding`, `LeanPcs.Zk.Masked.Step.LeafHiding`) reads that is not of the layout.
 
-* `Security.Rpm.Free.prEvent_runTrace_query`: an event of the transcript of a run that starts with a move.
+* `Rpm.Free.prEvent_runTrace_query`: an event of the transcript of a run that starts with a move.
 * `inRom_bind_run`: the run in the random-oracle model of a computation, then the rest.
 * `prEvent_pure_le_of_imp`: a returned proposition is at most as likely as an event that it implies.
 * `iopPart_concat_announce`: an `announce` adds no move of the script to a history.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
-namespace LeanPCS.Security.Rpm.Free
+namespace Rpm.Free
 
 open OracleComp
 
@@ -35,14 +33,15 @@ theorem prEvent_runTrace_query (env : (q : Q) → StateT σ ProbComp (A q)) (q :
   rw [runTrace_query]
   simp only [map_bind, Functor.map_map, Trace.transcript_cons]
 
-end LeanPCS.Security.Rpm.Free
+end Rpm.Free
 
 namespace LeanPcs.Zk
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
-open LeanPCS.Security.Rpm.Free (Trace)
+open Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## The two environments -/

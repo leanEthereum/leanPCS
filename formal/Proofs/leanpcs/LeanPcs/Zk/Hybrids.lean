@@ -3,7 +3,7 @@ module
 public import LeanPcs.Zk.Transfer
 public import LeanPcs.Zk.Stop.Defs
 public import LeanPcs.Zk.Moves
-public import LeanPcs.Common.Interactive
+public import LeanPcs.Interactive
 
 /-!
 # The hybrids of leanPCS's zero knowledge: what reads no layout
@@ -22,18 +22,17 @@ themselves, the Merkle-lazy prover and the steps between them are `LeanPcs.Zk.Ma
 * **An error term**: `m2Error`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier Common LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -100,14 +99,14 @@ section Lazy
 variable {M : Type → Type} [Monad M] (ops : LazyOps M)
 
 /-- **The state of the Merkle-lazy run of the verifier's program against a script's moves**: the
-program left, the sponge, the trees with their row widths, the planted tree of level `0` first,
+program left, the sponge, the trees, the planted tree of level `0` first,
 its matrix unknown, the proof's bytes so far, front and back, the history of the moves with their
 answers, whether an opening awaits its rows, whether the script's moves count no more, and
 whether a grind found no nonce. -/
 structure LazyDriver (A : Type) where
   program : VerifierProgram A
   sponge : Sponge
-  trees : List (Tree × Nat)
+  trees : List Tree
   front : Bytes
   back : Bytes
   heard : History
@@ -197,8 +196,8 @@ noncomputable def runRom {α : Type} (x : StateT RomSim (StateT RomCache ProbCom
 
 /-! ## The error term -/
 
-/-- The error of `M2`: two rows of a table with uniform masks, or of two such tables, agree on
-their first `17` words with probability `2^-1088`. -/
+/-- The error of `M2`: two leaves that a commitment of a table with uniform masks plants are equal
+with probability at most this (`plantedCollide_le`). -/
 def m2Error : Rat := 1 / 2 ^ 200
 
 end LeanPcs.Zk

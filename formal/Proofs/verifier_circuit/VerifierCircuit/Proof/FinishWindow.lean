@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.FinishPack
 import Batteries.Control.Lemmas
 import LeanPcs.Field
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def bitWord (b : Bool) : UInt64 := if b then 1 else 0
 def bitValues (v : UInt64) (start count : Nat) := (List.range count).map fun j => bitWord (v.toNat.testBit (start+j))
@@ -32,7 +32,7 @@ private theorem packed_sumBits (w : Word → UInt64) (base : Base w) (ids : List
   induction ids generalizing n with
   | nil => rfl
   | cons a ids ih =>
-    simp only [List.map_cons,packedLimbs,sumBits,word_eval w base,LeanPcs.Common.ofK_def]
+    simp only [List.map_cons,packedLimbs,sumBits,word_eval w base,LeanVM.Parameters.ofK_def]
     rw [ih _ (fun i h => ok i (List.mem_cons_of_mem _ h))]
     rcases bit_cases (ok a (by simp)) with h | h <;> rw [h]
     · change (0 : K) * _ + _ = 0 + _; rw [zero_mul]
@@ -84,7 +84,7 @@ private theorem window_iff (w : Word → UInt64) (base : Base w) (i : Word) (n :
     (len : n + ids.length = 64) :
     ((∀ j ∈ ids, IsBit ⟨w j⟩) ∧ ofK (packedLimbs w (ids.map Val.ofWord) n) = eval w (.ofWord i)) ↔
       Window w i n ids := by
-  rw [word_eval w base,LeanPcs.Field.ofK_injective.eq_iff]
+  rw [word_eval w base,LeanVM.Parameters.ofK_injective.eq_iff]
   let bs := ids.map (fun j => w j == 1)
   have eqAt (j : Nat) (ok : ∀ j ∈ ids, IsBit ⟨w j⟩) :
       (packedLimbs w (ids.map Val.ofWord) n).lane.toNat.testBit j = (decide (n ≤ j) && bs.getD (j-n) false) := by

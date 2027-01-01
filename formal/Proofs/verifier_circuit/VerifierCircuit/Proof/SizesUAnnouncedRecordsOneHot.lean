@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.ComposePinsUSizesFresh
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.SizesUAnnouncedPlaceSim
 
-open LeanPCS
-
 /-! # Records of a one-hot for any hints
 
 From an allocated builder with any hints, `OneHot.new` at a value in its interval records its run
@@ -20,7 +18,11 @@ From an allocated builder with any hints, `OneHot.new` at a value in its interva
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem Records.guard {α : Type} {s : Builder} {p : Prop} [Decidable p] (hp : p) {f : Build α}
     {P : α → Builder → Prop} (h : Records s f P) : Records s (do _root_.guard p; f) P := by

@@ -16,24 +16,24 @@ read off the stream travels as its 40 bytes (`rootBytes_parse`), and `F`'s root 
 (`chunk_zero`, `chunk_one`). The opened transcript has the run's messages and challenges (`getD_openedOf`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec Spec.Field Spec.Pi1 Pi1.Statement Finset Security Security.Pi1 Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (rootBytes rootHeadOfBytes)
+open Spec LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Security Security.Pi1 Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (rootBytes rootHeadOfBytes)
 open Pi2.Rounds (RoundSpec Op)
 open Pi2.Chain (Words)
 
 /-- **An extracted claim.** The extractor has words under its root at its shape, and the claim holds of them. -/
 theorem extracted_of_claim {cl : Claim E} {log : Rpm.Log}
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimBytes cl))
-    (hv : (⟨cl.point.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) :
-    ∃ W, LeanPcs.pcsExtractor ⟨cl.point.length, Spec.Frame.logInvRate⟩
+    (hv : (⟨cl.point.length⟩ : Spec.LeanPcs.Shape).Valid) :
+    ∃ W, LeanPcs.pcsExtractor ⟨cl.point.length⟩
       ⟨Spec.LeanPcs.digestOfBytes (rootBytes cl.root.1 cl.root.2)⟩ log = some W ∧
-      Spec.Verifier.multilinearEval (W.toList.map ofK) cl.point = cl.value := by
+      LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) cl.point = cl.value := by
   obtain ⟨W, hW, hH⟩ := h _ (by rw [claimBytes, PcsUse.decodeClaim_claimBytes hv]; rfl)
   exact ⟨W, hW, by simpa [Spec.LeanPcs.PcsClaim.Holds] using hH⟩
 

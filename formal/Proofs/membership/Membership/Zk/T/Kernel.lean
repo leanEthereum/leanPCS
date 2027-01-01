@@ -4,7 +4,7 @@ public import LeanPcs.WhirProver.Ntt
 public import Membership.Zk.T.Cancel
 public import Membership.Zk.T.Cells
 import Base.Ntt.Basis
-public import LeanPCS.Spec.Membership.Verifier
+public import Spec.Membership.Verifier
 import LeanPcs.Field
 
 /-!
@@ -23,13 +23,12 @@ over `K` (`Y³ = Y + 1`):
   kernel (`decide +kernel`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
+  LeanVM.Protocol LeanVM.Protocol.Whir
 open Base.Ntt (ey_cube one_add_ey_ne_zero one_add_ey_sq_ne_zero)
 
 /-! ## (C1) -/
@@ -62,7 +61,7 @@ theorem eKap_limb : eKap c₁T c₂T = 0 := by
   have hY3 := ey_cube
   have hD : ((1 - c₁T) + c₁T * c₂T) * ((1 + Y * Y) * (1 + Y)) = 0 := by
     linear_combination (-(1 + Y) + c₂T * (1 + Y)) * e0 + Y * Y * e1 + hY3 +
-      (1 + Y) * LeanPcs.Field.two_eq_zero_E
+      (1 + Y) * Complete.two_eq_zero_E
   exact (mul_eq_zero.1 hD).resolve_right (mul_ne_zero one_add_ey_sq_ne_zero one_add_ey_ne_zero)
 
 /-- The slot `(0, 0)` is read with a nonzero weight at `T`'s slot constants. -/
@@ -99,7 +98,7 @@ theorem wTail_length : ∀ i, i ≤ 23 → (wTail i).length = 23 - i
 theorem wTail_getD : ∀ i, i ≤ 22 → ∀ c, i ≤ c → c < 23 →
     (wTail i).getD (c - i) 0 = vanishingAt i (basisVec c)
   | 0, _, c, _, hc => by
-    simp [wTail, List.getD_eq_getElem?_getD, hc, LeanPcs.WhirProver.Enc.vanishingAt_zero_left]
+    simp [wTail, List.getD_eq_getElem?_getD, hc, LeanVM.Prover.Enc.vanishingAt_zero_left]
   | i + 1, h, c, hic, hc => by
     have hl := wTail_length i (by omega)
     have h0 := wTail_getD i (by omega) i le_rfl (by omega)

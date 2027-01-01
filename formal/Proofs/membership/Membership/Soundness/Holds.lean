@@ -15,8 +15,6 @@ probability at most `ksBound Q`, the sum of its terms (`Security.Membership`: th
 `h40`, the openings', the index's and the model's).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Soundness

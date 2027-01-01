@@ -14,16 +14,19 @@ verifier is its chain program (`point_length`). So the claims' bytes are the ope
 graph accepts with the same claims (`RecordComplete`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Game
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.Honest Pi1.Proof.FiatShamir Security
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.Honest
+open Pi1.Proof.FiatShamir Security
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
   Security.Pi1
-open LeanPCS.Spec.Transcript (KeccakChannel ChannelM)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.Pi1 (KeccakChannel ChannelM Error)
+open Spec.VerifierCircuit (Circuit)
 open PcsUse.Honest (someOr mergeE run_someOr_bind)
 
 /-! ## The parts at a function -/
@@ -63,7 +66,7 @@ theorem streamWith_commits (g : KeccakState → KeccakState) (s : Setup) (c : Ci
 /-! ## The claims and the openings -/
 
 /-- **A claim's bytes are its opening's first bytes**, at a point of the stack's variables. -/
-theorem claimBytes_claimOn {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = Spec.Frame.logInvRate)
+theorem claimBytes_claimOn {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = LeanPcs.logInvRate)
     (com : Spec.LeanPcs.Prover.Committed sh) (pt : List E) (hn : pt.length = sh.n) :
     claimBytes (claimOn com pt) =
       Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt (Vector.ofFn fun i ↦ pt.getD i 0)) := by
@@ -88,10 +91,10 @@ theorem openingWith_id (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shap
 
 /-- **An honest opening at a function is accepted** there. -/
 theorem verifyBytes_honest (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shape} (hv : sh.Valid)
-    (hr : sh.logInvRate = Spec.Frame.logInvRate) {W : Vector K (2 ^ sh.n)} {com : Spec.LeanPcs.Prover.Committed sh}
+    (hr : sh.logInvRate = LeanPcs.logInvRate) {W : Vector K (2 ^ sh.n)} {com : Spec.LeanPcs.Prover.Committed sh}
     (hc : Spec.LeanPcs.Prover.commit (M := Id) g sh W = some com) (p : Vector E sh.n) {pf : Bytes}
     (hp : Id.run (Spec.LeanPcs.Prover.prove (permOf g) com p) = some pf) :
-    Id.run (Spec.LeanPcs.verifyBytesWith (permOf g) Spec.Frame.logInvRate
+    Id.run (Spec.LeanPcs.verifyBytesWith (permOf g)
       (Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt p)) pf) = true := by
   rw [← hr, PcsUse.verifyBytesWith_claimBytes _ hv]
   obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove g hv W hc p hp
@@ -167,8 +170,8 @@ theorem point_length {s : Setup} (hv : VerifierProg s) (F : KeccakState → Id K
 
 /-- **Three honest openings at a function pass `checked`'s checks** on their own claims' bytes. -/
 theorem checkClaims_honest (g : KeccakState → KeccakState) {sh1 sh2 sh3 : Spec.LeanPcs.Shape} (hv1 : sh1.Valid)
-    (hv2 : sh2.Valid) (hv3 : sh3.Valid) (hr1 : sh1.logInvRate = Spec.Frame.logInvRate)
-    (hr2 : sh2.logInvRate = Spec.Frame.logInvRate) (hr3 : sh3.logInvRate = Spec.Frame.logInvRate)
+    (hv2 : sh2.Valid) (hv3 : sh3.Valid) (hr1 : sh1.logInvRate = LeanPcs.logInvRate)
+    (hr2 : sh2.logInvRate = LeanPcs.logInvRate) (hr3 : sh3.logInvRate = LeanPcs.logInvRate)
     {W1 : Vector K (2 ^ sh1.n)} {W2 : Vector K (2 ^ sh2.n)} {W3 : Vector K (2 ^ sh3.n)}
     {com1 : Spec.LeanPcs.Prover.Committed sh1} {com2 : Spec.LeanPcs.Prover.Committed sh2}
     {com3 : Spec.LeanPcs.Prover.Committed sh3}

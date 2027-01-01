@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Complete.ZkRefusal
 public import LeanPcs.Complete.ZkUnfold
-public import LeanPCS.Security.LeanPcs
+public import Security.LeanPcs
 
 /-!
 # The refusals of the honest prover, read in the zero-knowledge game
@@ -17,20 +17,19 @@ exactly when no commitment is made or no opening is given on a point that hides 
 distinguisher makes the adversary's calls and no other (`refusalDistinguisher_calls`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace LeanPcs.Complete
 
-open LeanPCS.Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open LeanPCS.Spec.LeanPcs.Prover (Committed)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Rpm
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open Spec.LeanPcs.Prover (Committed)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -50,12 +49,11 @@ def refusalPoint (choice : ZkCompletenessChoice) :
       choice.choosePoint commitment
 
 /-- **The choice that counts the refusals**: the adversary's choice with `refusalPoint` if it
-admits the layout, and otherwise zero data of `2^16` words at the rate exponent `1`, which do,
-with `countPoint`. -/
+admits the layout, and otherwise zero data of `2^16` words, which do, with `countPoint`. -/
 def refusalChoice (choice : ZkCompletenessChoice) : ZeroKnowledgeChoice :=
-  if ZkValid choice.n choice.logInvRate then
-    ⟨choice.n, choice.logInvRate, choice.data, refusalPoint choice⟩
-  else ⟨16, 1, Vector.replicate _ 0, countPoint 16⟩
+  if ZkValid choice.n then
+    ⟨choice.n, choice.data, refusalPoint choice⟩
+  else ⟨16, Vector.replicate _ 0, countPoint 16⟩
 
 /-- **The distinguisher that counts the refusals**, from a completeness adversary. Its choice is
 always admitted, and its real world says `false` exactly when the honest prover makes no
@@ -65,8 +63,8 @@ def refusalDistinguisher (adversary : ZkCompletenessAdversary) : ZeroKnowledgeDi
 
 /-- The choice that counts the refusals is one of two. -/
 theorem refusalChoice_cases (choice : ZkCompletenessChoice) :
-    refusalChoice choice = ⟨choice.n, choice.logInvRate, choice.data, refusalPoint choice⟩ ∨
-      refusalChoice choice = ⟨16, 1, Vector.replicate _ 0, countPoint 16⟩ := by
+    refusalChoice choice = ⟨choice.n, choice.data, refusalPoint choice⟩ ∨
+      refusalChoice choice = ⟨16, Vector.replicate _ 0, countPoint 16⟩ := by
   unfold refusalChoice
   split
   · exact Or.inl rfl
@@ -74,7 +72,7 @@ theorem refusalChoice_cases (choice : ZkCompletenessChoice) :
 
 /-- The choice that counts the refusals is always admitted. -/
 theorem zkValid_refusalChoice (choice : ZkCompletenessChoice) :
-    ZkValid (refusalChoice choice).n (refusalChoice choice).logInvRate := by
+    ZkValid (refusalChoice choice).n := by
   unfold refusalChoice
   split
   · assumption
@@ -116,8 +114,8 @@ theorem refusalDistinguisher_calls {adversary : ZkCompletenessAdversary} {Q : �
     (h : adversary.CallsAtMost Q) : (refusalDistinguisher adversary).CallsAtMost Q := by
   refine within_map _ _ (within_mono _ (fun choice rest hnext commitment ↦ ?_) h)
   have key : ∀ z : ZeroKnowledgeChoice,
-      z = ⟨choice.n, choice.logInvRate, choice.data, refusalPoint choice⟩ ∨
-        z = ⟨16, 1, Vector.replicate _ 0, countPoint 16⟩ →
+      z = ⟨choice.n, choice.data, refusalPoint choice⟩ ∨
+        z = ⟨16, Vector.replicate _ 0, countPoint 16⟩ →
       (z.choosePoint commitment).QueryCostWithin Rpm.permutationCallCost rest
         fun x left ↦ ∀ proof, (x.2 proof).QueryCostAtMost Rpm.permutationCallCost left := by
     rintro z (rfl | rfl)
@@ -129,9 +127,9 @@ theorem refusalDistinguisher_calls {adversary : ZkCompletenessAdversary} {Q : �
 
 /-- **The real world after the distinguisher's choice.** -/
 def realAfter (choice : ZeroKnowledgeChoice) : Rpm.Comp Bool := do
-  if ZkValid choice.n choice.logInvRate then
+  if ZkValid choice.n then
     let masks ← Rpm.liftCoins (uniformTable (choice.n + 2))
-    match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
+    match ← Prover.Zk.commit Rpm.queryPermutation choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← choice.choosePoint committed.commitment
@@ -152,36 +150,34 @@ theorem toOracleComp_realWorld_map (f : ZkCompletenessChoice → ZeroKnowledgeCh
   rw [realWorld_eq, Rpm.toOracleComp_bind, Rpm.toOracleComp_map, bind_map_left]
 
 /-- The real world that counts the refusals, after the opening of the table on a point that
-hides the data: whether an opening is given, the table's opening made and accepted with no fold
-challenge of level `0` in `K`. -/
-noncomputable def oTail {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
+hides the data: whether an opening is given, the table's opening made and good
+(`Prover.Zk.goodOpening`). -/
+noncomputable def oTail {n : ℕ} (c : Committed ⟨n + 2⟩) (p : Vector E n)
     (o : Option Proof) : OracleComp Common.RandomPermutationOracles Bool :=
   match o with
   | none => pure false
   | some proof =>
-    simulateQ keccakCallsOverQueryPermutation (verifyFoldsWith callKeccakF1600
-      ⟨n + 2, logInvRate⟩ c.commitment (c.claimAt (Zk.point p)) proof) >>= fun fo ↦
-    pure (match fo with
-      | none => false
-      | some folds => foldsOk folds)
+    simulateQ LeanVM.keccakCallsOverQueryPermutation (Prover.Zk.goodOpening LeanVM.callKeccakF1600
+      ⟨c.commitment, (c.claimAt (Zk.point p)).point.toList, (c.claimAt (Zk.point p)).value⟩ proof) >>= fun good ↦
+    pure (good = some true)
 
 /-- **After an admitted choice, the real world that counts the refusals**: the masks, the
 commitment, the adversary's point and, if it hides the data, the opening of the table and
 whether an opening is given (`oTail`). -/
 theorem toOracleComp_realAfter_refusal (choice : ZkCompletenessChoice)
-    (hV : ZkValid choice.n choice.logInvRate) :
+    (hV : ZkValid choice.n) :
     Rpm.toOracleComp (realAfter (refusalChoice choice)) =
       Rpm.toOracleComp (Rpm.liftCoins (uniformTable (choice.n + 2))) >>=
         fun masks ↦
-      simulateQ keccakCallsOverQueryPermutation
-        (Prover.Zk.commit callKeccakF1600 choice.logInvRate choice.data masks) >>= fun o ↦
+      simulateQ LeanVM.keccakCallsOverQueryPermutation
+        (Prover.Zk.commit LeanVM.callKeccakF1600 choice.data masks) >>= fun o ↦
       match o with
       | none => pure false
       | some c =>
         Rpm.toOracleComp (choice.choosePoint c.commitment) >>= fun p ↦
           if Zk.hides p then
-            simulateQ keccakCallsOverQueryPermutation
-              (proveLog callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦ oTail c p r.1
+            simulateQ LeanVM.keccakCallsOverQueryPermutation
+              (proveLog LeanVM.callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦ oTail c p r.1
           else pure true := by
   simp only [refusalChoice, hV, ↓reduceIte]
   unfold realAfter refusalPoint
@@ -191,17 +187,15 @@ theorem toOracleComp_realAfter_refusal (choice : ZkCompletenessChoice)
   · rfl
   · simp only [Rpm.toOracleComp_bind, bind_map_left]
     refine bind_congr fun p ↦ ?_
-    rw [toOracleComp_zkProve c p, zkProve_unfold callKeccakF1600 c p]
+    rw [toOracleComp_zkProve c p, zkProve_unfold LeanVM.callKeccakF1600 c p]
     by_cases hh : Zk.hides p = true
     · simp only [hh, ↓reduceIte, simulateQ_bind, bind_assoc]
       refine bind_congr fun r ↦ ?_
       rcases r.1 with _ | proof
       · simp [oTail, toOracleComp_free_pure]
       · simp only [oTail, simulateQ_bind, bind_assoc]
-        refine bind_congr fun fo ↦ ?_
-        rcases fo with _ | folds
-        · simp [toOracleComp_free_pure]
-        · cases hf : foldsOk folds <;> simp [hf, toOracleComp_free_pure]
+        refine bind_congr fun good ↦ ?_
+        by_cases hg : good = some true <;> simp [hg, toOracleComp_free_pure]
     · simp [hh, toOracleComp_free_pure]
 
 /-! ## The comparison -/
@@ -243,7 +237,7 @@ private theorem pr_pure_le {α β : Type} (a : α) (b : β)
 from any edges of the lazy permutation: the refusal experiment's event has at most the
 probability that the real world that counts the refusals says `false`. -/
 theorem refusal_inner_le (choice : ZkCompletenessChoice)
-    (hV : ZkValid choice.n choice.logInvRate) (E : Common.PermutationEdges KeccakState) :
+    (hV : ZkValid choice.n) (E : Common.PermutationEdges KeccakState) :
     Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (zkInnerR choice)).run' E}[
         y.1 = true ∧ y.2 = true] ≤
       Pr{let b ← (simulateQ Common.lazyRandomPermutationOracles
@@ -268,14 +262,14 @@ theorem refusal_inner_le (choice : ZkCompletenessChoice)
       · -- No opening of the table: not a refusal.
         simp only [rTail, pure_bind]
         exact le_of_eq_of_le (pr_pure_zero _ _ _ (by simp)) bot_le
-      · -- The verifier's fold challenges.
+      · -- Whether the opening is good.
         simp only [rTail, oTail, bind_assoc]
         refine lazy_bind_le _ _ _ _ _ r4.2 fun r5 _ ↦ ?_
         simp only [pure_bind]
-        refine pr_pure_le _ _ _ _ _ ?_
-        rcases r5.1 with _ | folds
-        · exact fun _ ↦ rfl
-        · exact fun h ↦ by simpa using h.2
+        refine pr_pure_le _ _ _ _ _ fun h ↦ ?_
+        obtain ⟨-, h⟩ := h
+        simp only [decide_eq_true_eq] at h
+        simp [h]
     · -- The point does not hide the data: not a refusal.
       simp only [hh]
       exact le_of_eq_of_le (pr_pure_zero _ _ _ (by simp)) bot_le
@@ -292,7 +286,7 @@ theorem prEvent_zkRefusal_le (adversary : ZkCompletenessAdversary) :
   unfold Common.runWithRandomPermutation
   refine lazy_bind_le _ _ _ _ _ [] fun r _ ↦ ?_
   rw [pr_lazy_map]
-  by_cases hV : ZkValid r.1.n r.1.logInvRate
+  by_cases hV : ZkValid r.1.n
   · simp only [hV, decide_true, true_and]
     exact refusal_inner_le r.1 hV r.2
   · simp [hV]

@@ -8,8 +8,6 @@ public import VerifierCircuit.Proof.FinishUReadySizes
 
 The allocation lemmas supply the run and the wire bounds. The readiness lemmas apply to that same run. -/
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 open Spec.VerifierCircuit

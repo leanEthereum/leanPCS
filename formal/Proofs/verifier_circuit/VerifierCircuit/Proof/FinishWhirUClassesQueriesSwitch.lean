@@ -15,13 +15,13 @@ data value with no offset where the retained challenge is one, and so is a switc
 selector that is not the constant one (`computed_muxZero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- A run of a builder step from `s` extends the recording, keeps the classes of the input words and ends in `P`. -/

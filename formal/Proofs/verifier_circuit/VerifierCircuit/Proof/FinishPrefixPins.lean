@@ -3,13 +3,15 @@ module
 public import VerifierCircuit.Proof.ComposePinsStep
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Keccak Pins
+open Spec.VerifierCircuit LeanVM.Protocol.KeccakHash Pins
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem guardedVector {α β : Type} {n} (v : Vector α n) (f : α → Build β)
     (h : ∀ x, Guarded [] (f x)) : Guarded [] (v.mapM f) := by

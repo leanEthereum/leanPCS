@@ -5,11 +5,11 @@ public import VerifierCircuit.Proof.FinishReadOrigins
 import VerifierCircuit.Proof.FinishComputedTranscript
 import VerifierCircuit.Proof.WhirRunsLevel
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 theorem polynomialHead (v : Val) {s b : Builder} {tr u : Transcript} {cs : List Val}

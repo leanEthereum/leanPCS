@@ -21,16 +21,19 @@ range of a capacity. The recordings with no proof and with an honest proof have 
 (`walkU_geometry`, `verifyWhirU_geometry`), so the circuit and the serializer of the first serve the second.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.ComposeU
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal (Range PoolEncoding)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Pi1 (Input digest)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Security.Pi1 (Input digest)
 
 /-- A relation of a recorded front, the raw words, the stock boundary and the stock state at the entry to WHIR. -/
 abbrev Entry := FrontTraceU → (Word → UInt64) → StockBoundary → VerifierProgramState → Prop
@@ -46,7 +49,7 @@ def OpeningExtraction (entry : Entry) (f : FrontTraceU) (o : OpeningTraceU) (w :
 capacity `cap`. Each field is the twin of a field of `ComposeRange`'s `WalkPhases`, `OpeningPhases` and `TraceBounds`,
 or of `merkle_geometry`. -/
 structure WalkFacts (p : LeanIsaProgram) (cap : Security.Pi1.Capacity) (r : Range)
-    (l : Spec.Verifier.Layout) (entry : Entry) : Prop where
+    (l : LeanVM.Protocol.Verifier.Layout) (entry : Entry) : Prop where
   /-- The Merkle openings of the pool record one topology for pools that agree up to the hints. -/
   pool : OpeningsTopology Universal.Merkle.openings SamePool
   /-- The walk records with no proof. -/
@@ -96,7 +99,7 @@ structure WalkFacts (p : LeanIsaProgram) (cap : Security.Pi1.Capacity) (r : Rang
 
 private theorem front_split {l r code i u f} (front : recordedFrontU l r code i u f) :
     ∃ ws b t a, (publicWords i).run {} = some (ws,b) ∧
-      (Transcript.new u (Spec.Verifier.fiatShamirIv code) ws).run b = some (t,a) ∧
+      (Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws).run b = some (t,a) ∧
       ((Universal.walk l r ws).run t).run a = some ((f.result,f.transcript),f.builder) := by
   change ((publicWords i).run {}).bind _ = _ at front
   obtain ⟨⟨ws,b⟩,pub,run⟩ := Option.bind_eq_some_iff.mp front
@@ -121,7 +124,7 @@ theorem port_order {l r code i u f} (front : recordedFrontU l r code i u f) :
     · exact alloc.one
   have len : ps.length = 4 := by
     simpa using congrArg List.length (honest w (fun _ _ => rfl) (initial_honest _ initial)).2
-  have seed : PortsKept (Transcript.new u (Spec.Verifier.fiatShamirIv code) ws) := by
+  have seed : PortsKept (Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws) := by
     unfold Transcript.new Sponge.new
     repeat port_step
   have eq := walkU_port_order walkRun
@@ -137,8 +140,8 @@ theorem port_order {l r code i u f} (front : recordedFrontU l r code i u f) :
 theorem opening_ports {l r code i u f o} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     o.builder.circuit.ports = f.builder.circuit.ports := by
   obtain ⟨ws,b,t,a,_,_,walk⟩ := front_split front
-  exact (verifyWhirU_ports ⟨fun pool tree positions rowWords leafWords fold hf =>
-      open_ports pool tree positions rowWords leafWords fold hf, fun pool sizes => Pool.close_ports pool sizes⟩
+  exact (verifyWhirU_ports ⟨fun pool tree positions rowWords fold hf =>
+      open_ports pool tree positions rowWords fold hf, fun pool sizes => Pool.close_ports pool sizes⟩
     f.result.opening (walkU_basis_ports walk) f.transcript).eq opening
 
 /-- The builder of a recorded front of an admitted range is allocated. -/
@@ -150,10 +153,10 @@ theorem allocated {l r code i u f} (hr : r.layout code = some l) (front : record
     seedReady.2 walk).1.allocated
 
 /-- The recording of the walk of a range and of WHIR on the pool, as `Universal.run` records it before the finisher. -/
-def recordTrace (l : Spec.Verifier.Layout) (r : Range) (code : List K) (input : Vector UInt8 32)
+def recordTrace (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (code : List K) (input : Vector UInt8 32)
     (proof : List UInt8) : Build (Universal.WalkResult × Universal.Merkle.Pool × Transcript) := do
   let ws ← publicWords input
-  let t ← Transcript.new proof (Spec.Verifier.fiatShamirIv code) ws
+  let t ← Transcript.new proof (LeanVM.Protocol.Verifier.fiatShamirIv code) ws
   let (result,t) ← (Universal.walk l r ws).run t
   let ((_,pool),t) ← (Universal.Whir.verifyWhir Universal.Merkle.openings result.opening).run t
   pure (result,pool,t)
@@ -163,7 +166,7 @@ theorem trace_of_phases {l r code i u f o} (front : recordedFrontU l r code i u 
     (recordTrace l r code i u).run {} = some ((f.result,o.pool,o.transcript),o.builder) := by
   let start : Build (Universal.WalkResult × Transcript) := do
     let ws ← publicWords i
-    let t ← Transcript.new u (Spec.Verifier.fiatShamirIv code) ws
+    let t ← Transcript.new u (LeanVM.Protocol.Verifier.fiatShamirIv code) ws
     (Universal.walk l r ws).run t
   have form : recordTrace l r code i u = (do
       let (res,t) ← start
@@ -204,7 +207,7 @@ theorem trace_topology {code cap r l} (hc : Range.ofCapacity code cap = some r) 
       a.1.bytecodePoint = b.1.bytecodePoint ∧ a.1.bytecodeValue = b.1.bytecodeValue
   have small : l.stackLog < 64 := by
     have window := (range_layout_window hr).1.2
-    unfold Spec.Verifier.Whir.maxLogStack at window
+    unfold LeanVM.Parameters.Whir.maxLogStack at window
     omega
   have trace : SameRuns (recordTrace l r code i x) (recordTrace l r code j y) rel := by
     apply SameRuns.bind (publicWords_topology i j).sameRuns
@@ -296,7 +299,7 @@ theorem recorded_deferred {p cap r l entry} (facts : WalkFacts p cap r l entry) 
   · rwa [bytes,← claim]
   · change 2 ^ (f.result.bytecodePoint.map (readExt w)).length = _
     rw [pt]; exact shape
-  · change Spec.Verifier.multilinearEval (code.map ofK) (f.result.bytecodePoint.map (readExt w)) = _
+  · change LeanVM.Protocol.Verifier.multilinearEval (code.map ofK) (f.result.bytecodePoint.map (readExt w)) = _
     rw [pt]; exact val.symm
 
 /-- An accepted proof within the capacity has an honest recording with the topology of the recording `(f, o)` with no

@@ -14,13 +14,11 @@ The deployed graph's node `k` stands for the element `V data k` (`Base.Evm.V`), 
 Statements about a program `p : Option α` are `Holds p Q`: whatever `p` gives meets `Q`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Contract
 
-open Spec Spec.Field Base.Evm Program
+open Spec LeanVM.Parameters Base.Evm Program
 open QuotientSecurity (sq)
 
 variable {data : Bytes}

@@ -14,14 +14,16 @@ replay the stock Keccak phase and ring switch of the class (`keccakRingU_forward
 `d` coordinates past `k` zero, so the reduction runs at `k + d` with the stock point followed by `d` zeros.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables opKeccak keccakOutputWords keccakInputWords keccakInw keccakOut)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak keccakOutputWords keccakInputWords keccakInw keccakOut)
 
 /-- The claims on the Keccak words keep the units. -/
 theorem KeepsUnits.keccakClaims (out ins : List Val) : KeepsUnits (Spec.VerifierCircuit.keccakClaims out ins) := by
@@ -48,7 +50,7 @@ theorem keccakRingU_forwardOn {s : Builder} (t : Transcript) (l lc : Layout) (co
     (ev : List TableEvaluations) (z : StockRows) (o : OneHot) (ho : counts.heights[opKeccak]? = some o)
     (top : o.high = l.tableLogHeights[opKeccak]!) (entries : 0 < o.entries.length)
     (bound : ∀ x ∈ o.entries, ValBound x s) (four : 4 ≤ lc.tableLogHeights[opKeccak]!) (he : RowsBound ev s)
-    (widths : ev.map (·.2.length) = Spec.Verifier.tableWidths)
+    (widths : ev.map (·.2.length) = LeanVM.Protocol.Verifier.tableWidths)
     (named : ∀ w, Agrees w s → List.Forall₂ (OneHotAt w) counts.heights lc.tableLogHeights ∧
       rowsAt w lc.tableLogHeights ev = z ∧ PaddedRows w counts.heights lc.tableLogHeights ev) :
     ForwardOnU s t (do
@@ -58,12 +60,12 @@ theorem keccakRingU_forwardOn {s : Builder} (t : Transcript) (l lc : Layout) (co
         let some height := counts.heights[opKeccak]? | failure
         let (kpt, slices) ← Universal.KeccakGkr.verifyKeccak height l.tableLogHeights[opKeccak]! point out ov ins iv
         Universal.ringSwitch kpt slices height)
-      (do let (o, slices) ← Spec.Verifier.keccakPhase lc z; Spec.Verifier.ringSwitch o slices)
+      (do let (o, slices) ← LeanVM.Protocol.Verifier.keccakPhase lc z; LeanVM.Protocol.Verifier.ringSwitch o slices)
       (fun ring b => ValBound ring.1 b) (fun w ring y => eval w ring.1 = y.1) := by
   have j : opKeccak < tables.length := by decide
   have jr : opKeccak < ev.length := by
     have := congrArg List.length widths
-    simp only [List.length_map, Spec.Verifier.tableWidths] at this
+    simp only [List.length_map, LeanVM.Protocol.Verifier.tableWidths] at this
     omega
   let k := lc.tableLogHeights[opKeccak]!
   let d := o.high - k
@@ -71,14 +73,16 @@ theorem keccakRingU_forwardOn {s : Builder} (t : Transcript) (l lc : Layout) (co
   let vs := ev[opKeccak].2
   have width : vs.length = tables[opKeccak].width := by
     have e := congrArg (·[opKeccak]?) widths
-    simp only [List.getElem?_map, List.getElem?_eq_getElem jr, Option.map_some, Spec.Verifier.tableWidths,
+    simp only [List.getElem?_map, List.getElem?_eq_getElem jr, Option.map_some, LeanVM.Protocol.Verifier.tableWidths,
       List.getElem?_eq_getElem j, Option.some.injEq] at e
     exact e
-  change vs.length = Spec.Verifier.keccakColumns.length at width
-  simp only [Spec.Verifier.keccakColumns, Spec.Verifier.laneNames, List.length_append, List.length_map,
+  change vs.length = LeanVM.Protocol.Verifier.keccakColumns.length at width
+  simp only [LeanVM.Protocol.Verifier.keccakColumns, LeanVM.Protocol.Verifier.laneNames, List.length_append,
+              List.length_map,
     List.length_range] at width
-  have wo : keccakOut + keccakOutputWords ≤ vs.length := by unfold keccakOut Spec.Verifier.keccakIn; omega
-  have wi : keccakInw + keccakInputWords ≤ vs.length := by unfold keccakInw keccakOut Spec.Verifier.keccakIn; omega
+  have wo : keccakOut + keccakOutputWords ≤ vs.length := by unfold keccakOut LeanVM.Protocol.Verifier.keccakIn; omega
+  have wi : keccakInw + keccakInputWords ≤ vs.length := by unfold keccakInw keccakOut
+                                                            LeanVM.Protocol.Verifier.keccakIn; omega
   have hl : opKeccak < lc.tableLogHeights.length := by
     have := (named (hints s) fun _ _ => rfl).2.2.length_eq
     simp only [List.length_zip] at this
@@ -112,7 +116,7 @@ theorem keccakRingU_forwardOn {s : Builder} (t : Transcript) (l lc : Layout) (co
   have lEq : l.tableLogHeights[opKeccak]! = k + d := by omega
   have bn := he _ (List.getElem_mem jr)
   simp only [getElem!_pos ev opKeccak jr, ho, lEq]
-  unfold Spec.Verifier.keccakPhase
+  unfold LeanVM.Protocol.Verifier.keccakPhase
   rw [kEq]
   generalize hz : z.getD opKeccak ([], []) = zk at zAt
   obtain ⟨xs, values⟩ := zk

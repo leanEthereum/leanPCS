@@ -11,13 +11,13 @@ openings not extracted (`OpeningsBroken`) or a setup whose honest words are not 
 (`pcsBreak_imp`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop Pi2.Sound
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable (T : Target)
 
@@ -61,13 +61,13 @@ theorem pcsBreak_imp {bad : BadSets} (alg : T.Algebra bad) {o : OutcomeF} (h : T
   have hN : (T.instanceAt v.st).circuit.logN = foldLogN T.fold := hn
   have hvW := (valid_fold T.fold).1
   have hvQ := (valid_fold T.fold).2
-  have hshW : (T.instanceAt v.st).circuit.witnessShape = ⟨foldLogN T.fold, Spec.Frame.logInvRate⟩ := by
+  have hshW : (T.instanceAt v.st).circuit.witnessShape = ⟨foldLogN T.fold⟩ := by
     simp only [Circuit.witnessShape, stackVars, hN, minLogStack]
     cases T.fold <;> rfl
-  have hshS : (T.instanceAt v.st).circuit.setupShape = ⟨foldLogN T.fold, Spec.Frame.logInvRate⟩ := by
+  have hshS : (T.instanceAt v.st).circuit.setupShape = ⟨foldLogN T.fold⟩ := by
     simp only [Circuit.setupShape, stackVars, hN, minLogStack]
     cases T.fold <;> rfl
-  have hshQ : quotientShape (T.instanceAt v.st).circuit = ⟨foldLogN T.fold + 4, Spec.Frame.logInvRate⟩ := by
+  have hshQ : quotientShape (T.instanceAt v.st).circuit = ⟨foldLogN T.fold + 4⟩ := by
     simp only [quotientShape, stackVars, hN, minLogStack]
     cases T.fold <;> rfl
   have hlW : v.reduced.witness.1.length = (T.instanceAt v.st).circuit.witnessShape.n := by
@@ -76,11 +76,11 @@ theorem pcsBreak_imp {bad : BadSets} (alg : T.Algebra bad) {o : OutcomeF} (h : T
     rw [hls, hn, hshS]
   have hlQ : v.reduced.quotient.1.length = (quotientShape (T.instanceAt v.st).circuit).n := by
     rw [hlq, hn, hshQ]
-  have vW : (⟨(T.instanceAt v.st).circuit.witnessShape.n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
+  have vW : (⟨(T.instanceAt v.st).circuit.witnessShape.n⟩ : Spec.LeanPcs.Shape).Valid := by
     rw [hshW]; exact hvW
-  have vS : (⟨(T.instanceAt v.st).circuit.setupShape.n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
+  have vS : (⟨(T.instanceAt v.st).circuit.setupShape.n⟩ : Spec.LeanPcs.Shape).Valid := by
     rw [hshS]; exact hvW
-  have vQ : (⟨(quotientShape (T.instanceAt v.st).circuit).n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
+  have vQ : (⟨(quotientShape (T.instanceAt v.st).circuit).n⟩ : Spec.LeanPcs.Shape).Valid := by
     rw [hshQ]; exact hvQ
   obtain ⟨W, hW, hhW⟩ := extracted_of hwr hlW vW (hext _ (by rw [hcl]; simp))
   obtain ⟨S, hS, hhS⟩ :=

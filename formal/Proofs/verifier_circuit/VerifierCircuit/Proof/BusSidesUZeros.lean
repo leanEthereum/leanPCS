@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.StackUReads
 import Mathlib.Data.List.Basic
 public import VerifierCircuit.Proof.SizesUBlocksBus
 
-open LeanPCS
-
 /-! # The stock bus sides at a point continued by zeros
 
 The GKR point of a range is the point of the class continued by zeros. Each placement of a side of a class lies inside
@@ -19,8 +17,10 @@ each table has fewer count columns than pushes. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field
-open LeanPCS.Spec.Verifier (Layout BusBlock Placement busBlocks busLayout eqEval selectorPoint tables)
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout BusBlock Placement busBlocks busLayout eqEval selectorPoint tables)
 
 /-- Zeros after a point leave the selector of a placement inside the cube of the point unchanged. -/
 theorem eqAbove_zeros (p : Placement) (y : List E) (k : Nat) (aligned : 2 ^ p.variableCount ∣ p.index)
@@ -39,19 +39,20 @@ theorem eqAbove_zeros (p : Placement) (y : List E) (k : Nat) (aligned : 2 ^ p.va
 /-- Zeros after the point leave a stock side unchanged when its placements lie inside the cube of the point and its
 blocks have at most as many variables as the point. -/
 theorem accumulateSide_zeros (gs : StockGrid) (side : Nat) (blocks : List BusBlock)
-    (layout : Spec.Verifier.BusLayout) (known ws : List E) (beta : E) (y : List E) (tree : E) (k : Nat)
+    (layout : LeanVM.Protocol.Verifier.BusLayout) (known ws : List E) (beta : E) (y : List E) (tree : E) (k : Nat)
     (fits : ∀ p ∈ layout.framework ++ layout.tables,
       2 ^ p.variableCount ∣ p.index ∧ p.index + 2 ^ p.variableCount ≤ 2 ^ y.length)
     (rows : ∀ b ∈ blocks, b.logRows ≤ y.length) :
-    Spec.Verifier.accumulateSide gs side blocks layout known ws beta (y ++ List.replicate k 0) tree =
-      Spec.Verifier.accumulateSide gs side blocks layout known ws beta y tree := by
+    LeanVM.Protocol.Verifier.accumulateSide gs side blocks layout known ws beta (y ++ List.replicate k 0) tree =
+      LeanVM.Protocol.Verifier.accumulateSide gs side blocks layout known ws beta y tree := by
   have select (ps : List Placement) (inside : ∀ p ∈ ps, p ∈ layout.framework ++ layout.tables) :
       ps.map (·.eqAbove (y ++ List.replicate k 0)) = ps.map (·.eqAbove y) :=
     List.map_congr_left fun p hp => eqAbove_zeros p y k (fits p (inside p hp)).1 (fits p (inside p hp)).2
-  have form (pt : List E) : Spec.Verifier.accumulateSide gs side blocks layout known ws beta pt tree =
+  have form (pt : List E) : LeanVM.Protocol.Verifier.accumulateSide gs side blocks layout known ws beta pt tree =
       ((sideTableValues blocks (layout.tables.map (·.eqAbove pt)) ws beta side pt gs).1,
-        tree + Spec.Verifier.dot (layout.framework.map (·.eqAbove pt)) (known.map (beta + ·)) +
-          (Spec.Verifier.sumE (layout.framework.map (·.eqAbove pt) ++ layout.tables.map (·.eqAbove pt)) + 1) +
+        tree + LeanVM.Protocol.Verifier.dot (layout.framework.map (·.eqAbove pt)) (known.map (beta + ·)) +
+          (LeanVM.Protocol.Verifier.sumE (layout.framework.map (·.eqAbove pt) ++ layout.tables.map (·.eqAbove pt)) + 1)
+              +
           (sideTableValues blocks (layout.tables.map (·.eqAbove pt)) ws beta side pt gs).2) :=
     rfl
   have fold (ts : List E) : sideTableValues blocks ts ws beta side (y ++ List.replicate k 0) gs =
@@ -88,8 +89,8 @@ theorem stockSide_fits (lc : Layout) (ns : List Nat) (blocks : (lc.push, lc.pull
   have push : lc.push = (busBlocks lc.tableLogHeights ns).1 := congrArg (·.1) blocks
   have pull : lc.pull = (busBlocks lc.tableLogHeights ns).2.1 := congrArg (·.2.1) blocks
   have count : lc.count = (busBlocks lc.tableLogHeights ns).2.2 := congrArg (·.2.2) blocks
-  have samePull : busLayout [0, lc.logMemory, lc.logBytecode] lc.pull =
-      busLayout [0, lc.logMemory, lc.logBytecode] lc.push := by
+  have samePull : busLayout [0, 1, lc.logMemory, lc.logBytecode] lc.pull =
+      busLayout [0, 1, lc.logMemory, lc.logBytecode] lc.push := by
     simp only [busLayout, pull, push, busBlocks_pull_rows]
   intro p hp
   match side with

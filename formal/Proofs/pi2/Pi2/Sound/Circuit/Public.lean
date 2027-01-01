@@ -12,13 +12,11 @@ their bytes (`bytes_eq_of_limbs`), so the statement port's limbs spell the publi
 claim hash's limbs determine the hash.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec.Field Spec Spec.Pi2 Pi2.Circuit
+open LeanVM.Parameters Spec Spec.Pi2 Pi2.Circuit
 
 /-! ## Bytes in eight-byte words -/
 

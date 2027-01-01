@@ -3,7 +3,7 @@ module
 public import VerifierCircuit.Proof.FinishShuffleReady
 public import VerifierCircuit.Proof.FinishHashWires
 public import VerifierCircuit.Proof.FinishSumcheckReady
-public import LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+public import Spec.VerifierCircuit.Universal.Merkle
 import Batteries.Control.Lemmas
 
 /-! # Readiness of the Merkle pool
@@ -13,14 +13,14 @@ and `FinishReady` has them. Each operation of the pool then keeps the invariant 
 (`PoolBound`), an opening also bounds its folded rows, and the walks `entries` and `open` keep the builder ready.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Merkle
 
 /-- The index word, the leaf words and the selector `repeat` of an entry of an opening are below the size of `b`. -/
 def EntryBound (e : Word × List Word × Val) (b : Builder) : Prop :=
@@ -308,9 +308,9 @@ theorem Pool.close_ready {s : Builder} (p : Pool) (sizes : Sizes) (hp : PoolBoun
     exact .pure trivial
 
 /-- The leaf of a path keeps `I` and bounds its words. -/
-theorem leaf_ready {s : Builder} (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot) (leafWords : Nat)
+theorem leaf_ready {s : Builder} (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot)
     (hr : ListBound rowWords.entries s) :
-    StateStep I s (leaf path rowWords leafWords) (fun ws b => ∀ w ∈ ws, w < b.values.size) := by
+    StateStep I s (leaf path rowWords) (fun ws b => ∀ w ∈ ws, w < b.values.size) := by
   unfold leaf
   apply (guardStep _ _).bind; intro _ t₁ _ z₁ _
   dsimp only
@@ -360,12 +360,12 @@ private theorem constants_bound {xs : List Nat} {f : Nat → Option K} {ls : Lis
 /-- An opening keeps `I` and the bounds of the pool, and bounds its folded rows. The tree, the one-hot of the row
 length and the query slots are bounded, and `fold` keeps `I` and bounds its value at each bounded row. -/
 theorem opening_ready {s : Builder} (pool : Pool) (tree : Tree) (queries : List Val) (entries : List Entry)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) (hp : PoolBound pool s)
+    (rowWords : OneHot) (fold : List Word → Build Val) (hp : PoolBound pool s)
     (root : Bounded tree.root s) (active : ValBound tree.active s) (height : ListBound tree.height.entries s)
     (row : ListBound rowWords.entries s) (hq : ListBound queries s)
     (hf : ∀ ws t, s.values.size ≤ t.values.size → (∀ w ∈ ws, w < t.values.size) →
       StateStep I t (fold ws) ValBound) :
-    StateStep I s (opening pool tree queries entries rowWords leafWords fold)
+    StateStep I s (opening pool tree queries entries rowWords fold)
       (fun r b => ListBound r.1 b ∧ PoolBound r.2 b) := by
   unfold opening
   apply (guardStep _ _).bind; intro _ t₁ _ z₁ _
@@ -409,7 +409,7 @@ theorem opening_ready {s : Builder} (pool : Pool) (tree : Tree) (queries : List 
     have zs := z₁₅.trans zb
     dsimp only
     apply (PoolSteps.free _ _).bind; intro index c₁ _ y₁ hi
-    apply (leaf_ready _ _ _ (listBound_grow row (zs.trans y₁))).bind; intro ws c₂ hc₂ y₂ hws
+    apply (leaf_ready _ _ (listBound_grow row (zs.trans y₁))).bind; intro ws c₂ hc₂ y₂ hws
     have b₂ := y₁.trans y₂
     apply (assertEqIfStep _ _ _ (valBound_grow hrep' b₂) (ofWord_bound (HashInputSteps.allocated hc₂) (hi.trans_le y₂))
       (valBound_grow hbefore.1 b₂)).bind
@@ -467,20 +467,20 @@ theorem Reading.mapList {α β : Type} {f : α → Walk β} (xs : List α)
 
 /-- The entries of an opening read only the transcript. The builder and the sponge stay, and the pool changes only
 its nodes. -/
-theorem entries_run {pool : Pool} {tree : Tree} {queries : List Val} {rowWords leafWords : Nat} {t : Transcript}
+theorem entries_run {pool : Pool} {tree : Tree} {queries : List Val} {rowWords : Nat} {t : Transcript}
     {s b : Builder} {x : List Entry × Pool} {u : Transcript}
-    (run : ((entries pool tree queries rowWords leafWords).run t).run s = some ((x, u), b)) :
+    (run : ((entries pool tree queries rowWords).run t).run s = some ((x, u), b)) :
     b = s ∧ u.sponge = t.sponge ∧ x.2 = { pool with nodes := x.2.nodes } := by
   have value (v : Val) : Reading (liftM v.value : Walk E) (fun _ => True) :=
     fun _ _ _ _ _ run => by cases run; exact ⟨rfl, rfl, trivial⟩
-  have paths (sorted : List Nat) (height row leaf : Nat) :
-      Reading (Spec.VerifierCircuit.Universal.Merkle.readPaths sorted height row leaf) (fun _ => True) := by
+  have paths (sorted : List Nat) (height row : Nat) :
+      Reading (Spec.VerifierCircuit.Universal.Merkle.readPaths sorted height row) (fun _ => True) := by
     unfold Spec.VerifierCircuit.Universal.Merkle.readPaths
     refine Reading.bind (fun _ _ _ _ _ run => by cases run; exact ⟨rfl, rfl, trivial⟩) fun r _ => ?_
     split
     · exact Reading.pure trivial
     · exact fun _ _ _ _ _ run => ⟨readPaths_builder run, (readPaths_transcript run).1.symm, trivial⟩
-  have read (ps : List Spec.Verifier.Compile.Opening) :
+  have read (ps : List LeanVM.Protocol.Compile.Opening) :
       Reading (liftM (pool.read tree.number ps) : Walk Pool) (fun q => q = { pool with nodes := q.nodes }) := by
     intro t s q u b run
     cases e : pool.read tree.number ps with
@@ -491,35 +491,35 @@ theorem entries_run {pool : Pool} {tree : Tree} {queries : List Val} {rowWords l
       obtain ⟨_, -, e⟩ := Option.bind_eq_some_iff.mp e
       cases e
       exact ⟨rfl, rfl, rfl⟩
-  have walk : Reading (entries pool tree queries rowWords leafWords) (fun x => x.2 = { pool with nodes := x.2.nodes })
+  have walk : Reading (entries pool tree queries rowWords) (fun x => x.2 = { pool with nodes := x.2.nodes })
       := by
     unfold entries
     refine Reading.bind (Reading.mapList queries fun q => Reading.bind (value q) fun _ _ => Reading.pure trivial)
       fun _ _ => ?_
-    refine Reading.bind (paths _ _ _ _) fun ps _ => ?_
+    refine Reading.bind (paths _ _ _) fun ps _ => ?_
     exact Reading.bind (read ps) fun _ h => Reading.pure h
   exact walk _ _ _ _ _ run
 
 /-- The entries of an opening keep the builder ready and the pool bounded. -/
 theorem entries_ready {s : Builder} {t : Transcript} (pool : Pool) (tree : Tree) (queries : List Val)
-    (rowWords leafWords : Nat) (hp : PoolBound pool s) :
-    ReadyWalk s t (entries pool tree queries rowWords leafWords) (fun r b => PoolBound r.2 b) := by
+    (rowWords : Nat) (hp : PoolBound pool s) :
+    ReadyWalk s t (entries pool tree queries rowWords) (fun r b => PoolBound r.2 b) := by
   constructor; intro x u b hs ht run
   obtain ⟨rfl, sponge, e⟩ := entries_run run
   exact ⟨hs, le_rfl, sponge ▸ ht, e ▸ ⟨hp.gives, hp.takes, hp.units, hp.openings⟩⟩
 
 /-- An opening of the pool keeps the builder ready and the pool bounded, and bounds its folded rows. -/
 theorem open_ready {s : Builder} {t : Transcript} (pool : Pool) (tree : Tree) (queries : List Val)
-    (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) (hp : PoolBound pool s)
+    (rowWords : OneHot) (fold : List Word → Build Val) (hp : PoolBound pool s)
     (root : Bounded tree.root s) (active : ValBound tree.active s) (height : ListBound tree.height.entries s)
     (row : ListBound rowWords.entries s) (hq : ListBound queries s)
     (hf : ∀ ws b, s.values.size ≤ b.values.size → (∀ w ∈ ws, w < b.values.size) → ReadyStep b (fold ws) ValBound) :
-    ReadyWalk s t («open» pool tree queries rowWords leafWords fold)
+    ReadyWalk s t («open» pool tree queries rowWords fold)
       (fun r b => ListBound r.1 b ∧ PoolBound r.2 b) := by
   unfold «open»
-  apply (entries_ready pool tree queries rowWords.value leafWords hp).bind
+  apply (entries_ready pool tree queries rowWords.value hp).bind
   rintro ⟨es, q⟩ u b z hq'
-  exact ReadyWalk.liftBuild (opening_ready q tree queries es rowWords leafWords fold hq' (root.grow z)
+  exact ReadyWalk.liftBuild (opening_ready q tree queries es rowWords fold hq' (root.grow z)
     (valBound_grow active z) (listBound_grow height z) (listBound_grow row z) (listBound_grow hq z)
     fun ws c zc hw => hf ws c (z.trans zc) hw)
 

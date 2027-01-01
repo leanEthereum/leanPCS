@@ -13,13 +13,13 @@ extensions (`T_full`). π1's sumcheck on the rows is one `Joint`. The packed χ 
 parts of π1 are its products.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Finset Polynomial Pi1.Rounds
+open LeanVM.Parameters Finset Polynomial Pi1.Rounds
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- **A sum of products of three tables** over `vars` variables. -/
 structure Joint where

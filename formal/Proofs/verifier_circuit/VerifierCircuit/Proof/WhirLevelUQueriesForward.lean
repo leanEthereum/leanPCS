@@ -7,8 +7,6 @@ import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.SizesUOrderStep
 public import VerifierCircuit.Proof.BusGkrU
 
-open LeanPCS
-
 /-! # The query slots of a level from an accepting stock run
 
 `queriesForward` proves `QueriesForward`. Where the masks read a count of queries, the slots replay the stock positions
@@ -21,9 +19,11 @@ because each sample, its bits, its windows at each depth, each `select` of the w
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open Spec.Verifier (eToNat)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Level)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (eToNat)
+open Spec.VerifierCircuit.Universal.Whir (Level)
 
 /-- A fold whose step keeps a bound and keeps a fact of its value. -/
 private theorem foldlM_keeps {α β : Type} (f : β → α → Build β) (B : β → Builder → Prop)

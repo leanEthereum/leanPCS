@@ -12,13 +12,11 @@ import Base.Facts
 verifier's view in `Pi2.Piop.SumPlan`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Finset Spec.Field Spec.Pi2
+open Finset LeanVM.Parameters Spec.Pi2
 
 /-- Past the end of an array, `at!` is `0`. -/
 theorem at!_of_size_le {p : Array E} {j : ℕ} (h : p.size ≤ j) : at! p j = 0 := by

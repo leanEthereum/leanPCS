@@ -13,14 +13,14 @@ gate output past the start of the call (`walkU_basisNew`). Each front recording 
 (`recordedU_basisNew`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Security.Pi1 (Input)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Security.Pi1 (Input)
 open Pins.Front (walk_bind lift_run)
 variable {W : Word → Prop}
 

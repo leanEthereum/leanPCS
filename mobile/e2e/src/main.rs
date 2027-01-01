@@ -28,8 +28,8 @@ use leanvm_rec_2::pipeline::{CAPACITY, Guest, Options, Pass, Pipeline};
 static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
 
 /// The pass's claims with their openings, as leanVM's aggregation takes them.
-fn opened(pipeline: &Pipeline, pass: &Pass) -> Vec<(aggregate::PcsClaim, Vec<u8>)> {
-    let decode = |bytes: Vec<u8>| aggregate::PcsClaim::decode(&bytes).expect("a claim leanVM reads");
+fn opened(pipeline: &Pipeline, pass: &Pass) -> Vec<(aggregate::LeanPcsClaim, Vec<u8>)> {
+    let decode = |bytes: Vec<u8>| aggregate::LeanPcsClaim::decode(&bytes).expect("a claim leanVM reads");
     (pipeline.opened(pass).into_iter())
         .map(|(claim, opening)| (decode(claim.encode()), opening))
         .collect()
@@ -106,7 +106,7 @@ fn main() {
                 (pipeline, pass, guest.join().expect("the guest compiles"), proved_at)
             })
         };
-        let statements = [opened(&pipeline, &pass)];
+        let openings = opened(&pipeline, &pass);
         let ready = since(start);
 
         // Outside the timing: the statement is π2's contract's, and its openings verify.
@@ -132,7 +132,7 @@ fn main() {
         } else {
             Some(pipeline)
         };
-        let first = aggregate::prove(&statements, memory, rate);
+        let first = aggregate::prove(&openings, memory, rate);
         let aggregation = since(clock);
         let cold = ready + aggregation;
         println!("{described}");
@@ -159,7 +159,7 @@ fn main() {
                 .prove(&program, false, &|_| {})
                 .expect("a run within the capacity");
             let proved = since(clock);
-            let proof = aggregate::prove(&[opened(pipeline, &pass)], memory, rate);
+            let proof = aggregate::prove(&opened(pipeline, &pass), memory, rate);
             let all = since(clock);
             assert!(
                 pass.proofs().prints() == prints,

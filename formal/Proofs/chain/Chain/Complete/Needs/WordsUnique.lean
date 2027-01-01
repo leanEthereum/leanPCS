@@ -17,16 +17,14 @@ transform undone stage by stage on its first `2^κ` positions, `nttStage_inj`), 
 (`Pi2.Sound.valueAt_subsetSums`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open Pi2.Complete.Alg (wWordsOf)
-open LeanPCS.Spec.LeanPcs (Digest320)
-open LeanPCS.Spec.Prover (Word)
+open Spec.LeanPcs (Digest320)
+open LeanVM.Protocol.Compile (Word)
 
 theorem getD_toArray_cons {α : Type} (a : α) (l : List α) (k : ℕ) (d : α) :
     (a :: l).toArray.getD (k + 1) d = l.toArray.getD k d := by
@@ -43,11 +41,6 @@ theorem array_ext_getD {α : Type} {a b : Array α} {n : ℕ} (ha : a.size = n) 
   simpa [Array.getD_eq_getD_getElem?, h1, h2] using this
 
 /-! ## The tree -/
-
-theorem stackWordFast_len (μ R : ℕ) (stack : Array K) (x : ℕ) :
-    (Spec.Prover.stackWordFast μ R stack x).length = 64 := by
-  unfold Spec.Prover.stackWordFast Spec.Prover.stackWordFast.stackWordOf
-  simp
 
 section Tree
 
@@ -130,11 +123,11 @@ end Tree
 /-- One stage of the additive transform, at a position. -/
 theorem nttStage_getD (N pi : ℕ) (hpi : 0 < pi) (tw a : Array K) {p : ℕ} (hp : p < 2 ^ N) (hN : 2 * pi ≤ 2 ^ N)
     (hdvd : 2 * pi ∣ 2 ^ N) :
-    (Spec.Prover.nttStage.nttStageAt N pi (2 * pi) tw a).getD p 0 =
+    (LeanVM.Prover.nttStage.nttStageAt N pi (2 * pi) tw a).getD p 0 =
       a.getD (p / (2 * pi) * (2 * pi) + p % (2 * pi) % pi) 0 +
         tw.getD (p / (2 * pi)) 0 * a.getD (p / (2 * pi) * (2 * pi) + pi + p % (2 * pi) % pi) 0 +
         (if p % (2 * pi) < pi then 0 else a.getD (p / (2 * pi) * (2 * pi) + p % (2 * pi) % pi + pi) 0) := by
-  unfold Spec.Prover.nttStage.nttStageAt
+  unfold LeanVM.Prover.nttStage.nttStageAt
   rw [Base.Novel.getD_ofFn _ hp]
   simp only
   have hq : p / (2 * pi) * pi + p % (2 * pi) % pi < 2 ^ (N - 1) := by
@@ -164,8 +157,8 @@ theorem nttStage_getD (N pi : ℕ) (hpi : 0 < pi) (tw a : Array K) {p : ℕ} (hp
 come from inputs agreeing below `M`. -/
 theorem nttStage_inj (N pi : ℕ) (hpi : 0 < pi) (tw a b : Array K) (M : ℕ) (hM : M ≤ 2 ^ N) (hMd : 2 * pi ∣ M)
     (hN : 2 * pi ≤ 2 ^ N) (hdvd : 2 * pi ∣ 2 ^ N)
-    (h : ∀ p < M, (Spec.Prover.nttStage.nttStageAt N pi (2 * pi) tw a).getD p 0 =
-      (Spec.Prover.nttStage.nttStageAt N pi (2 * pi) tw b).getD p 0) :
+    (h : ∀ p < M, (LeanVM.Prover.nttStage.nttStageAt N pi (2 * pi) tw a).getD p 0 =
+      (LeanVM.Prover.nttStage.nttStageAt N pi (2 * pi) tw b).getD p 0) :
     ∀ p < M, a.getD p 0 = b.getD p 0 := by
   intro p0 hp0
   set B := p0 / (2 * pi) with hB
@@ -227,13 +220,13 @@ theorem nttStage_inj (N pi : ℕ) (hpi : 0 < pi) (tw a b : Array K) (M : ℕ) (h
 
 /-- **The transform's stages undone below `2^κ`.** -/
 theorem nttGo_inj (tws : Array (Array K)) (κ R : ℕ) : ∀ (i : ℕ), i ≤ κ → ∀ (a b : Array K),
-    (∀ p < 2 ^ κ, (Spec.Prover.ntt.go tws κ R i a).getD p 0 = (Spec.Prover.ntt.go tws κ R i b).getD p 0) →
+    (∀ p < 2 ^ κ, (LeanVM.Prover.ntt.go tws κ R i a).getD p 0 = (LeanVM.Prover.ntt.go tws κ R i b).getD p 0) →
     ∀ p < 2 ^ κ, a.getD p 0 = b.getD p 0
   | 0, _, a, b, h => h
   | i + 1, hi, a, b, h => by
-    simp only [Spec.Prover.ntt.go] at h
+    simp only [LeanVM.Prover.ntt.go] at h
     have h' := nttGo_inj tws κ R i (by omega) _ _ h
-    unfold Spec.Prover.nttStage at h'
+    unfold LeanVM.Prover.nttStage at h'
     have hpi : (2 : ℕ) ^ (i + 1) = 2 * 2 ^ i := by rw [pow_succ]; ring
     rw [hpi] at h'
     have hdk : 2 * 2 ^ i ∣ 2 ^ κ := by rw [← hpi]; exact Nat.pow_dvd_pow 2 hi
@@ -243,7 +236,7 @@ theorem nttGo_inj (tws : Array (Array K)) (κ R : ℕ) : ∀ (i : ℕ), i ≤ κ
 
 /-- **A lane's transform is one-to-one on its message.** -/
 theorem ntt_inj (tws : Array (Array K)) (κ R : ℕ) (m₁ m₂ : Array K)
-    (h : ∀ p < 2 ^ κ, (Spec.Prover.ntt tws κ R m₁).getD p 0 = (Spec.Prover.ntt tws κ R m₂).getD p 0) :
+    (h : ∀ p < 2 ^ κ, (LeanVM.Prover.ntt tws κ R m₁).getD p 0 = (LeanVM.Prover.ntt tws κ R m₂).getD p 0) :
     ∀ v < 2 ^ κ, m₁.getD v 0 = m₂.getD v 0 := by
   intro v hv
   have := nttGo_inj tws κ R κ le_rfl _ _ h v hv
@@ -252,14 +245,14 @@ theorem ntt_inj (tws : Array (Array K)) (κ R : ℕ) (m₁ m₂ : Array K)
 
 /-- **The level-`0` word is one-to-one on the words**, read at its first `2^(μ−6)` rows. -/
 theorem stackWordFast_inj {μ : ℕ} (hμ : 6 ≤ μ) (R : ℕ) (s₁ s₂ : Array K)
-    (h : ∀ p < 2 ^ (μ - 6), Spec.Prover.stackWordFast μ R s₁ p = Spec.Prover.stackWordFast μ R s₂ p) :
+    (h : ∀ p < 2 ^ (μ - 6), LeanVM.Prover.stackWordFast μ R 64 s₁ p = LeanVM.Prover.stackWordFast μ R 64 s₂ p) :
     ∀ i < 2 ^ μ, s₁.getD i 0 = s₂.getD i 0 := by
   have hcodes : ∀ u < 64, ∀ p < 2 ^ (μ - 6),
-      ((Spec.Prover.stackCodes μ R s₁).getD u #[]).getD p 0 =
-        ((Spec.Prover.stackCodes μ R s₂).getD u #[]).getD p 0 := by
+      ((LeanVM.Prover.stackCodes μ R 64 s₁).getD u #[]).getD p 0 =
+        ((LeanVM.Prover.stackCodes μ R 64 s₂).getD u #[]).getD p 0 := by
     intro u hu p hp
     have e := h p hp
-    simp only [Spec.Prover.stackWordFast, Spec.Prover.stackWordFast.stackWordOf, List.reverse_inj] at e
+    rw [LeanPcs.WhirProver.Enc.stackWordFast_eq_range, LeanPcs.WhirProver.Enc.stackWordFast_eq_range] at e
     have := congrArg (fun l ↦ l.getD u 0) e
     simpa [List.getD_eq_getElem?_getD, hu] using this
   intro i hi
@@ -269,9 +262,9 @@ theorem stackWordFast_inj {μ : ℕ} (hμ : 6 ≤ μ) (R : ℕ) (s₁ s₂ : Arr
   set u := i / 2 ^ (μ - 6)
   have hu : u < 64 := by rw [Nat.div_lt_iff_lt_mul (by positivity)]; rw [hκ] at hi; linarith
   have hv : v < 2 ^ (μ - 6) := Nat.mod_lt _ (by positivity)
-  have hm := ntt_inj (Spec.Prover.nttTwiddles (μ - 6 + R) (μ - 6)) (μ - 6) R _ _ (fun p hp ↦ by
+  have hm := ntt_inj (LeanVM.Prover.nttTwiddles (μ - 6 + R) (μ - 6)) (μ - 6) R _ _ (fun p hp ↦ by
     have := hcodes u hu p hp
-    simpa [Spec.Prover.stackCodes, Array.getD_eq_getD_getElem?, hu] using this) v hv
+    simpa [LeanVM.Prover.stackCodes, Array.getD_eq_getD_getElem?, hu] using this) v hv
   simp only [Base.Novel.getD_ofFn _ hv] at hm
   have hi' : v + 2 ^ (μ - 6) * u = i := Nat.mod_add_div i _
   rw [hi'] at hm
@@ -305,20 +298,21 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
   simp only [Pi2.Sound.treeOf, hl, Option.some.injEq, Prod.mk.injEq] at htr₁ htr₂
   obtain ⟨rfl, rfl⟩ := htr₁
   obtain ⟨rfl, rfl⟩ := htr₂
-  have hheight : Spec.Verifier.levelHeight c.witnessShape.n first.whir =
+  have hheight : LeanVM.Protocol.Verifier.levelHeight c.witnessShape.n first.whir =
       c.witnessShape.n - 6 + c.witnessShape.logInvRate := by
-    rw [Spec.Verifier.levelHeight, hf, hlr]
+    rw [LeanVM.Protocol.Verifier.levelHeight, hf, hlr]
   -- The leaves, then the rows, then the words.
   have hrows : ∀ p < 2 ^ (c.witnessShape.n - 6),
-      Spec.Prover.stackWordFast c.witnessShape.n c.witnessShape.logInvRate
+      LeanVM.Prover.stackWordFast c.witnessShape.n c.witnessShape.logInvRate c.witnessShape.lanes
           (stackOf c.witnessShape.n (wWordsOf c w₁)).toArray p =
-        Spec.Prover.stackWordFast c.witnessShape.n c.witnessShape.logInvRate
+        LeanVM.Prover.stackWordFast c.witnessShape.n c.witnessShape.logInvRate c.witnessShape.lanes
           (stackOf c.witnessShape.n (wWordsOf c w₂)).toArray p := by
     intro p hp
-    have hp' : p < 2 ^ Spec.Verifier.levelHeight c.witnessShape.n first.whir := by
+    have hp' : p < 2 ^ LeanVM.Protocol.Verifier.levelHeight c.witnessShape.n first.whir := by
       rw [hheight]; exact lt_of_lt_of_le hp (Nat.pow_le_pow_right (by norm_num) (by omega))
     have hb := rootOf_inj hA hr₁ hr₂ hp'
-    exact LeanPcs.Protocol.Compile.Rom.flatMap_kBytes_inj (by rw [stackWordFast_len, stackWordFast_len]) hb
+    exact LeanVM.Protocol.Compile.Rom.flatMap_kBytes_inj
+      (by rw [LeanPcs.Zk.Calls.stackWordFast_length, LeanPcs.Zk.Calls.stackWordFast_length]) hb
   have hn6 : 6 ≤ c.witnessShape.n := by rw [hn]; unfold minLogStack at h16; omega
   have hwords := stackWordFast_inj hn6 _ _ _ hrows
   -- The words are the witnesses' `B` coefficients; their values on `V_m` are the witnesses.

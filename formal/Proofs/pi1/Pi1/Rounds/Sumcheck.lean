@@ -3,8 +3,6 @@ module
 
 public import Pi1.Rounds.Prob
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -28,7 +26,7 @@ weights**: any list of products of two tables (`ProdSum`), so a change of the we
 
 namespace Pi1.Rounds
 
-open Spec.Field Finset KeccakVmProofs.UniStatement Polynomial
+open LeanVM.Parameters Finset KeccakVmProofs.UniStatement Polynomial
 open scoped ENNReal
 
 /-! ## A round -/

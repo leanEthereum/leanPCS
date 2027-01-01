@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.FinishAssert
 public import VerifierCircuit.Proof.Booleans
 import Mathlib.Tactic.Tauto
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def Base (w : Word → UInt64) : Prop := w 0 = 0 ∧ w 1 = 1
 

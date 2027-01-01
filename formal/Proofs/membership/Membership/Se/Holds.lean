@@ -14,15 +14,13 @@ soundness in the simulator's world with (`se_le_ideal`), at most `ksBound (Q + c
 asked, no setup run again): within `seBound k Q`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Se
 
-open LeanPCS.Security.Membership (SeQuery seBound ksBound proofCalls)
+open Security.Membership (SeQuery seBound ksBound proofCalls)
 
 /-- Fewer queries allowed. -/
 theorem allQueries_mono {Q : Type} {A : Q → Type} {α : Type} {G G' : Q → Prop} (h : ∀ q, G q → G' q) :

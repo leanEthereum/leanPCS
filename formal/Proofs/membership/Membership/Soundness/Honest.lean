@@ -14,8 +14,6 @@ for every shape. **`honest_extracted_at`** charges them as leanPCS's own counts 
 `2^30.6`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -23,18 +21,18 @@ open Security
 namespace Membership.Soundness
 
 open PcsUse
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 
 variable {β α : Type} (shape : Spec.LeanPcs.Shape) (pre : Rpm.Comp β)
-  (words : β → Vector Spec.Field.K (2 ^ shape.n)) (cont : β → Option Spec.LeanPcs.Commitment → Rpm.Comp α)
+  (words : β → Vector LeanVM.Parameters.K (2 ^ shape.n)) (cont : β → Option Spec.LeanPcs.Commitment → Rpm.Comp α)
 
 /-- **The extraction adversary's calls**: `pre`'s, the commitment's, `cont`'s and the opening's, at the shape. -/
 theorem honestAdversary_callsAtMost_at (hv : shape.Valid) {Qpre Qcont : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hcont : ∀ b c, (cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont) :
     (honestAdversary shape pre words cont).CallsAtMost
-      (Qpre + (commitCost shape + (Qcont + openCost Spec.Prover.grindTries shape))) := by
+      (Qpre + (commitCost shape + (Qcont + openCost LeanVM.Prover.grindTries shape))) := by
   rw [Security.LeanPcs.ExtractionAdversary.CallsAtMost, LeanPcs.queryCostWithin_iff, honestAdversary,
     bind_map_left]
   simp only [committedGame, bind_assoc, pure_bind]
@@ -45,7 +43,7 @@ theorem honestAdversary_callsAtMost_at (hv : shape.Valid) {Qpre Qcont : ℕ}
   rcases cm with _ | c
   · exact trivial
   · refine LeanPcs.Complete.liftCoins_bind _ (fun _ ↦ rfl) _ _ _ fun z ↦ ?_
-    rw [show openCost Spec.Prover.grindTries shape = openCost Spec.Prover.grindTries shape + 0 from rfl]
+    rw [show openCost LeanVM.Prover.grindTries shape = openCost LeanVM.Prover.grindTries shape + 0 from rfl]
     exact LeanPcs.Complete.free_bind _ (prove_cost' hv _ _) fun _ ↦ trivial
 
 /-- **An honest commitment extracts to its words** (`PcsUse.honest_extracted`), the reduction's commitment and opening
@@ -57,7 +55,8 @@ theorem honest_extracted_at (hv : shape.Valid) {Qpre Qcont : ℕ}
     (hQ : Qpre + Qcont < 2 ^ 250) :
     Rpm.Pr (Rpm.run (recorded (honestCommitGame shape pre words cont))) (NotExtracted shape words) ≤
       Security.LeanPcs.completenessBound (Qpre + Qcont) +
-        Security.LeanPcs.extractionBound (Qpre + (commitCost shape + (Qcont + openCost Spec.Prover.grindTries shape))) +
+        Security.LeanPcs.extractionBound
+            (Qpre + (commitCost shape + (Qcont + openCost LeanVM.Prover.grindTries shape))) +
           (shape.n : ℚ) / 2 ^ 192 := by
   have hmid : ∀ b c, (midOf shape cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont :=
     fun b c ↦ by
@@ -77,7 +76,7 @@ theorem honest_extracted_at (hv : shape.Valid) {Qpre Qcont : ℕ}
           (honestOpening_accepted shape pre words (midOf shape cont) _ _ hv hpre hmid
             (Qpost := 0) (fun _ _ _ ↦ trivial) (by omega))
       · exact (Pr_checkBroken_le shape pre words cont).trans
-          (LeanPcs.extraction_holds _ _ _ (honestAdversary_callsAtMost_at shape pre words cont hv hpre hcont))
+          (LeanPcs.extraction_holds _ _ (honestAdversary_callsAtMost_at shape pre words cont hv hpre hcont))
 
 end Membership.Soundness
 

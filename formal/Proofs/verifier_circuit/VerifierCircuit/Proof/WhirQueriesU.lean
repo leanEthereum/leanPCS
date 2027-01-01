@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.WalkSwitchSumcheck
 public import VerifierCircuit.Proof.SizesUBase
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.BusTableWalk
 
@@ -17,14 +17,14 @@ and the masks at an assignment. `queriesU_eq` splits the walk into the loop over
 the selection of the slots (`slotsOf`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open Spec.Verifier (eToNat sampleQueries sampleQueriesAux)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (eToNat sampleQueries sampleQueriesAux)
 
 /-- The samples of `count` queries at `depth` bits, `192 / depth` queries a sample. -/
 def sampleCount (depth count : Nat) : Nat := (count + 192 / depth - 1) / (192 / depth)

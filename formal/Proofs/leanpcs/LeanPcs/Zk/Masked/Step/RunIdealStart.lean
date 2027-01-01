@@ -15,17 +15,15 @@ lanes and a scalar that no edge has in its lanes `4` to `6` is new and answered 
 opening starts fresh at that scalar (`freshStart_of_seedAt`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier LeanVM.Protocol
 open OracleComp OracleSpec
 
 

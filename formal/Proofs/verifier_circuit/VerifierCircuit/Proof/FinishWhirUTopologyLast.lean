@@ -11,13 +11,13 @@ topology give two runs of `verifyWhir` with one topology, the same fold challeng
 (`verifyWhirU_geometry`, the twin of `whir_geometry`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Two openings with the same root and target, ladders that agree up to the values of their one-hots, and weight
 programs that record one topology. -/

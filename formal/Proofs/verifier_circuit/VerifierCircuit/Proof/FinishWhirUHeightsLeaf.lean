@@ -14,17 +14,17 @@ import Batteries.Control.Lemmas
 its first output limb reaches `P` through the gates of `t`. A read of a leaf sums the entries of its row one-hot after
 entry 0 from the top down (`OneHot.mask`). Each sum with cells is the selector of a guarded equality of a leaf word with
 zero, whose product the equality joins with the pin of zero. So each cell word of each such entry is read by a gate
-made in the read whose output reaches a covered class (`leaf_reads`), where the leaf has a word for each word of a row.
+made in the read whose output reaches a covered class (`leaf_reads`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Merkle
 open Pins.Front (build_bind)
 attribute [local instance] growthInvariant
 
@@ -274,10 +274,10 @@ private theorem one_add {s t : Builder} {a l : Val} {e : Ext} (he : a.cells = so
   exact ⟨rfl, rfl⟩
 
 /-- Each cell word of each entry after entry 0 of the row one-hot of a leaf is read by a new gate whose output reaches
-a covered class, where the leaf has a word for each word of a row. -/
-theorem leaf_reads {path : Spec.Verifier.Compile.Opening} {rowWords : OneHot} {leafWords : Nat} {s t : Builder}
-    {row : List Word} (hs : ForestReady s) (long : leafWords ≤ path.leaf.length)
-    (run : (leaf path rowWords leafWords).run s = some (row, t)) :
+a covered class. -/
+theorem leaf_reads {path : LeanVM.Protocol.Compile.Opening} {rowWords : OneHot} {s t : Builder}
+    {row : List Word} (hs : ForestReady s)
+    (run : (leaf path rowWords).run s = some (row, t)) :
     ∀ x ∈ rowWords.entries.drop 1, ∀ c ∈ x.cells, ∀ i ∈ c.toList, ReadBetween s t (CoveredClass t) i := by
   dsimp only [leaf] at run
   obtain ⟨_, s₁, g, r₁⟩ := build_bind run

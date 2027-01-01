@@ -2,14 +2,16 @@ module
 
 public import VerifierCircuit.Proof.FinishAnnouncedInputs
 import Batteries.Control.Lemmas
-public import LeanPcs.GetElemDecide
-
-open LeanPCS
+public import LeanVM.GetElemDecide
 
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem ReadyWalk.of_ready {α : Type} {s t} {f : Walk α} {P : α → Builder → Prop}
     (step : FinishReady s → SpongeBound t.sponge s → ReadyWalk s t f P) : ReadyWalk s t f P :=

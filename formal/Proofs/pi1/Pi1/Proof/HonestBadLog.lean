@@ -4,7 +4,7 @@ module
 
 public import Pi1.Proof.HonestBadEdges
 public import PcsUse.TranscriptChain
-public import LeanPcs.Common.Sponge320
+public import LeanPcs.Sponge320
 
 /-!
 # The forward calls of a run, placed in its edges
@@ -20,13 +20,15 @@ The chain's sponge as forward calls at `g` is a chain of calls `x_0 … x_n` (**
 sponge's first capacity, `x_(i+1)` has the capacity of `g x_i`, and the sponge's state is `g x_n`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Bad
 
-open OracleComp OracleSpec LeanPcs LeanPcs.Common Spec.Keccak Security
+open OracleComp OracleSpec LeanPcs Common LeanVM.Protocol.KeccakHash Security
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open PcsUse.Honest (FComp FQuery evalAt embed fwdF evalAt_bind evalAt_fwdF)
 
 /-! ## Forward inputs -/
@@ -170,7 +172,7 @@ theorem bridge_at {α : Type} (g : KeccakState → KeccakState) :
 
 /-! ## The chain's sponge as a chain of calls -/
 
-/-- The kit's padding is `LeanPcs.Common.padding320`. -/
+/-- The kit's padding is `Common.padding320`. -/
 theorem pcsKit_pad : pcsKit.pad = padding320 := rfl
 
 attribute [local irreducible] pcsKit

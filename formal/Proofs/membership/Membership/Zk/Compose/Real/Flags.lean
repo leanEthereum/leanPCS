@@ -16,17 +16,18 @@ report is not one of `α ∈ alphaBad` or `t = 1`, the masked prover's own run s
 `maskedFl` is the masked prover's run up to its openings, giving the flags.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open LeanPCS.Spec.Prover (grindTries)
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -52,9 +53,9 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
 
 /-- **The masked prover's run after `T`'s commitment, with its flags**: `s` (`sn`), the verifier's claims, the
 stopped openings of `W` and `T` (`ws`, `ts`) and the index's opening between them. -/
-noncomputable def tailFl (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
-    (cols : Columns) (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩)
-    (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) : m KFlags := do
+noncomputable def tailFl (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars⟩))
+    (cols : Columns) (wC : Committed ⟨wDataVars + 2⟩)
+    (tC : Committed ⟨tDataVars + 2⟩) (ch : Chain) : m KFlags := do
   let (s, _) ← (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root)).sampleWith π
   let revealed := revealedAt index cols.uC cols.vC s
   (fun f ↦ { f with sn := decide (s ∈ sNear) || f.sn }) <$>
@@ -72,13 +73,13 @@ noncomputable def tailFl (statement : Statement) (idx : Option (Prover.Committed
 noncomputable def maskedFl (statement : Statement) (cells : Array K) : m KFlags := do
   let (idx, cols) ← prefixG H lift index cells
   let wMasks ← lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-  match ← maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks with
+  match ← maskedCommitH wZkLayout H (n := wDataVars) (wDataOf cols) wMasks with
   | none => pure KFlags.none
   | some wC => do
     let (alpha, ch) ← alphaWith π statement (indexComOfG index idx) wC.commitment
     let data := tDataAtG index statement cols alpha
     let tMasks ← lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-    match ← maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
+    match ← maskedCommitH tZkLayout H (n := tDataVars) (tWordsOf data) tMasks with
     | none => pure KFlags.none
     | some tC => tailFl H π index statement idx cols wC tC ch
 

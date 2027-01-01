@@ -3,23 +3,23 @@ module
 public import VerifierCircuit.Proof.MerkleGadgets
 public import VerifierCircuit.Proof.FinishWindow
 import LeanPcs.Field
-import LeanPcs.MulN
-
-open LeanPCS
+import LeanVM.Parameters.MulN
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
-private theorem mulN_two : ∀ a < 63, LeanPcs.MulNBits.mulN (2 ^ a) 2 = 2 ^ (a + 1) := by
+private theorem mulN_two : ∀ a < 63, LeanVM.Parameters.mulN (2 ^ a) 2 = 2 ^ (a + 1) := by
   decide +kernel
 
 private theorem ofBits_two_pow : ∀ a < 64, K.ofBits (2 ^ a) = K.ofBits 2 ^ a
   | 0, _ => rfl
   | a + 1, h => by
-    rw [pow_succ (K.ofBits 2), ← ofBits_two_pow a (by omega), ← LeanPcs.MulN.ofBits_mulN,
+    rw [pow_succ (K.ofBits 2), ← ofBits_two_pow a (by omega), ← LeanVM.Parameters.ofBits_mulN,
       mulN_two a (by omega)]
 
 theorem ofBits_two_pow_mul {a b : Nat} (h : a + b < 64) :

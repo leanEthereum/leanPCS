@@ -15,13 +15,13 @@ challenges `l` is its message at the challenges of the rounds before `l`'s round
 round messages are the tail prover's at every challenge, and `Tail.Won` carries over (`won_congr`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset Pi1.Proof.FiatShamir Pi1.Proof.Knowledge
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Pi1.Proof.FiatShamir Pi1.Proof.Knowledge
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- **The honest message of a round's challenges.** The honest tail prover's message after `l` is its message after
 the challenges of the rounds before `l`'s round. -/

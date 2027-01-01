@@ -11,10 +11,10 @@ that imports it, directly or through other modules. With `import all` or `meta i
 the private part.
 
 - Make a helper lemma `private` when only its own file uses it.
-- Collect the changes of statements and definitions low in the imports (`LeanPCS/Spec/`, `Statement/`, the first modules
+- Collect the changes of statements and definitions low in the imports (`Spec/`, `Statement/`, the first modules
   of a proof chain) into one edit, then build once.
-- A change in `LeanPCS.Spec.Keccak` or `LeanPCS.Spec.Field` rebuilds 1,600 modules, about 5 minutes on 32 cores. A
-  change in `LeanPCS.Spec.VerifierCircuit.Circuit` rebuilds about 490 modules, `LeanPCS.Spec.Pi1.Keccak` about 140.
+- A change in `Spec.Keccak` or `Spec.Field` rebuilds 1,600 modules, about 5 minutes on 32 cores. A
+  change in `Spec.VerifierCircuit.Circuit` rebuilds about 490 modules, `Spec.Pi1.Keccak` about 140.
 
 ## Build one module
 
@@ -28,7 +28,7 @@ lake build Pi1.Proof.Rmfe              # builds the out-of-date imports, then th
 Build the modules that you changed and the modules that import them. Lake has no lock between two builds. When two
 builds find the same module out of date, both compile it. Thus do not build a whole package or `Proofs/all` while other
 people work in it, unless your task needs it. `lake build EipFormal Test` in `Proofs/all` uses all cores for about 5
-minutes after a change in `LeanPCS.Spec`.
+minutes after a change in `Spec`.
 
 ## Check a file without a build
 
@@ -52,8 +52,8 @@ time (`/usr/bin/time -f '%U %S %M'`), not wall time.
   evaluated, `Nat.testBit` bit by bit, `Array` and `UInt64` arithmetic are slow there. Raw `Nat` operations on
   literals are fast, because the kernel computes them natively. Upstream leanVM gives the rules
   (`formal/AGENTS.md`, sections "Build time" and "Kernel-checked certificates").
-- Put a slow check that reads only `LeanPCS.Spec` in a module of its own that imports only what it evaluates
-  (`Pi1.Proof.TagBasis`). Then a change of a proof or a statement above `LeanPCS.Spec` does not run it again.
+- Put a slow check that reads only `Spec` in a module of its own that imports only what it evaluates
+  (`Pi1.Proof.TagBasis`). Then a change of a proof or a statement above `Spec` does not run it again.
 - A `repeat`, `first` or `all_goals` loop pays for each failed attempt in each build. When the proof works, write the
   steps that succeed, or put `with_reducible` before `first` so that a failed `apply` does not unfold the goal
   (`VerifierCircuit.Proof.BusRaw`).
@@ -67,7 +67,7 @@ Import only the modules that you use. Each module loads its imports in 0.5 to 1.
 the tree. In a chain where each module imports the previous one, a rebuild waits for each module in turn, on any number
 of cores. A new module imports the modules that hold the lemmas that it uses, not the last module of the chain.
 `lake shake --force <Module>` lists the imports that a module does not use. It reads the `.olean` files and changes
-nothing without `--fix`. It stops on the packages that build `LeanPCS.Spec` modules of their own (`Proofs/pi1`,
+nothing without `--fix`. It stops on the packages that build `Spec` modules of their own (`Proofs/pi1`,
 `Proofs/verifier_circuit`).
 
 ## The fast development toolchain

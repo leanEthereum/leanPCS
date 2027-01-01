@@ -4,7 +4,7 @@ public import LeanPcs.Zk.Masked.Transfer
 public import LeanPcs.Zk.Masked.WithHash
 public import LeanPcs.Zk.Stop.Defs
 public import LeanPcs.Zk.Moves
-public import LeanPcs.Common.Interactive
+public import LeanPcs.Interactive
 public import LeanPcs.Zk.Hybrids
 public import LeanPcs.Zk.Invisible
 
@@ -37,8 +37,6 @@ and the ideal world, and the errors of the steps between them, which `Main.lean`
 * **The steps** (`RomCloseLazy`, `LazyCloseFake`), for every environment, and their errors.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
@@ -47,10 +45,11 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanVM.Protocol.Verifier Common LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (stackWordFast grindTries)
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -63,7 +62,6 @@ def realPick (n : Nat) (data : Vector K (L.dataLen n)) : Pick n where
   committed masks := L.table data masks
   opened masks _ _ := L.table data masks
 
-open Classical in
 variable (L) in
 /-- **Data with a given value at a point**, if there is any; the zero data otherwise. -/
 noncomputable def fakeData {n : Nat} (p : Vector E n) (value : E) : Vector K (L.dataLen n) :=
@@ -99,12 +97,10 @@ def envCost : ESpec.Domain → Nat
   | .inl (.inr _) => 1
   | .inr _ => 2
 
-/-- **An environment's choice**: the number of variables of the data, a rate exponent and the
-data; from the commitment, the data point and how to decide from the opening, as computations of
-the environment. -/
+/-- **An environment's choice**: the number of variables of the data and the data; from the
+commitment, the data point and how to decide from the opening, as computations of the environment. -/
 structure EnvChoice (L : ZkLayout) where
   n : Nat
-  logInvRate : Nat
   data : Vector K (L.dataLen n)
   choosePoint : Commitment → OracleComp ESpec (Vector E n × (Option Proof → OracleComp ESpec Bool))
 
@@ -185,12 +181,12 @@ def plantLevels (height : Nat) : M (Array (Array Digest320)) := do
 /-- **The Merkle-lazy commitment in the layout**, as `maskedCommitH` with the tree of level
 `0` planted: the leaves of the committed table are recorded, a tree is planted, and the commitment
 is its root. -/
-def lazyCommit {n : Nat} (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2))) :
+def lazyCommit {n : Nat} (pick : Pick n) (masks : Vector K (2 ^ (n + 2))) :
     M (Option (LazyCommitted n)) := do
   if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-  let some (first :: _) := ladder (n + 2) logInvRate | pure none
+  let some (first :: _) := Spec.LeanPcs.ladder (n + 2) | pure none
   let height := levelHeight (n + 2) first.whir
-  ops.note (leafContents height (stackWordFast (n + 2) logInvRate (pick.committed masks).toArray))
+  ops.note (leafContents height (stackWordFast (n + 2) logInvRate 64 (pick.committed masks).toArray))
   let levels ← plantLevels ops height
   let root := (levels.getD height #[]).getD 0 default
   return some ⟨masks, levels, ⟨root⟩⟩
@@ -207,7 +203,7 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
     (q : Move Word) → StateT (LazyDriver A) M q.Answer
   | .send x => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .read k => do
-      let sponge ← Compile.absorb ops.perm d.sponge x dsObserve
+      let sponge ← LeanVM.Protocol.Compile.absorb ops.perm d.sponge x dsObserve
       pure ((), LazyDriver.hear
         { d with program := k x, sponge := sponge, front := d.front ++ x.toBytes } (.send x) ())
     | _, _, _ => pure ((), d.stop.hear (.send x) ())
@@ -227,27 +223,27 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
           { d with program := k, sponge := sponge, front := d.front ++ n.toBytes } .grind ())
     | _, _, _ => pure ((), d.stop.hear .grind ())
   | .commit word => fun d ↦ match d.stopped, d.awaiting, d.program with
-    | false, false, .commit height _ row k => do
+    | false, false, .commit height _ k => do
       let tree ← buildTreeH ops.hash height word
-      let (low, high) := rootScalars tree.root
-      let sp0 ← Compile.absorb ops.perm d.sponge low dsObserve
-      let sp1 ← Compile.absorb ops.perm sp0 high dsObserve
+      let (low, high) := Spec.LeanPcs.rootScalars tree.root
+      let sp0 ← LeanVM.Protocol.Compile.absorb ops.perm d.sponge low dsObserve
+      let sp1 ← LeanVM.Protocol.Compile.absorb ops.perm sp0 high dsObserve
       pure ((), LazyDriver.hear
         { d with
-          program := k, sponge := sp1, trees := d.trees ++ [(tree, row)]
+          program := k, sponge := sp1, trees := d.trees ++ [tree]
           front := d.front ++ (low.toBytes ++ high.toBytes) } (.commit word) ())
     | _, _, _ => pure ((), d.stop.hear (.commit word) ())
   | .query => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .query i ps _ => match d.trees[i]? with
       | none => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
-      | some (tree, _) =>
+      | some tree =>
         pure ((i, ps.map (· % 2 ^ tree.height)),
           LazyDriver.hear { d with awaiting := true } .query (i, ps.map (· % 2 ^ tree.height)))
     | _, _, _ => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
   | .rows opened => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, true, .query i ps k => match d.trees[i]? with
       | none => pure ((), d.stop.hear (.rows opened) ())
-      | some (tree, row) => do
+      | some tree => do
         let leaves := (ps.map (· % 2 ^ tree.height)).zip opened
         if i = 0 then
           leaves.forM fun (x, leaf) ↦
@@ -256,7 +252,7 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
         pure ((), LazyDriver.hear
           { d with
             program := k opened, awaiting := false
-            back := rowTree.openingBytes row ps ++ d.back } (.rows opened) ())
+            back := rowTree.openingBytes ps ++ d.back } (.rows opened) ())
     | _, _, _ => pure ((), d.stop.hear (.rows opened) ())
 
 variable (L) in
@@ -267,30 +263,30 @@ the point of the table; then the prover's program on the table that `pick` opens
 first fold challenge of level `0` in `K` (`stopScript`, `stopInK`); then the verifier runs on the
 proof, and the proof is refused if a fold challenge of level `0` is in `K`. With the proof, the
 history of the prover's moves. -/
-def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyCommitted n)
+def lazyProve {n : Nat} (pick : Pick n) (committed : LazyCommitted n)
     (p : Vector E n) (value : E) : M (Option Proof × History) := do
   if !L.hides p then return (none, [])
-  let shape : Shape := ⟨n + 2, logInvRate⟩
+  let shape : Shape := ⟨n + 2⟩
   let point := L.point p
-  let some levels := ladder shape.n shape.logInvRate | pure (none, [])
+  let some levels := Spec.LeanPcs.ladder shape.n | pure (none, [])
   let claim : PcsClaim shape.n := ⟨point, value⟩
-  let seed ← claimSeedWith ops.perm shape committed.commitment claim
+  let seed ← Spec.LeanPcs.claimSeedWith ops.perm shape committed.commitment claim
   let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList value
   let table := pick.opened committed.masks p value
   let prover := proveWhir levels shape.n table.toArray point.toList
   let height := levelHeight shape.n ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
   let planted : Tree := ⟨height, fun _ ↦ [], committed.levels⟩
   let start : LazyDriver (List E) :=
-    ⟨stopInK 0 Spec.Verifier.Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [],
+    ⟨stopInK 0 LeanVM.Parameters.Whir.initialFold verifier, ⟨seed, [], none⟩, [planted], [], [],
       [], false, false, false⟩
   let (_, driver) ←
-    (((stopScript 0 Spec.Verifier.Whir.initialFold prover).moves id
-        [stackWordFast shape.n shape.logInvRate table.toArray]).interp
+    (((stopScript 0 LeanVM.Parameters.Whir.initialFold prover).moves id
+        [stackWordFast shape.n shape.logInvRate 64 table.toArray]).interp
       (driveLazy ops grindTries fun _ ↦ (0, []))).run start
   let some proof := driver.proof | pure (none, driver.heard)
   let some folds ← verifyFoldsH ops.hash ops.perm shape committed.commitment claim proof
     | pure (none, driver.heard)
-  return (if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none,
+  return (if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none,
     driver.heard)
 
 /-- **The Merkle-lazy world.** The environment's choice; if the layout is admitted, the masks,
@@ -300,14 +296,14 @@ the layout is not admitted, and if no commitment is made, which an admitted layo
 def lazyWorldWith (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) : M Bool := do
   let choice ← ops.env env
-  if L.Valid choice.n choice.logInvRate then
+  if L.Valid choice.n then
     let masks ← ops.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate masks with
+    match ← lazyCommit ops (pick choice.n choice.data) masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← ops.env (choice.choosePoint committed.commitment)
       let value := L.value choice.data p
-      let (proof, _) ← lazyProve L ops (pick choice.n choice.data) choice.logInvRate committed p value
+      let (proof, _) ← lazyProve L ops (pick choice.n choice.data) committed p value
       ops.env (decide proof)
   else
     pure false
@@ -441,9 +437,9 @@ admitted layout the masks, the honest commitment in the layout with SHAKE256-320
 challenge of level `0` in `K` (`zkProveStopH`), and the environment's bit. -/
 def realGameE (env : Environment L) : OracleComp LSpec Bool := do
   let choice ← lazyOps.env env
-  if L.Valid choice.n choice.logInvRate then
+  if L.Valid choice.n then
     let masks ← lazyOps.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← maskedCommitH L lazyOps.hash choice.logInvRate choice.data masks with
+    match ← maskedCommitH L lazyOps.hash choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lazyOps.env (choice.choosePoint committed.commitment)

@@ -10,14 +10,12 @@ evidence `PoolReachedU` with the activity words and the height entries after ent
 (`verifyWhirU_poolClasses`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Ladder)
+open Spec.VerifierCircuit.Universal.Whir (Ladder)
 attribute [local instance] growthInvariant
 
 /-- The cell words of the activity and of the height entries after entry 0 of each level of a ladder. These are the

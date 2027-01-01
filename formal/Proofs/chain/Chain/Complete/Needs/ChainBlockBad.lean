@@ -13,8 +13,6 @@ The `α`-message names `W`'s root at byte `160` (`RootOfMsg`), and the witness i
 fold (`card_rBadB_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
@@ -24,10 +22,10 @@ namespace Chain.Complete
 
 section
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
-open LeanPCS.Spec.LeanPcs (Digest320)
-open LeanPcs (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
 open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad)
 open PcsUse.Chain (card_filter_or card_filter_false)
 open Pi2.Complete.Alg (tBadBlock xBadBlock)
@@ -59,10 +57,12 @@ theorem rootOfMsg_eq {x : Bytes} {r : Digest320} (h : RootOfMsg x r) : r = Spec.
 
 end
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
-open LeanPCS.Spec.LeanPcs (Digest320)
-open LeanPcs (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
 open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad)
 open PcsUse.Chain (card_filter_or card_filter_false)
 open Pi2.Complete.Alg (tBadBlock xBadBlock)

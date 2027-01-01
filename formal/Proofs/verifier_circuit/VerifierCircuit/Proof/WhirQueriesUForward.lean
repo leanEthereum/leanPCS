@@ -13,13 +13,13 @@ the stock program. Where the class has the level, the slots replay the stock que
 (`queriesU_forward`). Where it does not, they replay a pure stock program (`queriesU_forward_off`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A walk that reads no front word replays `p` where it records for any hints and its end state holds where its
 start state holds, and where it reads as `p` at each assignment that agrees with its end. -/

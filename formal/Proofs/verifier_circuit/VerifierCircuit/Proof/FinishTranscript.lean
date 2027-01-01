@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.FinishTopology
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A transcript step returns the same symbolic result with any proof bytes and the same incoming geometry. -/
 structure FixedWalk {α : Type} (f : Walk α) : Prop where
@@ -76,7 +76,7 @@ theorem nonce_geometry (s : Sponge) (v : Val) : Mirrors (s.absorbNonce v) (s.abs
 
 theorem word_topology : FixedWalk Transcript.word := by
   constructor; intro x y st
-  let hint (t : Transcript) := Spec.Keccak.littleEndianLane (t.cursor.read .front 8).1 0
+  let hint (t : Transcript) := LeanVM.Protocol.KeccakHash.littleEndianLane (t.cursor.read .front 8).1 0
   let update (t : Transcript) (i : Word) := {t with cursor := (t.cursor.read .front 8).2,front := t.front.push i}
   have form (t : Transcript) : Transcript.word.run t = (do let i ← Word.free (hint t); pure (i,update t i)) := by
     simp [Transcript.word,Transcript.read,hint,update,StateT.run_monadLift,bind_assoc]

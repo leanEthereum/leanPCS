@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirOpeningUOpenEntries
 public import VerifierCircuit.Proof.LeafClaimsHonest
 
-open LeanPCS
-
 /-! # The honest Merkle opening of a WHIR level
 
 The entries of the stock opening (`entries_active`, `entries_inactive`) have the hypotheses of the honest opening, and
@@ -18,8 +16,12 @@ than each entry before it, so the free claims of the opening are the dead claims
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPcs.Protocol.Compile (mem_distinctPositions)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile (mem_distinctPositions)
 
 /-- A one-hot that reads `v` at the hints of `s` reads `v` at each assignment that agrees with `s`. -/
 private theorem oneHotReads_agrees {s : Builder} {w : Word → UInt64} {o : OneHot} {v : ℕ} (hb : OneHotBound o s)
@@ -62,7 +64,7 @@ def entryValues (es : List Universal.Merkle.Entry) : List LeafClaims.EntryValue 
   es.map fun e => ⟨e.path.leafIndex, e.path.leaf, e.repeat⟩
 
 /-- Each slot has an entry, whose index is the value of the slot. -/
-theorem HonestEntries.slot {xs : List ℕ} {f : ℕ → Spec.Verifier.Compile.Opening}
+theorem HonestEntries.slot {xs : List ℕ} {f : ℕ → LeanVM.Protocol.Compile.Opening}
     {es : List Universal.Merkle.Entry} (he : HonestEntries xs f es) {k : ℕ} (hk : k < xs.length) :
     ∃ e ∈ es, e.slot = k ∧ e.path.leafIndex = xs[k] := by
   obtain ⟨e, hes, hek⟩ := List.mem_map.mp (he.slots.mem_iff.mpr (List.mem_range.mpr hk))
@@ -71,14 +73,14 @@ theorem HonestEntries.slot {xs : List ℕ} {f : ℕ → Spec.Verifier.Compile.Op
   exact ⟨e, hes, hek, this.symm⟩
 
 /-- The index of each entry is the value of a slot. -/
-theorem HonestEntries.mem {xs : List ℕ} {f : ℕ → Spec.Verifier.Compile.Opening}
+theorem HonestEntries.mem {xs : List ℕ} {f : ℕ → LeanVM.Protocol.Compile.Opening}
     {es : List Universal.Merkle.Entry} (he : HonestEntries xs f es) {e : Universal.Merkle.Entry} (hes : e ∈ es) :
     e.path.leafIndex ∈ xs :=
   List.mem_of_getElem? (he.index e hes)
 
 /-- The serializer's leaf of each value of a slot is the leaf of the path of the value. -/
 private theorem firstLeaf_honest {w : Word → UInt64} {o : Universal.Merkle.OpeningCells} {xs : List ℕ}
-    {f : ℕ → Spec.Verifier.Compile.Opening} {es : List Universal.Merkle.Entry} (he : HonestEntries xs f es)
+    {f : ℕ → LeanVM.Protocol.Compile.Opening} {es : List Universal.Merkle.Entry} (he : HonestEntries xs f es)
     (cells : o.entries.map (LeafClaims.EntryValue.ofCells w) = entryValues es)
     (first : ∀ x ∈ (entryValues es).head?, x.repeat = false)
     (chain : (entryValues es).IsChain fun x y => y.repeat = true → y.index = x.index) {q : ℕ} (hq : q ∈ xs) :
@@ -98,7 +100,7 @@ private theorem firstLeaf_honest {w : Word → UInt64} {o : Universal.Merkle.Ope
 
 /-- The values that an honest opening returns are the folds of the leaves of the paths of the slots. -/
 private theorem values_honest {w : Word → UInt64} {values : List Val} {xs : List ℕ}
-    {f : ℕ → Spec.Verifier.Compile.Opening} {es : List Universal.Merkle.Entry} (he : HonestEntries xs f es)
+    {f : ℕ → LeanVM.Protocol.Compile.Opening} {es : List Universal.Merkle.Entry} (he : HonestEntries xs f es)
     (len : values.length = xs.length) (G : List K → E)
     (slot : ∀ e ∈ es, (values.map (eval w))[e.slot]? = some (G e.path.leaf)) :
     values.map (eval w) = xs.map fun q => G (f q).leaf := by
@@ -243,7 +245,7 @@ theorem openForward : OpenForward where
       rw [opening_fold_congr leafLen (fold' := foldOrZero leafWords fold) fun ws h => by
         simp only [foldOrZero, h, ↓reduceIte]]
       exact run
-    have orun : ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s =
+    have orun : ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s =
         some ((a, { t with cursor := { t.cursor with proof := rest } }), b) :=
       open_run (by rw [rowv]; exact entriesRun) run'
     refine ⟨a, b, orun, hb, kb.size, kb.values, fun w hw hsw => (hh w hw hsw trivial).1, zb, ?_, lb, len,
@@ -294,7 +296,7 @@ theorem openForward : OpenForward where
     rintro s t pool tree queries rowWords leafWords fold F hs zero reads hq hne hroot hactive hheight hrow kactive
       kheight deep lenpos positive fits few - - ⟨height, heightAt⟩ ⟨row, rowAt⟩ off zeros hfold
     have hrowle : row ≤ leafWords := (OneHotReads.high rowAt).trans fits
-    obtain ⟨es, entriesRun, he⟩ := entries_inactive (s := s) pool tree queries rowWords.value leafWords reads
+    obtain ⟨es, entriesRun, he⟩ := entries_inactive (s := s) pool tree queries rowWords.value reads
     have pathLeaf : ∀ e ∈ es, ∃ words : List K, words.length = row ∧
         e.path.leaf = List.replicate (leafWords - row) 0 ++ words := by
       intro e hes
@@ -329,11 +331,11 @@ theorem openForward : OpenForward where
           rw [← h]
           exact UInt64.toNat_lt _) pathLeaf (foldOrZero_honest hfold)).imp (pre' := fun _ => True)
         (fun w hw _ => pre_of w hw) (fun _ _ _ _ h => h) fun _ _ _ _ h => h
-    have run' : (Universal.Merkle.opening pool tree queries es rowWords leafWords fold).run s = some (a, b) := by
+    have run' : (Universal.Merkle.opening pool tree queries es rowWords fold).run s = some (a, b) := by
       rw [opening_fold_congr leafLen (fold' := foldOrZero leafWords fold) fun ws h => by
         simp only [foldOrZero, h, ↓reduceIte]]
       exact run
-    have orun : ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s = some ((a, t), b) :=
+    have orun : ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = some ((a, t), b) :=
       open_run entriesRun run'
     refine ⟨a, b, orun, hb, kb.size, kb.values, fun w hw hsw => (hh w hw hsw trivial).1, zb, esLen ▸ app, lb, len,
       app.nodes, fun w hw hsw => ?_⟩

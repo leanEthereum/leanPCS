@@ -14,13 +14,13 @@ their aloneness. A take record can hold the words of a later fresh record, but e
 apart from the other fresh records until its own join (`Apart`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Pool
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal.Merkle VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal.Merkle VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem hintOf_quiet (record : Val × Val) : Quietly (Hint.of record) :=
   Quietly.bind (Val.value_quiet _) fun _ => Quietly.bind (Val.value_quiet _) fun _ => Quietly.pure _
@@ -121,8 +121,8 @@ private theorem assertEqIf_word {w : Word} (sel : Val) (hw : w ∈ old) :
 end
 
 /-- The lane guard of a leaf joins a new word with word 0, or a product with cell 0. -/
-theorem leaf_guarded {old : List Word} (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot) (leafWords : Nat) :
-    Guarded old (leaf path rowWords leafWords) := by
+theorem leaf_guarded {old : List Word} (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) :
+    Guarded old (leaf path rowWords) := by
   intro s row t run st
   unfold leaf at run
   obtain ⟨⟨_,s1⟩,h1,run⟩ := Option.bind_eq_some_iff.mp run
@@ -272,9 +272,9 @@ end
 /-- An opening joins only the query words, the bits of its repeats and new words, and its values are fresh. The
 query words are allocated before the opening, so its assertions leave the value halves of its fresh records alone. -/
 theorem opening_frame {pool : Pool} {tree : Tree} {queries : List Val} {entries : List Entry} {rowWords : OneHot}
-    {leafWords : Nat} {fold : List Word → Build Val} {s : Builder} (st : PinState s) (hfold : ∀ ws, Quietly (fold ws))
+    {fold : List Word → Build Val} {s : Builder} (st : PinState s) (hfold : ∀ ws, Quietly (fold ws))
     (hq : ∀ v ∈ queries, ∀ w ∈ cellWords v, w < s.parent.size) :
-    Ends s (opening pool tree queries entries rowWords leafWords fold) (fun r t =>
+    Ends s (opening pool tree queries entries rowWords fold) (fun r t =>
       Reach (queries.flatMap cellWords) s t ∧ OpenedValues s t r.1) := by
   unfold opening
   refine reachBind (Quietly.guard _) (Reach.refl (old := []) st) fun _ q1 r1 => ?_
@@ -298,7 +298,7 @@ theorem opening_frame {pool : Pool} {tree : Tree} {queries : List Val} {entries 
       · exact hr _ m
     dsimp only
     apply Guarded.bind (Quietly.guarded (Word.free_quiet _)); intro index
-    apply Guarded.bind (leaf_guarded _ _ _); intro row
+    apply Guarded.bind (leaf_guarded _ _); intro row
     apply Guarded.bind (assertEqIf_guarded one _ _); intro _
     exact Quietly.guarded (Quietly.bind (hfold _) fun _ => Quietly.bind (mux_quiet _ _ _) fun _ =>
       Quietly.bind (Merkle.hash_quiet _) fun _ => Quietly.bind (Val.add_quiet _ _) fun _ =>
@@ -503,10 +503,10 @@ theorem close_frame {p : Pool} {sizes : Sizes} {s : Builder} (st : PinState s) :
     fun _ q2 ⟨r2,a2,l2⟩ => Ends.pure ⟨_,rfl,r2,a2.mono (by simp; omega),l2⟩
 
 /-- `open` reads the entries of a tree without a join and opens the tree from them. -/
-theorem open_frame {pool : Pool} {tree : Tree} {queries : List Val} {rowWords : OneHot} {leafWords : Nat}
+theorem open_frame {pool : Pool} {tree : Tree} {queries : List Val} {rowWords : OneHot}
     {fold : List Word → Build Val} {s : Builder} {tr : Transcript} (st : PinState s)
     (hfold : ∀ ws, Quietly (fold ws)) (hq : ∀ v ∈ queries, ∀ w ∈ cellWords v, w < s.parent.size) :
-    WEnds s tr («open» pool tree queries rowWords leafWords fold) (fun r _ t =>
+    WEnds s tr («open» pool tree queries rowWords fold) (fun r _ t =>
       Reach (queries.flatMap cellWords) s t ∧ OpenedValues s t r.1) := by
   unfold «open»
   refine WEnds.bind (WEnds.quiet (entries_quiet _ _ _ _ _) st.size fun _ _ _ h => h) fun x u q qq => ?_

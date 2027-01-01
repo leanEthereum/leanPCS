@@ -4,11 +4,11 @@ public import VerifierCircuit.Proof.FinishComputedRounds
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.FinishInputWalk
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Whir
+open LeanVM.Parameters Spec.VerifierCircuit Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 abbrev DataValue := ComputedVal (fun _ => False)

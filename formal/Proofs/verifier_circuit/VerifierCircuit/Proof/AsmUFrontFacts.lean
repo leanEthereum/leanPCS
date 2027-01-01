@@ -11,15 +11,17 @@ front words, and ends with no pending sponge value. The ladder of each front rec
 at the hints (`recordedFrontU_hintsRead`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Security.Pi1 (Input)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout)
+open Security.Pi1 (Input)
 
 /-- The facts of a front recording that the honest WHIR on the pool takes besides the readings at its entry (the twin
 of `FrontFacts`, in the form of `LevelsAndLastForward`). The values of the one-hots that the reader of the paths reads

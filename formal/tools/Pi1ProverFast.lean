@@ -1,4 +1,4 @@
-import LeanPCS.Spec.Pi1.Prover
+import Spec.Pi1.Prover
 import Pi1.Proof.HonestSpecBasic
 
 /-!
@@ -14,13 +14,15 @@ with the fast function below each.
 `secondStack` alone does not reach the call in `streamWith`, which is compiled in the Spec package.
 -/
 
-open LeanPCS
+namespace Spec.Pi1.Prover
 
-namespace LeanPCS.Spec.Pi1.Prover
-
-open Spec Spec.Field Spec.Keccak Spec.Pi1.Keccak
-open LeanPCS.Spec.Transcript (KeccakChannel ChannelM)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (KeccakChannel ChannelM)
+open Spec.VerifierCircuit (Circuit)
 
 /-- The words of the raw lanes with the weights `γ^(9 + l)`, `Σ_l γ^(9 + l) words_l`. -/
 def sumOfRaw (gamma : E) (lanes : List ((Array K × Array K) × Nat)) : Array E :=
@@ -250,7 +252,7 @@ end With
   rw [← gateQuotient_eq_gateQuotientFast, ← readValue_eq_readValueFast, ← formTables_eq_formTablesFast]
   rfl
 
-end LeanPCS.Spec.Pi1.Prover
+end Spec.Pi1.Prover
 
-/-- info: 'LeanPCS.Spec.Pi1.Prover.prove_eq_proveFast' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Spec.Pi1.Prover.prove_eq_proveFast' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Spec.Pi1.Prover.prove_eq_proveFast

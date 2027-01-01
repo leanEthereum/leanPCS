@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishUForms
 public import VerifierCircuit.Proof.Switch
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
+public import Spec.VerifierCircuit.Universal.Bus
 import Batteries.Control.Lemmas
 
 /-! # The switched steps of the front flush the sponge
@@ -13,13 +13,13 @@ ends with a sample, so it ends with no pending value (`Flushes`): the sample of 
 (`flushes_children`) and a bus GKR layer (`flushes_layer`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A walk keeps a ready queue. -/
 abbrev QueueKept {α : Type} (f : Walk α) : Prop := SpongePost QueueOk QueueOk f

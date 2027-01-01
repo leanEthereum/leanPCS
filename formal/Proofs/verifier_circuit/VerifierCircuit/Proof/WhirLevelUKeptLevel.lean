@@ -7,16 +7,17 @@ public import VerifierCircuit.Proof.WhirLevelUKeptHead
 import VerifierCircuit.Proof.WhirLevelULadderLevel
 import VerifierCircuit.Proof.WhirLevelUQueries
 
-open LeanPCS
-
 /-! # One level of the loop against the stock opening of a class -/
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 private theorem Checked.walk_eq {α : Type} {s : Builder} {t : Transcript} {f g : Walk α}
     {B : α × Transcript → Builder → Prop} {P : (Word → UInt64) → α × Transcript → Prop} (e : f = g)
@@ -102,7 +103,7 @@ theorem sums_keep {w : Word → UInt64} {st st' : FoldState} {values : List Val}
 /-- The fold of a leaf of `2 ^ |alphas|` lanes by the equality table is the stock fold of the row. -/
 private theorem foldRow_rowLanes (k : Nat) (alphas : List E) (leaf : List K)
     (length : leaf.length = (if k = 0 then 1 else 3) * 2 ^ alphas.length) :
-    Spec.Verifier.dot (Spec.Verifier.eqKernel alphas) (rowLanes k (leaf.map K.lane)) =
+    LeanVM.Protocol.Verifier.dot (LeanVM.Protocol.Verifier.eqKernel alphas) (rowLanes k (leaf.map K.lane)) =
       foldRow (if k = 0 then leaf.reverse.map ofK else extRow leaf) alphas := by
   rw [rowLanes_lanes, foldRow, dot_eqKernel_le]
   by_cases h0 : k = 0 <;> simp [h0, length_extRow, length]
@@ -407,7 +408,7 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
       xs.length = l.queries ∧ c.queries[k]! = l.queries ∧
       positions.map (eval w) = (xs ++ List.replicate (slot.queries.length - l.queries) xs[0]!).map eOfNat ∧
       slot.queries.map (eval w) = ones slot.queries.length xs.length ∧
-      (∀ roots', roots'[k]? = some (st.root.map w, classHeight c k, classLeaf c k, classRow c lanes k) →
+      (∀ roots', roots'[k]? = some (st.root.map w, classHeight c k, classLeaf c k) →
         BackRunU w r.2 r.2 roots' [] back (VerifierProgram.queryOpenings k xs) (xs.map (firstLeaf w o))) ∧
       values.map (eval w) = (xs ++ List.replicate (slot.queries.length - l.queries) xs[0]!).map (fun q =>
         foldRow (if k = 0 then (firstLeaf w o q).reverse.map ofK else extRow (firstLeaf w o q)) (pt.map (eval w))) ∧

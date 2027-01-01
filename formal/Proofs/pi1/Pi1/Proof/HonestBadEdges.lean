@@ -7,13 +7,13 @@ public import PcsUse.Rate.Count
 public import PcsUse.Rate.Run
 public import PcsUse.Rate.Fresh
 public import LeanPcs.Complete.ExpReplay
-public import LeanPcs.Common.Sponge
+public import LeanPcs.Sponge320
 public import LeanPcs.Protocol.Compile.Rom.Encoding
 
 /-!
 # Bad edges of the lazily sampled permutation
 
-The lazily sampled permutation (`LeanPcs.Common.lazyRandomPermutationOracles`) keeps its edges newest first. A call
+The lazily sampled permutation (`Common.lazyRandomPermutationOracles`) keeps its edges newest first. A call
 adds at most one edge. A forward call `π x` draws `y` uniformly outside the range, and an inverse call `π⁻¹ y` draws
 `x` uniformly outside the domain. A bad set of edges (`EdgeBad`) names the bad edges from the edges older than them.
 If each end of an edge leaves at most `b L` bad points of the other end, `L` the number of older edges (`SparseLen`),
@@ -26,13 +26,15 @@ output's capacity is an older input's or their own input's. They are sparse (`sp
 of calls whose last output's first challenge is in `P` leaves one of them (**`chain_bad`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Bad
 
-open OracleComp OracleSpec LeanPcs LeanPcs.Common Spec.Keccak
+open OracleComp OracleSpec LeanPcs Common LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open scoped ENNReal
 
 /-- **A bad set of edges.** It takes the edges older than an edge, the edge's input and the edge's output. -/
@@ -228,15 +230,15 @@ theorem cardLe_capMem (cs : List KCap) : CardLe (fun x ↦ capOf x ∈ cs) (cs.l
     _ ≤ cs.length * 2 ^ 1088 := by rw [mul_comm]; exact Nat.mul_le_mul_right _ (List.toFinset_card_le cs)
 
 /-- The first challenge of an output, its rate's bytes `16 … 40`. -/
-def chalOf (y : KeccakState) : Spec.Field.E := Spec.Chain.challengeAt (Spec.rateBytes y) 0
+def chalOf (y : KeccakState) : LeanVM.Parameters.E := Spec.Chain.challengeAt (Spec.rateBytes y) 0
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
 open Classical in
 /-- **The outputs whose first challenge is in `P`** are at most `|P| · 2^1408`. -/
-theorem cardLe_chal (P : Finset Spec.Field.E) : CardLe (fun y ↦ chalOf y ∈ P) (P.card * 2 ^ 1408) := by
+theorem cardLe_chal (P : Finset LeanVM.Parameters.E) : CardLe (fun y ↦ chalOf y ∈ P) (P.card * 2 ^ 1408) := by
   intro s hs
-  let S : Finset (List Spec.Field.E) := P.image fun a ↦ [a]
+  let S : Finset (List LeanVM.Parameters.E) := P.image fun a ↦ [a]
   have hsub : s.map pcsKit.state.toEmbedding ⊆
       (Finset.univ.filter fun a : RateAns ↦ chalsOf 1 a ∈ S) ×ˢ (Finset.univ : Finset KCap) := by
     intro u hu
@@ -263,13 +265,13 @@ def SpongeIn (E : PermutationEdges KeccakState) (x : KeccakState) : Prop :=
 
 /-- **The bad edges of a challenge in `P`.** The input continues a sponge, and the output's first challenge is in `P`
 or the output's capacity is an older input's or the edge's own input's. -/
-def ChalBad (P : Finset Spec.Field.E) : EdgeBad := fun E x y ↦
+def ChalBad (P : Finset LeanVM.Parameters.E) : EdgeBad := fun E x y ↦
   SpongeIn E x ∧ (chalOf y ∈ P ∨ (∃ e ∈ E, capOf y = capOf e.1) ∨ capOf y = capOf x)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
 /-- **The bad edges of a challenge are sparse**, at most `|P| · 2^1408 + (L + 1) · 2^1088` points of either end. -/
-theorem sparseLen_chalBad (P : Finset Spec.Field.E) :
+theorem sparseLen_chalBad (P : Finset LeanVM.Parameters.E) :
     SparseLen (ChalBad P) fun L ↦ P.card * 2 ^ 1408 + (L + 1) * 2 ^ 1088 := by
   constructor
   · intro E x
@@ -302,7 +304,7 @@ theorem mem_older {A A' E E' : PermutationEdges KeccakState} {e e' : KeccakState
 /-- **A sponge's chain of calls leaves a bad edge of a challenge.** If each call `x_i → y_i` (`i ≤ n`) is an edge
 with fewer than `M` older edges, `x_0` has a sponge's first capacity, `x_(i+1)` has `y_i`'s, and the first challenge
 of `y_n` is in `P`, then the edges hold a bad edge of `ChalBad P` with fewer than `M` older edges. -/
-theorem chain_bad {P : Finset Spec.Field.E} {M : ℕ} (F : PermutationEdges KeccakState) (x y : ℕ → KeccakState)
+theorem chain_bad {P : Finset LeanVM.Parameters.E} {M : ℕ} (F : PermutationEdges KeccakState) (x y : ℕ → KeccakState)
     (n : ℕ) (A E' : ℕ → PermutationEdges KeccakState) (hF : ∀ i ≤ n, F = A i ++ (x i, y i) :: E' i)
     (hM : ∀ i ≤ n, (E' i).length < M) (h0 : capOf (x 0) = capZero)
     (hstep : ∀ i < n, capOf (x (i + 1)) = capOf (y i)) (hP : chalOf (y n) ∈ P) :

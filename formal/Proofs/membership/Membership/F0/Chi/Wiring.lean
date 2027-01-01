@@ -5,14 +5,12 @@ public import Membership.F0.Chi.BridgeSim
 public import Membership.F0.Circ.Wiring
 import Base.Facts
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
 # The wiring σ of the deployed circuit
 
-The Statement's `wiring` (`formal/LeanPCS/Spec/Membership/Circuit.lean`, `finishT`): every row's `V` cell joins its
+The Statement's `wiring` (`formal/Spec/Membership/Circuit.lean`, `finishT`): every row's `V` cell joins its
 row's slot, then every row's `X`, `Y`, `C` cell the slot of what it reads (`0`, `1`, `3`, or a row), a free cell none.
 `wiring_eq_joins`: it is the fold of `PcsCircuit.join` over that list of joins (`joins`), so `PcsCircuit`'s
 `JoinInv` describes it (`joins_inv`): **on the cells, σ is the cyclic successor in its slot's list of cells, and fixes

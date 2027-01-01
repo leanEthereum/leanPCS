@@ -3,7 +3,7 @@ module
 
 public import Membership.Completeness.Claims
 public import LeanPcs.Natural
-public import LeanPcs.Common.MonadMorphism
+public import Common.MonadMorphism
 public import PcsUse.Honest
 
 /-!
@@ -16,16 +16,16 @@ function over `π`, mapped by `φ`, is the function over `φ ∘ π` (and `φ �
 whose permutation is a function), and the model's interpretation at a function (`PcsUse.Honest.bridge`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak
-open Spec.Field Spec Spec.Membership LeanPcs.Field
+open LeanVM.Protocol.KeccakHash
+open LeanPcs hiding Statement
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Parameters Spec Spec.Membership LeanPcs.Field
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -78,14 +78,14 @@ theorem verifyWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statem
 
 /-- **`h40`.** -/
 theorem h40With_natural (tag x : Bytes) : φ (Frame.h40With π tag x) = Frame.h40With (fun y ↦ φ (π y)) tag x := by
-  simp only [Frame.h40With, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+  simp only [Frame.h40With, HashSig.OverPermutation.map_natural φ hpure hbind,
     LeanPcs.Natural.shake256_320With_natural φ hpure hbind]
 
 /-- **`pcs_statement`.** -/
 theorem pcsStatementWith_natural (claims : List Bytes) :
     φ (Frame.pcsStatementWith π claims) = Frame.pcsStatementWith (fun y ↦ φ (π y)) claims := by
   simp only [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.claimHashWith, hbind,
-    LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, h40With_natural φ hpure hbind]
+    HashSig.OverPermutation.mapM_natural φ hpure hbind, h40With_natural φ hpure hbind]
   rfl
 
 /-- **The index's commitment.** -/

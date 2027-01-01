@@ -1,7 +1,10 @@
 module
 
-public import LeanPcs.Protocol.EndToEnd.Sound.Moves
-public import LeanPCS.Spec.LeanPcs.Verifier
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import LeanPcs.Verifier
+public import LeanPcs.Protocol.Compile.SpecRules.Grind
+public import LeanPcs.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Spec
 
 /-!
 # The prover moves of leanPCS's verifier
@@ -12,14 +15,12 @@ a challenge: a fold grind by its fold challenge, a query grind by the first quer
 level that queries.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol.Compile Spec.Verifier
-open LeanPcs.Protocol.EndToEnd.Sound
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Sound
 
 variable {B : ℕ}
 
@@ -38,7 +39,7 @@ theorem moves_foldRounds {bits : ℕ} (hb : bits ≤ B) : ∀ (rounds : ℕ) (cl
 
 /-- **The levels**: each fold grind is followed by its fold challenge, each query grind by its
 level's first query sample. -/
-theorem moves_whirLevels (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (logN laneFolds : ℕ)
+theorem moves_whirLevels (hB : LeanVM.Parameters.Whir.queryGrindingBits ≤ B) (logN laneFolds : ℕ)
     (evaluateBasis : List E → E) :
     ∀ (index : ℕ) (levels : List Level),
       (∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) → ∀ (s : WhirState),
@@ -62,7 +63,7 @@ theorem moves_whirLevels (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (logN
           fun _ _ _ ↦ startsSample_sampleQueries hq0 _
     | cons next rest' =>
       obtain ⟨next, nextBits⟩ := next
-      exact Moves.seq' (Moves.commitP trivial _ _ _) fun _ _ ↦
+      exact Moves.seq' (Moves.commitP trivial _ _) fun _ _ ↦
         Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
           Moves.seq (Moves.grindP fun _ ↦ hB)
             (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux _ _ _))
@@ -74,7 +75,7 @@ theorem moves_whirLevels (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (logN
 
 /-- **The opening**: the moves of `verifyWhir` on levels that query, with grinds of at most `B`
 bits. -/
-theorem moves_verifyWhir (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (levels : List Level)
+theorem moves_verifyWhir (hB : LeanVM.Parameters.Whir.queryGrindingBits ≤ B) (levels : List Level)
     (hq : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) (n : ℕ) (point : List E)
     (value : E) :
     Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)

@@ -1,16 +1,16 @@
 module
 
 public import VerifierCircuit.Proof.FinishBus
-public import LeanPCS.Spec.VerifierCircuit.Keccak
+public import Spec.VerifierCircuit.Keccak
 import Batteries.Control.Lemmas
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 local macro "arithmetic_geometry" : tactic => `(tactic|
   repeat first
@@ -65,7 +65,7 @@ theorem keccakWeight_topology (w : Weights) (localPt laneEq zEq : List Val) :
           exact (mul_topology c v).bindEq fun m => (add_topology total m).bindEq fun _ => .pure rfl
       · intro _; exact .pure rfl
 
-theorem keccakWindows_topology (windows : Nat → List Spec.Verifier.Window) (ws : List Val) (n : Nat) :
+theorem keccakWindows_topology (windows : Nat → List LeanVM.Protocol.Verifier.Window) (ws : List Val) (n : Nat) :
     FixedBuild (weightsOf windows ws n) := by
   simp only [weightsOf,Std.Legacy.Range.forIn_eq_forIn_range']
   arithmetic_geometry

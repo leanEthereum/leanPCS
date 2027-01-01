@@ -1,20 +1,22 @@
 module
 
 public import VerifierCircuit.Proof.MerkleGadgets
-public import LeanPCS.Spec.VerifierCircuit.Serialize
+public import Spec.VerifierCircuit.Serialize
 public import Mathlib.Data.List.Chain
 public import VerifierCircuit.Proof.MerklePruned
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open LeanPcs.Protocol.Compile (parentsOf leafRows distinctPositions distinctPositions_pairwise
   mem_distinctPositions)
-open LeanPCS.Spec.Prover (sibling)
+open LeanVM.Prover (sibling)
 
 private theorem xor_one (i : ℕ) : i ^^^ 1 = sibling i := by
   have h1 : (i ^^^ 1) / 2 = i / 2 := by rw [Nat.xor_div_two]; simp
@@ -81,13 +83,12 @@ private theorem flatMap_filter {α β : Type} (f : α → ℕ) (c : ℕ → Prop
 
 /-- The tokens of paths that carry the siblings of a labelled tree are the pruned tokens of the
 tree at the distinct indices. -/
-theorem openingTokens_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height row : ℕ)
+theorem openingTokens_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height : ℕ)
     (ps : List Path) (xs : List ℕ) (hne : ps ≠ [])
     (hsib : ∀ p ∈ ps, p.siblings = pathAt node height p.index)
-    (hrow : ∀ p ∈ ps, p.row =
-      ((leafAt p.index).drop ((leafAt p.index).length - row)).flatMap K.toBytes)
+    (hrow : ∀ p ∈ ps, p.row = (leafAt p.index).flatMap K.toBytes)
     (hD : (ps.map (·.index)).eraseDups = distinctPositions xs) :
-    openingTokens ps = some ((prunedTokens node leafAt height row xs).map (Token.mk .back)) := by
+    openingTokens ps = some ((prunedTokens node leafAt height xs).map (Token.mk .back)) := by
   obtain ⟨hidx0, hmem0⟩ := eraseDupsBy_index _ ps le_rfl
   have hD0 := hidx0.trans hD
   have hheight : (ps.head?.map (·.siblings.length)).getD 0 = height := by
@@ -100,7 +101,7 @@ theorem openingTokens_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ �
   refine forIn_range' _ (fun j s => (∀ n ∈ s.1, ∃ p ∈ ps, n.index = p.index / 2 ^ j ∧
       n.siblings = p.siblings) ∧
     s.2 ++ (prunedSiblings node j (height - j) (s.1.map (·.index))).map (Token.mk .back) =
-      (prunedTokens node leafAt height row xs).map (Token.mk .back)) height _ _ ?_ ?_ _ ?_
+      (prunedTokens node leafAt height xs).map (Token.mk .back)) height _ _ ?_ ?_ _ ?_
   · rintro j hj ⟨nodes, tokens⟩ ⟨hnodes, htoks⟩
     dsimp only at hnodes htoks ⊢
     rw [forIn_append _ (fun n => if sibling n.index ∉ nodes.map (·.index) then

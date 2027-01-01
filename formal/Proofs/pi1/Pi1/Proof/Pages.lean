@@ -13,14 +13,12 @@ packs when an overflow table has at least eight packs (`tablePacks_le_count`), a
 (`tableCalls_eq_calls`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
 open Spec.Pi1.Keccak Pi1.Statement
-open LeanPCS.Spec.Pi1 (slotVars)
+open Spec.Pi1 (slotVars)
 
 variable (packs : Packs)
 

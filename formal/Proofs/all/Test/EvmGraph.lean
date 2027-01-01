@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Evm.Run
+public import Spec.Evm.Run
 public import Test.Fast.Base
 public import Test.Hex
 public import Test.Common
@@ -20,13 +20,11 @@ and `C` lines `head tail value point…` of words (`n<node>`, `c<32 bytes>`, `d<
 `seedLen N`; `key k`; `msg m`; `inputLen N`; `cases M` and `M` lines `calldata output` (`-` for a revert).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Test.EvmGraph
 
-open Spec Spec.Field
+open Spec LeanVM.Parameters
 
 /-- A line's words. -/
 def wordsOf (line : String) : List String := (line.splitOn " ").filter (· ≠ "")

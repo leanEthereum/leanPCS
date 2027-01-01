@@ -12,13 +12,11 @@ it so in value order); a given bit squares to itself; a dead slot reads only zer
 reaches pulls nothing, so holds zero (`reachOk`, `unreached_zero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete
 
-open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
+open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
 
 /-- **The plan's witness** on a public input and a stream, as a function of positions. -/
 def hwOf (p : Plan) (P S : Bytes) (k : Nat) : K := (p.witness (p.words P S)).getD k 0

@@ -1,32 +1,33 @@
 /-
   LeanPcs.Protocol.Rpm.RomRelabel
 
-  Keccak-256 as a sponge kit of the transfer (`keccakKit`), and a cache of `LeanPcs.Common`'s byte
-  oracles read on lanes (`cmap`).
+  Keccak-256 as a sponge kit of the transfer (`keccakKit`).
 -/
 
 module
 
 public import LeanPcs.Protocol.Rpm.Game
 public import LeanPcs.Protocol.Rpm.KitTransfer
-import LeanPcs.Common.RomComm
+import Common.RomComm
 public import LeanPcs.Protocol.WithHash
-
-open LeanPCS
+public import LeanVM.Protocol.Rpm.RomRelabel
 
 @[expose] public section
 
 /-!
-# Keccak-256 as a kit, and the byte oracles' caches on lanes
+# Keccak-256 as a kit
 
-* `keccakKit`, `keccakKit_laws`: Keccak-256 as the transfer reads it, a sponge kit on states with a
-  digest part of 32 bytes, and its laws.
-* `cmap_inl`, `cmap_inr`: a cache of `LeanPcs.Common`'s two byte oracles read on lanes (`cmap`).
+`keccakKit` and `keccakKit_laws` give Keccak-256 as the transfer reads it, a sponge kit on states
+with a digest part of 32 bytes, and its laws. A cache of `Common`'s two byte oracles read on lanes
+is upstream's `LeanVM.RpmVcv.cmap`.
 -/
 
 namespace LeanPcs.Protocol.Rpm
+open LeanVM.Protocol
 
-open Spec.Keccak LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Protocol (Digest256)
 open OracleComp OracleSpec
 
 /-! ## Keccak-256 as a kit -/
@@ -35,8 +36,8 @@ open OracleComp OracleSpec
 digest part of 32 bytes. -/
 def keccakKit : SpongeKit Digest256 Common.DigestBytes Common.KRest where
   pad := Common.keccakPadding
-  state := stateEquiv
-  digest := digestEquiv
+  state := LeanVM.RpmVcv.stateEquiv
+  digest := LeanVM.RpmVcv.digestEquiv
   iv := Common.KState.zero
   NF := Common.keccakNF
 
@@ -45,15 +46,7 @@ instance : keccakKit.pad.Lawful := inferInstanceAs Common.keccakPadding.Lawful
 instance : DecidablePred keccakKit.NF := inferInstanceAs (DecidablePred Common.keccakNF)
 
 theorem keccakKit_laws : keccakKit.Laws :=
-  ⟨toRpm_zero, Common.not_keccakNF_of_pad, keccakNF_of_keep⟩
-
-/-! ## Caches -/
-
-@[simp] theorem cmap_inl (c : HFS.QueryCache) (m : Bytes) :
-    cmap c (.inl m) = (c (.inl m)).map Digest256.ofRpm := rfl
-
-@[simp] theorem cmap_inr (c : HFS.QueryCache) (s : KeccakState) :
-    cmap c (.inr s) = (c (.inr (KState.toRpm s))).map KState.ofRpm := rfl
+  ⟨LeanVM.RpmVcv.toRpm_zero, Common.not_keccakNF_of_pad, LeanVM.RpmVcv.keccakNF_of_keep⟩
 
 end LeanPcs.Protocol.Rpm
 

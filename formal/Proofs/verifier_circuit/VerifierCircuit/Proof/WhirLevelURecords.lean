@@ -3,14 +3,16 @@ module
 public import VerifierCircuit.Proof.WhirLevelURecordsRows
 public import VerifierCircuit.Proof.WhirForward
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- A lifted option keeps the ports. -/
 theorem keepPorts_walkOption {inv : BuilderInvariant} {α : Type} (o : Option α) :
@@ -292,7 +294,7 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
   refine (rows_clean (tree := ⟨k, state.root, slot.height, slot.active⟩) merkle hb₆ hu₆ eu₆ zb₆ facts.active
     (listBound_grow hpos (sb₅.trans sb₆)) hne (hstate.root.grow s₆) (valBound_grow cells.1 s₆)
     (fun x hx => valBound_grow (cells.2.2.2.1 x hx) s₆) (fun x hx => valBound_grow (rowFacts.1 x hx) (sb₅.trans sb₆))
-    facts.inK.1 facts.inK.2 facts.number facts.entries hhigh facts.hint rowFacts.2.1 rowFacts.2.2.1 rowFacts.2.2.2
+    facts.inK.1 facts.inK.2 facts.number facts.entries hhigh facts.hint rowFacts.2.1
     (fun ws q hq sq zq hws hlen => ?_) (fun ws => ?_)).bind
     fun x2 u₇ b₇ hb₇ sb₇ hu₇ eu₇ zb₇ ⟨app, hvals, zvals, hvl⟩ => ?_
   · refine ((rowFold_named hq k eq (listBound_grow heq (sb₆.trans sq)) ws hws ?_).records.withRun

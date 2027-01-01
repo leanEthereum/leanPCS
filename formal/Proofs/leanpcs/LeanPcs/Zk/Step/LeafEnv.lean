@@ -10,7 +10,7 @@ public import LeanPcs.Zk.Step.M1Plain
 What the histories of a distinguisher whose point hides the data (`LeanPcs.Zk.Masked.Step.LeafEnv`) read that
 is not of the layout.
 
-* `Security.Rpm.Free.forall_mem_transcript_of_mem_support`: every answer of a run has a property if, from states with
+* `Rpm.Free.forall_mem_transcript_of_mem_support`: every answer of a run has a property if, from states with
   an invariant, every step of the environment keeps it and gives answers with the property.
 * `outsideK`, `hidingPoint`, `hides_hidingPoint`: a fixed point that hides the data.
 * `Keeps`: what a computation of the game returns keeps a fact (`Keeps.bind`).
@@ -19,11 +19,9 @@ is not of the layout.
   point, and a `query` answered by the matrix `0` opens leaves of a tree of a height.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
-namespace LeanPCS.Security.Rpm.Free
+namespace Rpm.Free
 
 open OracleComp
 
@@ -54,17 +52,19 @@ theorem forall_mem_transcript_of_mem_support (env : (q : Q) → StateT σ ProbCo
     · exact hP
     · exact ih z.1 z.2 hI y' hy' e he'
 
-end LeanPCS.Security.Rpm.Free
+end Rpm.Free
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
-open LeanPCS.Security.Rpm.Free (Trace)
+open Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## A point that hides the data -/
@@ -113,7 +113,7 @@ theorem Keeps.of_pure {P : α → Prop} {a : α} (h : Keeps (pure a : OracleComp
 
 /-- **The trees of a run that has not stopped start with a tree of a given height.** -/
 def TreeInv {A : Type} (height : Nat) (d : LazyDriver A) : Prop :=
-  d.stopped = false → ∃ tree row, d.trees[0]? = some (tree, row) ∧ tree.height = height
+  d.stopped = false → ∃ tree, d.trees[0]? = some tree ∧ tree.height = height
 
 /-- A run that has stopped keeps `TreeInv`. -/
 theorem TreeInv.of_stopped {A : Type} {height : Nat} {d : LazyDriver A} (h : d.stopped = true) :
@@ -127,12 +127,12 @@ theorem TreeInv.congr {A : Type} {height : Nat} {d d' : LazyDriver A} (h : TreeI
   exact h (hs ▸ h')
 
 /-- A state with one more tree after those of a state with `TreeInv`, and its flag, has it. -/
-theorem TreeInv.append {A : Type} {height : Nat} {d d' : LazyDriver A} {x : Tree × Nat}
+theorem TreeInv.append {A : Type} {height : Nat} {d d' : LazyDriver A} {x : Tree}
     (h : TreeInv height d) (hs : d'.stopped = d.stopped) (ht : d'.trees = d.trees ++ [x]) :
     TreeInv height d' := by
   intro h'
-  obtain ⟨tree, row, htree, hh⟩ := h (hs ▸ h')
-  refine ⟨tree, row, ?_, hh⟩
+  obtain ⟨tree, htree, hh⟩ := h (hs ▸ h')
+  refine ⟨tree, ?_, hh⟩
   rw [ht, List.getElem?_append_left (List.getElem?_eq_some_iff.mp htree).1]
   exact htree
 

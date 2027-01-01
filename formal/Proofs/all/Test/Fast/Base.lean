@@ -4,23 +4,23 @@ public import Test.Fast.Field
 public import Test.Fast.Par
 public import Test.Fast.Sum
 public import Test.Fast.Mle
-public import LeanPCS.Fast.Keccak
-public import LeanPCS.Spec.Evm.Run
-public import LeanPCS.Spec.Chacha
-public import LeanPCS.Spec.Frame.Oracle
-public import LeanPCS.Spec.LeanPcs.Prover
-public import LeanPCS.Spec.Verifier.RingSwitch
-public import LeanPCS.Spec.Membership.Domain
-import LeanPCS.Fast.Copy
+public import Fast.Keccak
+public import Spec.Evm.Run
+public import Spec.Chacha
+public import Spec.Frame.Oracle
+public import Spec.LeanPcs.Prover
+public import Spec.Verifier.RingSwitch
+public import Spec.Membership.Domain
+import Fast.Copy
 
 /-!
 # The statement compiled with the fast forms: the frame, the EVM, ChaCha12 and leanPCS
 
-The statement (`LeanPCS/Spec/`) is compiled with `K`'s bit-by-bit product and the Keccak round as loops. Here every
+The statement (`Spec/`) is compiled with `K`'s bit-by-bit product and the Keccak round as loops. Here every
 definition of the modules below that reaches one of them is copied, callee-first, and compiled with the fast forms:
-`K`'s and `E`'s products and inverses on `mulK` (`Test/Fast/Field.lean`) and Keccak's (`LeanPCS/Fast/Keccak.lean`). Each
+`K`'s and `E`'s products and inverses on `mulK` (`Test/Fast/Field.lean`) and Keccak's (`Fast/Keccak.lean`). Each
 copy `f.fast` has `f`'s value, the kernel checks `f = f.fast`, and a `@[csimp]` lemma compiles `f` as `f.fast` where
-this module is imported (`LeanPCS/Fast/Copy.lean`). The modules after this one (`Pi2Verifier`, `Membership`, `Pi2`,
+this module is imported (`Fast/Copy.lean`). The modules after this one (`Pi2Verifier`, `Membership`, `Pi2`,
 `Chain`) copy the rest; every runner (`Test/`) imports the one it needs.
 
 The prover's long loops are copied by hand, between the two copying commands, with their maps computed by tasks
@@ -28,19 +28,19 @@ The prover's long loops are copied by hand, between the two copying commands, wi
 leaves and levels, the folds of the sumcheck and the tables of WHIR.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
-fast_copy_modules Spec holding Spec.Membership.layer Spec.Prover.stackCodes Spec.Prover.levelCodes
-  Spec.Prover.foldPairsA Spec.Prover.stackTableA Spec.Prover.eqTable Spec.LeanPcs.Prover.buildTreeM
-  Spec.LeanPcs.Prover.levelsM Spec.LeanPcs.Prover.commit Spec.LeanPcs.Prover.Committed.claimAt Spec.Prover.glueTablesA
-  Spec.Prover.queryTableA Spec.Prover.tensorA Spec.Prover.mleA
-      Spec.Verifier.multilinearEval
+fast_copy_modules Spec holding Spec.Membership.layer LeanVM.Prover.stackCodes LeanVM.Prover.levelCodes
+  LeanVM.Prover.foldPairsA LeanVM.Prover.stackTableA LeanVM.Prover.eqTable Spec.LeanPcs.Prover.buildTreeM
+  Spec.LeanPcs.Prover.levelsM Spec.LeanPcs.Prover.commit Spec.LeanPcs.Prover.Committed.claimAt LeanVM.Prover.glueTablesA
+  LeanVM.Prover.queryTableA LeanVM.Prover.tensorA LeanVM.Prover.mleA
+      LeanVM.Protocol.Verifier.multilinearEval
 
 namespace Test.Fast
 
-open Spec.Field Spec.Keccak Spec.Prover Spec.Verifier
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Protocol.Compile (Word)
 open Spec.LeanPcs
 
 /-- `Spec.Membership.layer`, its entries computed by tasks. -/
@@ -66,14 +66,14 @@ def layerPar {M : Type} [Spec.Membership.Scalable M] (forward : Bool) (offsetDig
   simp only [Spec.Membership.layer, layerPar, parOfFn_eq]
 
 /-- `stackCodes`, a task a lane. -/
-def stackCodesPar (μ R : Nat) (stack : Array K) : Array (Array K) :=
+def stackCodesPar (μ R lanes : Nat) (stack : Array K) : Array (Array K) :=
   let κ := μ - 6
   let tws := nttTwiddles (κ + R) κ
-  parOfFnEach (n := 64) fun u ↦
+  parOfFnEach (n := lanes) fun u ↦
     ntt tws κ R (Array.ofFn (n := 2 ^ κ) fun v ↦ stack.getD (v.val + 2 ^ κ * u.val) 0)
 
 @[csimp] theorem stackCodes_eq : @stackCodes = @stackCodesPar := by
-  funext μ R stack
+  funext μ R lanes stack
   simp only [stackCodes, stackCodesPar, parOfFnEach_eq]
 
 /-- `levelCodes`, a task a lane and limb. -/
@@ -119,9 +119,9 @@ def stackTableAPar (μ : Nat) (stack : Array K) : Array E :=
 def eqTablePar (point : List E) : Array E :=
   point.foldl (fun out r ↦ parMap (· * (1 + r)) out ++ parMap (· * r) out) #[1]
 
-@[csimp] theorem eqTable_eq : @Spec.Prover.eqTable = @eqTablePar := by
+@[csimp] theorem eqTable_eq : @LeanVM.Prover.eqTable = @eqTablePar := by
   funext point
-  simp only [Spec.Prover.eqTable, eqTablePar, parMap_eq]
+  simp only [LeanVM.Prover.eqTable, eqTablePar, parMap_eq]
 
 /-- `Spec.LeanPcs.Prover.levelsM`, each level's parents computed by tasks (`parMapM`). -/
 def levelsMPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) :

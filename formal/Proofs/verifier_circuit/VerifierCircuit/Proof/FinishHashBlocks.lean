@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishMerkleDependencies
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.MerkleBlock

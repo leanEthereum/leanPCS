@@ -3,8 +3,8 @@ module
 public import Pi2.Circuit.Rounds
 public import LeanPcs.Protocol.Rpm.Lanes
 public import LeanPcs.RpmCalls
-public import LeanPCS.Spec.Bytes
-public import LeanPCS.Spec.Pi2.Compile.Keccak
+public import Spec.Bytes
+public import Spec.Pi2.Compile.Keccak
 public import Base.Keccak.Sponge
 public import Pi2.Eval.Circuit.SpongeMath
 
@@ -20,13 +20,12 @@ with `t … 0x80` as `crates/leanvm/rec_2/src/circuit/keccak.rs`'s `bit_of` writ
 them.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakGkr
+open LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanVM.Protocol LeanVM.Protocol.KeccakGkr
 open Base.Keccak (leLane_bit padBlock_bit flatMap_chunk_getD)
 
 export Base.Keccak (absorbInput)
@@ -128,8 +127,9 @@ theorem chainSponge_eq (data : Spec.Bytes) :
 
 /-! ## Bits -/
 
-theorem lane_ofFn (f : Fin 25 → UInt64) {i : Nat} (hi : i < 25) : F1600.lane (Vector.ofFn f) i = f ⟨i, hi⟩ := by
-  simp [F1600.lane, Array.getD, hi]
+theorem lane_ofFn (f : Fin 25 → UInt64) {i : Nat} (hi : i < 25) :
+    LeanVM.Semantics.Keccak.lane (Vector.ofFn f) i = f ⟨i, hi⟩ := by
+  simp [LeanVM.Semantics.Keccak.lane, Array.getD, hi]
 
 /-- **A block's input, bit by bit**: the state's bit, XOR the block's in the rate. -/
 theorem sbit_absorbInput (s : KeccakState) (block : Spec.Bytes) {l z : Nat} (hl : l < 25) (hz : z < 64) :
@@ -189,7 +189,7 @@ theorem bitOf_blockOf (t : UInt8) (ht : t.toNat < 128) (data : Spec.Bytes) {b i 
 
 /-- The zero state's bits. -/
 theorem sbit_zeroState (j : Nat) : sbit zeroState j = false := by
-  unfold sbit zeroState F1600.lane
+  unfold sbit zeroState LeanVM.Semantics.Keccak.lane
   by_cases h : j / 64 < 25
   · simp [Array.getD, h]
   · simp [Array.getD, h]

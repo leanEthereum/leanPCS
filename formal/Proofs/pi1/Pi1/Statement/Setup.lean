@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Circuit
+public import Spec.VerifierCircuit.Circuit
 
 /-!
 # π1's circuit as the theorems state it
@@ -12,7 +12,7 @@ The circuit is well formed (`WellFormed`).
 
 namespace Pi1.Statement
 
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 /-- A circuit whose cells are in range, whose pins of one cell agree, and whose shuffles have distinct levels in a
 word. -/

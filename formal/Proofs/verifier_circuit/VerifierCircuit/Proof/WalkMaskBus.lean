@@ -1,10 +1,8 @@
 module
 
-public import LeanPCS.Spec.Verifier.Bus
-public import LeanPCS.Spec.Verifier.RingSwitch
-import LeanPcs.Common.FieldLaws
-
-open LeanPCS
+public import Spec.Verifier.Bus
+public import Spec.Verifier.RingSwitch
+import Common.FieldLaws
 
 /-! # The stock bus and ring switch at the largest size of a box
 
@@ -19,9 +17,11 @@ the class's weight (`ringWeight_rearranged`). -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field
-open LeanPCS.Spec.Verifier (GkrState gkrLayers gkrStep ringWeight tableWeights)
-open LeanPCS.Spec.Verifier.Compile (VerifierProgram)
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (GkrState gkrLayers gkrStep ringWeight tableWeights)
+open LeanVM.Protocol.Compile (VerifierProgram)
 
 private def tableStep (heights : List Nat) (equality : List E) (weights : List E) (entry : E × Nat) : List E :=
   List.zipWith (fun weight height ↦ weight * if entry.2 < height then 1 + equality.getD entry.2 0 + entry.1

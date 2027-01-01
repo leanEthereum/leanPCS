@@ -10,19 +10,19 @@ This file generalizes `Pi2.Sound.ChainGame` to a target. The chain's event (`Cha
 `ChainHitV` in the experiment cut after π2's verifier's chain (`Pr_chainHit_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 LeanPcs.Protocol LeanPcs.Field Pi2.Sound
+open Spec LeanVM.Parameters Spec.Pi2 LeanPcs.Protocol LeanPcs.Field Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
-open LeanPCS.Security.Recursion (Setup)
-open LeanPCS.Security.Pi1 (FrameAdversary)
-open LeanPCS.Security.Frame (recorded)
+open Security.Recursion (Setup)
+open Security.Pi1 (FrameAdversary)
+open Security.Frame (recorded)
 open PcsUse (Always RunIn FwdIn always_true)
 
 variable (T : Target)

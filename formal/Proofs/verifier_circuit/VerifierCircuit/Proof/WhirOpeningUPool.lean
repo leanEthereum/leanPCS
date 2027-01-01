@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.PoolOpens
 public import VerifierCircuit.Proof.WhirLevel
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The balance of the pool after the WHIR levels
 
 The levels give their claims to one pool, and `verifyWhir` closes the pool once after them. Each assignment that
@@ -21,7 +19,10 @@ opened leaf (`Pool.Balanced.free_off_path`), which are the conditions of the sto
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- `verifyWhir` on the pool is the levels and the last part, then the close of the pool. -/
 theorem verifyWhir_split (opening : Universal.Opening) :

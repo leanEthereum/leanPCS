@@ -12,15 +12,13 @@ This file generalizes `Pi2.Sound.Checks` to a target. Each part of `Checks` foll
 `Target.setupCheck` at the first setup commitment (`checks_of`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Target
 
 open Polynomial Spec Spec.Pi2 Pi2.Circuit Pi2.Sound
 open Pi2.Piop (omega)
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 
 variable {T : Target} {st : Setup}
 

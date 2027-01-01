@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.SizesUAnnouncedFactsK
 public import VerifierCircuit.Proof.FinishUAddressesStack
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The structural facts of each run of the size gadget
 
 Each run of `Universal.readAnnounced` at the range of a capacity has the facts of `AnnouncedRunFacts`
@@ -21,9 +19,13 @@ its ladder in `K` (`readAnnouncedU_facts`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout tables tableLogFloors opKeccak qkeccakSlotBits)
-open LeanPCS.Spec.Verifier.Whir (initialFold)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables tableLogFloors opKeccak qkeccakSlotBits)
+open LeanVM.Parameters.Whir (initialFold)
 
 /-- The facts of the result of a run of `readAnnounced` that the steps after it take. -/
 structure AnnouncedRunFacts (l : Layout) (x : Counts × List (List Val)) : Prop where

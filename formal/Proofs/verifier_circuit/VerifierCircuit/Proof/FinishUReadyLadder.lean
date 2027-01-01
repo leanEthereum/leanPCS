@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishUReadyLog
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 
 /-! # Readiness of the WHIR ladder of a class
 
@@ -9,14 +9,14 @@ The selection of a value of the class among the ladders, the masks, each level o
 and the ladder itself keep the builder ready for the finisher and are bounded (`LadderBound`), for any hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
 
 /-- Each value of a level of the ladder is bounded. -/
 def WhirLevelBound (level : Level) (b : Builder) : Prop :=

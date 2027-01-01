@@ -12,13 +12,13 @@ guarded read records where its step records from the transcript and from the tra
 switched step records where its step does so, keeps the pending tags, and the selection of its output records.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The mux records and bounds its output. -/
 theorem mux_records {s : Builder} (hs : Allocated s) {sel on off : Val} (hsel : ValBound sel s)

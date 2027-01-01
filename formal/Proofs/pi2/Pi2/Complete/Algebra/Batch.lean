@@ -8,13 +8,11 @@ public import Pi2.Complete.Iface
 `Spec.Pi2.batchInverse` (Montgomery's trick) gives the elementwise inverses when no entry is zero.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Spec.Field Spec Spec.Pi2
+open Finset LeanVM.Parameters Spec Spec.Pi2
 
 theorem prod_take (l : List K) : ∀ j ≤ l.length, (l.take j).prod = ∏ i ∈ range j, l.getD i 0
   | 0, _ => by simp

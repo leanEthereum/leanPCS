@@ -19,26 +19,26 @@ cached word of a value other than one. So `fuse` keeps the wire of each such wor
 and each of these words keeps a compact address (`verifyWhirU_heightProducts`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Ladder FoldState)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Merkle
+open Spec.VerifierCircuit.Universal.Whir (Ladder FoldState)
 open Pins.Front (walk_bind lift_run)
 attribute [local instance] growthInvariant
 
 /-- An opening of an active tree on the walk extends the recording and keeps `HeightProductsReach`. -/
 theorem open_heightProducts {s b : Builder} {t u : Transcript} {pool : Pool} {tree : Tree} {queries : List Val}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val} {out : List Val × Pool}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
     (hf : ∀ ws, KeepsPorts (fold ws)) (active : tree.active ≠ .constant 0) (height : OneHotBound tree.height s)
     (h : HeightProductsReach pool s)
-    (run : ((«open» pool tree queries rowWords leafWords fold).run t).run s = some ((out, u), b)) :
+    (run : ((«open» pool tree queries rowWords fold).run t).run s = some ((out, u), b)) :
     RecordingGrowth s b ∧ HeightProductsReach out.2 b := by
-  refine ⟨(open_ports pool tree queries rowWords leafWords fold hf t).eq run, ?_⟩
+  refine ⟨(open_ports pool tree queries rowWords fold hf t).eq run, ?_⟩
   unfold «open» at run
   obtain ⟨⟨es, pool₁⟩, t₁, b₁, read, rest⟩ := walk_bind run
   obtain ⟨rfl, -, e⟩ := entries_run read
@@ -49,9 +49,9 @@ theorem open_heightProducts {s b : Builder} {t u : Transcript} {pool : Pool} {tr
 
 /-- The rows of a level extend the recording and keep `HeightProductsReach`. -/
 theorem rows_heightProducts {s b : Builder} {t u : Transcript} {pool : Pool} {tree : Tree} {positions : List Val}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val} {out : List Val × Pool}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
     (hf : ∀ ws, KeepsPorts (fold ws)) (height : OneHotBound tree.height s) (h : HeightProductsReach pool s)
-    (run : ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold).run t).run s =
+    (run : ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold).run t).run s =
       some ((out, u), b)) :
     RecordingGrowth s b ∧ HeightProductsReach out.2 b := by
   unfold Universal.Whir.rows at run

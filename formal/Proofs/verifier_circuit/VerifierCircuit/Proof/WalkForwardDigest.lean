@@ -2,17 +2,19 @@ module
 
 public import VerifierCircuit.Proof.WalkForwardReads
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The root has no return port in the stock program. Its four words name the digest appended to the stock root list. -/
 theorem commitment_forward {s : Builder} {t : Transcript} {q q' : VerifierProgramState}
     (sync : Synchronized s t q) (height width row : Nat)
-    (actual : stockRun (VerifierProgram.readCommitment height width row) q=some ((),q')) :
+    (actual : stockRun (VerifierProgram.readCommitment height width) q=some ((),q')) :
     ∃ (d : Digest256) (ds : Digest) (u : Transcript) (b : Builder), (Transcript.nextDigest.run t).run s=some
     ((ds,u),b) ∧
       ForwardPrefix s t b u ∧ Synchronized b u q' ∧ Bounded ds b ∧
@@ -21,7 +23,7 @@ theorem commitment_forward {s : Builder} {t : Transcript} {q q' : VerifierProgra
   have ground : q.sponge.ground=none := by
     rw [sync.sponge (hints s) (fun _ _ => rfl)]
     simp [readSponge,sync.ready.2]
-  unfold stockRun VerifierProgram.readCommitment Spec.Verifier.Compile.run at actual
+  unfold stockRun VerifierProgram.readCommitment LeanVM.Protocol.Compile.run at actual
   cases cut : takeDigest q.proof with
   | none => simp [cut,ground] at actual
   | some v =>
@@ -52,8 +54,8 @@ theorem commitment_forward {s : Builder} {t : Transcript} {q q' : VerifierProgra
         have sp := sync.sponge w (e.agrees hw)
         cases q; simp [stockState,← sp]
       rw [start] at go
-      have good : stockRun (VerifierProgram.readCommitment height width row) q=some ((),q') := by
-        simp only [stockRun,VerifierProgram.readCommitment,Spec.Verifier.Compile.run,cut,ground,bind,q']
+      have good : stockRun (VerifierProgram.readCommitment height width) q=some ((),q') := by
+        simp only [stockRun,VerifierProgram.readCommitment,LeanVM.Protocol.Compile.run,cut,ground,bind,q']
         rfl
       rw [good] at go
       exact congrArg (fun pair : Unit × VerifierProgramState => pair.2.sponge) (Option.some.inj go)
@@ -62,7 +64,7 @@ theorem commitment_forward {s : Builder} {t : Transcript} {q q' : VerifierProgra
     intro w hw; simpa only [canonical w hw,cursor] using original
 
 theorem nextDigest_forward (s : Builder) (t : Transcript) (height width row : Nat) :
-    Forward s t Transcript.nextDigest (VerifierProgram.readCommitment height width row) Bounded
+    Forward s t Transcript.nextDigest (VerifierProgram.readCommitment height width) Bounded
     (fun _ _ _ => True) := by
   constructor
   rintro q q' ⟨⟩ sync stock

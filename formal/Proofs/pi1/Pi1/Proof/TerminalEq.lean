@@ -12,13 +12,15 @@ extension at `r` is that sum against `eq(r, row)`. These sums are `hSum`, `ownSu
 `rawBitWeight_map`), so **`terminalEq`** holds at every conjugate's factor.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-! ## Pushed weights against a table -/
 

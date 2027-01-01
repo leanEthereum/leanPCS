@@ -17,13 +17,11 @@ The groups of lanes (`docs/membership.md` §6.4): `D = {0, 1, 2, 3}` (`partnerDe
 data lane (`a = 0`) and the partner lanes of `G`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.W
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field LeanVM.Protocol.Whir
 
 /-! ## Tables on the low bits -/
 

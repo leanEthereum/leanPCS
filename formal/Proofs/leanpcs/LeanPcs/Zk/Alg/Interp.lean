@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Zk.Alg.Conds
-public import LeanPcs.Protocol.Whir.NovelSpan
+public import LeanVM.Protocol.Whir.NovelSpan
 import Mathlib.LinearAlgebra.Lagrange
 
 /-!
@@ -13,13 +13,11 @@ spans every polynomial of degree below `2^e` (`range_msgPoly`). Lagrange interpo
 takes it to `K` without moving its values at points of `K`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.ZkAlg
 
-open Spec.Field LeanPcs.Zk Polynomial LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Zk Polynomial LeanPcs.Field
 
 private theorem exists_trK_eq_one : ∃ θ : E, trK θ = 1 := by
   obtain ⟨x, hx⟩ := exists_trK_ne_zero
@@ -30,10 +28,10 @@ private theorem exists_trK_eq_one : ∃ θ : E, trK θ = 1 := by
 polynomials. -/
 theorem laneEval_hatW_eq {e : ℕ} (he : e ≤ 64) (A : (Fin e → Bool) → K) (y : K) :
     laneEval (hatW e) A y =
-      ∑ x, A x * (LeanPcs.Protocol.Whir.novel (LeanPcs.Protocol.Whir.bitsToNat x)).eval y := by
+      ∑ x, A x * (LeanVM.Protocol.Whir.novel (LeanVM.Protocol.Whir.bitsToNat x)).eval y := by
   rw [laneEval_eq]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
-  rw [LeanPcs.Protocol.Whir.eval_novel, LeanPcs.Protocol.Whir.novelAt_bitsToNat he]
+  rw [LeanVM.Protocol.Whir.eval_novel, LeanVM.Protocol.Whir.novelAt_bitsToNat he]
   simp [prodW, hatW]
 
 /-- **Lanes of `e` bits take any values on a set of at most `2^e` points of `K`.** -/
@@ -49,25 +47,25 @@ theorem interp_of_card {e : ℕ} (he : e ≤ 64) (F : Finset K) (hF : F.card ≤
     rw [mem_degreeLT]
     refine lt_of_lt_of_le (Lagrange.degree_interpolate_lt _ hinj) ?_
     exact_mod_cast hF
-  rw [← LeanPcs.Protocol.Whir.range_msgPoly he] at hp
+  rw [← LeanVM.Protocol.Whir.range_msgPoly he] at hp
   obtain ⟨g, hg⟩ := hp
   obtain ⟨θ, hθ⟩ := exists_trK_eq_one
   refine ⟨fun x ↦ trK (θ * g x), fun y hy ↦ ?_⟩
   have hev : ∑ x, g x * algebraMap K E
-      ((LeanPcs.Protocol.Whir.novel (LeanPcs.Protocol.Whir.bitsToNat x)).eval y) =
+      ((LeanVM.Protocol.Whir.novel (LeanVM.Protocol.Whir.bitsToNat x)).eval y) =
         algebraMap K E (t y) := by
     have := Lagrange.eval_interpolate_at_node (fun y ↦ algebraMap K E (t y)) hinj (hY hy)
     rw [← this, show Lagrange.interpolate F (algebraMap K E) (fun y ↦ algebraMap K E (t y)) = p
       from rfl, ← hg]
-    simp only [LeanPcs.Protocol.Whir.msgPoly, LinearMap.coe_mk, AddHom.coe_mk, eval_finsetSum,
+    simp only [LeanVM.Protocol.Whir.msgPoly, LinearMap.coe_mk, AddHom.coe_mk, eval_finsetSum,
       eval_smul, smul_eq_mul]
     refine Finset.sum_congr rfl fun x _ ↦ ?_
     rw [eval_map, eval₂_hom]
   apply (algebraMap K E).injective
   rw [laneEval_hatW_eq he]
-  have : ∑ x, trK (θ * g x) * (LeanPcs.Protocol.Whir.novel (LeanPcs.Protocol.Whir.bitsToNat x)).eval y
+  have : ∑ x, trK (θ * g x) * (LeanVM.Protocol.Whir.novel (LeanVM.Protocol.Whir.bitsToNat x)).eval y
       = trK (θ * ∑ x, g x * algebraMap K E
-        ((LeanPcs.Protocol.Whir.novel (LeanPcs.Protocol.Whir.bitsToNat x)).eval y)) := by
+        ((LeanVM.Protocol.Whir.novel (LeanVM.Protocol.Whir.bitsToNat x)).eval y)) := by
     rw [Finset.mul_sum, map_sum]
     refine Finset.sum_congr rfl fun x _ ↦ ?_
     rw [← mul_assoc, mul_comm _ (algebraMap K E _), ← Algebra.smul_def, map_smul, smul_eq_mul,

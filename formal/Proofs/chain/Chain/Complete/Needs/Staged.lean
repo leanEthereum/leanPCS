@@ -15,8 +15,6 @@ import Base.Facts
 and is the traced experiment, read (`expT_eq_expN`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -27,7 +25,10 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (bytecodeWords)
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Recursion
@@ -115,11 +116,15 @@ theorem portLimbs_length (p : Plan) (w : Array K) (src : Layout.Source) : (p.por
 
 end
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 open PcsUse.Honest (someOr mergeE)
 
 /-- Where the honest run stops. -/

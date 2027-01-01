@@ -9,8 +9,6 @@ public import Pi2.Complete.Iface
 This file generalizes `Pi2.Complete.Iface` to a target.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete

@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.BusSideAllocation
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 structure BusFront (α : Type) where
   weights : List α
@@ -44,18 +44,19 @@ structure FrontBound (p : BusFront Val) (s : Builder) : Prop where
   bytecodePoint : ListBound p.bytecodePoint s
   bytecodeValue : ValBound p.bytecodeValue s
 
-def stockBusFront (l : Spec.Verifier.Layout) : VerifierProgram (BusFront E) := do
-  let depth := (Spec.Verifier.busLayout [0,l.logMemory,l.logBytecode] l.push).depth
-  let ws ← VerifierProgram.sampleChallenges (2^Spec.Verifier.busBits)
+def stockBusFront (l : LeanVM.Protocol.Verifier.Layout) : VerifierProgram (BusFront E) := do
+  let depth := (LeanVM.Protocol.Verifier.busLayout [0,l.logMemory,l.logBytecode] l.push).depth
+  let ws ← VerifierProgram.sampleChallenges (2^LeanVM.Protocol.Verifier.busBits)
   let beta ← VerifierProgram.sampleChallenge
-  let (count,point,trees) ← Spec.Verifier.verifyGkrGrandProducts depth
+  let (count,point,trees) ← LeanVM.Protocol.Verifier.verifyGkrGrandProducts depth
   VerifierProgram.require (count ≠ 0)
   let m := point.take l.logMemory
   let b := point.take l.logBytecode
   let mem ← VerifierProgram.readScalars 3
   let mf ← VerifierProgram.readScalar
   let bf ← VerifierProgram.readScalar
-  let (share,pt,v) ← Spec.Verifier.bytecodeShare ws b
-  return ⟨ws,beta,point,trees,mem,mf,bf,Spec.Verifier.indexMle m,Spec.Verifier.indexMle b,share,pt,v⟩
+  let (share,pt,v) ← LeanVM.Protocol.Verifier.bytecodeShare ws b
+  return ⟨ws,beta,point,trees,mem,mf,bf,LeanVM.Protocol.Verifier.indexMle m,LeanVM.Protocol.Verifier.indexMle
+           b,share,pt,v⟩
 
 end VerifierCircuit.Proof

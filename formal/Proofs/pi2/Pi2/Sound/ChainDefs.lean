@@ -19,14 +19,17 @@ reuses, with nothing won (`rTriv`).
 from the stream read so far, the rates of the rounds before it and the words named.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2
+open Spec LeanVM.Parameters Spec.Pi2
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
+open Spec LeanVM.Parameters Spec.Pi2
+open Pi1.Sound.Chain PcsUse.Rate
+open Security.Recursion (Setup instanceAt)
 
 /-! ## The chain's rounds -/
 
@@ -39,10 +42,10 @@ def roundCount : Fold → ℕ
 def chalCount (k : ℕ) : ℕ := if k = 0 then 2 else 1
 
 /-- `W`'s shape at a fold's positions. -/
-def wShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).1, Spec.Frame.logInvRate⟩
+def wShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).1⟩
 
 /-- `Q`'s shape at a fold's positions. -/
-def qShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).2.1, Spec.Frame.logInvRate⟩
+def qShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).2.1⟩
 
 /-- **The commitment round `k`'s segment names**: `W`'s in round `0`'s (its root at bytes `120 … 160`), `Q`'s in round
 `1`'s (`0 … 40`). -/

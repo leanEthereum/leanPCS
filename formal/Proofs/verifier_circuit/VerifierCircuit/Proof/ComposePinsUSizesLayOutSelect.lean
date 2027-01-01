@@ -13,13 +13,13 @@ so a selection of constants other than 0 and 1 is a new alone gate output, and a
 and of older values with cells is the constant 0 or has cells.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A sum with an older left side and a new alone gate output on the right is a new alone gate output. -/
 private theorem add_gate_right {n : Nat} {s t : Builder} {a b v : Val} (run : (a.add b).run s = some (v,t))
@@ -260,15 +260,16 @@ theorem select_class {o : OneHot} {values : List Val} {s t : Builder} {r : Val}
 
 /-- `x` has the odd order `2^64 - 1`, so `x^(c 2^k)` is not 1 for `0 < c < 2^64 - 1`. -/
 theorem gpow_mul_ne_one {c : Nat} (k : Nat) (h0 : 0 < c) (h1 : c < 2 ^ 64 - 1) :
-    Spec.Verifier.gpow (c * 2 ^ k) ≠ 1 := fun h => by
+    LeanVM.Protocol.Verifier.gpow (c * 2 ^ k) ≠ 1 := fun h => by
   have cop : Nat.Coprime (2 ^ 64 - 1) (2 ^ k) := Nat.Coprime.pow_right k (by decide)
   have := Nat.le_of_dvd h0 (cop.dvd_of_dvd_mul_right (gpow_eq_one_dvd h))
   omega
 
 theorem gpow_ne_double {c : Nat} (k : Nat) (h0 : 0 < c) (h1 : c < 2 ^ 64 - 1) :
-    Spec.Verifier.gpow (c * 2 ^ k) ≠ Spec.Verifier.gpow (c * 2 ^ (k + 1)) := fun h => by
-  have sq : Spec.Verifier.gpow (c * 2 ^ (k + 1)) = Spec.Verifier.gpow (c * 2 ^ k) * Spec.Verifier.gpow (c * 2 ^ k) := by
-    simp only [Spec.Verifier.gpow,← pow_add]; congr 1; rw [pow_succ,← Nat.mul_assoc,Nat.mul_two]
+    LeanVM.Protocol.Verifier.gpow (c * 2 ^ k) ≠ LeanVM.Protocol.Verifier.gpow (c * 2 ^ (k + 1)) := fun h => by
+  have sq : LeanVM.Protocol.Verifier.gpow (c * 2 ^ (k + 1)) = LeanVM.Protocol.Verifier.gpow (c * 2 ^ k) *
+      LeanVM.Protocol.Verifier.gpow (c * 2 ^ k) := by
+    simp only [LeanVM.Protocol.Verifier.gpow,← pow_add]; congr 1; rw [pow_succ,← Nat.mul_assoc,Nat.mul_two]
   rw [sq] at h
   exact gpow_mul_ne_one k h0 h1 (mul_left_cancel₀ (gpow_ne_zero _) (by rw [mul_one]; exact h)).symm
 
@@ -276,7 +277,7 @@ theorem gpow_ne_double {c : Nat} (k : Nat) (h0 : 0 < c) (h1 : c < 2 ^ 64 - 1) :
 theorem power_class {kappa : OneHot} {count : Nat} {s t : Builder} {v : Val}
     (run : (Universal.power kappa count).run s = some (v,t)) (st : PinState s) (hk : OneHot.Separate s kappa)
     (h0 : 0 < count) (h1 : count < 2 ^ 64 - 1) :
-    Quiet s t ∧ (kappa.entries.length = 1 ∧ v = .constant (Spec.Verifier.gpow (count * 2 ^ kappa.low)) ∨
+    Quiet s t ∧ (kappa.entries.length = 1 ∧ v = .constant (LeanVM.Protocol.Verifier.gpow (count * 2 ^ kappa.low)) ∨
       GateOut s.parent.size t v) := by
   unfold Universal.power at run
   have q := OneHot.select_quiet _ _ run st.size
@@ -299,13 +300,13 @@ theorem power_class {kappa : OneHot} {count : Nat} {s t : Builder} {v : Val}
     exact .inl ⟨one,rfl⟩
   obtain ⟨n,hn⟩ : ∃ n, kappa.entries.length = n + 2 := ⟨kappa.entries.length - 2,by omega⟩
   have hv : ∀ x ∈ (List.range' kappa.low kappa.entries.length).map fun k =>
-      Val.constant (Spec.Verifier.gpow (count * 2 ^ k)), x ≠ .constant 0 ∧ x ≠ .constant 1 := fun x m => by
+      Val.constant (LeanVM.Protocol.Verifier.gpow (count * 2 ^ k)), x ≠ .constant 0 ∧ x ≠ .constant 1 := fun x m => by
     obtain ⟨k,_,rfl⟩ := List.mem_map.mp m
     exact ⟨fun e => gpow_ne_zero _ (Val.mk.inj e).2,fun e => gpow_mul_ne_one k h0 h1 (Val.mk.inj e).2⟩
   have differ : ((List.range' kappa.low kappa.entries.length).map fun k =>
-      Val.constant (Spec.Verifier.gpow (count * 2 ^ k)))[0]? ≠
+      Val.constant (LeanVM.Protocol.Verifier.gpow (count * 2 ^ k)))[0]? ≠
       ((List.range' kappa.low kappa.entries.length).map fun k =>
-        Val.constant (Spec.Verifier.gpow (count * 2 ^ k)))[1]? := by
+        Val.constant (LeanVM.Protocol.Verifier.gpow (count * 2 ^ k)))[1]? := by
     rw [hn]; simp only [List.range'_succ,List.map_cons]
     simp only [List.getElem?_cons_zero,List.getElem?_cons_succ,ne_eq,Option.some.injEq]
     exact fun e => gpow_ne_double kappa.low h0 h1 (Val.mk.inj e).2

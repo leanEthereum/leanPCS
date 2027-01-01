@@ -15,12 +15,12 @@ selection reads the selector (`vector_lane`). The group of lanes 18 to 20 is sel
 23, so the readers of the selector of the first come first (`vector_lanes`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 
 /-- Lane `z` of a selection from `s` to `t` of the new lane `x` against the old lane `y`: the old lane where both are

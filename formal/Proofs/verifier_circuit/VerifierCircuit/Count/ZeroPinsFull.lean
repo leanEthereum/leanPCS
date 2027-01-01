@@ -11,13 +11,13 @@ A value whose cells are three alone words that are not word 0 is `Full`. An asse
 no equality factor, are `Full`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Proof Proof.Pins Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The cells are three alone words and none is word 0. -/
 def Full (s : Builder) (v : Val) : Prop := ∃ x, v.cells = some x ∧ AloneCells s x ∧ ∀ i : Fin 3, x[i] ≠ 0

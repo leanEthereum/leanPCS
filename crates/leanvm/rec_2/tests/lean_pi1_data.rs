@@ -3,7 +3,7 @@
 //!
 //! `class` writes the guest's class for the Lean runners of the verifier circuit and of π1's setup: the stacked bytecode (`code`) and the class (`shape`).
 //!
-//! `pi1_data` proves the guest once in D8t's rows (`support::pi1_pass`). It writes π1's recording as text (`pi1.graph`), π2's circuit of it in D8t's rows of 8 and S32's rows of 32 (`pi1_d8t.circuit`, `pi1_s32.circuit`, as `support::circuit_text` prints them), one honest run (`pi1.run`, with the public input, π1's stream and the encodings of π1's three claims) and π1's layout, shape, circuit digest and IV as the Lean module `LeanPCS.Spec.Inner.Data.<Program>` (`<Program>.lean`, `support::module_name`, for example `Xmss.lean`), which is the same for each guest of the program.
+//! `pi1_data` proves the guest once in D8t's rows (`support::pi1_pass`). It writes π1's recording as text (`pi1.graph`), π2's circuit of it in D8t's rows of 8 and S32's rows of 32 (`pi1_d8t.circuit`, `pi1_s32.circuit`, as `support::circuit_text` prints them), one honest run (`pi1.run`, with the public input, π1's stream and the encodings of π1's three claims) and π1's layout, shape, circuit digest and IV as the Lean module `Spec.Inner.Data.<Program>` (`<Program>.lean`, `support::module_name`, for example `Xmss.lean`), which is the same for each guest of the program.
 //!
 //! `LEAN_PI1_OUT=dir LEANVM_GUEST=<prepared guest> cargo test --release -p leanvm_rec_2 --test lean_pi1_data -- --ignored --nocapture`
 
@@ -236,17 +236,17 @@ fn layout(l: &Layout) -> Term {
     ])
 }
 
-/// π1's layout, shape, circuit digest and IV as the Lean module `LeanPCS.Spec.Inner.Data`.
+/// π1's layout, shape, circuit digest and IV as the Lean module `Spec.Inner.Data`.
 fn data_lean(name: &str, l: &Layout, shape: &[u8], digest: &[u8], iv: &[u8]) -> String {
     format!(
         "-- Written by `crates/leanvm/rec_2/tests/lean_pi1_data.rs` (`LEAN_PI1_OUT`) on any guest of the program.
 module
 
-public import LeanPCS.Spec.Pi1.Layout
+public import Spec.Pi1.Layout
 
 @[expose] public section
 
-namespace LeanPCS.Spec.Inner.Data.{name}
+namespace Spec.Inner.Data.{name}
 
 open Spec.Field Spec.Pi1
 
@@ -262,7 +262,7 @@ def circuitDigest : Bytes := {}
 /-- π1's IV at `layout.fixed` (`Pi1Setup::iv`). -/
 def iv : Bytes := {}
 
-end LeanPCS.Spec.Inner.Data.{name}
+end Spec.Inner.Data.{name}
 
 end
 ",

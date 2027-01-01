@@ -15,15 +15,15 @@ relations (`tables_honest`), the setup places `C2` as the prover writes it (`set
 identity zero (`good_honest`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
-open LeanPCS.Security.Pi1 (Protocol)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
+open Security.Pi1 (Protocol)
 
 /-- **The front of the honest run holds** at each setup of a deployment of π1. -/
 theorem frontFacts {m : Protocol} {c : Circuit} {bytecode : List UInt64} {shape : Spec.Bytes}

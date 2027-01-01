@@ -15,13 +15,11 @@ values, on the row's cells `c` read in the table's order (`c ∘ at32`): role `l
 `chiQ` (`s32_chi_eval`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile LeanPcs.Field
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile LeanPcs.Field
 
 /-! ### Placement -/
 

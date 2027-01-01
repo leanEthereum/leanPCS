@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.BusRowSizes
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables)
 
 theorem BusBound.grow {bus : BusResult} {s b : Builder} (h : BusBound bus s) (sb : s.values.size≤b.values.size) :
     BusBound bus b :=

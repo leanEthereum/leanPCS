@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.FinishRecording
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.FinishWhirUClassesReach
 
-open LeanPCS
-
 /-! # The stack one-hot of the size gadget
 
 `logSize` gives the stack one-hot from the bits of `total - 1`. Where the power of the total has cells, the bits are new
@@ -21,9 +19,11 @@ constant entries has one entry only by a fact of the range, which is the premise
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Range)
 
 theorem grows {α : Type} {f : Build α} (h : @KeepsPorts growthInvariant α f) {s t : Builder} {a : α}
     (run : f.run s = some (a, t)) : s.values.size ≤ t.values.size :=
@@ -324,7 +324,7 @@ theorem logSize_cells (total : Universal.Total) (floor : Nat) :
           · exact consts y my
           · rw [List.mem_singleton.mp my]; rfl
         exact ⟨mem _ (List.of_mem_zip mq).1, mem _ (List.mem_of_mem_tail (List.of_mem_zip mq).2)⟩
-    · obtain ⟨cells, nodup, -⟩ := products_fresh (N := v + max floor (Spec.Keccak.log2Ceil total.high))
+    · obtain ⟨cells, nodup, -⟩ := products_fresh (N := v + max floor (LeanVM.log2Ceil total.high))
         (fun x m => by
           obtain ⟨w, mw, rfl⟩ := List.mem_map.mp m
           exact ⟨w, rfl, (List.mem_range'_1.mp mw).2⟩) h3 vle (by simp) (by simp) rfl

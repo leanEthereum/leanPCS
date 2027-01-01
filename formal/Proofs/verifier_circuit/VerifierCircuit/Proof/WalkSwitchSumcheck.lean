@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.WalkSwitch
 public import VerifierCircuit.Proof.WalkRoundAllocation
-public import LeanPCS.Spec.VerifierCircuit.Universal.Transcript
+public import Spec.VerifierCircuit.Universal.Transcript
 
 /-! # The switched sumcheck
 
@@ -12,19 +12,19 @@ program (`switchedSumcheck_at`). It records from a sponge with no pending value 
 point has one coordinate for each round (`switchedSumcheck_length`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- One round of the stock sumcheck. It gives the challenge and the next claim. -/
 def roundStock (count : Nat) (claim : E) (eq : Option E) : VerifierProgram (E × E) := do
-  let message ← Spec.Verifier.sumcheckRoundPoly count claim eq
+  let message ← LeanVM.Protocol.Verifier.sumcheckRoundPoly count claim eq
   let r ← VerifierProgram.sampleChallenge
-  pure (r, Spec.Verifier.polyEval message r)
+  pure (r, LeanVM.Protocol.Verifier.polyEval message r)
 
 /-- The stock sumcheck over the rounds that are on. A round that is off has the challenge zero and passes the
 claim. -/
@@ -60,7 +60,7 @@ theorem program_bind_assoc {α β γ : Type} (p : VerifierProgram α) (f : α �
 
 theorem switchedStock_spread (claim : E) (count : Nat) (rounds : List (Bool × Option E)) :
     switchedStock claim count rounds = (do
-      let (pt, y) ← Spec.Verifier.sumcheck claim count ((rounds.filter (·.1)).map (·.2))
+      let (pt, y) ← LeanVM.Protocol.Verifier.sumcheck claim count ((rounds.filter (·.1)).map (·.2))
       pure (spread (rounds.map (·.1)) pt, y)) := by
   induction rounds generalizing claim with
   | nil => rfl
@@ -69,7 +69,7 @@ theorem switchedStock_spread (claim : E) (count : Nat) (rounds : List (Bool × O
     cases on with
     | true =>
       simp only [switchedStock, roundStock, ↓reduceIte, List.filter_cons_of_pos, List.map_cons,
-        Spec.Verifier.sumcheck, program_bind_assoc, ih]
+        LeanVM.Protocol.Verifier.sumcheck, program_bind_assoc, ih]
       rfl
     | false =>
       simp only [switchedStock, Bool.false_eq_true, ↓reduceIte, List.filter_cons_of_neg, List.map_cons,
@@ -315,11 +315,12 @@ theorem switchedSumcheck_ones (claim : Val) (count : Nat) (eqs : List (Option Va
 
 /-- With each round on, the stock side is the present stock sumcheck. -/
 theorem switchedStock_ones (claim : E) (count : Nat) (eqs : List (Option E)) :
-    switchedStock claim count (eqs.map (true, ·)) = Spec.Verifier.sumcheck claim count eqs := by
+    switchedStock claim count (eqs.map (true, ·)) = LeanVM.Protocol.Verifier.sumcheck claim count eqs := by
   induction eqs generalizing claim with
   | nil => rfl
   | cons eq eqs ih =>
-    simp only [List.map_cons, switchedStock, ↓reduceIte, roundStock, Spec.Verifier.sumcheck, program_bind_assoc, ih]
+    simp only [List.map_cons, switchedStock, ↓reduceIte, roundStock, LeanVM.Protocol.Verifier.sumcheck,
+                program_bind_assoc, ih]
     rfl
 
 /-- The point of the switched sumcheck has one coordinate for each round. -/

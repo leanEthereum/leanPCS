@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.ComposePinsQuiet
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.FinishWhirUTopologyQueries
 
-open LeanPCS
-
 /-! # The ring switch at a height that is data in the finisher families
 
 The walk is the present walk with a weight read through the window (`ringSwitchU_eq`). The window has a fixed
@@ -18,8 +16,10 @@ topology, keeps the ports and performs no join, as the present weight does. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (window)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (window)
 
 theorem select_topology (o : OneHot) (values : List Val) : FixedBuild (o.select values) := by
   unfold OneHot.select

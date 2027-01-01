@@ -4,9 +4,9 @@ public import Pi1.Proof.KnowledgeBus
 public import Pi1.Proof.WitnessSetup
 public import VerifierCircuit.Proof.ComposeBytecode
 public import VerifierCircuit.Proof.ComposeStock
-public import LeanPcs.Protocol.Keccak.Multilinear
-import LeanPcs.Protocol.Whir.Complete.Tables
-import LeanPcs.Protocol.EndToEnd.Front.RingWeight
+public import LeanVM.Protocol.Keccak.Multilinear
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 public import Pi1.Proof.KnowledgeRounds
 
 /-!
@@ -18,19 +18,24 @@ differs from the setup at another root only in the layout's root (`setupAt_layou
 point (`multilinearEval_eq_rowValue`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec Spec.Field Spec.Pi1 Pi1.Statement Finset Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Security.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 section Stock
 
-open Spec.Keccak Spec.Verifier Spec.Verifier.Compile VerifierCircuit.Proof
-open LeanPCS.Spec.LeanIsa (bytecodeWords LeanIsaProgram)
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.Compile VerifierCircuit.Proof
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM (bytecodeWords)
+open LeanVM.Semantics (LeanIsaProgram)
 
 /-- **A deferred bytecode claim that holds gives an accepted proof.** -/
 theorem acceptsU_of_deferred {p : LeanIsaProgram} {i : Input} {u : Spec.Bytes} {cl : BytecodeClaim}
@@ -112,20 +117,20 @@ theorem lost_fixed {s s' : Setup} {x : Bytes} (h : s'.layout = { s.layout with f
 
 /-! ## A claim that holds -/
 
-theorem eqAt_eq_eqAt : ∀ (r : List E) (i : ℕ), LeanPcs.Protocol.KeccakGkr.eqAt r i = Keccak.eqAt r i
-  | [], i => by rw [LeanPcs.Protocol.KeccakGkr.eqAt_nil, eqAt_nil]
+theorem eqAt_eq_eqAt : ∀ (r : List E) (i : ℕ), LeanVM.Protocol.KeccakGkr.eqAt r i = Keccak.eqAt r i
+  | [], i => by rw [LeanVM.Protocol.KeccakGkr.eqAt_nil, eqAt_nil]
   | x :: r, i => by
-    rw [LeanPcs.Protocol.KeccakGkr.eqAt_cons, eqAt_eq_eqAt r, show i = i % 2 + 2 * (i / 2) by omega,
+    rw [LeanVM.Protocol.KeccakGkr.eqAt_cons, eqAt_eq_eqAt r, show i = i % 2 + 2 * (i / 2) by omega,
       eqAt_cons x r _ _ (Nat.mod_lt _ (by norm_num))]
     simp only [Nat.add_mul_mod_self_left, Nat.mod_mod, Nat.add_mul_div_left _ _ (by norm_num : 0 < 2),
       Nat.mod_div_self, zero_add]
 
 /-- **A claim that holds is the stack's row value at the point.** -/
 theorem multilinearEval_eq_rowValue (t p : List E) (ht : t.length = 2 ^ p.length) :
-    Spec.Verifier.multilinearEval t p = rowValue (fun i ↦ t.getD i 0) p := by
-  rw [LeanPcs.Protocol.Whir.Complete.multilinearEval_eq_sum p.length t p ht rfl, rowValue]
+    LeanVM.Protocol.Verifier.multilinearEval t p = rowValue (fun i ↦ t.getD i 0) p := by
+  rw [LeanVM.Protocol.Whir.Complete.multilinearEval_eq_sum p.length t p ht rfl, rowValue]
   refine sum_congr rfl fun i _ ↦ ?_
-  rw [LeanPcs.Protocol.Whir.Complete.eqEval_comm, LeanPcs.Protocol.EndToEnd.Front.eqEval_boolPoint_eqAt,
+  rw [LeanVM.Protocol.Whir.Complete.eqEval_comm, LeanVM.Protocol.EndToEnd.Front.eqEval_boolPoint_eqAt,
     eqAt_eq_eqAt, mul_comm]
 
 end Pi1.Proof.Knowledge

@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.BusBalanceStock
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
@@ -20,7 +18,7 @@ private theorem rowWidths_update (a : FormGrid) (i j : Nat) (f : SymForm) :
     | succ i => simp only [List.modify_succ_cons,List.map_cons,ih]
 
 private theorem block_size (ws pads : List Val) (shift : Val) (i : Nat) (p : FormGrid × Val)
-    (q : Val × Spec.Verifier.BusBlock) : BuildReturns (sideBlock ws pads shift i p q)
+    (q : Val × LeanVM.Protocol.Verifier.BusBlock) : BuildReturns (sideBlock ws pads shift i p q)
     (fun a => a.1.toList.map Array.size = p.1.toList.map Array.size) := by
   rcases q with ⟨v,b⟩
   unfold sideBlock
@@ -28,10 +26,10 @@ private theorem block_size (ws pads : List Val) (shift : Val) (i : Nat) (p : For
   apply BuildReturns.pure
   exact rowWidths_update ..
 
-theorem terms_size (blocks : List Spec.Verifier.BusBlock) (ts ws pads : List Val) (shift : Val) (i : Nat)
+theorem terms_size (blocks : List LeanVM.Protocol.Verifier.BusBlock) (ts ws pads : List Val) (shift : Val) (i : Nat)
     (g : FormGrid) : BuildReturns (sideTerms blocks ts ws pads shift i g)
     (fun a => a.1.toList.map Array.size = g.toList.map Array.size) := by
-  suffices ∀ (xs : List (Val × Spec.Verifier.BusBlock)) (q : FormGrid × Val),
+  suffices ∀ (xs : List (Val × LeanVM.Protocol.Verifier.BusBlock)) (q : FormGrid × Val),
     BuildReturns (xs.foldlM (sideBlock ws pads shift i) q) (fun a =>
         a.1.toList.map Array.size = q.1.toList.map Array.size) from this (ts.zip blocks) (g,.constant 0)
   intro xs

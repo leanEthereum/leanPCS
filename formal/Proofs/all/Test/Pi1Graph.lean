@@ -16,8 +16,6 @@ With `xmss`, it checks the recording of the deployment at the capacity (`Test.Ca
 `lake exe pi1-graph-diff pi1.graph pi1.run [xmss]`
 -/
 
-open LeanPCS
-
 open Spec Spec.Record Test
 
 namespace Pi1Graph

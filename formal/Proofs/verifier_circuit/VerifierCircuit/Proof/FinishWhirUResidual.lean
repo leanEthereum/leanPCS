@@ -10,12 +10,12 @@ products. `ResidualCells` says that after the levels each residual entry has all
 of the entries are pairwise different.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- After the levels, the residual entries have allocated cells with pairwise different first limbs. -/
 def ResidualCells (merkle : Whir.Openings) (opening : Universal.Opening) : Prop :=

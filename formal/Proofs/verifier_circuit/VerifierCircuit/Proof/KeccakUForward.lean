@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.KeccakUForwardLayer
 public import VerifierCircuit.Proof.KeccakUWalk
 
-open LeanPCS
-
 /-! # The honest direction of the Keccak reduction at a height that is data
 
 From a stock run of the reduction of the class at the KECCAK height `k`, the reduction of the circuit at the largest
@@ -17,10 +15,12 @@ sumcheck enters through `SwitchedHonest`. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
-open LeanPCS.Spec.Verifier (qkeccakSlotBits keccakSegmentBits keccakDepth keccakBits keccakInputWords KeccakClaim)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanVM.Protocol.Verifier (qkeccakSlotBits keccakSegmentBits keccakDepth keccakBits keccakInputWords KeccakClaim)
 
 /-- The guard, the segment challenge, the committed value and the first claim replay the stock ones. The first claim
 names the stock claim with zeros. -/
@@ -45,7 +45,7 @@ theorem startU_forward {s : Builder} (t : Transcript) (height : OneHot) (k d : N
   apply (nextScalar_forward b u).bind
   intro cv v e cv' be hcv ncv
   let se := sb.trans be
-  let init := Spec.Verifier.keccakFirstClaim xs segment' (os,ov') cv'
+  let init := LeanVM.Protocol.Verifier.keccakFirstClaim xs segment' (os,ov') cv'
   have first : Forward e v (liftM (firstCells inst out segment ov cv)) (pure (padClaim (k - 4) d init))
       (FirstBound inst out segment) (fun w a y => claimValue w a = y) := by
     apply Forward.lift _ _ (fun he => firstCells_replay he inst out segment ov cv (listBound_grow hi se.size)
@@ -239,13 +239,13 @@ theorem verifyLayersU_forward (F : SwitchedHonest Fwd) {s : Builder} (t : Transc
     (top : height.high = k + d) (len : c.point.length = k + d - 3)
     (name : ∀ w, Agrees w s → NamedClaimU (k - 4) d w c q) (onehot : ∀ w, Agrees w s → OneHotAt w height k) :
     Fwd s t (steps.foldlM (fun a i => Universal.KeccakGkr.verifyLayer height (k + d) i a) c)
-      (Spec.Verifier.keccakLayers k steps q) (fun a b => ClaimBound a b ∧ a.point.length = k + d - 3)
+      (LeanVM.Protocol.Verifier.keccakLayers k steps q) (fun a b => ClaimBound a b ∧ a.point.length = k + d - 3)
       (NamedClaimU (k - 4) d) := by
   induction steps generalizing s t c q with
   | nil => exact F.ofForwardOn (Forward.pure (B := fun a b => ClaimBound a b ∧ a.point.length = k + d - 3) c q
       ⟨hc,len⟩ name).onRecording (KeepsUnits.pure c)
   | cons i steps ih =>
-    simp only [List.foldlM_cons,Spec.Verifier.keccakLayers]
+    simp only [List.foldlM_cons,LeanVM.Protocol.Verifier.keccakLayers]
     refine F.bind (verifyLayerU_forward F t ground height k d i c q hc hh entries four top len name onehot) ?_
     intro a u b z run sb ab ha names
     exact ih u ((verifyLayerU_ground height (k + d) i c).run run ground) a z ha.1
@@ -264,7 +264,7 @@ theorem verifyKeccakU_forward (F : SwitchedHonest Fwd) {s : Builder} (t : Transc
     (vo : NamedList s out os) (vv : NamedValue s eval ov ov') (vw : NamedList s ins ys)
     (viv : NamedValue s eval iv iv') (onehot : ∀ w, Agrees w s → OneHotAt w height k) :
     Fwd s t (Universal.KeccakGkr.verifyKeccak height (k + d) inst out ov ins iv)
-      (Spec.Verifier.verifyKeccak k xs (os,ov') (ys,iv')) (SliceBound (k + d))
+      (LeanVM.Protocol.Verifier.verifyKeccak k xs (os,ov') (ys,iv')) (SliceBound (k + d))
       (fun w r y => (removeZeros k d (r.1.map (eval w)),r.2.map (eval w)) = y ∧ ZerosAt k d (r.1.map (eval w))) := by
   rw [verifyKeccakU_split,stockKeccakU_split]
   refine F.bind (F.ofForwardOn (startU_forward t height k d inst out ov ins xs os ov' hi ho hv four nt no ni.le top

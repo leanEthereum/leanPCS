@@ -31,7 +31,7 @@ def bdUpTo : ℕ → (Fin 256 → ℤ × ℤ) → Fin 256 → ℤ × ℤ
   | 0, B => B
   | n + 1, B => bdLayer n (bdUpTo n B)
 
-open LeanPCS.Spec.Mldsa.Fips204 (gamma1 gamma2 beta)
+open Spec.Mldsa.Fips204 (gamma1 gamma2 beta)
 
 /-- The Rust's bounds of `z`'s NTT inputs `z + q`: 20 bits of `z + (γ1 − β − 1)`, offset `q − (γ1 − β − 1)`. -/
 def zIn : ℤ × ℤ := (q - ((gamma1 : ℤ) - beta - 1), q - ((gamma1 : ℤ) - beta - 1) + (2 ^ 20 - 1))

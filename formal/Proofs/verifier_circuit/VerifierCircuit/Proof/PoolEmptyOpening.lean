@@ -12,8 +12,6 @@ import Mathlib.Data.List.Chain
 import LeanPcs.Field
 import Mathlib.Algebra.CharP.Two
 
-open LeanPCS
-
 /-! # One opening of the pool at the recorded values
 
 The universal circuit is recorded at the empty proof, whose values do not satisfy it. At the recorded values an opening
@@ -27,7 +25,11 @@ and level (`record_kept`), and the words of a leaf read as its lanes (`leaf_kept
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open HashPool (hintOf hintsAt)
 
 attribute [local irreducible] KeptRun
@@ -145,9 +147,9 @@ private theorem row_lanes (w : Word → UInt64) {leaf : List K} {row : List Word
   · rfl
 
 /-- The words of a leaf read as its lanes where the leaf is zero before the first free word. -/
-theorem leaf_kept {s : Builder} (hs : Allocated s) (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot)
+theorem leaf_kept {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot)
     (leafWords : ℕ) (zeros : ∀ j < leafWords - rowWords.high, path.leaf.getD j 0 = 0) :
-    KeptRun s (Universal.Merkle.leaf path rowWords leafWords) fun row t => Allocated t ∧
+    KeptRun s (Universal.Merkle.leaf path rowWords) fun row t => Allocated t ∧
       (∀ i ∈ row, i < t.values.size) ∧ ∀ w, Agrees w t → row.map w = path.leaf.map K.lane := by
   unfold Universal.Merkle.leaf
   refine KeptRun.bind (KeptRun.ofGuard _) fun _ t₀ _ ⟨e₀, _⟩ => ?_
@@ -184,10 +186,10 @@ private theorem entry_values {s : Builder} (hs : Allocated s) (p : Universal.Mer
     {fold : List Word → Build Val} (hfold : ∀ ws, @KeepsPorts allocatedKept _ (fold ws)) :
     KeptRun s (do
         let index ← Word.free e.path.leafIndex.toUInt64
-        let row ← Universal.Merkle.leaf e.path rowWords leafWords
+        let row ← Universal.Merkle.leaf e.path rowWords
         assertEqIf rep (.ofWord index) before.1
         let value ← mux rep before.2 (← fold row)
-        let p ← p.give ⟨← Merkle.hash row, .ofWord index, ← (← (Val.constant 1).add rep).mul leafLevel⟩
+        let p ← p.give ⟨← hashPrefix row rowWords, .ofWord index, ← (← (Val.constant 1).add rep).mul leafLevel⟩
         return (p, (Val.ofWord index, value), rows ++ [(Val.ofWord index, value)], cells ++ [(index, row, rep)]))
       fun st t => Allocated t ∧ ∃ g, st.1 = {p with gives := p.gives.push g} ∧ PackedBound g t ∧
         ∀ w, Agrees w t → hintOf (valPair w g) = entryHint L.c0.lane e := by
@@ -239,7 +241,7 @@ theorem opening_values {s : Builder} (hs : Allocated s) {pool : Universal.Merkle
     (zeros : ∀ e ∈ es, ∀ j < leafWords - rowWords.high, e.path.leaf.getD j 0 = 0)
     {leafLevel top : K} (hleaf : Universal.Merkle.level tree.number height = some leafLevel)
     (htop : Universal.Merkle.level tree.number 0 = some top) :
-    KeptRun s (Universal.Merkle.opening pool tree queries es rowWords leafWords fold) fun r b =>
+    KeptRun s (Universal.Merkle.opening pool tree queries es rowWords fold) fun r b =>
       r.2.nodes = pool.nodes ∧ r.2.units = pool.units ∧ HashPool.PoolBound r.2 b ∧
       hintsAt b r.2.gives = hintsAt s pool.gives ++
         es.map (entryHint (if eval (hints s) tree.active = 1 then leafLevel.lane else 0)) ∧

@@ -10,13 +10,13 @@ public import Pi1.Proof.WitnessShuffle
 and the ports hold on it.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem witnessSound : WitnessSound := by
   intro c bytecode shape root s hwf hnew W ports σ hports S hfixed hlayout hcopy hgate hlanes hkeccak

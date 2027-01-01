@@ -6,8 +6,6 @@ import Mathlib.Algebra.CharP.Two
 import Batteries.Control.Lemmas
 import LeanPcs.Field
 
-open LeanPCS
-
 /-! # The cells of the checks of a group
 
 The check of the place of a block in a group compares a product of candidate powers and a window weight with the power
@@ -22,8 +20,10 @@ product of values that are the constant 1 or have cells keeps the cells (`oneOrC
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (gpow)
 
 /-- A bit of a candidate is the constant zero or a word. -/
 def BitVal (b : Val) : Prop := b = .constant 0 ∨ ∃ i, b = Val.ofWord i

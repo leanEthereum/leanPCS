@@ -12,13 +12,13 @@ the values of `I_0` on `β_G + V_G` with a zero `C2`, where `w_G` is `1`. These 
 on `V_(G+1)` and has degree below `2^(G+1)`. Thus it is zero (`gateIdentity_honest`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset Polynomial
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Polynomial
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- `R`, the batch of the gate table's relations, `I_0` without `w_G Q_W`. -/
 noncomputable def relationsP (T : ℕ → ℕ → E) (L : Layout) (γ : E) : E[X] :=

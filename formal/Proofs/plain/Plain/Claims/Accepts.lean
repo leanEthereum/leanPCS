@@ -20,15 +20,13 @@ points are the data's points with coordinates inserted (`Cut`), at the coordinat
 `W` is read at the data point itself; plain `T` at membership's copy point without its `a = 0` coordinate.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
 
 namespace Plain.Claims
 
-open Spec.Field Spec.Membership QuotientSecurity LeanPcs.Field
+open LeanVM.Parameters Spec.Membership QuotientSecurity LeanPcs.Field
 open Plain (R' rowE idx)
 open Membership.Claims (Holds holds_iff_mle take_ofFn_insert drop_ofFn_insert ofFn_insertNth ofFn_snoc' one_add_div_self
   one_add_div_add mle_cons one_add_e0 one_add_e1 scale_eq copy_final pinnedAt map_tablePoly mle_add mle_smul

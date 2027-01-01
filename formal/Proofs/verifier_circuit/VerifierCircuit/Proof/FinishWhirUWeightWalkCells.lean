@@ -15,13 +15,13 @@ out-of-domain point of the walk has entries of the constant 0 or with cells, and
 the stacked batch has cells (`batchTailU_scales`). The front claims and the Keccak phase keep `UnitsCalm`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
 open Pins.Front (build_bind walk_bind lift_run)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
@@ -150,12 +150,12 @@ theorem oodPoint_cells {m : Nat} {stack : OneHot} {s b : Builder} {t u : Transcr
 theorem frontClaimsU_units (m : Nat) (l : Layout) (counts : Counts) (placements : Placements)
     (rows : List (List Val)) (input : Digest) :
     WalkPost (UnitsCalm W m) (UnitsCalm W m) (frontClaimsU l counts placements rows input) := by
-  unfold frontClaimsU publicColumns
+  unfold frontClaimsU
   repeat first
     | with_reducible apply WalkPost.seq | intro _ | with_reducible apply WalkPost.pureStep
     | with_reducible apply WalkPost.forList | with_reducible apply lift_ports
-    | with_reducible exact busBalanceU_units m _ _ _ _
-    | with_reducible exact sample_calm m | with_reducible exact tableSumcheckU_units m _ _ _ _ _ _ _
+    | with_reducible exact busBalanceU_units m _ _ _ _ _
+    | with_reducible exact sample_calm m | with_reducible exact tableSumcheckU_units m _ _ _ _ _ _
     | with_reducible apply powers_ports | with_reducible apply dot_ports | with_reducible apply mle_ports
 
 /-- The Keccak phase and the ring switch keep `UnitsCalm`. -/
@@ -206,7 +206,7 @@ theorem batchTailU_scales {s b : Builder} {t u : Transcript} (hs : Allocated s) 
   obtain ⟨q, t₃, s₃, r₃, k₃⟩ := walk_bind k₂
   cases k₃
   generalize hv : [ring.1] ++ (claims.filter (placements.commits ·.column)).map (·.value) ++ [ood.2] = values at r₃
-  by_cases ok : values.length ≤ Spec.Verifier.maxStackedClaims
+  by_cases ok : values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims
   swap
   · simp [stackBatchU, ok, Option.failure_eq_none] at r₃
   simp only [stackBatchU, ok, guard_true, pure_bind] at r₃

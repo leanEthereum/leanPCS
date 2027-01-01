@@ -15,14 +15,12 @@ selector `slot.active` (`EndsWithUnit.switched`). Each step of WHIR on the pool 
 unit selectors give the addresses of its cells.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- The transcript has a unit with the selector `sel`, where `sel` has cells. -/
 def HasUnit (sel : Val) (u : Transcript) : Prop := ∀ c ∈ sel.cells, ∃ x ∈ u.units, x.2.2 = sel
@@ -92,8 +90,8 @@ theorem levelU_activeUnit (state : FoldState) (pool : Universal.Merkle.Pool) (la
     Appends (state.level Universal.Merkle.openings pool ladder k) ∧ ∀ slot, ladder.levels[k]? = some slot →
       EndsWithUnit slot.active (state.level Universal.Merkle.openings pool ladder k) := by
   have rows (h : LevelHead) (pool' : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
-      (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val) :
-      Appends (Universal.Whir.rows Universal.Merkle.openings pool' tree h.positions rowWords leafWords fold) :=
+      (rowWords : OneHot) (fold : List Word → Build Val) :
+      Appends (Universal.Whir.rows Universal.Merkle.openings pool' tree h.positions rowWords fold) :=
     Appends.switched _ _ (open_keepsUnits _ _ _ _ _ _).appends
   cases htop : ladder.top with
   | none =>

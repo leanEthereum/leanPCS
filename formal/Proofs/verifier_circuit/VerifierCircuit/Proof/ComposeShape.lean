@@ -1,17 +1,19 @@
 module
 
 public import VerifierCircuit.Proof.FinishHeight
-public import LeanPCS.Spec.VerifierCircuit.Walk
+public import Spec.VerifierCircuit.Walk
 public import VerifierCircuit.Statement
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Keccak Spec.VerifierCircuit Spec.Field
-open Spec.Verifier
+open LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier
 
 private theorem ceil_pow (n : Nat) : log2Ceil (2^n) = n := by
   have upper := (log2Ceil_le (2^n) n).mpr (Nat.le_refl _)
@@ -42,12 +44,13 @@ private theorem canonical (ns fs : List Nat) (same : ns.length = fs.length)
       exact ⟨by simp [len],fun k hk => (List.mem_cons.mp hk).elim (fun he => he ▸ h30) (bound k),rfl⟩
 
 /-- The stock verifier's admitted heights give a successful fixed layout at the upper row counts. -/
-theorem admitted_layout {p : Spec.LeanIsa.LeanIsaProgram} {s : Shape} (admitted : ∃ rows layout,
-      buildLayout (Spec.LeanIsa.bytecodeWords p) s.logMemory rows = some layout ∧
+theorem admitted_layout {p : LeanVM.Semantics.LeanIsaProgram} {s : Shape} (admitted : ∃ rows layout, buildLayout
+                                                                            (LeanVM.bytecodeWords p) s.logMemory rows =
+                                                                                some layout ∧
         layout.tableLogHeights = s.tableLogHeights ∧ (Whir.ladder layout.stackLog s.logInvRate).isSome) :
-    ∃ l, s.layout (Spec.LeanIsa.bytecodeWords p) = some l ∧ l.tableLogHeights = s.tableLogHeights := by
+    ∃ l, s.layout (LeanVM.bytecodeWords p) = some l ∧ l.tableLogHeights = s.tableLogHeights := by
   obtain ⟨rows,layout,stock,same,ladder⟩ := admitted
-  let code := Spec.LeanIsa.bytecodeWords p
+  let code := LeanVM.bytecodeWords p
   change buildLayout code s.logMemory rows = some layout at stock
   unfold buildLayout at stock
   split at stock <;> try contradiction
@@ -84,8 +87,8 @@ theorem admitted_layout {p : Spec.LeanIsa.LeanIsaProgram} {s : Shape} (admitted 
       s.tableLogHeights)).2.1 s.logInvRate with
   | none => simp [levels] at ladder
   | some ls =>
-    have powers : ∀ x ∈ s.tableLogHeights, 2^x ≤ 1073741824 := by
-      simpa using okrows
+    have powers : ∀ x ∈ s.tableLogHeights, 2^x ≤ 2^maxLogRows := by
+      simpa [maxLogRows] using okrows
     simp [Shape.layout,buildLayout,rate,log,hll,hmin,hmax,hlen,size,fixed]
     rw [ite_eq_left powers]
     simp [levels,discard]

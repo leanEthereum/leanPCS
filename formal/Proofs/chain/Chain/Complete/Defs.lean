@@ -16,8 +16,6 @@ public import PcsUse.Sponge
 `Pi1Honest` states the facts of π1's deployment and of its honest prover (`Pi1Prover`) that the proof takes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
@@ -26,7 +24,10 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
 open Security.Recursion
 
 open Pi2.Complete Pi2.Sound in
@@ -78,7 +79,7 @@ structure Pi1Prover (d : Deployment) : Prop where
 /-- What π1's deployment and honest prover give π2's completeness. -/
 structure Pi1Honest (d : Deployment) : Prop extends Pi1Prover d where
   /-- The fixed table's shape is valid at leanPCS's rate. -/
-  shape : d.fixedShape.Valid ∧ d.fixedShape.logInvRate = Frame.logInvRate
+  shape : d.fixedShape.Valid ∧ d.fixedShape.logInvRate = LeanPcs.logInvRate
   /-- Both readings at Keccak-f[1600] are values. -/
   readings : ∀ (r : Reading) root i stream,
     d.claimsWith (n := Rpm.Comp) r Frame.keccakPermutation root i stream =

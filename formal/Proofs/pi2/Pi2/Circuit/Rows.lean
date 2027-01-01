@@ -11,13 +11,11 @@ roles are known (`formulaAt_row`), its cells (`rowCells_row`), the push of an ex
 circuit (`push_expr`), and a placement's word as its value's producer's push (`cell_push`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- A circuit's row width is positive. -/
 theorem width_pos (c : Layout.Circuit) : 0 < width c := Nat.two_pow_pos _

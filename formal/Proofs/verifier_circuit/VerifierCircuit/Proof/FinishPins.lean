@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishCells
 import Std.Data.TreeMap.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

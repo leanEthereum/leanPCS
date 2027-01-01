@@ -24,20 +24,21 @@ multi-proof game. **`realClosePre_of`**: `RealClosePre` from `DeployedClose` and
 (`MaskedCost`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Field Security.LeanPcs
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ liftZ_bind_cost liftZ_cost plainBase
     runRom toModel zCost)
 open Membership.Zk.W (wZkLayout)
-open LeanPCS.Security.Membership (PreDistinguisher ZkChoice proofCalls)
+open Security.Membership (PreDistinguisher ZkChoice proofCalls)
 open scoped ENNReal
 
 /-! ## The games -/

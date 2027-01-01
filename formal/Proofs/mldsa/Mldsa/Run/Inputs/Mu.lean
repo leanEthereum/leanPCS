@@ -12,13 +12,11 @@ public import Mldsa.Run.Inputs.Gadgets
 `H(μ ‖ w1)` and the frame's message `h40("mldsa87-msg", μ)` read the same `μ`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- **`μ`'s wires**: `512` wires, bits under every valuation satisfying the rows, spelling the `64` bytes
 `wireBytes val mu` (bit `p` of them is wire `p`'s, `bitOf_wireBytes`). -/

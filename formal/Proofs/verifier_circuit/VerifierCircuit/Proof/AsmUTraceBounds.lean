@@ -24,49 +24,53 @@ pool of hash units, for any input and proof hints: readiness for the finisher, t
 and of the words of the encoding, the consistency of the erased pins, the ports, the growth and the topology.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal (Range PoolEncoding)
-open LeanPCS.Security.Pi1 (Input)
+open Security.Pi1 (Input)
 
 /-- The Merkle openings of the pool keep the ports of each builder invariant that permutations and shuffles keep. -/
 theorem poolOpeningsPorts {inv : BuilderInvariant} [PermutationInvariant inv] [ShuffleInvariant inv] :
     OpeningsPorts inv Universal.Merkle.openings :=
-  ⟨fun pool tree positions rowWords leafWords fold hf => open_ports pool tree positions rowWords leafWords fold hf,
+  ⟨fun pool tree positions rowWords fold hf => open_ports pool tree positions rowWords fold hf,
     fun pool sizes => Pool.close_ports pool sizes⟩
 
 /-- The Merkle openings of the pool keep the builder ready for the finisher and bound the pool. -/
 theorem poolOpeningsReady : OpeningsReady Universal.Merkle.openings PoolBound where
   grow h size := h.grow size
   default b := PoolBound.empty b
-  «open» _ pool tree queries rowWords leafWords fold hp root height active hq row hf :=
-    open_ready pool tree queries rowWords leafWords fold hp root active height row hq hf
+  «open» _ pool tree queries rowWords fold hp root height active hq row hf :=
+    open_ready pool tree queries rowWords fold hp root active height row hq hf
   close pool sizes hp := Pool.close_ready pool sizes hp
 
 section
 attribute [local instance] growthInvariant
 
 /-- A front recording extends the empty recording. -/
-theorem recordedFrontU_growth {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem recordedFrontU_growth {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
     {f : FrontTraceU} (front : recordedFrontU l r code i u f) : RecordingGrowth {} f.builder := by
   obtain ⟨ws,b,t,a,pub,seed,walk⟩ := frontU_parts front
   exact growthInvariant.trans ((show KeepsPorts _ from public_growth i).eq pub)
     (growthInvariant.trans ((show KeepsPorts _ from seed_growth u _ ws).eq seed) ((walkU_growth l r ws t).eq walk))
 
 /-- WHIR on the pool extends the recording of the front. -/
-theorem recordedOpeningU_growth {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem recordedOpeningU_growth {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u :
+                                                                                                                Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     RecordingGrowth f.builder o.builder := by
   obtain ⟨ws,b,t,a,pub,seed,walk⟩ := frontU_parts front
   exact (verifyWhirU_ports poolOpeningsPorts f.result.opening (walkU_basis_ports walk) f.transcript).eq opening
 
 /-- The word zero is an external slot of each complete recording. -/
-theorem recordedU_zero_external {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem recordedU_zero_external {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u :
+                                                                                                                Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     0 ∈ externalSlots o.builder.circuit := by
   obtain ⟨ws,b,t,a,pub,seed,walk⟩ := frontU_parts front
@@ -77,25 +81,25 @@ theorem recordedU_zero_external {l : Spec.Verifier.Layout} {r : Range} {code : L
 end
 
 /-- The builder of a front recording has a ready allocation forest (`Recording.allocated`). -/
-theorem recordedFrontU_forest {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem recordedFrontU_forest {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
     {f : FrontTraceU} (front : recordedFrontU l r code i u f) : ForestReady f.builder :=
   (recordedFrontU_growth front).forest initial_forest
 
 /-- The builder of a recording of the walk and WHIR on the pool has a ready allocation forest. -/
-theorem recordedU_forest {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem recordedU_forest {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     ForestReady o.builder :=
   (recordedOpeningU_growth front opening).forest (recordedFrontU_forest front)
 
 /-- WHIR on the pool keeps the ports of the front (the twin of `opening_ports`). -/
-theorem recordedOpeningU_ports {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem recordedOpeningU_ports {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     o.builder.circuit.ports = f.builder.circuit.ports := by
   obtain ⟨ws,b,t,a,pub,seed,walk⟩ := frontU_parts front
   exact (verifyWhirU_ports poolOpeningsPorts f.result.opening (walkU_basis_ports walk) f.transcript).eq opening
 
 /-- Each complete recording is ready for the finisher (the first field of `TraceBounds.ready`). -/
-theorem recordedU_ready {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
+theorem recordedU_ready {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (hr : r.layout code = some l) (front : recordedFrontU l r code i u f)
     (opening : recordedOpeningU f o) : FinishReady o.builder := by
   obtain ⟨ws,b,t,a,pub,seed,walk⟩ := frontU_parts front
@@ -108,7 +112,7 @@ theorem recordedU_ready {l : Spec.Verifier.Layout} {r : Range} {code : List K} {
 
 /-- The closed pool of a complete recording has the evidence `PoolReachedU` with the ladder words of the walk, and each
 front word is in a covered copy class, or it is a source word alone in its class. -/
-theorem recordedU_poolClasses {l : Spec.Verifier.Layout} {r : Range} {code : List K}
+theorem recordedU_poolClasses {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K}
     {cap : Nat} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     PoolReachedU (fun _ => LadderWord f.result.opening.ladder) o.pool o.builder ∧
@@ -131,14 +135,14 @@ theorem recordedU_poolClasses {l : Spec.Verifier.Layout} {r : Range} {code : Lis
     (walkU_basis_keeps (inv := growthInvariant) walk) (walkU_basis_quiet walk) depth (.inr folds)).run opening).2.2
 
 /-- Each front word of a complete recording is in a covered copy class, or it is a source word alone in its class. -/
-theorem recordedU_frontClasses {l : Spec.Verifier.Layout} {r : Range} {code : List K}
+theorem recordedU_frontClasses {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K}
     {cap : Nat} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     FrontClasses o.builder o.transcript :=
   (recordedU_poolClasses hc hr front opening).2
 
 /-- Each front word of a complete recording has a compact address (the second field of `TraceBounds.ready`). -/
-theorem recordedU_front_addresses {l : Spec.Verifier.Layout} {r : Range} {code : List K}
+theorem recordedU_front_addresses {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K}
     {cap : Nat} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     ∀ j ∈ o.transcript.front, j < o.builder.parent.size ∧ Addressable o.builder j := by
@@ -157,7 +161,8 @@ theorem recordedU_front_addresses {l : Spec.Verifier.Layout} {r : Range} {code :
 
 /-- The words that the serializer reads in the encoding of a complete recording have compact addresses (the
 coverage of `encodedU`, the twin of the third field of `TraceBounds.ready` with `bytecode_addresses`). -/
-theorem recordedU_encoding_words (pending : PendingRecords) {l : Spec.Verifier.Layout} {r : Range} {code : List K}
+theorem recordedU_encoding_words (pending : PendingRecords) {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code :
+                                                                                                                List K}
     {cap : Nat} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     EncodingWordsPool (encodedU f o) (fun j => j < o.builder.parent.size ∧ Addressable o.builder j) := by
@@ -192,7 +197,7 @@ theorem below_of_bound {v : Val} {b : Builder} (h : ValBound v b) (size : b.pare
   | some x => rw [hv] at hw; rw [size]; exact h x hv w hw
 
 /-- The erased pin classes of each complete recording are consistent (the field `TraceBounds.pins`). -/
-theorem recordedU_pins {l : Spec.Verifier.Layout} {r : Range} {code : List K} {cap : Nat}
+theorem recordedU_pins {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {cap : Nat}
     (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     ErasedPinsConsistent o.builder := by

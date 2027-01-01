@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishWhirUClassesLastRound
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 import VerifierCircuit.Proof.FinishUPortsCounts
 import VerifierCircuit.Proof.ComposePinsUQuietPlace
 import VerifierCircuit.Proof.FinishComputedPolynomial
@@ -14,14 +14,14 @@ evaluation and an opened value, or a fresh product and the claim), and each othe
 that the levels leave enters with its claim, its residual and its opened values as data values.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Config)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Config)
 attribute [local instance] growthInvariant
 
 private theorem novelPairs {s : Builder} (w : Val) (xs : List Val) (hs : ForestReady s) (cs : Coeffs s xs) :

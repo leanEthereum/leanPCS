@@ -14,16 +14,17 @@ A recording of the size gadget `Universal.readAnnounced` of a range is honest ag
 front words, and its one-hots, ladder and bits read as the sizes of the announced class (`readAnnouncedU_forwardOn`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables announcedLayoutAndRate)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables announcedLayoutAndRate)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- The honest size gadget of a range, the twin of `readAnnounced_forward` over the active front words. A recording
 of `Universal.readAnnounced` from a proof within the capacity replays each accepting stock run of
@@ -34,7 +35,7 @@ have the values of the class. -/
 theorem readAnnouncedU_forwardOn (p : LeanIsaProgram) {cap : Nat} {r : Range}
     (hr : Range.ofCapacity (bytecodeWords p) cap = some r) {l : Layout} (hl : r.layout (bytecodeWords p) = some l)
     {s : Builder} (t : Transcript) (fit : fitsCapacity p cap t.cursor.proof = true) :
-    ForwardOnU s t (Universal.readAnnounced l r) (Spec.Verifier.readAnnouncedSizes (bytecodeWords p))
+    ForwardOnU s t (Universal.readAnnounced l r) (LeanVM.Protocol.Verifier.readAnnouncedSizes (bytecodeWords p))
       (fun x b => CountsBound x.1 b ∧ LadderOfBound x.1.ladder b ∧ ∀ row ∈ x.2, ListBound row b)
       (fun w x out => ∃ c lc ns, r.has c = true ∧ c.layout (bytecodeWords p) = some lc ∧ lc.stackLog ≤ cap ∧
         ns.length = tables.length ∧ rowHeights ns = c.tableLogHeights ∧ out = (withRows lc ns, c.logInvRate) ∧
@@ -54,7 +55,7 @@ theorem readAnnouncedU_forwardOn (p : LeanIsaProgram) {cap : Nat} {r : Range}
   constructor
   intro x u b rec q q' y sync stock
   have parse := stock
-  unfold Spec.Verifier.readAnnouncedSizes at parse
+  unfold LeanVM.Protocol.Verifier.readAnnouncedSizes at parse
   rw [stockRun_bind] at parse
   obtain ⟨⟨xs, mid⟩, read, -⟩ := Option.bind_eq_some_iff.mp parse
   obtain ⟨count, cut⟩ := stock_scalar_prefix read

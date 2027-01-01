@@ -12,14 +12,12 @@ values spell (`Pi2.Circuit.streamOf`) is the one π2's extractor reads at the ce
 `cellsOf`) from the positions' words (`streamOf_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec.Field Spec.Pi2 Pi2.Circuit
-open LeanPCS.Spec.Pi2.Compile (noneV Trace)
+open LeanVM.Parameters Spec.Pi2 Pi2.Circuit
+open Spec.Pi2.Compile (noneV Trace)
 
 variable {c : Layout.Circuit} {F : Flow} {tr : Trace} {w : Nat → K}
 

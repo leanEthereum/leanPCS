@@ -15,14 +15,14 @@ each entry gives a claim whose level is a product with that value, whose low lim
 one entry, so `HeightsReach` covers the one-hots of two entries or more.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Merkle
 open Pins.Front (build_bind)
 attribute [local instance] growthInvariant
 
@@ -124,7 +124,7 @@ theorem levels_distinct {n : Nat} {hs : List Nat} (nd : hs.Nodup) (bounds : ∀ 
       (hs.map (fun d => Val.constant (ofK (g ^ (2 ^ 32 * n + d))))).Nodup := by
   refine ⟨fun v hv => ?_, nd.map_on fun a ha b hb e => ?_⟩
   · obtain ⟨d, -, rfl⟩ := List.mem_map.mp hv
-    refine ⟨rfl, fun h => pow_ne_zero _ LeanPcs.Generator.g_ne_zero (congrArg E.c0 h)⟩
+    refine ⟨rfl, fun h => pow_ne_zero _ LeanVM.Parameters.g_ne_zero (congrArg E.c0 h)⟩
   · have e' := congrArg (fun v : Val => v.offset.c0) e
     exact (Pool.levelWord_inj (by have := (bounds a ha).1; omega) (by have := (bounds b hb).1; omega)
       (by have := (bounds a ha).2; omega) (by have := (bounds b hb).2; omega) e').2
@@ -163,10 +163,10 @@ theorem foldlM_post {α β : Type} {f : α → β → Build α} (I P : α → Bu
 /-- One opening of an active tree keeps the openings of the pool and `HeightsReach`, and adds an opening of the tree,
 where the entries of its height one-hot are allocated and the fold of a row extends the recording. -/
 theorem opening_heights {s t : Builder} {pool : Pool} {tree : Tree} {queries : List Val} {entries : List Entry}
-    {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val} {out : List Val × Pool}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
     (hf : ∀ ws, KeepsPorts (fold ws)) (active : tree.active ≠ .constant 0) (height : OneHotBound tree.height s)
     (h : HeightsReach pool s)
-    (run : (opening pool tree queries entries rowWords leafWords fold).run s = some (out, t)) :
+    (run : (opening pool tree queries entries rowWords fold).run s = some (out, t)) :
     (∀ o ∈ pool.openings, o ∈ out.2.openings) ∧ (∃ o ∈ out.2.openings, o.tree = tree) ∧ HeightsReach out.2 t := by
   have growth {a b c : Builder} (x : RecordingGrowth a b) (y : RecordingGrowth b c) : RecordingGrowth a c :=
     growthInvariant.trans x y
@@ -198,7 +198,7 @@ theorem opening_heights {s t : Builder} {pool : Pool} {tree : Tree} {queries : L
   case step =>
     intro a x hx s' t' b' ⟨G, gives, openings⟩ step
     obtain ⟨index, a₁, -, G₁, step⟩ := grow_bind (KeepsPorts.free _) step
-    obtain ⟨row, a₂, -, G₂, step⟩ := grow_bind (leaf_ports _ _ _) step
+    obtain ⟨row, a₂, -, G₂, step⟩ := grow_bind (leaf_ports _ _) step
     obtain ⟨_, a₃, -, G₃, step⟩ := grow_bind (assertEqIf_ports _ _ _) step
     obtain ⟨_, a₄, -, G₄, step⟩ := grow_bind (hf _) step
     obtain ⟨value, a₅, -, G₅, step⟩ := grow_bind (mux_ports _ _ _) step

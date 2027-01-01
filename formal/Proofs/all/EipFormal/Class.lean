@@ -1,9 +1,9 @@
 module
 
 public import Pi2.Contract.Main
-public import LeanPCS.Spec.Inner.Deployment
-public import LeanPCS.Spec.Inner.Release
-public import LeanPCS.Security.Pi1.Protocol
+public import Spec.Inner.Deployment
+public import Spec.Inner.Release
+public import Security.Pi1.Protocol
 
 /-!
 # Parameters and published deployments
@@ -11,8 +11,6 @@ public import LeanPCS.Security.Pi1.Protocol
 `Parameters` describes an arbitrary release. A published `Class` also carries its entry in the list of deployments
 and a proof of contract correctness.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

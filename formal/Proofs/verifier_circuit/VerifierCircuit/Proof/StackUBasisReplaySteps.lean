@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.StackUClaims
 import Batteries.Control.Lemmas
 import Mathlib.Data.List.ReduceOption
 
-open LeanPCS
-
 /-! # The allocation of the weights of the stacked claims
 
 The weight above the window of a column and the weights of the claims on the stack, at what the places of the stack
@@ -20,13 +18,15 @@ keeps the raw constraints (`above_raw`, `onStack_raw`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The lookups of the stacked basis succeed at a stack point of `n` coordinates. The places of the stack fit as a cube,
 q_keccak has a place, each place of the stack fits, and the kappa of each grouped place has a window above. -/
 structure BasisFits (P : Placements) (n : Nat) : Prop where
   cube : CubeFits P 0 n
-  qkeccak : P.commits Spec.Verifier.qkeccak
+  qkeccak : P.commits LeanVM.Protocol.Verifier.qkeccak
   places : ∀ place ∈ cubePlaces P 0, PlaceFits P 0 n place
   windows : ∀ g kappa window carry, Place.grouped g kappa window carry ∈ cubePlaces P 0 →
     ∃ above, P.aboveWindow[kappa]? = some above

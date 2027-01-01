@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.WhirLevelULadderLevel
 public import VerifierCircuit.Proof.WhirLevelULadderTable
 public import VerifierCircuit.Proof.RingSwitchUWindow
 
-open LeanPCS
-
 /-! # The recording of the ladder for any hints
 
 The ladder records gates only. Where the configs are the grid of the stock ladders of the stack logs and the rates of
@@ -17,8 +15,10 @@ two one-hots with entries, the recording of `Ladder.new` succeeds from each allo
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
 
 theorem replay_loop {α β : Type} (xs : List α) {s : Builder} (init : β)
     (body : α → β → Build (ForInStep β)) (B : List α → β → Builder → Prop) (hs : Allocated s) (h0 : B [] init s)
@@ -168,13 +168,13 @@ the recording of the ladder succeeds and keeps the cells of the builder. -/
 theorem Ladder.new_replay {s : Builder} (hs : Allocated s) {stack rate lanes : OneHot} (hst : OneHotBound stack s)
     (hra : OneHotBound rate s) {configs : List (List Config)}
     (stock : List.Forall₂ (fun k row => List.Forall₂ (fun r (c : Config) =>
-        c.logN = k ∧ Spec.Verifier.Whir.ladder k r = some c.levels) (List.range' rate.low rate.entries.length) row)
+        c.logN = k ∧ LeanVM.Parameters.Whir.ladder k r = some c.levels) (List.range' rate.low rate.entries.length) row)
       (List.range' stack.low stack.entries.length) configs)
     (hne : stack.entries ≠ [] ∧ rate.entries ≠ []) :
     Replay s (Ladder.new stack rate lanes configs) (fun _ _ => True) := by
   have hlen : configs.length = stack.entries.length := by simpa using stock.length_eq.symm
   have cell : ∀ j row, configs[j]? = some row → row.length = rate.entries.length ∧ ∀ j' c, row[j']? = some c →
-      c.logN = stack.low + j ∧ Spec.Verifier.Whir.ladder (stack.low + j) (rate.low + j') = some c.levels := by
+      c.logN = stack.low + j ∧ LeanVM.Parameters.Whir.ladder (stack.low + j) (rate.low + j') = some c.levels := by
     intro j row hrow
     obtain ⟨k, hk, hrowk⟩ := forall₂_getElem? stock.flip hrow
     have hj : j < stack.entries.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hrow).1
@@ -191,7 +191,7 @@ theorem Ladder.new_replay {s : Builder} (hs : Allocated s) {stack rate lanes : O
   have rows : ∀ row ∈ configs, row.length = rate.entries.length := fun row h =>
     (cell _ row (List.mem_iff_getElem?.mp h).choose_spec).1
   have every : ∀ c ∈ configs.flatten, ∃ j j', j < configs.length ∧ c.logN = stack.low + j ∧
-      Spec.Verifier.Whir.ladder (stack.low + j) (rate.low + j') = some c.levels := by
+      LeanVM.Parameters.Whir.ladder (stack.low + j) (rate.low + j') = some c.levels := by
     intro c hc
     obtain ⟨row, hrow, hc⟩ := List.mem_flatten.mp hc
     obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hrow

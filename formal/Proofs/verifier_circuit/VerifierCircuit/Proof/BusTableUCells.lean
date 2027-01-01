@@ -15,14 +15,14 @@ the challenge plus one plus the selector elsewhere. At the point of the class co
 below `H` and one above it, so the weights are the stock weights of the class (`tableWeightCellsU_stock`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (tableWeights prodE)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (tableWeights prodE)
 
 /-- The selector of round `k`, which is `[k < H]` for the largest height `H` of the class, from the masks of the
 heights. -/

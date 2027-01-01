@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Sound.Table
-public import LeanPCS.Spec.Pi2.Prover
+public import Spec.Pi2.Prover
 import Base.Facts
 public import Pi2.Eval.Sound.Cells
 
@@ -16,14 +16,12 @@ of those values sits at its place (the evaluated `Pi2.Sound.streamOk`), these ar
 `Spec.Pi2.positionValue` (`valueAt_eq_positionValue`), the positions' values π2's extractor reads.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Finset Spec.Field Spec.Pi2 Pi2.Circuit
-open LeanPCS.Spec.Pi2.Compile (Trace)
+open Finset LeanVM.Parameters Spec.Pi2 Pi2.Circuit
+open Spec.Pi2.Compile (Trace)
 
 /-- **The cells of a compiler's run**: per stream byte, its eight free bits' places, or its limb's place and index. -/
 def cellsOf (F : Flow) (tr : Trace) : List StreamCell :=

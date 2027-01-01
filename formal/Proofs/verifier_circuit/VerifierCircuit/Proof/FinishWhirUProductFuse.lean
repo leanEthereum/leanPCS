@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishFuse
-import LeanPcs.Common.FieldLaws
+import Common.FieldLaws
 import Std.Data.TreeMap.Lemmas
 import Mathlib.Tactic.Tauto
 
@@ -12,8 +12,6 @@ first or third operand, and only where each output word of the product has two u
 another second operand reads has a third use. So fusion keeps each occurrence of such a word
 (`fuse_operand_count`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 

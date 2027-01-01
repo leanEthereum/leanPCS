@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.SizesUStackReplay
 import VerifierCircuit.Proof.SizesUClass
 import Mathlib.Data.List.ReduceOption
 
-open LeanPCS
-
 /-! # Records of the stacking for any hints
 
 From an allocated builder with any hints, `Stacking.new` records its run at one-hots of the memory log and the table
@@ -19,8 +17,12 @@ heights that fit, where the stack of the class fits the stack log of the range (
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout)
 
 private theorem records_some {α β : Type} {s : Builder} {o : Option β} {x : β} {f : β → Build α}
     {P : α → Builder → Prop} (hx : o = some x) (h : Records s (f x) P) : Records s (liftM o >>= f) P := by
@@ -44,25 +46,25 @@ private theorem KappaFits.grow {s t : Builder} {kappa : Universal.Kappa} (h : Ka
 
 /-- `Stacking.new` records its run from an allocated builder with any hints. -/
 theorem stacking_records {s : Builder} (hs : Allocated s) {memory : OneHot} {heights : List OneHot} {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack)
-    (push : l.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum)
-    (pull : l.pull.length = (Spec.Verifier.tables.map (·.flushes.pull.length)).sum)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (push : l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum)
+    (pull : l.pull.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.pull.length)).sum)
     (hm : OneHotBound memory s) (hh : ∀ o ∈ heights, OneHotBound o s)
-    (heightCount : Spec.Verifier.tables.length ≤ heights.length)
+    (heightCount : LeanVM.Protocol.Verifier.tables.length ≤ heights.length)
     (memoryFits : SizeFits s memory) (heightsFit : ∀ o ∈ heights, SizeFits s o)
     (fits : stackTotal l.logBytecode memory.value (heights.map (·.value)) ≤ 2 ^ l.stackLog) :
     Records s (Universal.Stacking.new memory heights l) (fun st t => StackingBound st t ∧
-      Spec.Verifier.Whir.minLogStack ≤ st.stack.low ∧ st.stack.high ≤ l.stackLog ∧ st.stack.entries ≠ []) := by
+      LeanVM.Parameters.Whir.minLogStack ≤ st.stack.low ∧ st.stack.high ≤ l.stackLog ∧ st.stack.entries ≠ []) := by
   have lt := pushTotal_lt l.logBytecode memory.value (heights.map (·.value))
   have pushPositive : 1 ≤ pushTotal l.logBytecode memory.value (heights.map (·.value)) := by
     rw [pushTotal_value]
     simp only [Nat.add_assoc]
     exact Nat.le_add_right _ _
-  have capacity : 2 ^ l.stackLog ≤ 2 ^ Spec.Verifier.Whir.maxLogStack := Nat.pow_le_pow_right (by omega) window.2
+  have capacity : 2 ^ l.stackLog ≤ 2 ^ LeanVM.Parameters.Whir.maxLogStack := Nat.pow_le_pow_right (by omega) window.2
   have capped (high : Nat) : log2Ceil (min high (2 ^ l.stackLog)) ≤ l.stackLog :=
     (log2Ceil_le _ _).mpr (Nat.min_le_right _ _)
   have runs : Records s (Universal.Stacking.new memory heights l) (fun st _ =>
-      Spec.Verifier.Whir.minLogStack ≤ st.stack.low ∧ st.stack.high ≤ l.stackLog ∧ st.stack.entries ≠ []) := by
+      LeanVM.Parameters.Whir.minLogStack ≤ st.stack.low ∧ st.stack.high ≤ l.stackLog ∧ st.stack.entries ≠ []) := by
     unfold Universal.Stacking.new
     dsimp only
     refine Records.guard (push_eq_pull _ push pull) ?_
@@ -93,7 +95,7 @@ theorem stacking_records {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
       fun r₃ t₄ ht₄ st₄ _ => ?_
     have stackValue : r₁.1.2.value = stackTotal l.logBytecode memory.value (heights.map (·.value)) :=
       value₂.trans (total_value (fun a b c => (values₁ a b c).1) found₂)
-    have stacked : (2 + Spec.Verifier.opKeccak, Spec.Verifier.qkeccakSlotBits) ∈
+    have stacked : (2 + LeanVM.Protocol.Verifier.opKeccak, LeanVM.Protocol.Verifier.qkeccakSlotBits) ∈
         (Universal.columnKappaSources l.logBytecode).reduceOption :=
       List.reduceOption_mem_iff.mpr (List.mem_of_getElem? (qkeccak_source _))
     have lowPositive : 1 ≤ r₁.1.2.low := low₂ ▸ one_le_sum _ fun e => by
@@ -102,7 +104,7 @@ theorem stacking_records {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
     have stackCap : stackTotal l.logBytecode memory.value (heights.map (·.value)) ≤
         min r₁.1.2.high (2 ^ l.stackLog) := le_min (stackValue ▸ valueH₂) fits
     refine (logSize_records ht₄ (total := ⟨r₁.1.2.power, r₁.1.2.value, r₁.1.2.low, min r₁.1.2.high (2 ^ l.stackLog)⟩)
-      (valBound_grow power₂ (st₃.trans st₄)) Spec.Verifier.Whir.minLogStack _
+      (valBound_grow power₂ (st₃.trans st₄)) LeanVM.Parameters.Whir.minLogStack _
       (fun none => (const₂ none).trans (by rw [stackValue])) stackValue (stackValue ▸ lowV₂)
       (by have := stackValue ▸ lowV₂; omega)
       (stackCap.trans (((log2Ceil_le _ _).mp le_rfl).trans (Nat.pow_le_pow_right (by omega)
@@ -111,7 +113,7 @@ theorem stacking_records {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
     refine (lanes_records ht₅ ⟨r₁.1.2.power, r₁.1.2.value, r₁.1.2.low, min r₁.1.2.high (2 ^ l.stackLog)⟩ hstack hbits
       _ stackValue (stackValue ▸ lowV₂) stackCap lowPositive ((Nat.min_le_right _ _).trans capacity) stackHigh.le
       (stackLow ▸ le_max_left _ _) stackFull).bind fun lanes t₆ ht₆ st₆ _ => ?_
-    have pushSum : ((List.splitAt (3 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1.map
+    have pushSum : ((List.splitAt (4 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1.map
         fun k => 2 ^ kappaValue memory.value (heights.map (·.value)) k).sum =
         pushTotal l.logBytecode memory.value (heights.map (·.value)) := by
       rw [List.splitAt_eq, push]
@@ -128,22 +130,24 @@ theorem stacking_records {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
     obtain ⟨columns, rest, run₈, placed⟩ := next_run (Universal.columnKappaSources l.logBytecode) r₁.1.1
       (by rw [← map₂, List.length_map])
     refine records_some (x := columns) (congrArg (Option.map Prod.fst) run₈) ?_
-    obtain ⟨qkeccak, qkeccakMem, qkeccakAt⟩ := placed Spec.Verifier.qkeccak _ (qkeccak_source _)
+    obtain ⟨qkeccak, qkeccakMem, qkeccakAt⟩ := placed LeanVM.Protocol.Verifier.qkeccak _ (qkeccak_source _)
     refine records_some (x := qkeccak) (by rw [qkeccakAt]; rfl) ?_
-    have heightAt : Spec.Verifier.opKeccak < heights.length := (by decide : Spec.Verifier.opKeccak < 6).trans_le
-      ((by decide : 6 = Spec.Verifier.tables.length) ▸ heightCount)
+    have heightAt : LeanVM.Protocol.Verifier.opKeccak < heights.length := (by decide :
+                                                                               LeanVM.Protocol.Verifier.opKeccak <
+                                                                                   6).trans_le
+      ((by decide : 6 = LeanVM.Protocol.Verifier.tables.length) ▸ heightCount)
     refine records_some (List.getElem?_eq_getElem heightAt) ?_
     have grown : s.values.size ≤ t₇.values.size := by omega
-    have heightBound : OneHotBound heights[Spec.Verifier.opKeccak] t₇ :=
+    have heightBound : OneHotBound heights[LeanVM.Protocol.Verifier.opKeccak] t₇ :=
       (hh _ (List.getElem_mem heightAt)).grow grown
-    have heightFull : 0 < heights[Spec.Verifier.opKeccak].entries.length :=
+    have heightFull : 0 < heights[LeanVM.Protocol.Verifier.opKeccak].entries.length :=
       List.length_pos_of_ne_nil (heightsFit _ (List.getElem_mem heightAt)).1
     have qkeccakBound : ValBound qkeccak.power t₇ := valBound_grow (bounds₂ _ qkeccakMem) (by omega)
     refine (records_mapM_true _ _ ht₇ fun x _ u hu su => ?_).bind fun _ v hv _ _ =>
       Records.pure hv ⟨stackLow ▸ le_max_left _ _, ?_, stackFull⟩
     · split
       · exact Records.pure hu trivial
-      · cases Spec.Verifier.keccakSlot x.2 with
+      · cases LeanVM.Protocol.Verifier.keccakSlot x.2 with
         | none => exact Records.pure hu trivial
         | some slot =>
           simp only [Option.mapM, map_eq_pure_bind, bind_assoc, pure_bind]

@@ -21,13 +21,11 @@ Nothing here is trusted: a node the program asks for and the graph lacks makes `
 `reduceIds_eq` fail.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Contract.Program
 
-open Spec Spec.Evm Spec.Field Base.Evm
+open Spec Spec.Evm LeanVM.Parameters Base.Evm
 
 /-! ## Constants -/
 

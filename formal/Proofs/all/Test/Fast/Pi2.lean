@@ -2,10 +2,10 @@ module
 
 public import Test.Fast.Pi2Verifier
 public import Test.Fast.Membership
-public import LeanPCS.Spec.Pi2.Prover
+public import Spec.Pi2.Prover
 public import Test.Fast.Packed
 public import Test.Fast.Transform
-import LeanPCS.Fast.Copy
+import Fast.Copy
 
 /-!
 # π2's prover compiled with the fast forms
@@ -15,8 +15,6 @@ import LeanPCS.Fast.Copy
 tasks (`Test/Fast/Par.lean`), copied by hand.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 fast_copy_modules Spec holding Spec.Pi2.setupWords Spec.Pi2.hValues Spec.Pi2.qValues Spec.Pi2.limbwise
@@ -24,7 +22,8 @@ fast_copy_modules Spec holding Spec.Pi2.setupWords Spec.Pi2.hValues Spec.Pi2.qVa
 
 namespace Test.Fast
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier Spec Spec.Pi2
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier Spec
+  Spec.Pi2
 
 /-- A linear form with its coefficients evaluated at `γ`'s powers. -/
 structure LinE where
@@ -256,10 +255,10 @@ def quotientWordsPar (m : Nat) (hC qC : Array E) : Array K :=
   let hh := Spec.Membership.mulX hC
   parOfFn (n := 16 * n) fun j ↦
     let (slot, k) := (j.val / n, j.val % n)
-    let l := slot / 4
-    if l < 3 ∧ slot % 4 = 0 then Spec.Membership.limbOf (hh.getD k 0) l
-    else if l < 3 ∧ (slot % 4 = 1 ∨ slot % 4 = 2) then Spec.Membership.limbOf (qC.getD ((slot % 4 - 1) * n + k) 0) l
-    else 0
+    let (b, code) := (slot % 4, slot / 4)
+    if code = 0 ∨ b = 0 then 0
+    else if b = 3 then Spec.Membership.limbOf (hh.getD k 0) (3 - code)
+    else Spec.Membership.limbOf (qC.getD ((b - 1) * n + k) 0) (3 - code)
 
 @[csimp] theorem quotientWords_eq : @Spec.Pi2.quotientWords = @quotientWordsPar := by
   funext m hC qC
@@ -286,7 +285,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- `Spec.Pi2.streamWith`, the transforms that do not wait for a challenge computed by tasks, together. -/
 def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
     m (Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩)) := do
+      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩)) := do
   let c := inst.circuit
   let spec := inst.spec
   let mm := c.logN
@@ -309,7 +308,7 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let sDT := Task.spawn fun _ ↦ onD sigmaNovel
   let kDT := Task.spawn fun _ ↦ onD kappaNovel
   let run : ChanM m (Spec.LeanPcs.Prover.Committed c.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨qv, Spec.Frame.logInvRate⟩) := do
+      Spec.LeanPcs.Prover.Committed ⟨qv⟩) := do
     send reads
     let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
     send (Spec.LeanPcs.digestBytes wCom.commitment.root)
@@ -318,7 +317,7 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
     let hC := limbwise (coefficientsK mm 0) (hValues c w alpha gammas)
     let qD := qValues spec wDT.get sDT.get kDT.get (limbwise onD hC) alpha gammas
     let qC := limbwise (coefficientsK (mm + 1) offset) qD
-    let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv, Spec.Frame.logInvRate⟩
+    let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv⟩
         (stackOf qv (quotientWords mm hC qC)))
       | failure
     send (Spec.LeanPcs.digestBytes qCom.commitment.root)

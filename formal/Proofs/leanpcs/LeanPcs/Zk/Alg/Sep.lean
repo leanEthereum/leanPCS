@@ -14,13 +14,11 @@ single coordinates by `linearIndependent_cubeEq`.
   of `E^D`, `D ≥ 4`, are separated when every `α_b` is outside `K` and is no conjugate of `c_b`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.ZkAlg
 
-open Spec.Field LeanPcs.Zk Finset LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Zk Finset LeanPcs.Field
 
 /-- The product `Π_{b ∈ B} (t_b - κ_b)` separates the point `i` from the others when each factor
 is nonzero at `i` and every other point meets some factor. -/

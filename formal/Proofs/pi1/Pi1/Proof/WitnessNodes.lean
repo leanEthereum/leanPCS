@@ -12,14 +12,14 @@ has a node (`nodesOf_gate`, `nodesOf_record`, `nodesOf_element`), and the node i
 Each constant of a block is in the constants' block (`nodeAt_constant`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
 
 /-! ## Registration -/
 

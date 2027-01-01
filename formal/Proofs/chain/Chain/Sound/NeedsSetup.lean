@@ -11,18 +11,18 @@ This file generalizes `Pi2.Sound.NeedsSetup` to a target. leanPCS's extractor re
 its commitment, except with probability `setupBound Q` (`needs_setup`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 Pi2.Sound
-open LeanPCS.Security.Recursion (Setup)
-open LeanPCS.Security.Pi1 (Budget FrameAdversary)
-open LeanPCS.Security.Frame (recorded)
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup)
+open Security.Pi1 (Budget FrameAdversary)
+open Security.Frame (recorded)
 open PcsUse (Always CommitKnown always_true)
 
 variable (T : Target)

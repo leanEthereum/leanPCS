@@ -13,13 +13,11 @@ cell is `1` or `0`) make `Mldsa.Ball`'s model agree: the `c` wires read `Mldsa.B
 step's repacked bits are its selected word (`spec_ballSteps`, by `Mldsa.Ball`'s `stepsAfter`, step by step).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- A wire's value as the entry of the values' list (`0` past the end). -/
 theorem val_getD_eq {val : Src → K} (hz : val .zero = 0) (a : Array Src) (k : Nat) :

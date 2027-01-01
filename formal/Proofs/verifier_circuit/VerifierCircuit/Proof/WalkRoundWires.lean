@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.WalkHornerWires
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem challengeAfter {s : Builder} (hs : Allocated s) (p : Sponge) (hp : SpongeBound p s) :
     Replay s p.challenge (fun v b => ValBound v b ∧ WiresAfter s.values.size v ∧ v.offset=0) := by

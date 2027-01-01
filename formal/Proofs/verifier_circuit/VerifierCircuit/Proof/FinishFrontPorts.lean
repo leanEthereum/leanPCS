@@ -3,13 +3,15 @@ module
 public import VerifierCircuit.Proof.FinishPortArithmetic
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRules inv act]
 
@@ -29,7 +31,7 @@ macro "front_port" : tactic => `(tactic| first
   | transcript_step)
 
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
-theorem windowsP (w : Nat → List Spec.Verifier.Window) (xs : List Val) (n : Nat) : PortsKept
+theorem windowsP (w : Nat → List LeanVM.Protocol.Verifier.Window) (xs : List Val) (n : Nat) : PortsKept
     (weightsOf w xs n) := by
   simp only [weightsOf,Std.Legacy.Range.forIn_eq_forIn_range']; repeat front_port
 

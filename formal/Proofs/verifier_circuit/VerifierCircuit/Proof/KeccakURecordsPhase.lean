@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.KeccakURecordsLayers
 public import VerifierCircuit.Proof.KeccakRecordFirst
 public import VerifierCircuit.Proof.WalkSwitchSumcheck
 
-open LeanPCS
-
 /-! # The records of the Keccak reduction at a height that is data
 
 The last sumcheck runs the switched rounds over the step coordinates, then the rounds over the slot coordinates with
@@ -14,10 +12,12 @@ the constant selector one, which are the present sumcheck. Its final claim is th
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
-open LeanPCS.Spec.Verifier (keccakSegmentBits keccakDepth qkeccakSlotBits keccakBits keccakInputWords)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanVM.Protocol.Verifier (keccakSegmentBits keccakDepth qkeccakSlotBits keccakBits keccakInputWords)
 
 private theorem activeRounds_ones (o : OneHot) (start tail : Nat) (entries : 0<o.entries.length) :
     BuildReturns (activeRounds o start tail)

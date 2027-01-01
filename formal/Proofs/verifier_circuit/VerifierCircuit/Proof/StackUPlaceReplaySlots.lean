@@ -5,8 +5,6 @@ import Mathlib.Data.List.ReduceOption
 import Mathlib.Data.List.SplitBy
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The honest places of the slots of q_keccak
 
 `Placements.placeSlots` records for any hints where the slots are all fixed at constant powers, or else where the
@@ -18,8 +16,12 @@ column fits the stack, each group that it appends fits the stack, and q_keccak k
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (gpow keccakSlot qkeccak)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (gpow keccakSlot qkeccak)
 
 attribute [local instance] lexOrd
 

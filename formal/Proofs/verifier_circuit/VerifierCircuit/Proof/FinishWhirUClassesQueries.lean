@@ -13,14 +13,14 @@ for any hints, where the level has one tree height or several of at least two bi
 twin of `computed_queries`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Level)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Level)
 attribute [local instance] growthInvariant
 
 private theorem addTo_firsts (entry value : Val) : ∀ d : List (Val × Val),

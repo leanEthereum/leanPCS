@@ -22,15 +22,13 @@ A circuit is its padded wiring `σ` (`Spec.Plain`). Here:
   `readW W`, numbered, are these.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset
 
 namespace Plain
 
-open Spec.Field Spec.Membership Base.Ntt
+open LeanVM.Parameters Spec.Membership Base.Ntt
 open Membership.F1 (Wiring Cell pinCount)
 
 /-! ## The wiring of a padded wiring -/

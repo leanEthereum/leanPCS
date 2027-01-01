@@ -10,14 +10,14 @@ public import Pi1.Proof.WitnessValues
 stack (`inStack_place`). Each column of a copy block's value is a column of `C1` or `F` (`valuesOf_from`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 /-! ## `place` -/
 

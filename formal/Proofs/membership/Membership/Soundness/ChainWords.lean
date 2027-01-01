@@ -17,8 +17,6 @@ On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse
   candidate there, in one of the two readings (`mem_survOf`, `PcsUse.Words.mem_survOf`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Soundness
@@ -26,17 +24,17 @@ namespace Membership.Soundness
 open PcsUse.Chain (Born born_mem not_bad_of_born freshBad_mono)
 open PcsUse.TranscriptChain (stateBad)
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 
 /-! ## Off the bad answers -/
 
 section Bad
 
 variable {kit : ChainKit} {bad₁ : Statement → kit.WWords → E → Prop}
-  {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop} {T : LeanPcs.PermutationTranscript}
+  {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop} {T : LeanVM.PermutationTranscript}
   (hf : ¬ FreshBad (allBad kit bad₁ bad₂) T)
 include hf
 
@@ -67,7 +65,7 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
 message's birth on (`PcsUse.Words.mem_survOf`). -/
 theorem mem_survOf {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) d k)
     {sh : Spec.LeanPcs.Shape} {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
-    {log : Security.Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
+    {log : Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
     {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh ⟨r⟩ log = some W) :
     W ∈ survOf sh (LeanPcs.pcsEvaluations (T.take j)) r :=
   PcsUse.Words.mem_survOf (not_stable hf) hjT (known_of_named hf hb hr hkj hjT) hlog htc hW

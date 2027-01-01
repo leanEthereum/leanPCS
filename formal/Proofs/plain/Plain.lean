@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Plain.Circuit
-public import LeanPCS.Security.Plain
+public import Spec.Plain.Circuit
+public import Security.Plain
 public import Plain.Basis
 public import Plain.Circuit
 public import Plain.Pole

@@ -15,13 +15,11 @@ extension of the witness's `B` coefficients) is the novel-basis polynomial of it
 and takes the witness's words on `V_m` (`wPoly_eval_omega`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel LeanPcs.Common
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel Common
 open Base.Novel (nov_coefficients_E nov_coefficients_K values_getD_nov_E values_getD_nov_K)
 
 /-- The point `ω_i` is the image of the `K` point `point i`. -/

@@ -11,8 +11,6 @@ import LeanPcs.Field
 import Batteries.Control.Lemmas
 import Std.Data.TreeMap.Lemmas
 
-open LeanPCS
-
 /-!
 # The recording of one opening of the hash pool
 
@@ -27,7 +25,11 @@ in `K` (`InK`), with the cell zero as the constant zero. `zeroInvariant` keeps t
 
 namespace VerifierCircuit.Proof.LeafClaims
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The relation of two builders where the second keeps the cell zero as the constant zero of the first. -/
 @[instance_reducible] def zeroInvariant : BuilderInvariant where
@@ -153,7 +155,7 @@ private theorem offset_mul {k l : E} (hk : k.c1 = 0 ∧ k.c2 = 0) (hl : l.c1 = 0
   obtain ⟨l0, l1, l2⟩ := l
   obtain ⟨rfl, rfl⟩ := hk
   obtain ⟨rfl, rfl⟩ := hl
-  rw [show (⟨k0, 0, 0⟩ : E) = ofK k0 from rfl, show (⟨l0, 0, 0⟩ : E) = ofK l0 from rfl, ← LeanPcs.Field.ofK_mul]
+  rw [show (⟨k0, 0, 0⟩ : E) = ofK k0 from rfl, show (⟨l0, 0, 0⟩ : E) = ofK l0 from rfl, ← LeanVM.Parameters.ofK_mul]
   exact ⟨rfl, rfl⟩
 
 /-- The value of a word is in `K`. -/
@@ -366,10 +368,9 @@ private theorem mem_zipIdx_drop {α : Type} {l : List α} {k j : ℕ} {a : α} (
     exact ⟨by omega, List.mem_of_getElem? hl⟩
 
 /-- The words of a leaf are allocated for any path once the longest row has a word and fits in the leaf. -/
-private theorem leaf_records {s : Builder} (hs : Allocated s) (path : Spec.Verifier.Compile.Opening)
-    {rowWords : OneHot} {leafWords : ℕ} (hrow : OneHotBound rowWords s) (hhigh : 0 < rowWords.high)
-    (hwords : rowWords.high ≤ leafWords) :
-    Records s (Universal.Merkle.leaf path rowWords leafWords) (fun row b => ∀ i ∈ row, i < b.values.size) := by
+private theorem leaf_records {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening)
+    {rowWords : OneHot} (hrow : OneHotBound rowWords s) (hhigh : 0 < rowWords.high) :
+    Records s (Universal.Merkle.leaf path rowWords) (fun row b => ∀ i ∈ row, i < b.values.size) := by
   unfold Universal.Merkle.leaf
   rw [show (guard (rowWords.high ≤ leafWords) : Build Unit) = pure () by simp [hwords], pure_bind]
   refine ((mask_replay hs rowWords hrow).records.returns (mask_length rowWords)).bind
@@ -452,25 +453,25 @@ private structure Looped (pool : Universal.Merkle.Pool) (k : ℕ)
 private theorem entry_records {q : Builder} (hq : Allocated q) {pool : Universal.Merkle.Pool} {k : ℕ}
     {st : Universal.Merkle.Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)}
     (hst : Looped pool k st q) (x : Val × Universal.Merkle.Entry) (hrx : ValBound x.1 q) (krx : InK x.1)
-    {rowWords : OneHot} {leafWords : ℕ} (hrow : OneHotBound rowWords q)
-    (hwords : 0 < rowWords.high ∧ rowWords.high ≤ leafWords) {leafLevel : Val} (hll : ValBound leafLevel q)
+    {rowWords : OneHot} (hrow : OneHotBound rowWords q)
+    (hwords : 0 < rowWords.high) {leafLevel : Val} (hll : ValBound leafLevel q)
     (kll : InK leafLevel) {fold : List Word → Build Val}
     (hfold : ∀ ws b, Allocated b → q.values.size ≤ b.values.size → b.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < b.values.size) →
       Records b (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) :
     Records q (do
         let index ← Word.free x.2.path.leafIndex.toUInt64
-        let row ← Universal.Merkle.leaf x.2.path rowWords leafWords
+        let row ← Universal.Merkle.leaf x.2.path rowWords
         assertEqIf x.1 (Val.ofWord index) st.2.1.1
         let value ← mux x.1 st.2.1.2 (← fold row)
-        let pool ← st.1.give ⟨← Merkle.hash row, Val.ofWord index, ← (← (Val.constant 1).add x.1).mul leafLevel⟩
+        let pool ← st.1.give ⟨← hashPrefix row rowWords, Val.ofWord index, ← (← (Val.constant 1).add x.1).mul leafLevel⟩
         return (pool, (Val.ofWord index, value), st.2.2.1 ++ [(Val.ofWord index, value)],
           st.2.2.2 ++ [(index, row, x.1)]))
       (Looped pool (k + 1)) := by
   obtain ⟨gives, hg, lg, bg⟩ := hst.gives
   refine (kept (free_replay hq _).records (KeepsPorts.free _) hst.zero).bind
     fun index q₁ h₁ s₁ ⟨⟨hidx, _⟩, z₁⟩ => ?_
-  refine (kept (leaf_records h₁ x.2.path (hrow.grow s₁) hwords.1 hwords.2) (leaf_ports _ _ _) z₁).bind
+  refine (kept (leaf_records h₁ x.2.path (hrow.grow s₁) hwords) (leaf_ports _ _ _) z₁).bind
     fun row q₂ h₂ s₂ ⟨hrow₂, z₂⟩ => ?_
   refine (kept (assertEqIf_records h₂ (valBound_grow hrx (by omega))
     (ofWord_bound h₂ (Nat.lt_of_lt_of_le hidx s₂)) (valBound_grow hst.before.1 (by omega)) hst.before.2.1.symm)
@@ -559,17 +560,17 @@ private theorem root_records {b₄ : Builder} (h₄ : Allocated b₄) {pool : Un
 the taken record of the root, and returns a bounded value for each query slot. -/
 theorem opening_records {s : Builder} (hs : Allocated s) (zero : s.constants[(0 : UInt64)]? = some 0)
     (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val)
-    (entries : List Universal.Merkle.Entry) (rowWords : OneHot) (leafWords : ℕ) (fold : List Word → Build Val)
+    (entries : List Universal.Merkle.Entry) (rowWords : OneHot) (fold : List Word → Build Val)
     (hq : ListBound queries s) (hroot : Bounded tree.root s) (hactive : ValBound tree.active s)
     (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s)
     (kactive : InK tree.active) (kheight : ∀ x ∈ tree.height.entries, InK x)
     (hlen : entries.length = queries.length) (hne : queries ≠ [])
     (hnumber : tree.number < 2 ^ 31) (hdepth : 0 < tree.height.entries.length ∧ tree.height.high < 64)
-    (hwords : 0 < rowWords.high ∧ rowWords.high ≤ leafWords)
+    (hwords : 0 < rowWords.high)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < q.values.size) →
       Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) :
-    Records s (Universal.Merkle.opening pool tree queries entries rowWords leafWords fold)
+    Records s (Universal.Merkle.opening pool tree queries entries rowWords fold)
       (fun r b => Appended pool r.2 tree rowWords queries entries.length b ∧ ListBound r.1 b ∧
         r.1.length = queries.length ∧ b.constants[(0 : UInt64)]? = some 0) := by
   unfold Universal.Merkle.opening
@@ -625,16 +626,16 @@ theorem opening_records {s : Builder} (hs : Allocated s) (zero : s.constants[(0 
     (valBound_grow hactive (by omega)) kactive hnumber hlen
 
 private theorem climbLevels_length : ∀ (height : ℕ) (nodes : List (ℕ × Digest256))
-    (bytes : Spec.Verifier.Compile.Bytes) {levels : List (List (ℕ × Digest256 × Digest256))}
-    {top : List (ℕ × Digest256)} {rest : Spec.Verifier.Compile.Bytes},
-    Spec.Verifier.Compile.climbLevels (m := Id) keccakF1600 height nodes bytes = some (levels, top, rest) →
+    (bytes : LeanVM.Protocol.Compile.Bytes) {levels : List (List (ℕ × Digest256 × Digest256))}
+    {top : List (ℕ × Digest256)} {rest : LeanVM.Protocol.Compile.Bytes},
+    LeanVM.Protocol.Compile.climbLevels (m := Id) keccakF1600 height nodes bytes = some (levels, top, rest) →
       levels.length = height
   | 0, _, _, _, _, _, h => by
-    rw [Spec.Verifier.Compile.climbLevels] at h
+    rw [LeanVM.Protocol.Compile.climbLevels] at h
     cases h
     rfl
   | height + 1, nodes, bytes, levels, top, rest, h => by
-    rw [Spec.Verifier.Compile.climbLevels] at h
+    rw [LeanVM.Protocol.Compile.climbLevels] at h
     dsimp only [bind] at h
     split at h
     · cases h
@@ -648,8 +649,8 @@ private theorem walk_failure {α : Type} {P : α → Prop} : WalkReturns (failur
   ⟨fun run => by simp [StateT.run_failure, Option.failure_eq_none] at run⟩
 
 /-- Each path of the path reader has `height` siblings. -/
-private theorem readPaths_siblings (sorted : List ℕ) (height row leaf : ℕ) :
-    WalkReturns (Merkle.readPaths sorted height row leaf) (fun paths => ∀ p ∈ paths, p.path.length = height) := by
+private theorem readPaths_siblings (sorted : List ℕ) (height leaf : ℕ) :
+    WalkReturns (Merkle.readPaths sorted height leaf) (fun paths => ∀ p ∈ paths, p.path.length = height) := by
   unfold Merkle.readPaths
   refine WalkReturns.skip _ fun _ => WalkReturns.skip _ fun _ => WalkReturns.skip _ fun _ => ?_
   dsimp only
@@ -717,8 +718,8 @@ private theorem read_still (side : Side) (size : ℕ) : Still (Transcript.read s
   exact ⟨fun run => by cases run; rfl⟩
 
 /-- The path reader records no cell. -/
-private theorem readPaths_still (sorted : List ℕ) (height row leaf : ℕ) :
-    Still (Merkle.readPaths sorted height row leaf) := by
+private theorem readPaths_still (sorted : List ℕ) (height leaf : ℕ) :
+    Still (Merkle.readPaths sorted height leaf) := by
   unfold Merkle.readPaths
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
     Nat.add_sub_cancel, Nat.div_one]
@@ -728,17 +729,17 @@ private theorem readPaths_still (sorted : List ℕ) (height row leaf : ℕ) :
 
 /-- The universal path reader runs on ascending values and keeps the builder, and each path has at most `height`
 siblings. -/
-private theorem readPathsU_runs {sorted : List ℕ} (hsorted : sorted.Pairwise (· ≤ ·)) (height row leaf : ℕ)
+private theorem readPathsU_runs {sorted : List ℕ} (hsorted : sorted.Pairwise (· ≤ ·)) (height row : ℕ)
     (t : Transcript) (s : Builder) :
-    ∃ x, ((Universal.Merkle.readPaths sorted height row leaf).run t).run s = some (x, s) ∧
+    ∃ x, ((Universal.Merkle.readPaths sorted height row).run t).run s = some (x, s) ∧
       ∀ p ∈ x.1, p.path.length ≤ height := by
   unfold Universal.Merkle.readPaths
   rw [StateT.run_bind, StateT.run_get, pure_bind]
   split
   · exact ⟨_, rfl, by simp⟩
-  · obtain ⟨⟨⟨paths, u⟩, b⟩, hx⟩ := readPaths_runs sorted height row leaf hsorted t s
-    obtain rfl := (readPaths_still sorted height row leaf).run hx
-    exact ⟨_, hx, fun p hp => ((readPaths_siblings sorted height row leaf).run hx p hp).le⟩
+  · obtain ⟨⟨⟨paths, u⟩, b⟩, hx⟩ := readPaths_runs sorted height row hsorted t s
+    obtain rfl := (readPaths_still sorted height row).run hx
+    exact ⟨_, hx, fun p hp => ((readPaths_siblings sorted height row).run hx p hp).le⟩
 
 private theorem bind_isSome {α β : Type} {x : Option α} {f : α → Option β} (hx : x.isSome)
     (hf : ∀ a, (f a).isSome) : (x >>= f).isSome := by
@@ -755,7 +756,7 @@ private theorem foldlM_isSome {α β : Type} {f : β → α → Option β} : ∀
 
 /-- The reader of the pool reads any paths of at most 64 siblings in a tree whose number has a level word. -/
 private theorem read_isSome (p : Universal.Merkle.Pool) {tree : ℕ} (ht : tree < 2 ^ 31)
-    (paths : List Spec.Verifier.Compile.Opening) (hp : ∀ path ∈ paths, path.path.length ≤ 64) :
+    (paths : List LeanVM.Protocol.Compile.Opening) (hp : ∀ path ∈ paths, path.path.length ≤ 64) :
     (p.read tree paths).isSome := by
   unfold Universal.Merkle.Pool.read
   refine bind_isSome (foldlM_isSome _ _ fun b path hpath => ?_) fun _ => rfl
@@ -791,17 +792,17 @@ private theorem mapM_runs {α β : Type} {f : α → Walk β} (xs : List α) {s 
 /-- The reading of the entries of an opening runs for any proof and any hints and keeps the builder, once the number of
 the tree has a level word and the height hint is at most 64. -/
 theorem entries_runs (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val)
-    (rowWords leafWords : ℕ) (t : Transcript) (s : Builder) (hnumber : tree.number < 2 ^ 31)
+    (rowWords : ℕ) (t : Transcript) (s : Builder) (hnumber : tree.number < 2 ^ 31)
     (hheight : tree.height.value ≤ 64) :
-    ∃ r u, ((Universal.Merkle.entries pool tree queries rowWords leafWords).run t).run s = some ((r, u), s) := by
-  suffices h : ∃ y, ((Universal.Merkle.entries pool tree queries rowWords leafWords).run t).run s = some (y, s) by
+    ∃ r u, ((Universal.Merkle.entries pool tree queries rowWords).run t).run s = some ((r, u), s) := by
+  suffices h : ∃ y, ((Universal.Merkle.entries pool tree queries rowWords).run t).run s = some (y, s) by
     obtain ⟨⟨r, u⟩, h⟩ := h
     exact ⟨r, u, h⟩
   unfold Universal.Merkle.entries
   refine runs_bind (Q := fun _ => True) ((mapM_runs queries (fun _ _ _ => ⟨_, rfl⟩) t).imp
     fun _ h => ⟨h, trivial⟩) fun x _ => ?_
   dsimp only
-  refine runs_bind (readPathsU_runs (sorted_pairwise x.1) _ _ _ _ _) fun y hy => ?_
+  refine runs_bind (readPathsU_runs (sorted_pairwise x.1) _ _ _ _) fun y hy => ?_
   obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp
     (read_isSome pool hnumber y.1 fun p hp => (hy p hp).trans hheight)
   exact ⟨_, by rw [hq]; rfl⟩

@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirLevelUForwardPast
 public import VerifierCircuit.Proof.WhirLevelUKeptLevel
 public import VerifierCircuit.Proof.LeafClaimsOpen
 
-open LeanPCS
-
 /-! # The level loop from an accepting stock run
 
 Each level replays the stock (`levelStep_forward`, `levelLast_forward`, `levelPast_forward`). The extract direction
@@ -18,8 +16,11 @@ the extract direction over the bytes that the level reads is the given stock run
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- Two parts that one opening adds at `w`, with the same trees, have the same free claims. -/
 theorem LeafClaims.Adds.frees_perm {w : Word → UInt64} {before after : Universal.Merkle.Pool}
@@ -43,9 +44,9 @@ theorem treeNodes_members {t t' : HashPool.Tree} (node : Nat → Nat → Digest2
     (height : t.height = t'.height) (members : ∀ x, x ∈ t.positions ↔ x ∈ t'.positions) :
     HashPool.treeNodes t node = HashPool.treeNodes t' node := by
   rw [HashPool.treeNodes, HashPool.treeNodes, number, height,
-    (LeanPcs.Protocol.Compile.distinctPositions_pairwise t.positions).eq_of_mem_iff
-      (LeanPcs.Protocol.Compile.distinctPositions_pairwise t'.positions) fun q => by
-      rw [LeanPcs.Protocol.Compile.mem_distinctPositions, LeanPcs.Protocol.Compile.mem_distinctPositions, members]]
+    (LeanVM.Protocol.Compile.distinctPositions_pairwise t.positions).eq_of_mem_iff
+      (LeanVM.Protocol.Compile.distinctPositions_pairwise t'.positions) fun q => by
+      rw [LeanVM.Protocol.Compile.mem_distinctPositions, LeanVM.Protocol.Compile.mem_distinctPositions, members]]
 
 /-- A stock run of the extract direction over the bytes that a run of the recording reads is the given stock run from a
 synchronized state: the same result, and the roots that it appends. -/
@@ -152,7 +153,7 @@ structure LevelPart (w : Word → UInt64) (c : Config) (lanes k : Nat) (pool aft
   trees : ∀ tree, part.trees = [tree] → Labelled tree node ∧ tree.positions ≠ [] ∧
     (∀ x ∈ tree.positions, x < 2 ^ tree.height) ∧
     (∃ xs : List Nat, xs.length = c.queries[k]! ∧ ∀ x, x ∈ tree.positions ↔ x ∈ xs) ∧
-    back = prunedBytes node tree.leafAt tree.height (classRow c lanes k) tree.positions
+    back = prunedBytes node tree.leafAt tree.height tree.positions
   empty : part.trees = [] → back = []
 
 /-- A run of level `k` of the opening from `s`, `t` and the pool `pool` to `b`, `u` and `r`, which reads the bytes
@@ -224,16 +225,16 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
     {leafAt : Nat → List K} {xs : List Nat} {rowWords : OneHot} {positions : List Val}
     (run : ((st.level Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b))
     (honest : Honest b) (clear : Clear u.sponge) (reads : u.reads = true)
-    (bytes : PrefixU s t b u (prunedBytes node leafAt (classHeight c k) (classRow c lanes k) xs))
+    (bytes : PrefixU s t b u (prunedBytes node leafAt (classHeight c k) xs))
     (xsLength : xs.length = c.queries[k]!) (positive : 0 < c.queries[k]!)
     (below : ∀ x ∈ xs, x < 2 ^ classHeight c k) (rowEq : rowWords.value = classRow c lanes k)
     (posLength : positions.length = slot.queries.length)
     (opened : LevelOpened pool r.2 ⟨k, st.root, slot.height, slot.active⟩ rowWords positions (classLeaf c k)
       ⟨k, st.root.map (hints s), classHeight c k, xs, leafAt⟩ node b) :
     LevelDone opening top c lanes k pool s t r u b
-        (prunedBytes node leafAt (classHeight c k) (classRow c lanes k) xs) ∧
+        (prunedBytes node leafAt (classHeight c k) xs) ∧
       ∀ w, Agrees w b →
-        LevelRuns w c lanes k st r.1 t u (prunedBytes node leafAt (classHeight c k) (classRow c lanes k) xs) := by
+        LevelRuns w c lanes k st r.1 t u (prunedBytes node leafAt (classHeight c k) xs) := by
   have nonempty : xs ≠ [] := fun h0 => by rw [h0, List.length_nil] at xsLength; omega
   obtain ⟨cells', hopen, -, -⟩ := opened.appended.openings
   obtain ⟨gs, hgives, hgl, -⟩ := opened.appended.gives
@@ -248,11 +249,11 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
       part.trees = [openingTree w o (classHeight c k)] ∧
       OpeningFits w o (classHeight c k) (classLeaf c k) (classRow c lanes k) ∧
       (∀ x, x ∈ positionsAt w o ↔ x ∈ xs) ∧ Labelled (openingTree w o (classHeight c k)) node ∧
-      prunedBytes node leafAt (classHeight c k) (classRow c lanes k) xs =
+      prunedBytes node leafAt (classHeight c k) xs =
         prunedBytes node (openingTree w o (classHeight c k)).leafAt (classHeight c k) (classRow c lanes k)
           (openingTree w o (classHeight c k)).positions ∧
       OpensAt (openingTree w o (classHeight c k)) (classLeaf c k) (classRow c lanes k)
-        (prunedBytes node leafAt (classHeight c k) (classRow c lanes k) xs) := by
+        (prunedBytes node leafAt (classHeight c k) xs) := by
     obtain ⟨o, part, hback, hadds, htrees, hdead, hfits, hleaves, hpos⟩ := opened.parts w hw
     rw [hopen, Array.back?_push] at hback
     have eo := Option.some.inj hback
@@ -387,7 +388,7 @@ structure PartFacts (w : Word → UInt64) (c : Config) (lanes j : Nat) (nodes : 
   trees : ∀ tree, part.trees = [tree] → tree.number = j ∧ Labelled tree node ∧ tree.positions ≠ [] ∧
     (∀ x ∈ tree.positions, x < 2 ^ tree.height) ∧
     (∃ xs : List Nat, xs.length = c.queries[j]! ∧ ∀ x, x ∈ tree.positions ↔ x ∈ xs) ∧
-    back = prunedBytes node tree.leafAt tree.height (classRow c lanes j) tree.positions
+    back = prunedBytes node tree.leafAt tree.height tree.positions
   empty : part.trees = [] → back = []
   single : part.trees = [] ∨ ∃ tree, part.trees = [tree]
 

@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.MerkleCap
-public import LeanPCS.Spec.VerifierCircuit.Serialize
+public import Spec.VerifierCircuit.Serialize
 public import Mathlib.Data.List.Chain
 public import VerifierCircuit.Proof.MerkleIndex
 public import VerifierCircuit.Proof.MerkleLabels
@@ -10,16 +10,18 @@ import Batteries.Control.Lemmas
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.Option.Basic
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem Kept.guard {α : Type} {s : Builder} {t : Transcript} {p : Prop} [Decidable p] {f : Walk α}
-    {B : α → Builder → Prop} {P : (Word → UInt64) → α → Prop} (h : p → Kept s t f B P) :
+    {B : α → Builder → Prop} {P : (Spec.VerifierCircuit.Word → UInt64) → α → Prop} (h : p → Kept s t f B P) :
     Kept s t (do guard p; f) B P := by
   by_cases hp : p
   · simpa [hp] using h hp
@@ -28,7 +30,7 @@ theorem Kept.guard {α : Type} {s : Builder} {t : Transcript} {p : Prop} [Decida
     simp [hp, Option.failure_eq_none] at he
 
 theorem Kept.failure {α : Type} {s : Builder} {t : Transcript} {B : α → Builder → Prop}
-    {P : (Word → UInt64) → α → Prop} : Kept s t (failure : Walk α) B P := by
+    {P : (Spec.VerifierCircuit.Word → UInt64) → α → Prop} : Kept s t (failure : Walk α) B P := by
   constructor
   intro a q he
   simp [Option.failure_eq_none] at he
@@ -43,7 +45,7 @@ private theorem read_kept {s : Builder} (hs : Allocated s) (t : Transcript) (sid
   exact ⟨hs, Nat.le_refl _, ⟨rfl, rfl, rfl⟩, fun _ _ h => ⟨h, trivial⟩⟩
 
 theorem Kept.failure_bind {α β : Type} {s : Builder} {t : Transcript} {f : α → Walk β}
-    {B : β → Builder → Prop} {P : (Word → UInt64) → β → Prop} :
+    {B : β → Builder → Prop} {P : (Spec.VerifierCircuit.Word → UInt64) → β → Prop} :
     Kept s t ((Alternative.failure : Walk α) >>= f) B P := by
   constructor
   intro a q he
@@ -52,9 +54,9 @@ theorem Kept.failure_bind {α β : Type} {s : Builder} {t : Transcript} {f : α 
 /-- The paths read from the back keep the sponge and the front cells. Each path has a leaf of the
 committed width. -/
 theorem readPaths_kept {s : Builder} (hs : Allocated s) (t : Transcript) (sorted : List Nat)
-    (height row leaf : Nat) :
-    Kept s t (Merkle.readPaths sorted height row leaf)
-      (fun paths _ => paths.length = sorted.length ∧ ∀ p ∈ paths, p.leaf.length = leaf - row + row)
+    (height width : Nat) :
+    Kept s t (Merkle.readPaths sorted height width)
+      (fun paths _ => paths.length = sorted.length ∧ ∀ p ∈ paths, p.leaf.length = width)
       (fun _ _ => True) := by
   unfold Merkle.readPaths
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
@@ -64,12 +66,12 @@ theorem readPaths_kept {s : Builder} (hs : Allocated s) (t : Transcript) (sorted
   · exact Kept.pure hq _ ⟨_, rfl, trivial⟩ fun _ _ _ => ⟨_, rfl, trivial⟩
   refine Kept.seq (read_kept hb u _ _) fun rest v b' _ _ hb' _ _ => ?_
   refine Kept.seq (Kept.loop _ _ _
-    (fun _ st _ => ∀ r ∈ st.2, r.2.length = leaf - row + row) (fun _ _ _ => True) hb'
+    (fun _ st _ => ∀ r ∈ st.2, r.2.length = width) (fun _ _ _ => True) hb'
     (by simp) (fun _ _ => trivial) fun _ q _ st c v' _ hc hr _ _ => ?_)
     fun st v'' c _ _ hc _ hr => ?_
   · split
     · next ws tail h =>
-      have hw := (LeanPcs.Protocol.Compile.takeRowBack_eq_some h).1
+      have hw := (LeanVM.Protocol.Compile.takeRowBack_eq_some h).1
       refine Kept.pure hc _ ⟨_, rfl, fun r hr' => ?_⟩ fun _ _ _ => ⟨_, rfl, trivial⟩
       rcases Array.mem_push.mp hr' with hr' | rfl
       · exact hr r hr'
@@ -77,8 +79,8 @@ theorem readPaths_kept {s : Builder} (hs : Allocated s) (t : Transcript) (sorted
     · exact Kept.failure_bind
   split
   · refine Kept.guard fun _ => ?_
-    refine (Kept.mapM _ (fun (p : Spec.Verifier.Compile.Opening) _ =>
-      p.leaf.length = leaf - row + row) (fun _ _ _ => True)
+    refine (Kept.mapM _ (fun (p : LeanVM.Protocol.Compile.Opening) _ =>
+      p.leaf.length = width) (fun _ _ _ => True)
       (fun _ _ _ h _ => h) sorted hc fun q _ q' u' hq' _ _ _ => ?_).imp
       (fun _ _ _ _ h => h) (by intros; trivial)
     split
@@ -95,7 +97,7 @@ theorem ListBound.get {xs : List Val} {s : Builder} (h : ListBound xs s) (k : Na
   · rw [getElem!_neg xs k hk]
     exact fun _ e => nomatch e
 
-theorem Bounded.grow {n : Nat} {x : Vector Word n} {s t : Builder} (h : Bounded x s)
+theorem Bounded.grow {n : Nat} {x : Vector Spec.VerifierCircuit.Word n} {s t : Builder} (h : Bounded x s)
     (size : s.values.size ≤ t.values.size) : Bounded x t := fun i hi => Nat.lt_of_lt_of_le (h i hi) size
 
 theorem frees_checked {n : Nat} {s : Builder} (hs : Allocated s) (x : Vector UInt64 n) :
@@ -123,7 +125,7 @@ theorem isBit_word {x : UInt64} (h : IsBit ⟨x⟩) : x = 0 ∨ x = 1 := by
   · exact Or.inl (congrArg K.lane h)
   · exact Or.inr (congrArg K.lane h)
 
-theorem bits_eval (w : Word → UInt64) (hz : w 0 = 0) (ids : List Word)
+theorem bits_eval (w : Spec.VerifierCircuit.Word → UInt64) (hz : w 0 = 0) (ids : List Spec.VerifierCircuit.Word)
     (h : ∀ i ∈ ids, IsBit ⟨w i⟩) :
     (ids.map Val.ofWord).map (eval w) = (ids.map (w · == 1)).map bitE := by
   simp only [List.map_map]

@@ -11,13 +11,13 @@ selector reads one, and as `keep` with no proof word where it reads zero (`switc
 records from both cursors and keeps the pending tags (`switched_stage`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- `CheckedAt` over the active front words. -/
 structure CheckedAtU {α β : Type} (w : Word → UInt64) (s : Builder) (t : Transcript) (f : Walk α)

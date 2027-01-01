@@ -4,7 +4,7 @@ public import Std.Data.HashSet
 public import Pi2.Eval.Circuit.Pack
 public import Pi2.Eval.Circuit.Sponge
 public import Pi2.Eval.Circuit.XSem
-public import LeanPCS.Spec.Pi2.Compile
+public import Spec.Pi2.Compile
 
 /-!
 # `Pi2.Circuit.Graph`: the definitions of the evaluated checks
@@ -12,8 +12,6 @@ public import LeanPCS.Spec.Pi2.Compile
 The definitions of `Pi2.Circuit.Graph` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Graph`), so that the runner compiles no proof module.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

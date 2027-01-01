@@ -8,8 +8,6 @@ import VerifierCircuit.Proof.SizesUAnnouncedRecords
 import VerifierCircuit.Proof.SizesUAnnouncedReplay
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The honest values of the stacking of each run of the size gadget
 
 Each run of `Universal.readAnnounced` from an allocated builder reads its stacking honestly at each assignment that
@@ -23,8 +21,12 @@ builders read them, and a later builder keeps these values (`valuesKept`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout gpow tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout gpow tables)
 
 /-- The values of the cells before a step stay, and an allocated builder stays allocated. -/
 @[instance_reducible] private def keptAllocated : BuilderInvariant where

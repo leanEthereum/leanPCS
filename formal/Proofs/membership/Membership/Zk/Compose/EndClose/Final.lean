@@ -17,13 +17,11 @@ of the honest run, each proved rare: `α` degenerate (`alphaFresh`), `s` degener
   with a first phase and the evaluated `wiringCheck`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
+open OracleComp OracleSpec LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (lazyImpl natCast_div_two_pow plainBase runRom)
 open Membership.Zk.W (wZkLayout)

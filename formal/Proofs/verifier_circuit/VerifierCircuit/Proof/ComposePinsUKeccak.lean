@@ -13,13 +13,13 @@ A layer keeps the reach and a claim of fenced values with an alone value, and th
 fenced slices. The ring switch performs no join.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (switchedSumcheck)
 
 section
@@ -30,12 +30,11 @@ theorem keccakClaims_marked (M : Mark ok G) {out input : List Val} (ho : Marks G
     WEnds ok s tr (keccakClaims out input) fun t r =>
       Marks G t r.1.1 ∧ Marked G t r.1.2 ∧ Marks G t r.2.1 ∧ Marked G t r.2.2 := by
   unfold keccakClaims KeccakGkr.outputWeights
-  refine WEnds.bind M (Transcript.samples_quiet _) (samples_scaler M _) fun u1 tr1 pt q1 hp => ?_
-  refine WEnds.bind M (by repeat quiet_step) (WEnds.lift (eqKernel_marked M fun v m => (hp v m).2))
-    fun u2 tr2 ws q2 hw => ?_
-  have hA : Marks G u2 (ws.take Spec.Verifier.keccakOutputWords) := fun v m => hw v (List.mem_of_mem_take m)
-  have hI : Marks G u2 ((ws.drop Spec.Verifier.keccakInputBase).take Spec.Verifier.keccakInputWords) :=
-    fun v m => hw v (List.mem_of_mem_drop (List.mem_of_mem_take m))
+  refine WEnds.bind M Transcript.sample_quiet (sample_scaler M) fun u1 tr1 r q1 hr => ?_
+  refine WEnds.bind M (by repeat quiet_step) (WEnds.lift (powers_marked M hr.2 _)) fun u2 tr2 ws q2 hw => ?_
+  simp only [List.splitAt_eq]
+  have hA : Marks G u2 (ws.take LeanVM.Protocol.Verifier.keccakOutputWords) := fun v m => hw v (List.mem_of_mem_take m)
+  have hI : Marks G u2 (ws.drop LeanVM.Protocol.Verifier.keccakOutputWords) := fun v m => hw v (List.mem_of_mem_drop m)
   refine WEnds.bind M (by repeat quiet_step) (WEnds.lift (weightsOf_marked M _ hA _)) fun u3 tr3 o q3 hm => ?_
   have q13 := (q1.trans q2).trans q3
   refine WEnds.bind M (by repeat quiet_step) (WEnds.lift (dot_marked M (hA.quiet M q3) (ho.quiet M q13)))

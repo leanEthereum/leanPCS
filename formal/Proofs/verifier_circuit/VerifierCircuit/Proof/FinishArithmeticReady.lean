@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.FinishRecording
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A successful builder step preserves a state predicate and bounds its returned value. -/
 structure StateStep (I : Builder → Prop) {α : Type} (s : Builder) (f : Build α) (post : α → Builder → Prop) : Prop where

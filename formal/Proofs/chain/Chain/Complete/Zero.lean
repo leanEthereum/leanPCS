@@ -15,8 +15,6 @@ public import Pi2.Sound.Openings
 A frame failure with π2's proof made and the frame check's `α` not degenerate has probability zero (`zero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -28,7 +26,10 @@ section
 open Security
 
 open OracleComp OracleSpec
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
 open Security.Recursion
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF evalAt_bind evalAt_fwdF
   liftId liftId_pure liftId_bind bridge mem_support_runFrom_bind mem_support_runFrom)
@@ -44,9 +45,13 @@ theorem recorded_pure_fst {α β : Type} (c : Rpm.Comp α) (f : α → β) :
 end
 
 open OracleComp OracleSpec
-open Spec Spec.Pi2 Spec.Field Spec.Keccak LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF evalAt_bind evalAt_fwdF
   liftId liftId_pure liftId_bind bridge mem_support_runFrom_bind mem_support_runFrom)
 
@@ -66,7 +71,7 @@ theorem checkedWith_true {g : KeccakState → KeccakState} {d : Deployment} {r :
     ∃ claims, Id.run (d.claimsWith r keccakPerm root a.input a.stream) = some claims ∧
       a.openings.toList.map Prod.fst = claims.toList ∧
       ∀ o ∈ a.openings.toList, Frame.wellFormed o.1 = true ∧
-        Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate o.1 o.2) = true := by
+        Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) o.1 o.2) = true := by
   unfold checkedWith at h
   rcases hc : Id.run (d.claimsWith r keccakPerm root a.input a.stream) with _ | claims
   · rw [hc] at h
@@ -194,12 +199,12 @@ theorem zero {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.fold) (hnz
   rw [hembed] at ho
   obtain ⟨r, hr, rfl⟩ := mem_support_runFrom ho
   set g := LeanPcs.Complete.gOf r.2
-  have hg : ∀ x y, LeanPcs.Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
+  have hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
   obtain ⟨hext2, hev⟩ := bridge g (honestWith fwdF d T base st (i, e) prove) lq r hr
   obtain ⟨t, ht⟩ := hev hg
   -- the setups at `g`
   have hps : ((p.1.map fun st ↦ (st.fixed, st.pi2)), p.2) ∈
-      support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+      support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (embed (setupWith fwdF T)))).run []) := by
     rw [embed_setupWith, ← setup_map, Rpm.toOracleComp_map, simulateQ_map, StateT.run_map, support_map]
     exact ⟨p, hp', rfl⟩

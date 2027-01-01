@@ -3,10 +3,11 @@ module
 public import LeanPcs.Zk.Alg.Conds
 public import LeanPcs.Zk.Alg.Lines
 import LeanPcs.WhirProver.Ntt
-import LeanPcs.WhirProver.Mle
+import LeanVM.Prover.Mle
 import LeanVM.ToMathlib.Finset
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
+public import LeanVM.Protocol.Whir.Sound.Weights
 
 /-!
 # The zero-knowledge layout, by cells
@@ -24,16 +25,15 @@ the halves `h = 1` of the lanes with `u_0 = 0`.
 * **The cells of the layout** (`cell_table`), and masks with any cells (`exists_masks`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.ZkAlg
+open LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Field LeanVM.Protocol LeanVM.Protocol.EndToEnd
+open LeanPcs.ZkAlg LeanVM.Protocol.Whir
+  LeanVM.Protocol.Whir.Complete
 
 variable {e : ℕ}
 
@@ -224,17 +224,17 @@ def laneAt (t : Vector K (2 ^ (e + 7))) (u : Fin 6 → Bool) (y : K) : K :=
   laneEval (hatW e) (fun x ↦ cell t x false u) y +
     normVanishingAt e y * laneEval (hatW e) (fun x ↦ cell t x true u) y
 
-/-- **The rows by cells**: the row of level `0` at the position `π` holds, in reverse lane order,
-the `64` lanes at the point `K.ofBits π`, and zeros off the domain. -/
+/-- **The rows by cells**: the row of level `0` at the position `π` holds, lane `0` first, the `64`
+lanes at the point `K.ofBits π`, and zeros off the domain. -/
 theorem stackWordFast_eq_laneAt (he : e + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (e + 7))) (π : ℕ) :
-    Spec.Prover.stackWordFast (e + 7) R t.toArray π =
-      ((List.range 64).map fun s ↦
+    LeanVM.Prover.stackWordFast (e + 7) R 64 t.toArray π =
+      (List.range 64).map fun s ↦
         if π < 2 ^ (e + 1 + R) then laneAt t (fun b : Fin 6 ↦ s.testBit b) (K.ofBits π)
-        else 0).reverse := by
-  have h := congrFun (LeanPcs.WhirProver.Enc.stackWordFast_eq he R (col t)) π
+        else 0 := by
+  have h := congrFun (LeanVM.Prover.Enc.stackWordFast_eq he R 64 (col t)) π
   rw [show (col t).values.toArray = t.toArray from rfl] at h
   rw [h, stackWord]
-  refine congrArg List.reverse (List.map_congr_left fun s hs ↦ ?_)
+  refine List.map_congr_left fun s hs ↦ ?_
   have hs' : s < 64 := List.mem_range.mp hs
   show (if π < 2 ^ (e + 1 + R) then encKAt (e + 1) (blockK (e + 7) (col t) s) π else 0) = _
   split
@@ -310,18 +310,10 @@ theorem foldAll_stack₀_getD_eq_zero (α : Fin 6 → E) (t : Vector K (2 ^ (e +
 
 /-! ## The layout -/
 
-/-- The integer of bits with one more bit below. -/
-theorem bitsToNat_cons {κ : ℕ} (b : Bool) (v : Fin κ → Bool) :
-    bitsToNat (Fin.cons b v : Fin (κ + 1) → Bool) = b.toNat + 2 * bitsToNat v := by
-  simp only [bitsToNat, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ, Fin.val_zero, pow_zero,
-    mul_one, Fin.val_succ, pow_succ, Finset.mul_sum]
-  congr 1
-  exact Finset.sum_congr rfl fun i _ ↦ by ring
-
 /-- The integer of a lane from its first bit and the five others. -/
 theorem bitsToNat_eq_cons (u : Fin 6 → Bool) :
     bitsToNat u = (u 0).toNat + 2 * bitsToNat (Fin.tail u) := by
-  rw [← bitsToNat_cons, Fin.cons_self_tail]
+  rw [← Sound.bitsToNat_cons, Fin.cons_self_tail]
 
 /-- The index of a cell: its position in the lane, then the lane. -/
 theorem idx_split (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
@@ -441,7 +433,7 @@ theorem pointFn_laneC_succ (p : Vector E (e + 5)) (b : Fin 5) :
   have h2 : ¬ (e + 1 + (b.val + 1) = e) := by omega
   have h3 : ¬ (e + 1 + (b.val + 1) = e + 1) := by omega
   simp only [pointFn, laneC, Fin.val_succ, h1, h2, h3, ↓reduceIte, pB, dataFn,
-    LeanPcs.WhirProver.getD_toList]
+    LeanVM.Prover.getD_toList]
   congr 1
   omega
 
@@ -551,7 +543,7 @@ theorem tableEval_table_pointFn (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 
     multilinearEval_split δ.toList (by simp) (pLo (dataFn p)) (pB (dataFn p))]
   simp only [cubeEq_cons, pointFn_laneC_zero, hB, eqb_true, eqb_false, zero_mul,
     Finset.sum_const_zero, add_zero, sub_zero, one_mul, cell_table, Fin.tail_cons, Fin.cons_zero,
-    and_self, ↓reduceIte, dcell, LeanPcs.WhirProver.getD_toList]
+    and_self, ↓reduceIte, dcell, LeanVM.Prover.getD_toList]
   rfl
 
 /-- **The table of data and masks takes at `Zk.point p` the value of the data at `p`**, in the

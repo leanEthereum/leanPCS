@@ -3,12 +3,12 @@ module
 public import VerifierCircuit.Proof.KeccakLayerHead
 public import VerifierCircuit.Proof.BusTablePhase
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem selected_bound {s : Builder} (items : List (Val × Nat)) (test : Nat → Bool)
     (h : ∀ p ∈ items, ValBound p.1 s) : ListBound (items.filterMap fun (v,i) => if test i then some v else none) s := by
@@ -41,7 +41,7 @@ theorem ReplayFor.layerHeadBound {I : Builder → Prop} [KeccakSteps I]
     {s : Builder} (hs : I s) (n step : Nat) (c : Claim) (prod : List Val)
     (hc : ClaimBound c s) (hp : ListBound prod s) : ReplayFor I s (layerHead n step c prod) ValBound := by
   have project : ReplayFor I s (projectionCells c.mu prod) ValBound := ReplayFor.sumTerms hs _ _ false
-    (fun i => selected_bound (c.mu.zip Spec.Verifier.rmfeProject) (fun mask => mask.testBit i)
+    (fun i => selected_bound (c.mu.zip LeanVM.Protocol.Verifier.rmfeProject) (fun mask => mask.testBit i)
         (fun p hit => hc.2.1 _ (List.of_mem_zip hit).1))
     (fun p hit => hp p.1 (List.fst_mem_of_mem_zipIdx hit))
   apply project.bind
@@ -82,9 +82,9 @@ theorem ReplayFor.layerPointBound {I : Builder → Prop} [KeccakSteps I]
   intro a b hb sb ha
   apply (KeccakSteps.add hb a t ha (ht.lift sb)).bind
   intro c d hd _ hc
-  apply (KeccakSteps.add hd c (.constant Spec.Verifier.keccakPointOffset) hc (fun _ e => by cases e)).bind
+  apply (KeccakSteps.add hd c (.constant LeanVM.Protocol.Verifier.keccakPointOffset) hc (fun _ e => by cases e)).bind
   intro f g hg _ hf
-  exact KeccakSteps.mul hg f (.constant Spec.Verifier.yInv) hf (fun _ e => by cases e)
+  exact KeccakSteps.mul hg f (.constant LeanVM.Protocol.Verifier.yInv) hf (fun _ e => by cases e)
 
 theorem layerPoint_replay {s : Builder} (hs : Allocated s) (t : Val) (ht : ValBound t s) : Replay s
     (layerPoint t) ValBound :=
@@ -94,7 +94,7 @@ theorem layerPoint_replay {s : Builder} (hs : Allocated s) (t : Val) (ht : ValBo
 theorem ReplayFor.instanceWeightsBound {I : Builder → Prop} [KeccakSteps I]
     {s : Builder} (hs : I s) (x : Val) (hx : ValBound x s) :
     ReplayFor I s (instanceWeights x) ListBound := by
-  apply (KeccakSteps.powers hs x hx Spec.Verifier.embedBits).bind
+  apply (KeccakSteps.powers hs x hx LeanVM.Protocol.Verifier.embedBits).bind
   intro ps b hb _ hp
   apply ReplayFor.listMap _ hb (fun h e => h.lift e)
   intro mask _ d hd bd

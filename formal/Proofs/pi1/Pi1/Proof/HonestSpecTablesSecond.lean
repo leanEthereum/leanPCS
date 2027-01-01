@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi1.Prover.Second
+public import Spec.Pi1.Prover.Second
 public import Pi1.Proof.HonestSpecBasic
 public import Pi1.Proof.HonestFront
 public import Pi1.Proof.HonestSpecTablesWrite
@@ -15,13 +15,13 @@ after the other (`polyAt_sweep`). So each value that the Spec prover writes to `
 `blockQ_getD`, `shuffleB_getD`, `shuffleQ_getD`, `gateQuotient_getD`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The stacks of `K` words as words of `E`, zero past each array's end. -/
 def arrayStacks (S : ℕ → Array K) (g y : ℕ) : E := ofK ((S g).getD y 0)
@@ -90,7 +90,7 @@ theorem polyAt_columnOn_high (S : ℕ → Array K) {col : Column} {v : ℕ} (hcv
     (hi : i < 2 ^ v) :
     polyAt (arrayStacks S) col (ofK (tag (2 ^ v + i))) = ofK ((Prover.columnOn S col (tag (2 ^ v))).getD i 0) := by
   subst hcv
-  rw [← polyAt_columnOn S col _ hv hi, ofK_tag_add (dvd_refl _) hi, tag_eq_point i, LeanPcs.Field.ofK_add]
+  rw [← polyAt_columnOn S col _ hv hi, ofK_tag_add (dvd_refl _) hi, tag_eq_point i, LeanVM.Parameters.ofK_add]
 
 /-- Entry `k m + r` of arrays of `m` entries put one after the other. -/
 theorem foldl_append_getD {m : ℕ} (F : ℕ → Array K) (hF : ∀ k, (F k).size = m) :
@@ -124,7 +124,7 @@ theorem polyAt_sweep (S : ℕ → Array K) {g : ℕ} (col : Column) (hv : col.va
   have hdvd : 2 ^ col.vars ∣ 2 ^ g + i / 2 ^ col.vars * 2 ^ col.vars :=
     dvd_add (pow_dvd_pow 2 hv) (dvd_mul_left _ _)
   rw [Prover.sweep, ← Nat.div_add_mod' i (2 ^ col.vars), foldl_append_getD _ (fun k ↦ size_columnOn S col _) hk hr,
-    ← polyAt_columnOn S col _ (hv.trans hg) hr, ← tag_eq_point, LeanPcs.Field.ofK_add, ← ofK_tag_add hdvd hr,
+    ← polyAt_columnOn S col _ (hv.trans hg) hr, ← tag_eq_point, LeanVM.Parameters.ofK_add, ← ofK_tag_add hdvd hr,
     add_assoc]
 
 /-! ## Elements and fields -/

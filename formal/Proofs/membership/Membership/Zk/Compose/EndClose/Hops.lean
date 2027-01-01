@@ -13,16 +13,14 @@ public import Membership.Zk.Compose.EndClose.Flat
   revealed values, so their draw commutes with `W`'s and `T`'s commitments and the challenges (`REq.swap_coins`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
-  Spec.LeanIsa
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs LeanVM.Parameters
+  LeanVM.Semantics LeanVM.Arithmetization
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec RomCache RomSim lazyImpl plainBase runRom runS runS_bind runS_pure)
 open Membership.Zk.W (wZkLayout)
@@ -87,7 +85,7 @@ theorem endWith_const (wp : WProve) (x : Run) (wv tv : E) (data : Option TData) 
     endWith wp x wv tv data = (do
       let _ ← wp x.m.wC (wPointR x.r) wv
       let _ ← embedE (indexOpenE x.index x.r)
-      let _ ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
+      let _ ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) x.m.tC
         (tPointR x.r) tv
       pure ()) >>= fun _ ↦ pure b := by
   simp only [endWith, hb, embedE_pure', bind_assoc, pure_bind]

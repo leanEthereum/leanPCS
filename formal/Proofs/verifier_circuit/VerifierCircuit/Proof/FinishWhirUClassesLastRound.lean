@@ -15,13 +15,13 @@ no offset, at any selectors. The offset excludes the one selection that returns 
 selection of two claims that differ by the constant one.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pins.Front (walk_bind lift_run)
 attribute [local instance] growthInvariant
 

@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.FinishWindow
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A transitive relation preserved by builder operations that leave the public port list alone. -/
 class BuilderInvariant where

@@ -3,10 +3,8 @@ module
 public import VerifierCircuit.Proof.BusGkrUStock
 public import VerifierCircuit.Proof.BusGkrUWalk
 public import VerifierCircuit.Proof.BusGkrUSlots
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
+public import Spec.VerifierCircuit.Universal.Bus
 import Mathlib.Algebra.CharP.Two
-
-open LeanPCS
 
 /-! # The bus GKR of a range at each satisfying assignment
 
@@ -20,8 +18,10 @@ continued by zeros to the largest depth of the range (`verifyGkrGrandProductsU_a
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (GkrSlots switchedSumcheck)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (GkrSlots switchedSumcheck)
 
 theorem CheckedAtU.imp {α β : Type} {w : Word → UInt64} {s : Builder} {t : Transcript} {f : Walk α}
     {p : VerifierProgram β} {v : α → β} {B C : α → Builder → Prop} {pre pre' : Prop} {post post' : α → Prop}
@@ -158,10 +158,10 @@ theorem children_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht :
   let after := fun (w : Word → UInt64) (p : E) => do
     VerifierProgram.require (eval w claim = p)
     let y' ← VerifierProgram.sampleChallenges step
-    return ([x, y, z].map (fun (row : List Val) => Spec.Verifier.multilinearEval (row.map (eval w)) y'),
+    return ([x, y, z].map (fun (row : List Val) => LeanVM.Protocol.Verifier.multilinearEval (row.map (eval w)) y'),
       y' ++ List.replicate (2 - step) (0 : E))
   simp only [List.map_cons, List.map_nil]
-  apply CheckedWalk.letValue (fun w ps => after w (Spec.Verifier.polyEval ps (eval w combiner)))
+  apply CheckedWalk.letValue (fun w ps => after w (LeanVM.Protocol.Verifier.polyEval ps (eval w combiner)))
     (CheckedWalk.liftValue hu₃ (Replay.listMap [x, y, z] hb₃ (fun h e => h.lift e) fun row mem _ hq sq =>
         product_replay hq row (listBound_grow (rows row mem).1 sq))
       fun w base => Reads.mapList _ _ (product_reads w base) [x, y, z])
@@ -296,7 +296,9 @@ theorem root_at {w : Word → UInt64} (base : BaseWords w) {s : Builder} {t : Tr
     (if odd = 1 then childrenStock 1 claim combiner else pure (vals, [0, 0])) >>= fun root =>
       if eval w even = 1 then childrenStock 2 claim combiner else pure root
   have same : eval w even = 0 ∨ eval w even = 1 →
-      StockEq (VerifierProgram.sampleChallenge >>= fun c => units (Spec.Verifier.polyEval vals c) c (1 + eval w even))
+      StockEq (VerifierProgram.sampleChallenge >>= fun c => units (LeanVM.Protocol.Verifier.polyEval vals c) c (1 +
+                                                                                                                 eval w
+                                                                                                                     even))
         (rootStock (decide (eval w even = 1)) vals) := by
     intro bool
     refine StockEq.bind (StockEq.of_eq rfl) fun _ c _ _ => StockEq.of_eq ?_
@@ -351,7 +353,7 @@ theorem verifyGkrGrandProductsU_at {w : Word → UInt64} (base : BaseWords w) {s
     (hs : Allocated s) (ht : Ready t s) {slots : GkrSlots} (he : ValBound slots.even s)
     (ha : ∀ a ∈ slots.active, ValBound a s) (shape : slots.active.length = (slots.depth + 1) / 2 - 1) {d : Nat}
     (pos : 1 ≤ d) :
-    CheckedAtU w s t (Universal.verifyGkrGrandProducts slots) (Spec.Verifier.verifyGkrGrandProducts d)
+    CheckedAtU w s t (Universal.verifyGkrGrandProducts slots) (LeanVM.Protocol.Verifier.verifyGkrGrandProducts d)
       (fun r => (eval w r.1, (r.2.1.map (eval w)).take d, r.2.2.map (eval w)))
       (fun r b => ValBound r.1 b ∧ ListBound r.2.1 b ∧ ListBound r.2.2 b ∧ r.2.1.length = slots.depth ∧
         r.2.2.length = 3)
@@ -401,7 +403,7 @@ theorem verifyGkrGrandProductsU_at {w : Word → UInt64} (base : BaseWords w) {s
     omega
   have same (ok : SlotsAt w slots d ∧ d ≤ slots.depth) : StockEq (gkrStockU (decide (eval w slots.even = 1)) bits cut)
       ((fun r => (r.1, r.2.1 ++ List.replicate (slots.depth - d) 0, r.2.2)) <$>
-        Spec.Verifier.verifyGkrGrandProducts d) := by
+        LeanVM.Protocol.Verifier.verifyGkrGrandProducts d) := by
     have parity : decide (eval w slots.even = 1) = decide (d % 2 = 0) := by
       rw [ok.1.1]
       split <;> simp_all

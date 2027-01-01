@@ -1,14 +1,15 @@
 /-
   LeanPcs.Protocol.HashKit
 
-  The hash kit of a compiled verifier: the width of its digests, the Merkle tree at that width, and
-  how a commitment's root travels in the proof and in the sponge.
+  The hash kit of a compiled verifier: the width of its digests, one opening of the Merkle tree at
+  that width, and how a commitment's root travels in the proof and in the sponge.
 -/
 
 module
 
-public import LeanPcs.Common.FieldLaws
-public import LeanPCS.Spec.Verifier.Lib
+public import Common.FieldLaws
+public import Spec.Verifier.Lib
+public import LeanVM.Protocol.RunWithHash
 
 /-!
 # The hash kit
@@ -17,66 +18,29 @@ The random-oracle theorem of the compiled verifier (`LeanPcs.Protocol.Compile.Ro
 verifier whose Merkle trees and seed are hashed by one hash with digests of `w` 64-bit words
 (`Digest w`). The verifier's is Keccak-256 (`w = 4`, `HashKit.keccak`), leanPCS's SHAKE256-320 (`w = 5`).
 
-* **The tree** (`Merkle`): the statement's tree (`pairUp`, `climbLevels`, `openWith`) at any width,
-  with a hash `H : Bytes → m (Digest w)` called on the message: a node's is its two children's
-  bytes, `16 w` of them, a leaf's its words' bytes.
+* **The opening** (`Merkle.Opening`, `Merkle.openOne`): one query's opening in the tree of
+  `Merkle` at any width and its check, with a hash `H : Bytes → m (Digest w)`
+  called on the message: a node's is its two children's bytes, `16 w` of them, a leaf's its words'
+  bytes.
 * **The kit** (`HashKit w`): the suffix every such message carries in the oracle (`tag`), and a
   commitment's root in the proof and in the sponge: its bytes (`takeRoot`, `rootBytes`) and the two
   scalars it is absorbed as (`scalars`, `ofScalars`).
 * **The state of a run** (`RunState w`): the sponge, the bytes not yet read and the roots.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
-open Spec.Verifier.Compile
+open LeanVM.Protocol.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.LeanPCS.Spec.Field Spec.Keccak
-
-/-- A digest of `w` 64-bit words: `Digest256` at `w = 4`. -/
-abbrev Digest (w : ℕ) : Type := Vector UInt64 w
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol (Digest256)
 
 namespace Merkle
 
 variable {w : ℕ}
-
-/-- The `8 w` bytes of a digest, its words little-endian. -/
-def digestBytes (digest : Digest w) : Bytes := digest.toList.flatMap wordBytes
-
-/-- The digest of `8 w` bytes, `w` little-endian words. -/
-def digestOfBytes (bytes : Bytes) : Digest w := Vector.ofFn fun i ↦ littleEndianLane bytes i
-
-/-- A digest from the back: the last `8 w` bytes. -/
-def takeDigestBack (bytes : Bytes) : Option (Digest w × Bytes) :=
-  (takeBytesBack (8 * w) bytes).map fun (digest, rest) ↦ (digestOfBytes digest, rest)
-
-/-- Node `i` beside its sibling: the parent's index, the left node and the right one. -/
-def beside (i : ℕ) (node sibling : Digest w) : ℕ × Digest w × Digest w :=
-  if i % 2 = 0 then (i / 2, node, sibling) else (i / 2, sibling, node)
-
-/-- One level of an opening's nodes, ascending, each beside its sibling: the next node where it is
-the sibling, else a digest read from the back. -/
-def pairUp : List (ℕ × Digest w) → Bytes → Option (List (ℕ × Digest w × Digest w) × Bytes)
-  | [], bytes => some ([], bytes)
-  | [(i, node)], bytes =>
-    (takeDigestBack bytes).map fun (sibling, bytes) ↦ ([beside i node sibling], bytes)
-  | (i, node) :: (j, next) :: rest, bytes =>
-    if i % 2 = 0 ∧ j = i + 1 then
-      (pairUp rest bytes).map fun (pairs, bytes) ↦ ((i / 2, node, next) :: pairs, bytes)
-    else do
-      let (sibling, bytes) ← takeDigestBack bytes
-      let (pairs, bytes) ← pairUp ((j, next) :: rest) bytes
-      pure (beside i node sibling :: pairs, bytes)
-termination_by nodes => nodes.length
-
-/-- The sibling of node `q` among a level's pairs. -/
-def siblingIn (pairs : List (ℕ × Digest w × Digest w)) (q : ℕ) : Digest w :=
-  match pairs.find? (·.1 = q / 2) with
-  | some (_, l, r) => if q % 2 = 0 then r else l
-  | none => default
 
 /-- One query's opening as the verifier rebuilds it: the position, the leaf's words and the
 siblings from the leaf up. -/
@@ -90,37 +54,14 @@ section Run
 
 variable {m : Type → Type} [Monad m] (H : Bytes → m (Digest w))
 
-/-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
-whether `node` is the left child. -/
-def climb : Digest w → ℕ → List (Digest w) → m (Digest w)
-  | node, _, [] => pure node
-  | node, q, s :: ss => do
-    let parent ← if q % 2 = 0 then H (digestBytes node ++ digestBytes s)
-      else H (digestBytes s ++ digestBytes node)
-    climb parent (q / 2) ss
-
 /-- Check one opening against a root of the given shape at position `q`: its leaf's width, its
 path's length, and its path's climb from its leaf's digest. -/
 def openOne (root : Digest w) (height width q : ℕ) (o : Opening w) : m Bool :=
   if o.leaf.length = width ∧ o.path.length = height then do
     let leafDigest ← H (o.leaf.flatMap K.toBytes)
-    let top ← climb H leafDigest q o.path
+    let top ← climbWithHash H leafDigest q o.path
     pure (decide (top.toList = root.toList))
   else pure false
-
-/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling no node
-gives: every level's pairs, leaves first, and the nodes they reach. -/
-def climbLevels : ℕ → List (ℕ × Digest w) → Bytes →
-    m (Option (List (List (ℕ × Digest w × Digest w)) × List (ℕ × Digest w) × Bytes))
-  | 0, nodes, bytes => pure (some ([], nodes, bytes))
-  | height + 1, nodes, bytes => match pairUp nodes bytes with
-    | none => pure none
-    | some (pairs, bytes) => do
-      let up ← pairs.mapM fun (i, l, r) ↦ do
-        pure (i, ← H (digestBytes l ++ digestBytes r))
-      match ← climbLevels height up bytes with
-      | none => pure none
-      | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
 
 end Run
 
@@ -160,60 +101,12 @@ structure HashKit (w : ℕ) where
   width_le : w ≤ 9
 
 /-- The state of a run at a hash kit: the sponge, the bytes not yet read, and the roots read so
-far, each with its tree's height, leaf width and row width. -/
+far, each with its tree's height and leaf width. -/
 structure RunState (w : ℕ) where
   sponge : Sponge
   /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
-  roots : List (Digest w × ℕ × ℕ × ℕ)
+  roots : List (Digest w × ℕ × ℕ)
 
 end LeanPcs.Protocol.Compile
-end
-
-namespace LeanPCS.Spec.Verifier.Compile
-
-@[expose] public section
-
-open LeanPcs.Protocol.Compile
-open _root_.LeanPCS.Spec.Field
-
-/-- A stock opening as an opening of the tree at any width. -/
-def Opening.wide (o : Opening) : Merkle.Opening 4 := ⟨o.leafIndex, o.leaf, o.path⟩
-
-end
-end LeanPCS.Spec.Verifier.Compile
-
-@[expose] public section
-namespace LeanPcs.Protocol.Compile
-
-open _root_.LeanPCS.Spec.Field
-
-/-- An opening of the tree of four-word digests as a stock opening. -/
-def Merkle.Opening.stock (o : Merkle.Opening 4) : Spec.Verifier.Compile.Opening :=
-  ⟨o.leafIndex, o.leaf, o.path⟩
-
-end LeanPcs.Protocol.Compile
-end
-
-namespace LeanPCS.Spec.Verifier.Compile
-
-@[expose] public section
-
-open LeanPcs.Protocol.Compile
-open _root_.LeanPCS.Spec.Field
-
-@[simp] theorem Opening.stock_wide (o : Opening) : o.wide.stock = o := rfl
-
-end
-end LeanPCS.Spec.Verifier.Compile
-
-@[expose] public section
-namespace LeanPcs.Protocol.Compile
-
-open _root_.LeanPCS.Spec.Field
-
-@[simp] theorem Merkle.Opening.wide_stock (o : Merkle.Opening 4) : o.stock.wide = o := rfl
-
-end LeanPcs.Protocol.Compile
-
 end

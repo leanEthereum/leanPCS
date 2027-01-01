@@ -5,9 +5,7 @@ import Mathlib.Tactic.Basic
 import Mathlib.Tactic.FinCases
 import LeanPcs.Field
 public import Mathlib.Tactic.ToDual
-public import LeanPCS.Spec.VerifierCircuit.Builder
-
-open LeanPCS
+public import Spec.VerifierCircuit.Builder
 
 @[expose] public section
 
@@ -96,9 +94,9 @@ private theorem read_eq (x : Ext) (u w : Word → UInt64)
   rw [eq _ (by simp), eq _ (by simp), eq _ (by simp)]
 
 private theorem read_inK (x : Ext) (w : Word → UInt64) (hz : w 0 = 0) (hx : inK x) :
-    readExt w x = Spec.Field.ofK ⟨w x[0]⟩ := by
+    readExt w x = LeanVM.Parameters.ofK ⟨w x[0]⟩ := by
   simp [inK] at hx
-  simp [readExt, hx, hz, Spec.Field.ofK]
+  simp [readExt, hx, hz, LeanVM.Parameters.ofK]
   rfl
 
 /-- An owned output can be assigned to the product plus addend while every remaining
@@ -146,9 +144,9 @@ theorem extend_owned_gate (g : Gate) (p : Array Bool) (u : Array Nat) (rest : Li
       simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq] at he
       obtain ⟨⟨⟨⟨hk, hzero⟩,ha⟩,hb⟩,hc⟩ := he
       rw [hzero, hz]
-      have base := LeanPcs.Field.ofK_mul (⟨w g.a[0]⟩ : Spec.Field.K) ⟨w g.b[0]⟩
+      have base := LeanVM.Parameters.ofK_mul (⟨w g.a[0]⟩ : LeanVM.Parameters.K) ⟨w g.b[0]⟩
       dsimp only [out]
-      rw [read_inK _ _ hz ha, read_inK _ _ hz hb, read_inK _ _ hz hc, ← base, ← LeanPcs.Field.ofK_add]
+      rw [read_inK _ _ hz ha, read_inK _ _ hz hb, read_inK _ _ hz hc, ← base, ← LeanVM.Parameters.ofK_add]
       fin_cases k <;> first | contradiction | rfl
     next hp =>
       have ex : ∃ l : Fin 3, g.d[l] = g.d[k] := ⟨k,rfl⟩
@@ -162,9 +160,9 @@ theorem extend_owned_gate (g : Gate) (p : Array Bool) (u : Array Nat) (rest : Li
   rw [read_eq g.a v w (fun i hi => same i (.inl (by simp [inputs, hi]))),
       read_eq g.b v w (fun i hi => same i (.inl (by simp [inputs, hi]))),
       read_eq g.c v w (fun i hi => same i (.inl (by simp [inputs, hi])))]
-  change Spec.Field.E.ofLimbs ⟨v g.d[0]⟩ ⟨v g.d[1]⟩ ⟨v g.d[2]⟩ = out
-  exact Spec.Field.E.ext_c (congrArg Spec.Field.K.ofLane (assigned 0))
-    (congrArg Spec.Field.K.ofLane (assigned 1)) (congrArg Spec.Field.K.ofLane (assigned 2))
+  change LeanVM.Parameters.E.ofLimbs ⟨v g.d[0]⟩ ⟨v g.d[1]⟩ ⟨v g.d[2]⟩ = out
+  exact LeanVM.Parameters.E.ext_c (congrArg LeanVM.Parameters.K.ofLane (assigned 0))
+    (congrArg LeanVM.Parameters.K.ofLane (assigned 1)) (congrArg LeanVM.Parameters.K.ofLane (assigned 2))
 
 
 theorem extend_dead_gate (g : Gate) (p : Array Bool) (u : Array Nat) (rest : List Word)

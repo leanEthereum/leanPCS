@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.WhirLevelUKeptLevel
 public import VerifierCircuit.Proof.WhirLevelUKeptLast
 import VerifierCircuit.Proof.WhirLevelUFacts
 
-open LeanPCS
-
 /-! # The levels and the last part of the opening against the stock opening of a class
 
 An induction over the levels from `k` on (`levels_keptU`) joins the runs of `level_keptU`. These are the step to the
@@ -17,8 +15,11 @@ the levels (`last_keptU`) closes the stock run.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 theorem AddsAll.append {w : Word → UInt64} {p q r : Universal.Merkle.Pool} {xs ys : List (HashPool.Pool K K)}
     (h₁ : AddsAll w p q xs) (h₂ : AddsAll w q r ys) : AddsAll w p r (xs ++ ys) where

@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.SizesUStackReplay
 import Batteries.Control.Lemmas
 import Mathlib.Data.List.ReduceOption
 
-open LeanPCS
-
 /-! # The honest values of the stacking
 
 At an honest run of `Stacking.new` whose one-hots hold a class with a stock layout, each assignment that agrees with the
@@ -21,8 +19,12 @@ at blocks whose powers are the constants `x^index`.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout Placement buildLayout gpow keccakSlot opKeccak qkeccak stackOffsets tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout Placement buildLayout gpow keccakSlot opKeccak qkeccak stackOffsets tables)
 
 attribute [local instance] lexOrd
 
@@ -100,7 +102,7 @@ stock layout `lc`, each assignment that agrees with the end reads the stacking a
 of each column block as `x^index`. The hypotheses are those of `stacking_replay` and `stacking_blocks_replay`. -/
 theorem stacking_honest {s : Builder} (hs : Allocated s) (honest : Honest s) {memory : OneHot}
     {heights : List OneHot} {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
     (push : l.push.length = (tables.map (·.flushes.push.length)).sum)
     (pull : l.pull.length = (tables.map (·.flushes.pull.length)).sum)
     (hm : OneHotBound memory s) (hh : ∀ o ∈ heights, OneHotBound o s) (heightCount : tables.length ≤ heights.length)

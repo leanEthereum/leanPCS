@@ -1,7 +1,7 @@
 module
 
 public import Pi1.Proof.HonestSpecRoundsLoop
-public import LeanPCS.Spec.Pi1.Prover
+public import Spec.Pi1.Prover
 
 /-!
 # The Spec prover's stages as written rounds
@@ -13,14 +13,16 @@ the row rounds (`foldlM_bind_writeRounds_inv`, a loop of one or two rounds an it
 continuations equal at each transcript that the stage can write.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (KeccakChannel)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Proof.FiatShamir
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (KeccakChannel)
 open Pi1.Proof.Knowledge (chainLayout)
 
 /-- Challenge `j` of each round of the transcript `D`. -/

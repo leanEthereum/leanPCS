@@ -1,17 +1,17 @@
 module
 
 public import VerifierCircuit.Proof.FinishLive
-import LeanPcs.Common.FieldLaws
+import Common.FieldLaws
 import Std.Data.TreeMap.Lemmas
 import Mathlib.Tactic.Tauto
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 abbrev Products := Std.TreeMap (Array Word) Nat
 abbrev Gates := Array (Option Gate)

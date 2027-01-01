@@ -13,15 +13,15 @@ its values at the tags (`columnK_tag`). The setup writes each column of `F` once
 (`fPlaced_spec`), so `F` holds the coefficients of each column's values (`ColumnHolds`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset LeanPcs.Field
-open LeanPCS.Spec.Pi1 (bCoefficients)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (bCoefficients)
+open Spec.VerifierCircuit (Circuit)
 
 /-! ## Columns at the tags -/
 

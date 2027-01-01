@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.FinishBits
 public import VerifierCircuit.Proof.Shuffle
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private def scatter {α β : Type} (f : α → β) (xs : List (α × Nat)) (a : Array β) :=
   xs.foldl (fun t r => t.setIfInBounds r.2 (f r.1)) a

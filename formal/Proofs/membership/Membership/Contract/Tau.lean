@@ -11,8 +11,6 @@ kernel computed in `Membership.Claims.Tau` (`rowsVanishing_23_lanes`), which are
 `tauK`: **`tau_eq : rowsVanishing 23 = tauK`**.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Contract.Program

@@ -10,14 +10,14 @@ input words and the front classes, and gives a claim and a residual of data valu
 of data values (`levelAfterRowsU_frontClasses`). `LevelCarried` holds the facts that a level carries from step to step.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Openings Level)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Openings Level)
 attribute [local instance] growthInvariant
 
 /-- The state after a level. The queue is ready with no retained challenge, the pool has its bound, the claim and the

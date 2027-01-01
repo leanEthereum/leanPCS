@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelU
 
-open LeanPCS
-
 /-! # Stock runs over the active front words and the back bytes of the openings
 
 `BackRunU` composes as `BackRun` does. A switched step runs its stock program where its selector reads one and
@@ -15,7 +13,10 @@ reads nothing where it reads zero (`switched_back`), and a present walk lemma of
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem BackRunU.pure {β : Type} (w : Word → UInt64) (t : Transcript) (roots : Roots) (b : β) :
     BackRunU w t t roots [] [] (Pure.pure b) b :=
@@ -76,9 +77,9 @@ theorem BackRunU.require {β : Type} {w : Word → UInt64} {t u : Transcript} {r
 /-- The opened leaves of commitment `i`. The end transcript has the front words of the start, a sponge that reads
 as the start's, and units over no front word. -/
 theorem BackRunU.query {w : Word → UInt64} {t u : Transcript} {roots : Roots} {i : Nat} {xs : List Nat}
-    {root : Digest256} {h width row : Nat} (hr : roots[i]? = some (root, h, width, row)) {back : Bytes}
+    {root : Digest256} {h width : Nat} (hr : roots[i]? = some (root, h, width)) {back : Bytes}
     {leaves : List (List K)}
-    (ho : ∀ rest, ∃ openings : List Compile.Opening, Id.run (openWith (m := Id) keccakF1600 root h width row xs
+    (ho : ∀ rest, ∃ openings : List Compile.Opening, Id.run (openWith (m := Id) keccakF1600 root h width xs
       (rest ++ back)) = some (openings, rest) ∧ openings.map (·.leaf) = leaves)
     (front : u.front = t.front)
     (units : ∃ us, u.units.toList = t.units.toList ++ us ∧ ∀ x ∈ us, t.front.size ≤ x.1 ∧ x.2.1 ≤ t.front.size)
@@ -88,10 +89,10 @@ theorem BackRunU.query {w : Word → UInt64} {t u : Transcript} {roots : Roots} 
   refine ⟨[], us, by simp [front], hus, fun x hx => by rw [front]; exact rus x hx, fun rest log => ?_⟩
   obtain ⟨openings, hrun, rfl⟩ := ho rest
   refine ⟨{ log with openings := log.openings ++ [openings] }, ?_⟩
-  simp only [stockRun, VerifierProgram.queryOpenings, Spec.Verifier.Compile.run, stockState, hr, activeWords,
+  simp only [stockRun, VerifierProgram.queryOpenings, LeanVM.Protocol.Compile.run, stockState, hr, activeWords,
     List.zipIdx_nil, List.filter_nil, List.map_nil, frontBytes, List.flatMap_nil, List.nil_append, List.append_nil,
     sponge]
-  rw [show openWith (m := Id) keccakF1600 root h width row xs (rest ++ back) = some (openings, rest) from hrun]
+  rw [show openWith (m := Id) keccakF1600 root h width xs (rest ++ back) = some (openings, rest) from hrun]
   rfl
 
 /-- A unit whose selector reads one keeps a run, at an end transcript with the same front words and a sponge that

@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.KeccakUSwitched
 public import VerifierCircuit.Proof.KeccakLayers
 public import VerifierCircuit.Proof.BusOffsetPolynomials
 
-open LeanPCS
-
 /-! # A layer of the Keccak reduction at a height that is data, against the stock layer of the class
 
 A layer of the circuit is the present check and challenge (`layerHeadU`), the switched sumcheck over the pack and
@@ -17,10 +15,12 @@ segment coordinates at the largest height, and the present rest (`layerTailU`). 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
-open LeanPCS.Spec.Verifier (productBits keccakLocalBits keccakSegmentBits keccakSegments KeccakClaim)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanVM.Protocol.Verifier (productBits keccakLocalBits keccakSegmentBits keccakSegments KeccakClaim)
 
 /-- The stock claim of the class is the claim of the circuit without the `d` zeros from position `cut` of its point. -/
 def stockClaim (w : Word → UInt64) (cut d : Nat) (c : Claim) : KeccakClaim := unpadClaim cut d (claimValue w c)
@@ -52,14 +52,14 @@ theorem verifyLayerU_split (height : OneHot) (n step : Nat) (c : Claim) :
 def stockHeadU (k step : Nat) (q : KeccakClaim) : VerifierProgram (List E × E × E) := do
   let prod ← VerifierProgram.readScalars productBits
   VerifierProgram.require (headValue k step q prod = q.value)
-  let s := Spec.Verifier.keccakLayerPoint (← VerifierProgram.sampleChallenge)
-  let mu := Spec.Verifier.keccakInstanceWeights s
-  pure (mu,Spec.Verifier.sumE mu,Spec.Verifier.polyEval prod s)
+  let s := LeanVM.Protocol.Verifier.keccakLayerPoint (← VerifierProgram.sampleChallenge)
+  let mu := LeanVM.Protocol.Verifier.keccakInstanceWeights s
+  pure (mu,LeanVM.Protocol.Verifier.sumE mu,LeanVM.Protocol.Verifier.polyEval prod s)
 
 theorem stockLayer_split (k step : Nat) (q : KeccakClaim) :
-    Spec.Verifier.verifyKeccakLayer k step q = (do
+    LeanVM.Protocol.Verifier.verifyKeccakLayer k step q = (do
       let (mu,kappa,start) ← stockHeadU k step q
-      let xy ← Spec.Verifier.sumcheck start 3 (q.point.map some)
+      let xy ← LeanVM.Protocol.Verifier.sumcheck start 3 (q.point.map some)
       stockPack q.weights mu kappa xy) := by
   simp only [stockLayer_grouped,stockHeadU,stockCheckLayer,stockRound,stock_bind_assoc]
   rfl
@@ -143,9 +143,9 @@ theorem layerHeadU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
   let vp := prod.map (eval w)
   apply CheckedAt.letValue (fun x => do
       VerifierProgram.require (x = q.value)
-      let r := Spec.Verifier.keccakLayerPoint (← VerifierProgram.sampleChallenge)
-      let mu := Spec.Verifier.keccakInstanceWeights r
-      pure (mu,Spec.Verifier.sumE mu,Spec.Verifier.polyEval vp r))
+      let r := LeanVM.Protocol.Verifier.keccakLayerPoint (← VerifierProgram.sampleChallenge)
+      let mu := LeanVM.Protocol.Verifier.keccakInstanceWeights r
+      pure (mu,LeanVM.Protocol.Verifier.sumE mu,LeanVM.Protocol.Verifier.polyEval vp r))
     (CheckedAt.value hu (layerHead_replay hb (k + d) step c prod (hc.grow sb) hp).partial
       (layerHead_raw w base (k + d) step c prod pv) (head prod pv))
   intro p v e he be hv hp'
@@ -153,17 +153,19 @@ theorem layerHeadU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
   intro _ x f hf ef hx _
   apply (challenge_at hf hx w base _).plainBind
   intro ch z g hg fg hz hch
-  apply CheckedAt.letValue (fun r => (let mu := Spec.Verifier.keccakInstanceWeights r
-      pure (mu,Spec.Verifier.sumE mu,Spec.Verifier.polyEval vp r) : VerifierProgram _))
+  apply CheckedAt.letValue (fun r => (let mu := LeanVM.Protocol.Verifier.keccakInstanceWeights r pure
+                                                 (mu,LeanVM.Protocol.Verifier.sumE mu,LeanVM.Protocol.Verifier.polyEval
+                                                     vp r) : VerifierProgram _))
     (CheckedAt.value hz (layerPoint_replay hg ch hch).partial (layerPoint_stock w base ch).raw
       (fun _ => layerPoint_stock w base ch))
   intro r u₁ b₁ hb₁ gb hu₁ hr
-  apply CheckedAt.letValue (fun mu => (pure (mu,Spec.Verifier.sumE mu,Spec.Verifier.polyEval vp (eval w r)) :
+  apply CheckedAt.letValue (fun mu => (pure (mu,LeanVM.Protocol.Verifier.sumE mu,LeanVM.Protocol.Verifier.polyEval vp
+                                              (eval w r)) :
       VerifierProgram _))
     (CheckedAt.value hu₁ (instanceWeights_replay hb₁ r hr).partial (instanceWeights_stock w base r).raw
       (fun _ => instanceWeights_stock w base r))
   intro mu u₂ b₂ hb₂ bb hu₂ hm
-  apply CheckedAt.letValue (fun kappa => (pure (mu.map (eval w),kappa,Spec.Verifier.polyEval vp (eval w r)) :
+  apply CheckedAt.letValue (fun kappa => (pure (mu.map (eval w),kappa,LeanVM.Protocol.Verifier.polyEval vp (eval w r)) :
       VerifierProgram _))
     (CheckedAt.value hu₂ (sum_replay hb₂ mu hm).partial (sum_reads w base mu).raw (fun _ => sum_reads w base mu))
   intro kappa u₃ b₃ hb₃ bc hu₃ hk
@@ -241,7 +243,7 @@ theorem verifyLayerU_at (F : SwitchedExtract At) {s : Builder} {t : Transcript} 
     (hh : ∀ x ∈ height.entries, ValBound x s) (entries : 0 < height.entries.length) (four : 4 ≤ k)
     (top : height.high = k + d) (len : c.point.length = k + d - 3) :
     At w s t (Universal.KeccakGkr.verifyLayer height (k + d) step c)
-      (Spec.Verifier.verifyKeccakLayer k step (stockClaim w (k - 4) d c))
+      (LeanVM.Protocol.Verifier.verifyKeccakLayer k step (stockClaim w (k - 4) d c))
       (stockClaim w (k - 4) d) (fun q b => ClaimBound q b ∧ q.point.length = c.point.length)
       (OneHotAt w height k ∧ weightShape w c.weights ∧ ZerosAt (k - 4) d (c.point.map (eval w)))
       (fun q => weightShape w q.weights ∧ ZerosAt (k - 4) d (q.point.map (eval w))) := by

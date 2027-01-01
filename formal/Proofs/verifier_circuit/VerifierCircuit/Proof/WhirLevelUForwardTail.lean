@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.WhirLevelUForwardSteps
 public import VerifierCircuit.Proof.WhirLevelUKeptEnd
 public import VerifierCircuit.Proof.WhirAlgebra
 
-open LeanPCS
-
 /-! # The end of a level from an accepting stock run
 
 After the opening of its tree, a level only lifts build steps: the coordinates of the queries, the glued claim, the
@@ -17,8 +15,10 @@ records honestly (`LiftedRun`), so it replays the empty stock program.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- A run of `f` from `t` that keeps the transcript and records honestly. -/
 def LiftedRun {α : Type} (s : Builder) (t : Transcript) (f : Walk α) (P : α → Builder → Prop) : Prop :=

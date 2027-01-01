@@ -13,15 +13,15 @@ that the circuit's public words hold (`portWords_eq`). So the honest ports start
 bytecode's point and its true value (**`ports_honest`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit words)
-open LeanPCS.Security.Pi1 (Input)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit words)
+open Security.Pi1 (Input)
 
 theorem getElem?_flatMap_words : ∀ (rest : List E) {e : ℕ} (k : Fin 3), e < rest.length →
     (rest.flatMap fun x ↦ (words x).toList)[3 * e + k]? = rest[e]?.map fun x ↦ (words x)[k]
@@ -95,8 +95,9 @@ theorem length_drop_portsOf {c : Circuit} {bytecode : List UInt64} {shape root :
 
 /-- **The honest ports of a witness** start with the input's words, then send the bytecode's point and value, and
 the value is the bytecode term of `F` at the point. -/
-theorem ports_honest {p : Spec.LeanIsa.LeanIsaProgram} {c : Circuit} {bytecode : List UInt64}
-    {shape root : Spec.Bytes} {s : Setup} (hprog : bytecode.map K.ofLane = Spec.LeanIsa.bytecodeWords p)
+theorem ports_honest {p : LeanVM.Semantics.LeanIsaProgram} {c : Circuit} {bytecode : List UInt64} {shape root :
+                                                                                                    Spec.Bytes} {s :
+                                                                                                                  Setup} (hprog : bytecode.map K.ofLane = LeanVM.bytecodeWords p)
     (hs : Setup.new c bytecode shape root = some s) {i : Input} {w : Array UInt64}
     (hsat : VerifierCircuit.Statement.satisfied p c i w) :
     (portsOf c w).take inputPorts = Spec.Record.publicWords i.toList ∧
@@ -104,8 +105,8 @@ theorem ports_honest {p : Spec.LeanIsa.LeanIsaProgram} {c : Circuit} {bytecode :
   obtain ⟨point, hpoint, hsat⟩ := hsat
   obtain ⟨hbl, hsize, -, -⟩ := setup_new c bytecode hs
   obtain ⟨-, -, hvars⟩ := Knowledge.setup_facts hs
-  set code := Spec.LeanIsa.bytecodeWords p
-  set value := Spec.Verifier.multilinearEval (code.map ofK) point
+  set code := LeanVM.bytecodeWords p
+  set value := LeanVM.Protocol.Verifier.multilinearEval (code.map ofK) point
   have hlen : point.length = bits bytecode.length := by
     have h : 2 ^ point.length = 2 ^ bits bytecode.length := by
       rw [hpoint, ← hbl, ← hprog, List.length_map]
@@ -119,7 +120,7 @@ theorem ports_honest {p : Spec.LeanIsa.LeanIsaProgram} {c : Circuit} {bytecode :
   refine ⟨rfl, by simp [hlen, hvars], ?_⟩
   unfold Knowledge.BytecodeTrue
   rw [List.drop_left' hpw, List.dropLast_concat, ← List.append_assoc, List.getLastD_concat, hvars, ← hlen]
-  show Spec.Verifier.multilinearEval (code.map ofK) point = _
+  show LeanVM.Protocol.Verifier.multilinearEval (code.map ofK) point = _
   rw [Knowledge.multilinearEval_eq_rowValue _ _ (by rw [List.length_map, hpoint]), rowValue]
   refine Finset.sum_congr rfl fun k hk ↦ ?_
   rw [Finset.mem_range, hpoint] at hk

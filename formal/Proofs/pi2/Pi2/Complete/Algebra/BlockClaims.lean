@@ -16,14 +16,12 @@ import Mathlib.Tactic.LinearCombination
   values (`W`'s, `block_witness_claim_honest`; `Q`'s, `block_quotient_claim_honest`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
-open LeanPcs.Field
+open Finset Polynomial LeanVM.Parameters LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open LeanPcs.Field LeanVM.Parameters
 
 local notation "sq" => QuotientSecurity.sq
 

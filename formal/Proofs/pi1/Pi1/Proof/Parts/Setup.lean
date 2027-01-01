@@ -1,12 +1,12 @@
 module
 
 public import Pi1.Statement.Setup
-public import LeanPCS.Spec.Pi1.Verifier
-public import LeanPCS.Spec.Pi1.Setup
-public import LeanPCS.Spec.VerifierCircuit.Builder
+public import Spec.Pi1.Verifier
+public import Spec.Pi1.Setup
+public import Spec.VerifierCircuit.Builder
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Data.Set.Function
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 
 /-!
 # π1's setup as the proofs take it
@@ -16,14 +16,14 @@ A column's words read at a point (`columnAt`), its polynomial in basis `B` (`pol
 (`CopyLayout`), the setup fits π1's argument (`SetupFits`), and the numerator of π1's soundness error (`pi1Error`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 /-- A table's multilinear extension at `r`, low coordinate first. -/
 def rowValue (w : ℕ → E) (r : List E) : E := ∑ row ∈ range (2 ^ r.length), eqAt r row * w row

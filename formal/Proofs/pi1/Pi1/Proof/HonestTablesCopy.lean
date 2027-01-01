@@ -11,14 +11,14 @@ pins of a witness give the cells of a constant its words, so an operand reads th
 (`honestValue_operand`). In the honest tables each use of a node has the node's honest value (`value_use`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Gate Permutation)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Gate Permutation)
 
 variable (c : Circuit) (w : Array UInt64)
 
@@ -129,7 +129,7 @@ theorem keccak_lane (hperm : ∀ p ∈ c.permutations, p.Holds fun k ↦ w.getD 
     rw [laneOf, ite_eq_left h25, getElem!_pos _ l h25]
     exact congrArg K.ofLane h
   · obtain ⟨l, rfl⟩ : ∃ l', l = 25 + l' := ⟨l - 25, by omega⟩
-    have hp : c.permutations[i].output.map (w.getD · 0) = Spec.Keccak.keccakF1600 (c.permutations[i].input.map
+    have hp : c.permutations[i].output.map (w.getD · 0) = LeanVM.Semantics.keccakF1600 (c.permutations[i].input.map
         (w.getD · 0)) := hperm _ (Array.getElem_mem hi)
     have h := Vector.ext_iff.mp (output_honest (packsOf c) (inputsOf c w) hv hc) l (by omega)
     rw [output, Vector.getElem_ofFn, hin, ← hp, Vector.getElem_map] at h

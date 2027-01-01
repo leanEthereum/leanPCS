@@ -21,13 +21,11 @@ function on the cube) in the subset, `κ_b = 1` on the coordinates the support l
 * `sepSupp_inG`: `G` holds `SepSupp 5`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.W
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk LeanPcs.ZkAlg Finset
+open LeanVM.Parameters LeanPcs.Zk LeanPcs.ZkAlg Finset LeanVM.Protocol.Whir
 
 /-! ## Pairing restricted relations -/
 

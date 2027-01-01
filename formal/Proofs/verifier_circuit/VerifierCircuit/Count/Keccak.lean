@@ -1,20 +1,18 @@
 module
 
 public import VerifierCircuit.Count.Library
-public import LeanPCS.Spec.VerifierCircuit.Universal.Keccak
-public import LeanPCS.Spec.VerifierCircuit.Universal.RingSwitch
+public import Spec.VerifierCircuit.Universal.Keccak
+public import Spec.VerifierCircuit.Universal.RingSwitch
 import VerifierCircuit.Proof.KeccakUGrouped
 
 /-! # The sizes of the Keccak reduction and the ring switch -/
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
 open Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
-open Spec.Verifier (Window keccakInputWords keccakSegments keccakDepth)
+open LeanVM.Protocol.Verifier (Window keccakInputWords keccakSegments keccakDepth)
 open Proof
 
 /-! ## The word windows -/
@@ -33,12 +31,12 @@ theorem weightsOf_costs (windows : Nat → List Window) (ws : List Val) (len : N
   have := bits w h
   count_auto
 
-theorem outputWeights_costs (ws : List Val) (hw : ws.length ≤ Spec.Verifier.keccakOutputWords) :
+theorem outputWeights_costs (ws : List Val) (hw : ws.length ≤ LeanVM.Protocol.Verifier.keccakOutputWords) :
     Costs (outputWeights ws) ⟨18432, 0, 0⟩ :=
-  weightsOf_costs Spec.Verifier.outputWordWindows ws _ hw (by decide)
+  weightsOf_costs LeanVM.Protocol.Verifier.outputWordWindows ws _ hw (by decide)
 
 private theorem inputWeights_costs (ws : List Val) (len : Nat) (hw : ws.length ≤ keccakInputWords) :
-    Costs (weightsOf Spec.Verifier.inputWordWindows ws len) ⟨13824, 0, 0⟩ :=
+    Costs (weightsOf LeanVM.Protocol.Verifier.inputWordWindows ws len) ⟨13824, 0, 0⟩ :=
   weightsOf_costs _ ws len hw (by decide)
 
 /-! ## Rows and local weights -/
@@ -128,7 +126,7 @@ private theorem sumFilterMap_costs {α : Type} (xs : List α) (f : α → Option
 private theorem instanceWeights_costs (s : Val) :
     costs (instanceWeights s) ⟨456, 0, 0⟩ fun xs ↦ xs.length = 16 := by
   unfold instanceWeights
-  refine Counted.mono (Counted.bind (powers_length_costs s Spec.Verifier.embedBits) fun ps hp ↦
+  refine Counted.mono (Counted.bind (powers_length_costs s LeanVM.Protocol.Verifier.embedBits) fun ps hp ↦
     costs_mapM (n := 24 • ⟨1, 0, 0⟩) (Q := fun _ ↦ True) _ fun _ _ ↦
       sumFilterMap_costs _ _ ?_) ?_ fun _ h ↦ h.1
   · rw [List.length_zipIdx, hp]; exact Nat.le_refl _
@@ -212,7 +210,7 @@ private theorem switchedRoundLayer_costs (height : OneHot) (h : Nat) (c : Claim)
   · rw [List.length_zip, List.length_map]
     exact Nat.le_trans (Nat.min_le_right ..) hc.2
   · rw [hl, List.length_replicate]; rfl
-  · simp only [roundCost, Spec.Verifier.keccakLocalBits]; sizes_le
+  · simp only [roundCost, LeanVM.Protocol.Verifier.keccakLocalBits]; sizes_le
 
 theorem verifyLayer_costs (height : OneHot) (h step : Nat) (c : Claim) (hh : height.high = h)
     (hc : LayerShape h c) (h4 : 4 ≤ h) :
@@ -220,14 +218,15 @@ theorem verifyLayer_costs (height : OneHot) (h step : Nat) (c : Claim) (hh : hei
   rw [verifyLayerU_grouped]
   unfold groupedLayerU
   have point (v : Val) : Costs (layerPoint v) ⟨8, 0, 0⟩ := by unfold layerPoint; count_auto
-  refine costs_le (Counted.bind (nextScalars_costs Spec.Verifier.productBits) fun prod hp ↦
+  refine costs_le (Counted.bind (nextScalars_costs LeanVM.Protocol.Verifier.productBits) fun prod hp ↦
     costs_bind (lift_costs (layerHead_costs h step c prod hc hp)) fun _ ↦
     costs_bind (lift_costs (assertEq_costs _ _)) fun _ ↦ costs_bind sample_costs fun _ ↦
     costs_bind (lift_costs (point _)) fun s ↦ Counted.bind (lift_costs (instanceWeights_costs s)) fun mu hm ↦
     costs_bind (lift_costs (sum_costs mu (Nat.le_of_eq hm))) fun _ ↦
     costs_bind (lift_costs (polyEval_costs prod s (Nat.le_of_eq hp))) fun _ ↦
     switchedRoundLayer_costs height h c mu _ _ hh hc hm h4) ?_
-  cases c.weights <;> simp only [rowGates, pointGates, Spec.Verifier.productBits, Spec.Verifier.embedBits] <;> sizes_le
+  cases c.weights <;> simp only [rowGates, pointGates, LeanVM.Protocol.Verifier.productBits,
+                                  LeanVM.Protocol.Verifier.embedBits] <;> sizes_le
 
 /-! ## The opening of the slices -/
 
@@ -269,7 +268,7 @@ private theorem slotWalk_costs (height : OneHot) (h : Nat) (c first : Claim) (in
       fun r ↦ height.high = h ∧ r.1.length ≤ h + 7 ∧ r.2.length = 64 := by
   unfold slotWalkU
   refine costs_le (costs_bind sample_costs fun _ ↦ costs_bind (lift_costs (combine_costs _ _ _ _)) fun _ ↦
-    Counted.bind (lift_costs (activeRounds_costs height 0 Spec.Verifier.qkeccakSlotBits)) fun sels hs ↦
+    Counted.bind (lift_costs (activeRounds_costs height 0 LeanVM.Protocol.Verifier.qkeccakSlotBits)) fun sels hs ↦
     Counted.bind (switchedThree_costs _ _ (k := h + 7) ?_) fun _ hp ↦
     Counted.bind (nextScalars_costs 64) fun _ h64 ↦
     costs_bind (lift_costs (sliceTerminal_costs h c first inst ins _ _ _ hc hf hi hw hp)) fun _ ↦
@@ -298,13 +297,13 @@ theorem verifyKeccak_costs (height : OneHot) (h : Nat) (inst out : List Val) (ov
   rw [verifyKeccakU_grouped]
   unfold groupedKeccakU
   refine costs_le (Counted.bind (guard_walk _) fun _ ⟨hi, _, hw, h4, hh⟩ ↦
-    Counted.bind (samples_costs Spec.Verifier.keccakSegmentBits) fun seg hs ↦
+    Counted.bind (samples_costs LeanVM.Protocol.Verifier.keccakSegmentBits) fun seg hs ↦
     costs_bind nextScalar_costs fun committed ↦
     Counted.bind (lift_costs (firstCells_costs inst out seg ov committed h hi hs)) fun first hf ↦
     Counted.bind (costs_foldlM (List.range keccakDepth) (I := LayerShape h)
       (fun c hc step _ ↦ verifyLayer_costs height h step c hh hc h4) hf) fun c hc ↦
     slotWalk_costs height h c first inst inputs committed iv hc hf hi hw hh) ?_
-  rw [show Spec.Verifier.keccakSegmentBits = 1 by decide, show keccakDepth = 12 by rfl]
+  rw [show LeanVM.Protocol.Verifier.keccakSegmentBits = 1 by decide, show keccakDepth = 12 by rfl]
   unfold keccakCost
   sizes_le
 

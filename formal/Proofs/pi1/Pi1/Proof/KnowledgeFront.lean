@@ -11,13 +11,15 @@ copy constraints, the gate table, the lanes or a call fail (**`witness_fails_at`
 good for any words of `C2` sent after them (**`pr_front_le`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open scoped ENNReal
 
 /-- **The witness of the cells is a witness** when the words of the stacks meet every relation that the identities

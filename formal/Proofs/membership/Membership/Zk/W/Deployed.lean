@@ -11,13 +11,12 @@ size (`2^26` words, `shortRun = 4096`); its point is `embedPoint`. With the fact
 and the bounds (`MembershipErrors`), `W`'s requirement `WLayoutReq` holds (`w_layoutReq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.W
 
-open LeanPcs Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
+open LeanPcs LeanVM.Parameters LeanPcs.Protocol.Whir LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
+  LeanVM.Protocol.Whir
 
 /-- `W`'s short run at the deployed size: `2^(r+3)`, `2^r ≥ 288 + 2` (leanPCS's first-level
 queries at `2^26` words). -/
@@ -174,7 +173,7 @@ section Req
 
 /-- **`wZkLayout` is `W`'s deployed layout.** -/
 theorem w_isWLayout : IsWLayout wZkLayout where
-  valid _ _ := Iff.rfl
+  valid _ := Iff.rfl
   dataLen := rfl
   table data masks := w_table data masks
   point p := w_point p

@@ -3,8 +3,6 @@ module
 
 public import Pi1.Rounds.Sumcheck
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -17,7 +15,7 @@ The batching sumcheck folds its tables on their coordinates, low first (`foldAll
 
 namespace Pi1.Rounds
 
-open Spec.Field Finset
+open LeanVM.Parameters Finset
 open scoped ENNReal
 
 /-- Bit `k + 1` of `2u + b` is bit `k` of `u`. -/

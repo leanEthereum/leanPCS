@@ -14,14 +14,14 @@ public import LeanPcs.Sound.PcsExtractor
 stacks' variables (`verifyCore_facts`); the fold's shapes are valid (`valid_fold`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop
-open LeanPCS.Security.Recursion (Setup Adversary)
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup Adversary)
 
 /-- **The claims of a reduction the verifier read off a chain**: `W`'s and `Q`'s roots of `40` bytes, the points of
 their stacks' variables. -/
@@ -63,8 +63,8 @@ theorem verifyCore_facts {fold : Fold} {spec : VerifierSpec} (hn : spec.logN = f
         length_slice (by omega) (by omega)]
 
 /-- The shapes of `W`'s and `Q`'s commitments are valid at either fold. -/
-theorem valid_fold (fold : Fold) : (⟨foldLogN fold, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid ∧
-    (⟨foldLogN fold + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
+theorem valid_fold (fold : Fold) : (⟨foldLogN fold⟩ : Spec.LeanPcs.Shape).Valid ∧
+    (⟨foldLogN fold + 4⟩ : Spec.LeanPcs.Shape).Valid := by
   cases fold <;> decide
 
 end Pi2.Sound

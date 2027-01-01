@@ -10,14 +10,14 @@ The kappas of the sources, each comparison of two kappas and the blocks that `la
 ready for the finisher and bound the order and the powers, for any hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (Source Kappa Order Block)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (Source Kappa Order Block)
 
 attribute [local instance] lexOrd
 

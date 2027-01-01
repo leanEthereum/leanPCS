@@ -15,15 +15,13 @@ openings', computed by the block; `always_experimentC`): `PcsUse.statementCollis
 capacity collisions and the transfer's.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Plain.Soundness
 
-open Spec LeanPcs.Protocol
+open Spec LeanPcs.Protocol LeanVM.Protocol
 open Plain.Model (gameCalls frameTerm)
 
 /-- The PIOP's claims, as the contract returned them. -/

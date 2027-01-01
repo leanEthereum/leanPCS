@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.KeccakULayer
 public import VerifierCircuit.Proof.KeccakForwardLocal
 public import VerifierCircuit.Proof.KeccakUFamilies
 
-open LeanPCS
-
 /-! # The honest direction of a layer of the Keccak reduction at a height that is data
 
 From a stock run of the layer of the class on a claim `q`, the circuit layer at the largest height records on the claim
@@ -16,10 +14,12 @@ way. The switched sumcheck enters through `SwitchedHonest`. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
-open LeanPCS.Spec.Verifier (productBits keccakLocalBits keccakSegmentBits keccakSegments KeccakClaim)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanVM.Protocol.Verifier (productBits keccakLocalBits keccakSegmentBits keccakSegments KeccakClaim)
 
 /-- The claim `c` names the stock claim `q` with `d` zeros before position `cut` of its point. -/
 def NamedClaimU (cut d : Nat) (w : Word → UInt64) (c : Claim) (q : KeccakClaim) : Prop :=
@@ -69,20 +69,20 @@ theorem layerHeadU_forward {s : Builder} (t : Transcript) (height : OneHot) (k d
   intro _ x f _ ef _ _
   apply (sample_forward f x).bind
   intro ch z g ch' fg hch vch
-  let rc := Spec.Verifier.keccakLayerPoint ch'
+  let rc := LeanVM.Protocol.Verifier.keccakLayerPoint ch'
   have rF : Forward g z (liftM (layerPoint ch)) (pure rc) ValBound (fun w a y => eval w a = y) := by
     apply Forward.lift _ _ (fun hg => layerPoint_replay hg ch hch)
     intro w base hw; simpa only [rc,vch w hw] using layerPoint_stock w base ch
   apply rF.recordValue
   intro r u₁ b₁ gb hr nr
-  let weights := Spec.Verifier.keccakInstanceWeights rc
+  let weights := LeanVM.Protocol.Verifier.keccakInstanceWeights rc
   have mF : Forward b₁ u₁ (liftM (instanceWeights r)) (pure weights) ListBound
       (fun w a y => a.map (eval w) = y) := by
     apply Forward.lift _ _ (fun hb => instanceWeights_replay hb r hr)
     intro w base hw; simpa only [weights,nr w hw] using instanceWeights_stock w base r
   apply mF.recordValue
   intro mu u₂ b₂ bb hm nm
-  have kF : Forward b₂ u₂ (liftM (sum mu)) (pure (Spec.Verifier.sumE weights)) ValBound
+  have kF : Forward b₂ u₂ (liftM (sum mu)) (pure (LeanVM.Protocol.Verifier.sumE weights)) ValBound
       (fun w a y => eval w a = y) := by
     apply Forward.lift _ _ (fun hb => sum_replay hb mu hm)
     intro w base hw; simpa only [nm w hw] using sum_reads w base mu
@@ -94,8 +94,8 @@ theorem layerHeadU_forward {s : Builder} (t : Transcript) (height : OneHot) (k d
     (fun w hw => vp w (bto.agrees w hw)) (fun w hw => nr w (rto.agrees w hw))).recordValue
   intro start u₄ b₄ cd hy ny
   let sd := (sb.trans bto).trans cd
-  refine Forward.bind (p := Pure.pure ()) (k := fun _ => Pure.pure (weights,Spec.Verifier.sumE weights,
-      Spec.Verifier.polyEval xs rc))
+  refine Forward.bind (p := Pure.pure ()) (k := fun _ => Pure.pure (weights,LeanVM.Protocol.Verifier.sumE weights,
+                                                                     LeanVM.Protocol.Verifier.polyEval xs rc))
     (Forward.lift (activeRounds height 4 keccakSegmentBits) () (fun hb => Replay.withResult (activeRounds_replay hb
       height 4 keccakSegmentBits fun x hx => valBound_grow (hh x hx) sd.size)
       (activeRounds_length height 4 keccakSegmentBits entries))
@@ -178,7 +178,8 @@ theorem verifyLayerU_forward (F : SwitchedHonest Fwd) {s : Builder} (t : Transcr
     (hh : ∀ x ∈ height.entries, ValBound x s) (entries : 0 < height.entries.length) (four : 4 ≤ k)
     (top : height.high = k + d) (len : c.point.length = k + d - 3)
     (name : ∀ w, Agrees w s → NamedClaimU (k - 4) d w c q) (onehot : ∀ w, Agrees w s → OneHotAt w height k) :
-    Fwd s t (Universal.KeccakGkr.verifyLayer height (k + d) step c) (Spec.Verifier.verifyKeccakLayer k step q)
+    Fwd s t (Universal.KeccakGkr.verifyLayer height (k + d) step c) (LeanVM.Protocol.Verifier.verifyKeccakLayer k step
+                                                                      q)
       (fun a b => ClaimBound a b ∧ a.point.length = k + d - 3) (NamedClaimU (k - 4) d) := by
   have pointOf (w : Word → UInt64) (hw : Agrees w s) : c.point.map (eval w) = insertZeros (k - 4) d q.point :=
     congrArg KeccakClaim.point (name w hw).2

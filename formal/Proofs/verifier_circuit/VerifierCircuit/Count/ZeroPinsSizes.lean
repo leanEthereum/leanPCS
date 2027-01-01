@@ -14,13 +14,13 @@ import Batteries.Control.Lemmas
 one side, and the one-hots, the row counts and the stacking keep it.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The entries of a one-hot are in the base field, with a first limb that is not word 0. -/
 theorem oneHot_power {s t : Builder} {low high value : Nat} {o : OneHot}
@@ -52,7 +52,8 @@ theorem oneHot_power {s t : Builder} {low high value : Nat} {o : OneHot}
   exact Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.lt_trans Nat.zero_lt_one st.base) lo)
 
 theorem countsU_zero {old : List Word} {s₀ s : Builder} {memory rate : OneHot} {heights : List OneHot}
-    (l : Spec.Verifier.Layout) (hm : memory.low ≤ memory.value ∧ Marks (Late s₀.parent.size) s memory.entries)
+    (l : LeanVM.Protocol.Verifier.Layout) (hm : memory.low ≤ memory.value ∧ Marks (Late s₀.parent.size) s
+                                            memory.entries)
     (hh : ∀ o ∈ heights, o.low ≤ o.value ∧ Marks (Late s₀.parent.size) s o.entries) :
     ZBKeeps old s₀ s (Counts.new memory heights rate l) := by
   intro c t run r z
@@ -126,7 +127,7 @@ private theorem rows_zero {s₀ : Builder} : ∀ (mid : List Nat) (ps : List (On
 
 /-- `readAnnounced` keeps `ZeroPins`, and the block powers of its stacking are in the base field with a first limb
 that is not word 0. -/
-theorem readAnnouncedU_zeroBase (l : Spec.Verifier.Layout) (r : Range) {s₀ s : Builder} {tr : Transcript} :
+theorem readAnnouncedU_zeroBase (l : LeanVM.Protocol.Verifier.Layout) (r : Range) {s₀ s : Builder} {tr : Transcript} :
     ∀ res tr' t, ((Universal.readAnnounced l r).run tr).run s = some ((res,tr'),t) → Reach [] s₀ s →
       tr.sponge.ground = none → ZeroPins s →
       ZeroPins t ∧ ∀ rr ∈ checkedRuns res.1.stacking, ∀ b ∈ rr, PlacementPower b.power := by
@@ -162,13 +163,13 @@ theorem readAnnouncedU_zeroBase (l : Spec.Verifier.Layout) (r : Range) {s₀ s :
   have st0 := r0.state
   obtain ⟨vs,tr1,b,h1,hr1⟩ := walk_bind hrun
   obtain ⟨ns,rfl,len,order,info,q1,g1⟩ := nextScalars_run h1 st0
-  have len' : ns.length = 2 + Spec.Verifier.tables.length := by simpa using len
+  have len' : ns.length = 2 + LeanVM.Protocol.Verifier.tables.length := by simpa using len
   obtain ⟨n0,rest,rfl⟩ :=
     List.exists_cons_of_ne_nil (show ns ≠ [] by rintro rfl; simp only [List.length_nil] at len'; omega)
   obtain ⟨mid,last,rfl⟩ : ∃ mid last, rest = mid ++ [last] :=
     ⟨_,_,(List.dropLast_concat_getLast (show rest ≠ [] by
       rintro rfl; simp only [List.length_cons,List.length_nil] at len'; omega)).symm⟩
-  have count : mid.length = Spec.Verifier.tables.length := by simp at len'; omega
+  have count : mid.length = LeanVM.Protocol.Verifier.tables.length := by simp at len'; omega
   have pw := List.pairwise_cons.mp order
   have pm := List.pairwise_append.mp pw.2
   have rb : Reach [] s₀ b := r0.trans (Reach.of_quiet q1 st0)
@@ -207,13 +208,13 @@ theorem readAnnouncedU_zeroBase (l : Spec.Verifier.Layout) (r : Range) {s₀ s :
     have z3 := ZKeeps.list (old := []) (R := fun _ _ => True)
       (fun _ _ _ _ _ => Steps.lift (BSteps.mono (oneHot_steps _ _ _) fun _ _ _ => trivial))
       (fun _ _ _ _ _ => ZKeeps.lift (oneHot_zero _ _ _)) _ _ _ h6 (Reach.refl ru2.state) g5 z2
-    have e2 : List.take Spec.Verifier.tables.length (List.drop 1 ((n0 :: (mid ++ [last])).map Front.three)) =
+    have e2 : List.take LeanVM.Protocol.Verifier.tables.length (List.drop 1 ((n0 :: (mid ++ [last])).map Front.three)) =
         mid.map Front.three := by
       simp only [List.map_cons,List.drop_succ_cons,List.drop_zero,List.map_append]
       exact List.take_left' (by simp [count])
     rw [e2] at hr6
     obtain ⟨rows,tr7,u4,h7,hr7⟩ := walk_bind hr6
-    obtain ⟨r4,le4,z4⟩ := rows_zero mid (heights.zip Spec.Verifier.tableLogFloors) h7 ru3 z3 pm.1
+    obtain ⟨r4,le4,z4⟩ := rows_zero mid (heights.zip LeanVM.Protocol.Verifier.tableLogFloors) h7 ru3 z3 pm.1
       (fun k m => ⟨AloneCells.reach (al2 k m) r3 fun _ _ m => absurd m List.not_mem_nil,(al3 k (by simp [m])).2⟩)
       fun p m => (hh p.1 (List.of_mem_zip m).1).1.2.1
     obtain ⟨counts,tr8,u5,h8,hr8⟩ := walk_bind hr7
@@ -238,7 +239,7 @@ theorem readAnnouncedU_zeroBase (l : Spec.Verifier.Layout) (r : Range) {s₀ s :
     obtain ⟨rfl,g4⟩ := reject_quiet h4
     exact hjp r.low hr4 rb2 zb2 ((g4.trans g1).trans g0) alb2
 
-theorem readAnnouncedU_zero (l : Spec.Verifier.Layout) (r : Range) {s₀ s : Builder} {tr : Transcript} :
+theorem readAnnouncedU_zero (l : LeanVM.Protocol.Verifier.Layout) (r : Range) {s₀ s : Builder} {tr : Transcript} :
     ZKeeps [] s₀ s tr (Universal.readAnnounced l r) :=
   fun res tr' t run r0 g0 z0 => (readAnnouncedU_zeroBase l r res tr' t run r0 g0 z0).1
 

@@ -1,15 +1,17 @@
 module
 
 public import VerifierCircuit.Proof.KeccakProjection
-import LeanPcs.Protocol.Verifier.EqKernel
+import LeanVM.Protocol.Verifier.EqKernel
 public import VerifierCircuit.Proof.KeccakLayerOutput
-
-open LeanPCS
 
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 def layerHead (n step : Nat) (c : Claim) (prod : List Val) : Build Val := do
   let p ← projectionCells c.mu prod
@@ -18,9 +20,9 @@ def layerHead (n step : Nat) (c : Claim) (prod : List Val) : Build Val := do
   let i ← iotaCells step seg lane
   p.add (← i.mul (← sum c.mu))
 
-def headValue (n step : Nat) (c : Spec.Verifier.KeccakClaim) (prod : List E) : E :=
-  projectionValue c.mu prod + iotaValue step (Spec.Verifier.eqKernel
-      (c.point.drop (n-4))) c.weights * Spec.Verifier.sumE c.mu
+def headValue (n step : Nat) (c : LeanVM.Protocol.Verifier.KeccakClaim) (prod : List E) : E :=
+  projectionValue c.mu prod + iotaValue step (LeanVM.Protocol.Verifier.eqKernel (c.point.drop (n-4))) c.weights *
+      LeanVM.Protocol.Verifier.sumE c.mu
 
 private theorem raw_iota (w : Word → UInt64) (h : BaseWords w) (step : Nat) (seg lane : List Val) :
     RawAction w (iotaCells step seg lane) := by
@@ -37,19 +39,20 @@ private theorem row_raw (w : Word → UInt64) (h : BaseWords w) (qs : Weights) (
 
 private theorem headEnd (w : Word → UInt64) (h : BaseWords w) (mu : List Val) (p i : Val) :
     Reads w (do p.add (← i.mul (← sum mu)))
-    (fun y => eval w y = eval w p + eval w i * Spec.Verifier.sumE (mu.map (eval w))) := by
+    (fun y => eval w y = eval w p + eval w i * LeanVM.Protocol.Verifier.sumE (mu.map (eval w))) := by
   apply Reads.calc (v := eval w) (fun y => eval w p + eval w i * y) (sum_reads w h mu)
   intro f
   apply Reads.calc (v := eval w) (eval w p + ·) (mul_reads w h.oneExt h.zeroExt i f)
   exact fun y => Emits.reads (add_emits w h.oneExt p y)
 
 theorem layerHead_stock (w : Word → UInt64) (h : BaseWords w) (n step : Nat) (c : Claim) (prod : List Val)
-    (shape : weightShape w c.weights) (len : prod.length = Spec.Verifier.productBits)
-    (segSize : Spec.Verifier.keccakSegments ≤ 2^(c.point.drop (n-4)).length) :
+    (shape : weightShape w c.weights) (len : prod.length = LeanVM.Protocol.Verifier.productBits)
+    (segSize : LeanVM.Protocol.Verifier.keccakSegments ≤ 2^(c.point.drop (n-4)).length) :
     Reads w (layerHead n step c prod) (fun y => eval w y = headValue n step (claimValue w c) (prod.map (eval w))) := by
   let vals := c.point.drop (n-4)
-  let segs := Spec.Verifier.eqKernel (vals.map (eval w))
-  let tail (p : E) (cs : List E) := p + iotaValue step cs (weightExpansion w c.weights) * Spec.Verifier.sumE (c.mu.map
+  let segs := LeanVM.Protocol.Verifier.eqKernel (vals.map (eval w))
+  let tail (p : E) (cs : List E) := p + iotaValue step cs (weightExpansion w c.weights) * LeanVM.Protocol.Verifier.sumE
+                                     (c.mu.map
       (eval w))
   have zero (p : Val) (sg lane : List
       Val) : RawAction w (do let i ← iotaCells step sg lane; p.add (← i.mul (← sum c.mu))) :=
@@ -60,9 +63,9 @@ theorem layerHead_stock (w : Word → UInt64) (h : BaseWords w) (n step : Nat) (
     apply (eqKernel_reads w h vals).follow
     · intro sg; exact (row_raw w h c.weights laneZero).bind (zero p sg)
     intro sg he
-    have size : Spec.Verifier.keccakSegments ≤ sg.length := by
+    have size : LeanVM.Protocol.Verifier.keccakSegments ≤ sg.length := by
       have l := congrArg List.length he
-      simp only [List.length_map,LeanPcs.Protocol.Verifier.eqKernel_length] at l
+      simp only [List.length_map,LeanVM.Protocol.Verifier.eqKernel_length] at l
       exact l ▸ segSize
     apply (weights_row w h c.weights laneZero shape (by decide)).follow
     · exact zero p sg

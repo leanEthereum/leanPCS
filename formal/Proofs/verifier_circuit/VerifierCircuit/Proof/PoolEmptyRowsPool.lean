@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.PoolEmptyOpening
 public import VerifierCircuit.Proof.PoolEmptyRead
 import VerifierCircuit.Proof.WhirOpeningUOpen
 
-open LeanPCS
-
 /-! # One level of the pool at the hints of the empty proof
 
 A level of the class adds one tree to the pool. The entries that do not repeat give the claims of its leaves
@@ -19,10 +17,14 @@ of the pool stay where the values stay (`EmptyPool.keep`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Level)
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle (Hint)
-open LeanPcs.Protocol.Compile (distinctPositions_pairwise mem_distinctPositions)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Level)
+open Spec.VerifierCircuit.Universal.Merkle (Hint)
+open LeanVM.Protocol.Compile (distinctPositions_pairwise mem_distinctPositions)
 open HashPool (hintClaim hintsAt)
 
 private theorem claimsAt_hints (s : Builder) (rs : Array (Val × Val)) :
@@ -127,7 +129,7 @@ theorem EmptyPool.live {c : Config} {levels : List Level} {k : ℕ} {slot : Leve
 
 /-- The entries of an opening at the values `xs` give the claims of the leaves of a tree at `xs` at its leaf level, and
 other claims. -/
-theorem entryHints_leaves {xs : List ℕ} {f : ℕ → Spec.Verifier.Compile.Opening} {es : List Universal.Merkle.Entry}
+theorem entryHints_leaves {xs : List ℕ} {f : ℕ → LeanVM.Protocol.Compile.Opening} {es : List Universal.Merkle.Entry}
     (he : HonestEntries xs f es) (small : ∀ q ∈ xs, q < 2 ^ 64) {T : HashPool.Tree} (positions : T.positions = xs)
     (leaf : ∀ q ∈ xs, (f q).leaf = T.leafAt q) :
     ∃ frees, ((es.map (entryHint (HashPool.Encoding.field.level T.number T.height).lane)).map hintClaim).Perm

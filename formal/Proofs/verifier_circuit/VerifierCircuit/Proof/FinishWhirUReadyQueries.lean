@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishUReadySizes
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 
 /-! # Readiness of the WHIR query slots of a range
 
@@ -10,13 +10,13 @@ masks, a bounded height one-hot and a bounded first sample. Two join points afte
 walk.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A walk that joins two branches is ready where each branch is ready up to the join point and the join point is
 ready from each bounded output. -/

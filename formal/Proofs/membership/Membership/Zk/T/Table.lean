@@ -14,13 +14,11 @@ import Base.Facts
 (`tTable_getD`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
+open LeanVM.Parameters LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W LeanVM.Protocol.Whir
 open Base.Ntt (bitsOf)
 open Spec.Membership LeanPcs.Zk.Masked
 
@@ -291,7 +289,7 @@ theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool →
     have hg := bitsToNat_lt v
     have hX := bitsToNat_lt x''
     have hL : bitsToNat (Fin.cons false v : Fin 6 → Bool) = 2 * bitsToNat v := by
-      rw [bitsToNat_cons]; simp
+      rw [Sound.bitsToNat_cons]; simp
     unfold tA tMu
     simp only [Fin.cons_zero, ↓reduceIte, hL]
     by_cases hon : tOn (2 * bitsToNat v) (bitsToNat x'') = true

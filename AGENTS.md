@@ -57,12 +57,12 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   transcript is the one chain with a 40-byte state (`evm_link::chain`).
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
-- **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`LeanPCS.Spec`,
-  transcribed from the Rust and checked against it), their end statements (`LeanPCS.Security`) and proves them
+- **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`,
+  transcribed from the Rust and checked against it), their end statements (`Security`) and proves them
   (`EipFormal.theorems_hold`) in the random-permutation model, on leanPCS's own Lean (`formal/Proofs/leanpcs`), each
   part from its own hypotheses: leanPCS's from none, membership's from two evaluated checks (the wiring's, and the
-  deployed index commitment the honest one). The chain's end statements are `LeanPCS.Security.Pi1`
-  (`formal/LeanPCS/Security/Pi1.lean`: `Pi1Theorems` for π1, whose extractor gives the bytes of a U that the stock
+  deployed index commitment the honest one). The chain's end statements are `Security.Pi1`
+  (`formal/Security/Pi1.lean`: `Pi1Theorems` for π1, whose extractor gives the bytes of a U that the stock
   verifier accepts; `ChainTheorems` for the frame). Each layer has a theorem in its own random-permutation model. In
   both folds, `Chain.Hypotheses.outerReduction` ends at an accepted run of π1's recorded verifier, up to a fixed-function
   `h40` collision. The stock extractor gives a valid execution in its model.
@@ -79,7 +79,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   resistance at the fixed Keccak-f[1600], as membership's `msg`; its deployed index commitment is evaluated to be the
   model's honest one (`indexIsDeployed`), but its contract is tested, not proved, to be its verifier.
   Each statement, its bound and its scope: the README's "What is proved" (ML-DSA-87's: "ML-DSA-87 and v5p"); the
-  chain's: `formal/LeanPCS/Security/Pi1.lean` and `formal/Proofs/chain`.
+  chain's: `formal/Security/Pi1.lean` and `formal/Proofs/chain`.
 
 ## What the implementation adds to the EIP draft
 
@@ -248,7 +248,7 @@ commands: "Build and test".
   (`Plain.Model.ksBound`: membership v5g's terms at `2^22` rows, `2^-164.19` a call, the four extractions' `4 · 2^-160`
   the limit). The recursion has a bound for each layer in its own model. π2's `OuterReduction` charges `pi2Bound` and
   the probability of an `h40` collision at Keccak-f[1600]. Both readings of π1 have the same bound
-  (`LeanPCS.Security.Pi1.ksBound`). The stock bound applies to U in its own model
+  (`Security.Pi1.ksBound`). The stock bound applies to U in its own model
   ([`formal/README.md`](formal/README.md), "What is proved").
   The quadratic terms (the collisions of the transcripts' 40-byte chain states, of leanPCS's digests, of the frame's
   `h40`) cost about one bit: membership 157.98 → 157.32, ML-DSA-87's v5p 157.98 → 157.32 (the linear terms alone, then
@@ -342,7 +342,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 ## Remaining
 
 - **The Lean** ([`formal/README.md`](formal/README.md), "What is proved"; the chain's:
-  `formal/LeanPCS/Security/Pi1.lean`, `formal/Proofs/chain`), each with what would close it:
+  `formal/Security/Pi1.lean`, `formal/Proofs/chain`), each with what would close it:
   - The deployment hypotheses and the honest prover hypothesis for chain completeness
     ([`formal/README.md`](formal/README.md), "Hypotheses"). The witness check has a runner at the deployed root.
     Its value at every root is an assumption (`witnessUniform`).
@@ -351,7 +351,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   - Membership's relation evaluates `h40` at the fixed Keccak-f[1600]: from a witness of `msg` to a consumer's
     `(y, root)` is SHAKE256-320's collision resistance there, unbounded (inherent to a circuit computing the real
     Keccak-f); `Membership.Tree` proves its analogue over `π`, outside `EipFormal.theorems_hold`.
-  - Simulation-extractability's exclusion is the simulator's own predicate: fix it in `LeanPCS.Security`, or ask
+  - Simulation-extractability's exclusion is the simulator's own predicate: fix it in `Security`, or ask
     freshness of the statement and proof instead.
   - The evaluated checks run as compiled code, not in the kernel.
   - ML-DSA-87 (the README's "ML-DSA-87 and v5p"): its contract is tested, not proved, to be its verifier (record v5p's
@@ -379,8 +379,8 @@ derived file lists its changes against upstream in its header.
   same README.
 - **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): leanPCS's Lean statements and proofs are derived from it
   (MIT OR Apache-2.0) and are this repository's own code, cut to what its theorems and runners use
-  (`formal/LeanPCS/Spec/{Field,Keccak,LeanIsa}.lean`, `formal/LeanPCS/Spec/{Verifier,Prover,LeanPcs}`,
-  `formal/LeanPCS/Security/{Rpm,LeanPcs}.lean`, `formal/Proofs/{leanpcs,fast}`; [`formal/README.md`](formal/README.md),
+  (`formal/Spec/{Field,Keccak,LeanIsa}.lean`, `formal/Spec/{Verifier,Prover,LeanPcs}`,
+  `formal/Security/{Rpm,LeanPcs}.lean`, `formal/Proofs/{leanpcs,fast}`; [`formal/README.md`](formal/README.md),
   "Layout"), and `docs/leanpcs/zk_for_free.tex`, which explains the construction (adapted here to a commitment without
   an out-of-domain answer).
 - **leanVM `bindings-v0.26.0` (`5693a0f899`), Lean**: a Lake dependency (`lean-vm`), not a copy. `formal/Proofs/stock`

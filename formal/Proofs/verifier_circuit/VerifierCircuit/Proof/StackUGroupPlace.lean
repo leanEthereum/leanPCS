@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.StackUGroup
 import Mathlib.Data.List.SplitBy
 
-open LeanPCS
-
 /-! # The places of the blocks of a cube in the extract direction
 
 `place_checked` reads `Placements.place`. The blocks split into runs of one kappa (`List.splitBy`). A run whose powers
@@ -16,8 +14,10 @@ Each place reads as the stock placement of its block, also after later runs appe
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement)
 
 attribute [local instance] lexOrd
 

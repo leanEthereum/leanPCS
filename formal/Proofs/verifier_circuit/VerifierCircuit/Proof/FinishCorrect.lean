@@ -3,9 +3,7 @@ module
 public import VerifierCircuit.Proof.FinishPins
 public import VerifierCircuit.Proof.FinishFuse
 public import VerifierCircuit.Proof.FinishBits
-public import LeanPCS.Spec.VerifierCircuit.Serialize
-
-open LeanPCS
+public import Spec.VerifierCircuit.Serialize
 
 @[expose] public section
 

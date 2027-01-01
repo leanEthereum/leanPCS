@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.SwitchTopology
 public import VerifierCircuit.Proof.WalkRunU
-public import LeanPCS.Spec.VerifierCircuit.Universal.Transcript
+public import Spec.VerifierCircuit.Universal.Transcript
 import Batteries.Control.Lemmas
 
 /-! # Topology of the walk of a range
@@ -14,13 +14,13 @@ related and the transcripts stay related. A guard on a hint value can fail on on
 facts of both runs. The guarded read, the switched step, the scalar read with padding and the rejection keep it.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The sponge, the front words and the units agree. The cursor and the reads flag can differ. -/
 def SameTranscriptU (a b : Transcript) : Prop := SameTranscript a b ∧ a.units = b.units
@@ -130,7 +130,7 @@ theorem FixedWalk.toU {α : Type} {f : Walk α} (h : FixedWalk f) (keeps : Keeps
   WalkPair.toU ⟨fun st => (h.run st).sameRuns⟩ keeps keeps
 
 /-- The seed of the transcript has no unit on either side. -/
-theorem transcriptU_new_topology (left right : List UInt8) (iv : Spec.Keccak.Digest256) (input : Digest) :
+theorem transcriptU_new_topology (left right : List UInt8) (iv : LeanVM.Protocol.Digest256) (input : Digest) :
     SameRuns (Transcript.new left iv input) (Transcript.new right iv input) SameTranscriptU := by
   apply SameRuns.bind (sponge_new_topology iv input).sameRuns
   rintro x _ rfl
@@ -214,8 +214,8 @@ private theorem next_three : Three Transcript.next := by
   let r₁ := t.cursor.read .front 8
   let r₂ := r₁.2.read .front 8
   let r₃ := r₂.2.read .front 8
-  refine ⟨#v[Spec.Keccak.littleEndianLane r₁.1 0, Spec.Keccak.littleEndianLane r₂.1 0,
-    Spec.Keccak.littleEndianLane r₃.1 0], r₃.2, fun s => ?_⟩
+  refine ⟨#v[LeanVM.Protocol.KeccakHash.littleEndianLane r₁.1 0, LeanVM.Protocol.KeccakHash.littleEndianLane r₂.1 0,
+    LeanVM.Protocol.KeccakHash.littleEndianLane r₃.1 0], r₃.2, fun s => ?_⟩
   simp [Transcript.next, Transcript.word, Transcript.read, Word.free, mapM_three, StateT.run_bind, r₁, r₂, r₃,
     ← Array.append_singleton, Array.append_assoc]
 

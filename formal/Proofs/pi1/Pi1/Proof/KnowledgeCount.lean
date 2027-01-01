@@ -2,7 +2,7 @@ module
 
 public import Pi1.Proof.KnowledgeErrors
 public import Pi1.Proof.KnowledgeProg
-import LeanPcs.Common.FieldLaws
+import Common.FieldLaws
 public import Pi1.Proof.FiatShamir.Verifier
 
 /-!
@@ -14,13 +14,13 @@ candidates each bound their words (`listBound`), and the chain's sum over rounds
 rounds' counts (`chainSum_le`). The rounds' errors add up to `pi1Error` (`sum_roundError`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset Pi2.Rounds Pi2.Chain PcsUse.Rate Pi1.Proof.FiatShamir
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Pi2.Rounds Pi2.Chain PcsUse.Rate Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open scoped ENNReal
 
 /-- The candidates of the words at round `k`, two under the commitments of rounds `0` and `1`, one after. -/

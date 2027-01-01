@@ -7,7 +7,7 @@ public import PcsUse.Fs
 
 leanPCS's extractor reads a commitment's words off the Merkle tree under its root, in the hash
 answers of the log (`LeanPcs.wordUnder`: the leaves whose openings climb to the root), then takes
-that word's sole candidate (`LeanPcs.Protocol.EndToEnd.Candidates`, level `0` in the unique-decoding regime). A
+that word's sole candidate (`LeanVM.Protocol.EndToEnd.Candidates`, level `0` in the unique-decoding regime). A
 Fiat–Shamir challenge drawn after the root is known is independent of that
 word: off the bad set `stableBad` of `PcsUse.Fs` (at most three digests an evaluation before,
 `card_stableBad_le`), the word under every root known at a prefix of the transcript is the word under
@@ -22,8 +22,6 @@ known root (`climb_known`): the openings, and so the word, are the same (`wordUn
 `wordUnder_take_eq_of_known`). A root no answer gives has the word under no answer (`wordUnder_of_unknown`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -36,9 +34,9 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs Spec.LeanPcs LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol
+  LeanVM.Protocol.Compile
 
 /-! ## The bad set -/
 
@@ -94,14 +92,14 @@ theorem simEvals_replayStep (σ : SimSt) (e : SpQuery × SpSt) :
       exact ⟨[], rfl⟩
 
 /-- The transcript's prefix one longer, replayed. -/
-theorem answersOf_take_succ (T : PermutationTranscript) {t : ℕ} (ht : t < T.length) :
+theorem answersOf_take_succ (T : LeanVM.PermutationTranscript) {t : ℕ} (ht : t < T.length) :
     answersOf (T.take (t + 1)) = simAnswers (Common.replayStep
       (Common.replay pcsKit.iv ((T.take t).map pcsKit.entryTo)) (pcsKit.entryTo T[t])) := by
   rw [answersOf_eq, List.take_add_one, List.getElem?_eq_getElem ht, Option.toList_some,
     List.map_append, List.map_singleton, replay_append]
 
 /-- **A message answered at a prefix stays answered.** -/
-theorem answersOf_take_succ_ne_none (T : PermutationTranscript) {t : ℕ} (ht : t < T.length)
+theorem answersOf_take_succ_ne_none (T : LeanVM.PermutationTranscript) {t : ℕ} (ht : t < T.length)
     {x : Bytes} (h : answersOf (T.take t) x ≠ none) : answersOf (T.take (t + 1)) x ≠ none := by
   rw [answersOf_take_succ T ht]
   obtain ⟨l, hl⟩ := simEvals_replayStep (Common.replay pcsKit.iv ((T.take t).map pcsKit.entryTo))
@@ -110,7 +108,7 @@ theorem answersOf_take_succ_ne_none (T : PermutationTranscript) {t : ℕ} (ht : 
   exact lookupEval_append_ne_none l _ h
 
 /-- **Without a changed answer, an answer at a prefix is the answer at every later prefix.** -/
-theorem answersOf_take_le {Bad : BadSet} {T : PermutationTranscript} (hT : ¬ FreshBad Bad T)
+theorem answersOf_take_le {Bad : BadSet} {T : LeanVM.PermutationTranscript} (hT : ¬ FreshBad Bad T)
     {t : ℕ} {x : Bytes} {d : Digest320} (h : answersOf (T.take t) x = some d) :
     ∀ k, t ≤ k → answersOf (T.take k) x = some d := by
   intro k hk
@@ -126,7 +124,7 @@ theorem answersOf_take_le {Bad : BadSet} {T : PermutationTranscript} (hT : ¬ Fr
     · rwa [List.take_of_length_le (by omega), ← List.take_of_length_le (l := T) (by omega : T.length ≤ k)]
 
 /-- The answer at the end. -/
-theorem answersOf_take_end {Bad : BadSet} {T : PermutationTranscript} (hT : ¬ FreshBad Bad T)
+theorem answersOf_take_end {Bad : BadSet} {T : LeanVM.PermutationTranscript} (hT : ¬ FreshBad Bad T)
     {t : ℕ} {x : Bytes} {d : Digest320} (h : answersOf (T.take t) x = some d) :
     answersOf T x = some d := by
   rw [← List.take_length (l := T)]
@@ -136,7 +134,7 @@ theorem answersOf_take_end {Bad : BadSet} {T : PermutationTranscript} (hT : ¬ F
 
 /-- **A message's first answer**: the step at which a message answered at the end gets its answer,
 if it had none at a prefix. -/
-theorem exists_birth {T : PermutationTranscript} {t : ℕ} {x : Bytes} (ht : t ≤ T.length)
+theorem exists_birth {T : LeanVM.PermutationTranscript} {t : ℕ} {x : Bytes} (ht : t ≤ T.length)
     (hnone : answersOf (T.take t) x = none) (hend : answersOf T x ≠ none) :
     ∃ k, t ≤ k ∧ k < T.length ∧ answersOf (T.take k) x = none ∧
       answersOf (T.take (k + 1)) x ≠ none := by
@@ -163,7 +161,7 @@ theorem exists_birth {T : PermutationTranscript} {t : ℕ} {x : Bytes} (ht : t �
 
 section Known
 
-variable {T : PermutationTranscript} (hT : ¬ FreshBad stableBad T) {t : ℕ} (ht : t ≤ T.length)
+variable {T : LeanVM.PermutationTranscript} (hT : ¬ FreshBad stableBad T) {t : ℕ} (ht : t ≤ T.length)
 include hT ht
 
 /-- **A message whose answer at the end is an answer known at a prefix is answered there.** -/
@@ -197,40 +195,40 @@ theorem chunk_known {x y : Bytes} {d : Digest320} (hx : answersOf T x = some d)
   · rw [← Option.some.inj ((answersOf_take_end hT hxt).symm.trans hx)]
 
 /-- The SHAKE256-320 answers at a prefix. -/
-abbrev shakeAt (T : PermutationTranscript) : Bytes → Option Digest320 :=
+abbrev shakeAt (T : LeanVM.PermutationTranscript) : Bytes → Option Digest320 :=
   fun z ↦ answersOf T (z ++ [shakeTag])
 
 /-- **The nodes of an opening that climbs to a root known at a prefix are known there**: every
 message the end answers with the climb's start is answered with it at the prefix. -/
 theorem climb_known {r : Digest320} :
     ∀ (path : List Digest320) (n : Digest320) (q : ℕ),
-      Merkle.climb (m := Option) (shakeAt T) n q path = some r →
+      climbWithHash (m := Option) (shakeAt T) n q path = some r →
       (∀ z, shakeAt T z = some r → shakeAt (T.take t) z = some r) →
-      Merkle.climb (m := Option) (shakeAt (T.take t)) n q path = some r ∧
+      climbWithHash (m := Option) (shakeAt (T.take t)) n q path = some r ∧
         ∀ z, shakeAt T z = some n → shakeAt (T.take t) z = some n
   | [], n, q, h, hr => by
-    simp only [Merkle.climb, pure, Option.some.injEq] at h
+    simp only [climbWithHash, pure, Option.some.injEq] at h
     subst h
     exact ⟨rfl, hr⟩
   | s :: ss, n, q, h, hr => by
-    rw [Rom.climb_cons, Option.bind_eq_some_iff] at h
+    rw [LeanPcs.Protocol.Compile.Rom.climb_cons, Option.bind_eq_some_iff] at h
     obtain ⟨p, hp, hc⟩ := h
     obtain ⟨hc', hpk⟩ := climb_known ss p (q / 2) hc hr
     have hpt := hpk _ hp
     refine ⟨?_, fun z hz ↦ chunk_known hT ht (x := z ++ [shakeTag])
-      (y := Rom.nodeInput n s q ++ [shakeTag]) hz (by
-        show shakeAt (T.take t) (Rom.nodeInput n s q) ≠ none
+      (y := LeanPcs.Protocol.Compile.Rom.nodeInput n s q ++ [shakeTag]) hz (by
+        show shakeAt (T.take t) (LeanPcs.Protocol.Compile.Rom.nodeInput n s q) ≠ none
         rw [hpt]
         simp) ?_⟩
-    · rw [Rom.climb_cons, hpt]
+    · rw [LeanPcs.Protocol.Compile.Rom.climb_cons, hpt]
       exact hc'
-    · simp only [Rom.nodeInput, chunk40]
+    · simp only [LeanPcs.Protocol.Compile.Rom.nodeInput, chunk40]
       split
       · left
-        rw [List.append_assoc, List.drop_zero, List.take_left' (Rom.Merkle.digestBytes_length n)]
+        rw [List.append_assoc, List.drop_zero, List.take_left' (Merkle.digestBytes_length n)]
       · right
-        rw [List.append_assoc, List.drop_left' (Rom.Merkle.digestBytes_length s),
-          List.take_left' (Rom.Merkle.digestBytes_length n)]
+        rw [List.append_assoc, List.drop_left' (Merkle.digestBytes_length s),
+          List.take_left' (Merkle.digestBytes_length n)]
 
 /-- **The word under a root at a prefix is the word at the end** when every message the end answers with the root
 is answered with it at the prefix. -/
@@ -239,13 +237,13 @@ theorem wordUnder_take_eq_of_known (shape : Spec.LeanPcs.Shape) {r : Digest320}
     wordUnder (answersOf (T.take t)) shape r = wordUnder (answersOf T) shape r := by
   have hmono : ∀ x v, shakeAt (T.take t) x = some v → shakeAt T x = some v := fun _ _ h ↦
     answersOf_take_end hT h
-  unfold wordUnder Rom.extract
+  unfold wordUnder LeanPcs.Protocol.Compile.Rom.extract
   funext p
-  show Rom.pickLeaf _ _ = Rom.pickLeaf _ _
+  show LeanPcs.Protocol.Compile.Rom.pickLeaf _ _ = LeanPcs.Protocol.Compile.Rom.pickLeaf _ _
   congr 1
   funext o
-  refine propext ⟨Rom.openOne_mono hmono, fun h ↦ ?_⟩
-  rw [Rom.openOne_eq_some_true_iff] at h ⊢
+  refine propext ⟨LeanPcs.Protocol.Compile.Rom.openOne_mono hmono, fun h ↦ ?_⟩
+  rw [LeanPcs.Protocol.Compile.Rom.openOne_eq_some_true_iff] at h ⊢
   obtain ⟨hw, hl, ld, hld, hc⟩ := h
   obtain ⟨hc', hldk⟩ := climb_known hT ht o.path ld p hc hrk
   exact ⟨hw, hl, ld, hldk _ hld, hc'⟩
@@ -263,13 +261,13 @@ end Known
 
 /-- A climb ends at its start or at an answer. -/
 theorem climb_some (H : Spec.Bytes → Option Digest320) {r : Digest320} :
-    ∀ (path : List Digest320) (n : Digest320) (q : ℕ), Merkle.climb (m := Option) H n q path = some r →
+    ∀ (path : List Digest320) (n : Digest320) (q : ℕ), climbWithHash (m := Option) H n q path = some r →
       n = r ∨ ∃ x, H x = some r
   | [], n, q, h => by
-    simp only [Merkle.climb, pure, Option.some.injEq] at h
+    simp only [climbWithHash, pure, Option.some.injEq] at h
     exact Or.inl h
   | s :: ss, n, q, h => by
-    rw [Rom.climb_cons, Option.bind_eq_some_iff] at h
+    rw [LeanPcs.Protocol.Compile.Rom.climb_cons, Option.bind_eq_some_iff] at h
     obtain ⟨p, hp, hc⟩ := h
     rcases climb_some H ss p (q / 2) hc with rfl | hx
     · exact Or.inr ⟨_, hp⟩
@@ -278,7 +276,7 @@ theorem climb_some (H : Spec.Bytes → Option Digest320) {r : Digest320} :
 /-- An opening accepted under a root makes the root an answer. -/
 theorem answered_of_openOne {H : Spec.Bytes → Option Digest320} {r : Digest320} {ht w q : ℕ} {o : Merkle.Opening 5}
     (h : Merkle.openOne (m := Option) H r ht w q o = some true) : ∃ x, H x = some r := by
-  rw [Rom.openOne_eq_some_true_iff] at h
+  rw [LeanPcs.Protocol.Compile.Rom.openOne_eq_some_true_iff] at h
   obtain ⟨-, -, ld, hld, hc⟩ := h
   rcases climb_some H o.path ld q hc with rfl | hx
   · exact ⟨_, hld⟩
@@ -288,9 +286,9 @@ theorem answered_of_openOne {H : Spec.Bytes → Option Digest320} {r : Digest320
 theorem wordUnder_of_unknown (A : Spec.Bytes → Option Digest320) (shape : Spec.LeanPcs.Shape) {r : Digest320}
     (h : ∀ z, A (z ++ [shakeTag]) ≠ some r) :
     wordUnder A shape r = wordUnder (fun _ ↦ none) shape r := by
-  unfold wordUnder Rom.extract
+  unfold wordUnder LeanPcs.Protocol.Compile.Rom.extract
   funext p
-  show Rom.pickLeaf _ _ = Rom.pickLeaf _ _
+  show LeanPcs.Protocol.Compile.Rom.pickLeaf _ _ = LeanPcs.Protocol.Compile.Rom.pickLeaf _ _
   congr 1
   funext o
   refine propext ⟨fun ho ↦ ?_, fun ho ↦ ?_⟩
@@ -347,7 +345,7 @@ theorem commitQueries_take (log : Rpm.Log) (k : ℕ) :
 /-- **leanPCS's extractor returns a candidate's words** of the word under the commitment's root. -/
 theorem pcsExtractor_mem_candidates {shape : Spec.LeanPcs.Shape} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log}
     {words : Vector K (2 ^ shape.n)} (h : pcsExtractor shape c log = some words) :
-    ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (thr0 shape)
+    ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (thr0 shape)
       (wordUnder (lookupEval (commitEvals log)) shape c.root), q.values = words := by
   unfold pcsExtractor extractOn extractAt at h
   split at h

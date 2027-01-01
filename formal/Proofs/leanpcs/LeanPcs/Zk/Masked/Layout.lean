@@ -1,14 +1,14 @@
 module
 
-public import LeanPCS.Security.LeanPcs
-public import LeanPCS.Spec.LeanPcs.Prover
+public import Security.LeanPcs
+public import LeanPcs.Verifier
 public import LeanPcs.Zk.AlgInterface
 public import LeanPcs.Zk.Hybrids
 
 /-!
 # Masked layouts
 
-leanPCS's zero-knowledge statement (`LeanPCS/Security/LeanPcs.lean`, `Security.LeanPcs.ZeroKnowledge`) is about one
+leanPCS's zero-knowledge statement (`Security/LeanPcs.lean`, `Security.LeanPcs.ZeroKnowledge`) is about one
 layout, `Spec.LeanPcs.Zk.table`: data of `2^n` words in a table of `2^(n+2)` words whose other words are
 uniform. Its proof (`LeanPcs.Zk`) reads that layout only through
 the facts `AlgFacts` and a few lemmas on the rows. This module states the same game for any
@@ -24,19 +24,17 @@ point is then simulated from that value, given the facts of `Facts.lean`, by the
 At `Spec.LeanPcs.Zk.table` the layout is the statement's (`Instance.lean`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk.Masked
 
-open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 
-/-- **A masked layout.** For data of `dataLen n` words, at a rate exponent the layout admits (`Valid`,
-which implies leanPCS's `ZkValid`), the committed table of `2^(n+2)` words is `table data masks`,
+/-- **A masked layout.** For data of `dataLen n` words, at a size the layout admits (`Valid`, which
+implies leanPCS's `ZkValid`), the committed table of `2^(n+2)` words is `table data masks`,
 `K`-linear in the data and the masks together (`table_add`), the masks a table of `2^(n+2)` uniform
 words of which the layout may use only some. A claim on the data at a point `p` is the claim on
 the table at `point p`; `value data p` is the value the claim reveals (`Facts.layoutEval`). An
@@ -44,12 +42,12 @@ opening is made only at a point that hides the data (`hides`). `good` are the ch
 the layout's algebra completes the data's difference into an invisible table (`Facts.lean`), and
 `goodError` bounds the probability that fresh challenges are not good (`ZkLayoutRare`). -/
 structure ZkLayout where
-  /-- The admitted data sizes and rate exponents. -/
-  Valid : Nat → Nat → Prop
+  /-- The admitted data sizes. -/
+  Valid : Nat → Prop
   /-- Whether a shape is admitted is decidable. -/
-  decValid : ∀ n logInvRate, Decidable (Valid n logInvRate)
+  decValid : ∀ n, Decidable (Valid n)
   /-- An admitted shape admits leanPCS's zero-knowledge layout's table size. -/
-  valid_zk : ∀ {n logInvRate : Nat}, Valid n logInvRate → ZkValid n logInvRate
+  valid_zk : ∀ {n : Nat}, Valid n → ZkValid n
   /-- The number of data words at `n`. -/
   dataLen : Nat → Nat
   /-- The committed table of the data and the masks. -/
@@ -68,18 +66,18 @@ structure ZkLayout where
   /-- Words of a row (`17` of them in leanPCS's layout) that masks alone move freely (`Facts`). -/
   rowBlock : List K → List K
   /-- The challenges of an opening at which the layout's algebra holds. -/
-  good : (n logInvRate : Nat) → Vector E n → Level0Coins → Prop
+  good : (n : Nat) → Vector E n → Level0Coins → Prop
   /-- A bound on the probability that fresh challenges are not good. -/
   goodError : Rat
   goodError_nonneg : 0 ≤ goodError
 
-instance ZkLayout.instDecidableValid (L : ZkLayout) (n logInvRate : Nat) :
-    Decidable (L.Valid n logInvRate) :=
-  L.decValid n logInvRate
+instance ZkLayout.instDecidableValid (L : ZkLayout) (n : Nat) :
+    Decidable (L.Valid n) :=
+  L.decValid n
 
 /-- An admitted shape admits leanPCS's zero-knowledge layout's table size. -/
-theorem ZkLayout.Valid.zk {L : ZkLayout} {n logInvRate : Nat} (h : L.Valid n logInvRate) :
-    ZkValid n logInvRate :=
+theorem ZkLayout.Valid.zk {L : ZkLayout} {n : Nat} (h : L.Valid n) :
+    ZkValid n :=
   L.valid_zk h
 
 end LeanPcs.Zk.Masked

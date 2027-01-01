@@ -18,8 +18,6 @@ So the six fold challenges of level `0` that `OpenCause` reads from the driver a
 * `heard_iopMoves`, `heard_gameStrategy`: the history of the driver at the end of a run of the strategy.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -28,10 +26,12 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open LeanPCS.Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile (Word)
 open OracleComp OracleSpec
 
 /-! ## A move of the driver -/
@@ -150,12 +150,12 @@ theorem heard_iopMoves {choice : EnvChoice L} {α : Type}
 
 /-- **The history of the driver is the script's moves of the game's history**, at the end of a run
 of the strategy from a state whose driver has none. -/
-theorem heard_gameStrategy {choice : EnvChoice L} (pick : Pick choice.n) (logInvRate : Nat)
+theorem heard_gameStrategy {choice : EnvChoice L} (pick : Pick choice.n)
     (masks : Vector K (2 ^ (choice.n + 2))) (s : GameState choice.n × (RomSim × RomCache))
     (hs : s.1.driver.heard = [])
     (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
       (GameState choice.n × (RomSim × RomCache)) × Unit)
-    (hy : y ∈ support ((gameStrategy L pick logInvRate masks).runTrace
+    (hy : y ∈ support ((gameStrategy L pick masks).runTrace
       (gameEnv plainBase choice) s)) :
     (Rpm.Free.Trace.finalState s y.1).1.driver.heard = iopPart y.1.transcript := by
   rw [gameStrategy, Rpm.Free.runTrace_query, mem_support_bind_iff] at hy

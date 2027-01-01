@@ -2,16 +2,18 @@ module
 
 public import VerifierCircuit.Proof.FinishHashBlocks
 public import VerifierCircuit.Proof.FinishArithmeticReady
-public import LeanPCS.Spec.VerifierCircuit.Merkle
+public import Spec.VerifierCircuit.Merkle
 import Batteries.Control.Lemmas
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Keccak
+open Spec.VerifierCircuit LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem map_facts {α β : Type} {f : α → Build β} (P : α → β → Prop)
     (point : ∀ a {s t b}, (f a).run s = some (b,t) → P a b) (xs : List α) {s t : Builder} {ys : List β}

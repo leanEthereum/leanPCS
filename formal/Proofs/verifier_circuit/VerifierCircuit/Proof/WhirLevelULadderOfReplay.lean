@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.WhirLevelULadderOf
 public import VerifierCircuit.Proof.WhirLevelULadderReplay
 public import VerifierCircuit.Proof.SizesUAnnouncedReplay
 
-open LeanPCS
-
 /-! # The recording of the ladder of the counts
 
 Where each stack log and rate of the one-hots has a stock ladder, the recording of `ladderOf` succeeds for any hints,
@@ -18,13 +16,15 @@ as the stock ladder of the class, which proves the hypothesis `LadderReplay` of 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 
 theorem ladderOf_replay {s : Builder} (hs : Allocated s) {stack rate lanes : OneHot} (hst : OneHotBound stack s)
     (hra : OneHotBound rate s) (hla : OneHotBound lanes s) (hne : stack.entries ≠ [] ∧ rate.entries ≠ [])
     (stock : ∀ k, stack.low ≤ k → k ≤ stack.high → ∀ r, rate.low ≤ r → r ≤ rate.high →
-      (Spec.Verifier.Whir.ladder k r).isSome) :
+      (LeanVM.Parameters.Whir.ladder k r).isSome) :
     Replay s (ladderOf stack rate lanes) LadderOfBound := by
   have run : Replay s (ladderOf stack rate lanes) (fun _ _ => True) := by
     have es : stack.high + 1 - stack.low = stack.entries.length := by
@@ -33,10 +33,11 @@ theorem ladderOf_replay {s : Builder} (hs : Allocated s) {stack rate lanes : One
       unfold OneHot.high; have := List.length_pos_of_ne_nil hne.2; omega
     unfold ladderOf
     refine (Replay.mapM₂ _ hs (P := fun k row _ => List.Forall₂ (fun r (c : Config) =>
-        c.logN = k ∧ Spec.Verifier.Whir.ladder k r = some c.levels) (List.range' rate.low rate.entries.length) row)
+        c.logN = k ∧ LeanVM.Parameters.Whir.ladder k r = some c.levels) (List.range' rate.low rate.entries.length) row)
       (fun h _ => h) fun k hk t ht _ => ?_).bind fun configs t ht e grid => ?_
     · rw [er]
-      refine Replay.mapM₂ _ ht (P := fun r (c : Config) _ => c.logN = k ∧ Spec.Verifier.Whir.ladder k r = some c.levels)
+      refine Replay.mapM₂ _ ht (P := fun r (c : Config) _ => c.logN = k ∧ LeanVM.Parameters.Whir.ladder k r = some
+                                                              c.levels)
         (fun h _ => h) fun r hr u hu _ => ?_
       obtain ⟨hk₁, hk₂⟩ := List.mem_range'_1.mp hk
       obtain ⟨hr₁, hr₂⟩ := List.mem_range'_1.mp hr

@@ -17,13 +17,11 @@ The Rust's loops over `k` that read and write only `c[k]` (or `count[t]`, `selec
 `count`'s update runs `t` downwards so that it reads the old `count[t − 1]`, as here.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Ball
 
-open Spec.Field Mldsa.Bits
+open LeanVM.Parameters Mldsa.Bits
 
 /-! ## The bytes: selection -/
 

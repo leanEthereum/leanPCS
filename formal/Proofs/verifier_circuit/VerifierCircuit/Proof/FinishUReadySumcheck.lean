@@ -9,13 +9,13 @@ A round of the sumcheck keeps the builder ready from each transcript. The switch
 bounds its point and its claim, at any selectors.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A round of the sumcheck keeps the builder ready and bounds its challenge and its next claim. -/
 theorem sumcheckRound_ready {s : Builder} (t : Transcript) (count : Nat) (claim : Val) (eq : Option Val)

@@ -2,14 +2,14 @@ module
 
 public import VerifierCircuit.Proof.BusBalance
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
 
 theorem PartialReplay.listMap {α β : Type} (xs : List α) {f : α → Build β} {P : β → Builder → Prop}
     {s : Builder} (hs : Allocated s) (liftP : ∀ {x a b}, P x a → Extends a b → P x b)

@@ -11,13 +11,13 @@ A column is the polynomial `columnP` in `t`, a column of values the polynomial `
 the shuffle are values of polynomials of the same bound.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Polynomial
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Polynomial
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## Columns as polynomials -/
 

@@ -2,12 +2,14 @@ module
 
 public import VerifierCircuit.Proof.FinishArithmeticReady
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Keccak
+open Spec.VerifierCircuit LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- Ordinary arithmetic and joins can extend the allocation without emitting a permutation. -/
 @[instance_reducible] def arithmeticRecording : BuilderInvariant where

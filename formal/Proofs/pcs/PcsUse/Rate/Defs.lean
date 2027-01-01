@@ -2,7 +2,7 @@
 -- (`simEvals`, `answersOf`), with the whole rate of a path's end in place of its 320-bit digest.
 module
 
-public import LeanPCS.Spec.Chain
+public import Spec.Chain
 public import PcsUse.Fs
 
 /-!
@@ -21,15 +21,13 @@ block of its path's end: the digest part and the rest (`RateAns`).
   read off it.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace PcsUse.Rate
 
-open LeanPcs Spec.LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs Spec.LeanPcs LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol
+  LeanVM.Protocol.Compile
 open PcsUse (SimSt SpSt SpQuery SimLog)
 
 /-- **A rate answer**: the rate block of a path's end, its digest part of 40 bytes and the 96 more bytes. -/
@@ -47,11 +45,11 @@ def simRateEvals (σ : SimSt) : RateEvals :=
 def simRates (σ : SimSt) : Bytes → Option RateAns := lookupEval (simRateEvals σ)
 
 /-- **The rate evaluations of a transcript**: those of the simulator's state replayed from it. -/
-def rateEvals (T : PermutationTranscript) : RateEvals :=
+def rateEvals (T : LeanVM.PermutationTranscript) : RateEvals :=
   simRateEvals (Common.replay pcsKit.iv (T.map pcsKit.entryTo))
 
 /-- **The rate answers of a transcript.** -/
-def rateAnswersOf (T : PermutationTranscript) : Bytes → Option RateAns := lookupEval (rateEvals T)
+def rateAnswersOf (T : LeanVM.PermutationTranscript) : Bytes → Option RateAns := lookupEval (rateEvals T)
 
 /-- The digest of a rate answer, on lanes (`Spec.LeanPcs.Digest320`). -/
 def RateAns.digest (a : RateAns) : Digest320 := pcsKit.digest.symm a.1
@@ -76,13 +74,13 @@ theorem simEvals_eq_map (σ : SimSt) :
   cases pcsKit.pad.unpad p.2 <;> rfl
 
 /-- **A transcript's evaluations are its rate evaluations' digests.** -/
-theorem pcsEvaluations_eq_map (T : PermutationTranscript) :
+theorem pcsEvaluations_eq_map (T : LeanVM.PermutationTranscript) :
     pcsEvaluations T = (rateEvals T).map fun e ↦ (e.1, e.2.digest) := by
   rw [PcsUse.pcsEvaluations_eq, simEvals_eq_map]
   rfl
 
 /-- **A transcript's answers are its rate answers' digests.** -/
-theorem answersOf_eq_map (T : PermutationTranscript) (m : Bytes) :
+theorem answersOf_eq_map (T : LeanVM.PermutationTranscript) (m : Bytes) :
     PcsUse.answersOf T m = (rateAnswersOf T m).map RateAns.digest := by
   unfold PcsUse.answersOf rateAnswersOf
   rw [pcsEvaluations_eq_map, lookupEval_map]

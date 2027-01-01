@@ -16,18 +16,17 @@ in the masked prover's own run (`KFlags`, `Couple2.lean`).
 * `relTriple_proveCellsHFG2`: tables coupled equal give one law.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
-  Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open LeanPCS.Spec.Prover (grindTries)
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash
+  LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
 
 /-- **The second report of a claim**: a coordinate `1` in the witness claim's data point. -/
 def tOneOf (claims : Claims) : Bool := !((wPointOf claims.witness.point).toList.all (· != 1))
@@ -40,9 +39,9 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
 /-- **The second reporting prover after `T`'s commitment**: `s`, the revealed values, the verifier's claims (none:
 no report), the openings (`openingsHFG`) and the second report `tOneOf` of the claims. -/
 def tailHFG2 (index : Index) (statement : Statement) {nI nW nT : Nat}
-    (indexCommitted : Prover.Committed ⟨nI, Spec.Frame.logInvRate⟩)
-    (wCommitted : Prover.Committed ⟨nW, Spec.Frame.logInvRate⟩)
-    (tCommitted : Prover.Committed ⟨nT, Spec.Frame.logInvRate⟩) (uC vC : Array K) (chain : Chain) :
+    (indexCommitted : Prover.Committed ⟨nI⟩)
+    (wCommitted : Prover.Committed ⟨nW⟩)
+    (tCommitted : Prover.Committed ⟨nT⟩) (uC vC : Array K) (chain : Chain) :
     m ((Option Proof × Bool) × Bool) := do
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
@@ -60,14 +59,14 @@ def proveCellsHFG2 (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K
     (statement : Statement) (cells : Array K) : m ((Option Proof × Bool) × Bool) := do
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
-  let some indexCommitted ← LeanPcs.Prover.commitH H ⟨index.vars, Spec.Frame.logInvRate⟩
+  let some indexCommitted ← LeanPcs.Prover.commitH H ⟨index.vars⟩
       (toWords index.vars index.table) | return ((none, true), false)
   let indexCom := indexCommitted.commitment
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
   let wWords ← wTbl (uC ++ vC)
-  let some wCommitted ← LeanPcs.Prover.commitH H ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
+  let some wCommitted ← LeanPcs.Prover.commitH H ⟨mv + 2⟩ (toWords (mv + 2) wWords)
     | return ((none, true), false)
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let chain ← Chain.initWith π (label indexCom statement)
@@ -77,7 +76,7 @@ def proveCellsHFG2 (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
     | return ((none, true), true)
   let tWords ← tTbl data
-  let some tCommitted ← LeanPcs.Prover.commitH H ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
+  let some tCommitted ← LeanPcs.Prover.commitH H ⟨mv + 4⟩ (toWords (mv + 4) tWords)
     | return ((none, true), false)
   tailHFG2 H π index statement indexCommitted wCommitted tCommitted uC vC chain
 

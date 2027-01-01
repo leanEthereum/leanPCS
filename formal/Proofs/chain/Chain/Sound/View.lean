@@ -10,8 +10,6 @@ This file generalizes `Pi2.Sound.View` to a target. At shaped instances the fram
 coarsely (`acceptsT_eq`), so an event of the traced experiment is an event of the finer one (`Pr_traced`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -19,8 +17,8 @@ open Security
 namespace Chain.Target
 
 open Spec Spec.Pi2 Pi2.Sound
-open LeanPCS.Security.Recursion (Setup statementOf)
-open LeanPCS.Security.Pi1 (FrameAdversary reduceFrame)
+open Security.Recursion (Setup statementOf)
+open Security.Pi1 (FrameAdversary reduceFrame)
 
 variable (T : Target)
 
@@ -50,7 +48,7 @@ def acceptsF (st : Setup) (attempt : Security.Frame.Attempt) : Rpm.Comp (Option 
     | some reduced =>
       if statementOf (T.instanceAt st) reduced = statement then do
         let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-          Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+          Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation claim proof
         pure (some ⟨chain, some reduced, some verdicts⟩)
       else pure (some ⟨chain, some reduced, none⟩)
   | _, _ => pure none

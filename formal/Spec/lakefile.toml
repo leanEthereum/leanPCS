@@ -1,0 +1,36 @@
+name = "leanpcs-spec"
+version = "0.1.0"
+defaultTargets = ["Spec"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# leanVM's specification: the field, Keccak, the ISA, leanVM's verifier and honest prover, and leanPCS's verifier.
+[[require]]
+name = "spec"
+git = "https://github.com/leanEthereum/leanVM"
+rev = "179bd99feaee0950bfd694c710d404fdece4d9a2"
+subDir = "formal/Spec"
+
+# The specification: what the deployed Rust computes. The files are `Spec/*.lean` (modules `Spec.<Name>`), leanPCS's
+# honest prover and its zero-knowledge layout `Spec/LeanPcs/Prover.lean`, and the protocols' directories; the package
+# directory is `Spec/`, so the sources are found from its parent.
+[[lean_lib]]
+name = "Spec"
+srcDir = ".."
+globs = ["Spec.LeanPcs.+",
+  # The deployed protocols: the bytes, the PIOPs' Fiat–Shamir chain, the EIP proof frame, ChaCha12,
+  # the EVM graphs, the membership proof, the recorded verifier, π2 and π1's recording, and the Keccak VM's and the
+  # tower's definitions that π1's specification reads.
+  "Spec.Bytes", "Spec.Chain", "Spec.Chacha", "Spec.Record",
+  "Spec.Frame.+", "Spec.Evm.+", "Spec.Membership.+", "Spec.KeccakVm.+",
+  "Spec.Cantor", "Spec.RingTower", "Spec.Scalar",
+  "Spec.Transcript", "Spec.Pi2.+",
+  "Spec.Inner", "Spec.Inner.+",
+  "Spec.Pi1.Layout", "Spec.Pi1.Domain", "Spec.Pi1.Keccak", "Spec.Pi1.Bus",
+  "Spec.Pi1.Verifier",
+  # The ML-DSA-87 benchmark's: v5z without zero knowledge (v5p), and ML-DSA-87 verification (FIPS 204) with its circuit.
+  "Spec.Plain.+", "Spec.Mldsa.+"]

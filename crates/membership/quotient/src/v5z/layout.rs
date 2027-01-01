@@ -17,8 +17,8 @@
 //!   fixed weights (dimension 5): a multiple `μ κ` of `κ = (1, 0, 1, 1)` on the `a = 0` slots, the four `a = 1`
 //!   slots uniform. **Dense** in the groups `0 .. MASK_GROUPS` (= `PARTNER_DENSE`, every position); **short** (positions
 //!   `x'' <` [`mask_run`]: `2^{r+3}`) at `a = 0` of the groups `4 ..= 24` (the data's and `B_1`'s) and at `a = 1` of
-//!   `PARTNER_SHORT`; **none** at `a = 0` of the groups `25 ..` (no data; masked if [`MASK_EMPTY_GROUPS`]) and at
-//!   `a = 1` of the other 22 groups: those 29 lanes are zero. 35 lanes of 64 are not zero.
+//!   `PARTNER_SHORT`; **none** at `a = 0` of the groups `25 ..` (no data) and at `a = 1` of the
+//!   other 22 groups: those 29 lanes are zero. 35 lanes of 64 are not zero.
 //!
 //! **Randomness.** Every mask word, and the padding rows' words, come from ChaCha12 keyed by the proof's 32-byte key
 //! ([`super::prover::Randomness`]), one stream a task. This is a **CSPRNG**: zero knowledge is then computational
@@ -35,21 +35,14 @@ use super::Variant;
 /// `T`'s groups whose masks are dense ([`self`], `docs/membership.md`): [`PARTNER_DENSE`], groups `0 .. 3`.
 pub const MASK_GROUPS: usize = 4;
 
-/// Whether `T`'s `a = 0` lanes of the groups `25 ..` (no data) carry short `μ` masks: then a leaf's first sponge block
-/// (lanes `47 .. 63`) holds 8 masked lanes and the Merkle hybrid keeps v5z's first-block form; without them (as
-/// deployed, 42 ms faster on AVX2) it holds one (`B_1`'s) and the hybrid starts at the second block, 13 masked lanes
-/// (`docs/membership.md`, (V5)). Both are tested (`pcs_claim::mask`'s `Support::pruned_t*`).
-pub const MASK_EMPTY_GROUPS: bool = false;
-
 /// `T`'s groups whose `a = 0` lane holds data: `0 .. 24`, and `B_1` in `24`.
 const T_DATA_GROUPS: usize = 25;
 
-/// Whether `T`'s lane `a + 2 g` carries masks (and so is not zero): `a = 0` of the groups `..` `T_DATA_GROUPS`
-/// (and of the others if [`MASK_EMPTY_GROUPS`]), `a = 1` of the partner groups [`PARTNER_DENSE`] and
-/// [`PARTNER_SHORT`].
+/// Whether `T`'s lane `a + 2 g` carries masks (and so is not zero): `a = 0` of the groups `..` `T_DATA_GROUPS`,
+/// `a = 1` of the partner groups [`PARTNER_DENSE`] and [`PARTNER_SHORT`].
 pub fn t_lane_masked(a: usize, g: usize) -> bool {
     if a == 0 {
-        g < T_DATA_GROUPS || MASK_EMPTY_GROUPS
+        g < T_DATA_GROUPS
     } else {
         pcs_claim::mask::partner_masked(g)
     }

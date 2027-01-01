@@ -12,14 +12,14 @@ and the pool, for any hints: the switched fold rounds, the switched branch of th
 the switched branch of another level, the query slots, the rows and the claim update.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
 
 /-- A level keeps the builder ready and bounds the next fold state and the pool, for any hints. -/
 theorem levelU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Prop} (h : OpeningsReady merkle bound)
@@ -57,7 +57,7 @@ theorem levelU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Pr
   have lastStep (v : Transcript) : ReadyWalk b₄ v (do
       let residual ← slot.blocks.mapM fun block =>
         Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-      Transcript.grindCheckIf slot.last Spec.Verifier.Whir.queryGrindingBits
+      Transcript.grindCheckIf slot.last LeanVM.Parameters.Whir.queryGrindingBits
       return (residual.flatten, ← Transcript.sample)) (fun p b => ListBound p.1 b ∧ ValBound p.2 b) := by
     apply (ReadyWalk.mapList _ (P := ListBound) (fun h z => listBound_grow h z) fun block mb c w zc => ?_).bind
     · intro residual w c zc hr
@@ -87,7 +87,7 @@ theorem levelU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Pr
       let root ← Transcript.nextDigest
       let ood ← slot.ood.mapM fun sample => Transcript.switched sample (Val.constant 0) Transcript.sample
       let value ← Transcript.nextScalar
-      Transcript.grindCheckIf slot.next Spec.Verifier.Whir.queryGrindingBits
+      Transcript.grindCheckIf slot.next LeanVM.Parameters.Whir.queryGrindingBits
       return ((root, ood), (value, ← Transcript.sample)))
       (fun p b => (Bounded p.1.1 b ∧ ListBound p.1.2 b) ∧ ValBound p.2.1 b ∧ ValBound p.2.2 b) := by
     apply (nextDigest_ready _ _).bind; intro root w c zc hroot

@@ -2,8 +2,8 @@ module
 
 public import Pi2.Eval.Circuit.Rounds
 public import Pi2.Eval.Circuit.Rows
-public import LeanPCS.Spec.Pi2.Compile.Builder
-public import LeanPCS.Spec.Pi2.Compile.Keccak
+public import Spec.Pi2.Compile.Builder
+public import Spec.Pi2.Compile.Keccak
 
 /-!
 # `Pi2.Circuit.D8Check`: the definitions of the evaluated checks
@@ -12,13 +12,11 @@ The definitions of `Pi2.Circuit.D8Check` that `pi1-witness-check` evaluates, wit
 (which stay in `Pi2.Circuit.D8Check`), so that the runner compiles no proof module.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **A D8t Keccak-f instance**: its Θ and Χ rows (final row numbers) and the last round's planes made. -/
 structure D8Inst where

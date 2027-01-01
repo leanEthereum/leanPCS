@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.FinishJoin
 public import VerifierCircuit.Proof.FinishLive
 import Std.Data.TreeMap.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

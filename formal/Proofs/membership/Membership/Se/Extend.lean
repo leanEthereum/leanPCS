@@ -12,8 +12,6 @@ front of the simulator's lists, and queries `F` at inputs with an edge only (`Ex
 **`allLeaves_prove`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open LeanPcs

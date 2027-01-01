@@ -13,17 +13,17 @@ Each entry after entry 0 of the level-0 row one-hot has a reader in each run of 
 least 56 positions at each rate and stack size (`queryTable_levelZero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (PoolEncoding)
 
 /-- Level 0 of each ladder of the query table opens at least 56 positions. -/
-theorem queryTable_levelZero : ∀ rates ∈ Spec.Verifier.Whir.queryTable, ∀ counts ∈ rates, ∀ q ∈ counts.head?,
+theorem queryTable_levelZero : ∀ rates ∈ LeanVM.Parameters.Whir.queryTable, ∀ counts ∈ rates, ∀ q ∈ counts.head?,
     56 ≤ q := by
   decide
 

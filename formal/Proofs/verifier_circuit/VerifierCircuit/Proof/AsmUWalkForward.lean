@@ -12,20 +12,23 @@ recording stays synchronized with the stock state and reads the active front wor
 `recordedFrontU_replay`). The open facts are the fields of `PendingRecords`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables opKeccak)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Pi1 (Input digest)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Security.Pi1 (Input digest)
 
 /-- The test `fits` of the capacity gives the announced stock layout and rate, with a stack log at most the capacity. -/
 theorem fitsU_announced {p : LeanIsaProgram} {cap : Nat} {u : Bytes} (fit : Security.Pi1.fits p cap u = true) :
-    ∃ layout rate, Spec.Verifier.announcedLayoutAndRate (bytecodeWords p) u = some (layout, rate) ∧
+    ∃ layout rate, LeanVM.Protocol.Verifier.announcedLayoutAndRate (bytecodeWords p) u = some (layout, rate) ∧
       layout.stackLog ≤ cap := by
   unfold Security.Pi1.fits at fit
   split at fit
@@ -52,7 +55,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
   obtain ⟨⟨out, q₁⟩, stock₁, stock⟩ := Option.bind_eq_some_iff.mp stock
   have sizes : out = (withRows lc ns, c.logInvRate) := by
     have parse := stock₁
-    unfold Spec.Verifier.readAnnouncedSizes at parse
+    unfold LeanVM.Protocol.Verifier.readAnnouncedSizes at parse
     rw [stockRun_bind] at parse
     obtain ⟨⟨xs, after⟩, read, -⟩ := Option.bind_eq_some_iff.mp parse
     obtain ⟨count, cutAt⟩ := stock_scalar_prefix read
@@ -90,13 +93,16 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
     ⟨alloc₂, sync₁.ready.grow size₂, honest₂, sync₁.proof, sync₁.live, fun w hw => sync₁.sponge w (back₂ w hw)⟩
   -- The root: the stock commitment of the class is a read of the root at the head level of its ladder.
   obtain ⟨-, a, as', ladder⟩ := recordedLayout fixed
-  have commit : Spec.Verifier.commitStack (withRows lc ns).stackLog c.logInvRate (withRows lc ns).stackLanes =
-      VerifierProgram.readCommitment (Spec.Verifier.levelHeight lc.stackLog a) (2 ^ a.fold) lc.stackLanes := by
-    change Spec.Verifier.commitStack lc.stackLog c.logInvRate lc.stackLanes = _
-    simp only [Spec.Verifier.commitStack, ladder, Spec.Verifier.liftOption]
+  have commit : LeanVM.Protocol.Verifier.commitStack (withRows lc ns).stackLog c.logInvRate (withRows lc ns).stackLanes
+      = VerifierProgram.readCommitment (LeanVM.Protocol.Verifier.levelHeight lc.stackLog a) lc.stackLanes
+          := by
+    change LeanVM.Protocol.Verifier.commitStack lc.stackLog c.logInvRate lc.stackLanes = _
+    simp only [LeanVM.Protocol.Verifier.commitStack, ladder, LeanVM.Protocol.Verifier.liftOption]
     rfl
-  change stockRun (Spec.Verifier.commitStack (withRows lc ns).stackLog c.logInvRate (withRows lc ns).stackLanes >>=
-    fun _ => Spec.Verifier.readOod lc.stackLog >>= fun ood => stockAfterOod (withRows lc ns) c.logInvRate digest ood)
+  change stockRun (LeanVM.Protocol.Verifier.commitStack (withRows lc ns).stackLog c.logInvRate (withRows lc
+                                                                                                 ns).stackLanes >>=
+    fun _ => LeanVM.Protocol.Verifier.readOod lc.stackLog >>= fun ood => stockAfterOod (withRows lc ns) c.logInvRate
+                                                                          digest ood)
     q₁ = _ at stock
   rw [commit, stockRun_bind] at stock
   obtain ⟨⟨⟨⟩, q₃⟩, stockRoot, stock⟩ := Option.bind_eq_some_iff.mp stock
@@ -104,7 +110,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
   obtain ⟨pre₃, sync₃, -, -⟩ := ((nextDigest_forward b₂ u₁ _ _ _).toU KeepsUnits.nextDigest).onRecording.replay
     rootRun sync₂ stockRoot
   -- The out-of-domain sample at the stack log of the class.
-  change stockRun (Spec.Verifier.readOod lc.stackLog >>= fun ood =>
+  change stockRun (LeanVM.Protocol.Verifier.readOod lc.stackLog >>= fun ood =>
     stockAfterOod (withRows lc ns) c.logInvRate digest ood) q₃ = _ at stock
   rw [stockRun_bind] at stock
   obtain ⟨⟨oodStock, q₄⟩, stockOod, stock⟩ := Option.bind_eq_some_iff.mp stock

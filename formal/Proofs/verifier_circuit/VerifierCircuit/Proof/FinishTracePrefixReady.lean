@@ -4,12 +4,14 @@ public import VerifierCircuit.Proof.FinishBitInputs
 public import VerifierCircuit.Proof.FinishSpongeInputs
 import VerifierCircuit.Proof.FinishPublic
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Keccak
+open Spec.VerifierCircuit LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem exposed {s : Builder} {w : Word} (hw : w < s.values.size) :
     ReadyStep s (Word.expose w) (fun _ _ => True) := by
@@ -36,7 +38,7 @@ theorem publicWords_ready (bytes : Vector UInt8 32) (s : Builder) : ReadyStep s 
     (fun h z => h.trans_le z) (fun k _ b _ => laneStep bytes k b)
 
 /-- The complete initial recorder, through the public input and seeded transcript, has all raw slots allocated. -/
-theorem recorded_seed_ready {i : Security.Pi1.Input} {u : Spec.Verifier.Compile.Bytes} {iv : Digest256} {ws b t a}
+theorem recorded_seed_ready {i : Security.Pi1.Input} {u : LeanVM.Protocol.Compile.Bytes} {iv : Digest256} {ws b t a}
     (publicInput : (publicWords i).run {} = some (ws,b)) (seed : (Transcript.new u iv ws).run b = some (t,a)) :
     FinishReady a ∧ SpongeBound t.sponge a := by
   obtain ⟨hb,_,hw⟩ := (publicWords_ready i {}).run initial_ready publicInput

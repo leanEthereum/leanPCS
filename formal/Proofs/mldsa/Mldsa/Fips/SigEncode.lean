@@ -3,8 +3,8 @@ module
 
 public import Mldsa.Fips.Lists
 public import Mldsa.Fips.Shake
-public import LeanPCS.Spec.Mldsa.Fips204.SigEncode
-public import LeanPCS.Spec.Mldsa.Fips204.Verify
+public import Spec.Mldsa.Fips204.SigEncode
+public import Spec.Mldsa.Fips204.Verify
 
 /-!
 # sigDecode inverts sigEncode, and Verify_internal on bytes
@@ -22,8 +22,6 @@ FIPS 204's sigEncode (Algorithm 26, `Spec.Mldsa.Fips204.SigEncode`) and sigDecod
   expands from `pk` (of `pkBytes` bytes), its `z` in that range, is encoded to bytes that ML-DSA.Verify_internal
   accepts on `pk`, `M′` (`verifyMu` itself gives the length of `c̃` and the hint's weight).
 -/
-
-open LeanPCS
 
 @[expose] public section
 

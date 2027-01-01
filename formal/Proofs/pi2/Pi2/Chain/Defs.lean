@@ -26,13 +26,14 @@ to won. **`card_chainBad_le`**: at most `Σ_(j < n) (Π_(k ≤ j) L k) · B j` a
 with a commitment, one without) and `B j` the rate answers turning round `j`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
 
 /-- **A commitment's words**: their number of variables and the words. -/
 abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)
@@ -93,7 +94,7 @@ def digests (H : RateEvals) : PcsUse.Evals := H.map fun p ↦ (p.1, p.2.digest)
 abbrev ansOf (H : RateEvals) : Bytes → Option Digest320 := LeanPcs.Protocol.Rpm.lookupEval (digests H)
 
 /-- The digests of a prefix's rate evaluations are its evaluations. -/
-theorem lookupEval_digests (T' : LeanPcs.PermutationTranscript) :
+theorem lookupEval_digests (T' : LeanVM.PermutationTranscript) :
     LeanPcs.Protocol.Rpm.lookupEval (digests (rateEvals T')) = PcsUse.answersOf T' := by
   unfold digests
   rw [← pcsEvaluations_eq_map]

@@ -13,13 +13,13 @@ the predicate of the instance (`walkU_expose_effect`). Each call of the basis th
 (`walkU_basis_ports`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRulesU inv act]
 
@@ -56,7 +56,9 @@ set_option linter.concreteInstances false in -- Callers select the invariant and
 include act rules in
 /-- The walk of a range keeps the predicate of each instance of `TranscriptRulesU` whose invariant keeps
 `Word.expose`. -/
-theorem walkU_expose_effect (expose : ∀ w, @KeepsPorts inv _ (Word.expose w)) (l : Spec.Verifier.Layout) (r : Range)
+theorem walkU_expose_effect (expose : ∀ w, @KeepsPorts inv _ (Word.expose w)) (l : LeanVM.Protocol.Verifier.Layout) (r
+                                                                                                                      :
+                                                                                                                          Range)
     (input : Digest) : PortsKept (Universal.walk l r input) := by
   unfold Universal.walk
   repeat first | with_reducible apply exposeWalk expose | monad_port | with_reducible apply readAnnouncedU_ports
@@ -83,7 +85,7 @@ private theorem returns_failure {α : Type} {P : α → Prop} : WalkReturns (fai
 
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 /-- The basis that the walk of a range returns keeps the ports at each point. -/
-theorem walkU_returns (l : Spec.Verifier.Layout) (r : Range) (input : Digest) :
+theorem walkU_returns (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (input : Digest) :
     WalkReturns (Universal.walk l r input) (fun res => ∀ x, PortsKept (res.opening.basis x)) := by
   unfold Universal.walk
   repeat first

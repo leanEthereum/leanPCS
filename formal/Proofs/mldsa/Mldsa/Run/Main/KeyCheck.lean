@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Mldsa.Circuit.Key
+public import Spec.Mldsa.Circuit.Key
 
 /-!
 # The deployed key's checks are sound
@@ -13,8 +13,6 @@ For the key definitions of `Spec.Mldsa.Circuit.Key`:
 - `expandKey_of_check`, `pkLength_of_check`: `pkKeyCheck ()` gives `expandKey (pkDecode (opensslPk ())) =
   some (fipsKey key)` and `pkBytes` bytes of `opensslPk ()`.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

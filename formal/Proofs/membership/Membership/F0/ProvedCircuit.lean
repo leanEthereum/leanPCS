@@ -1,9 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Membership.Circuit
-
-open LeanPCS
+public import Spec.Membership.Circuit
 
 @[expose] public section
 

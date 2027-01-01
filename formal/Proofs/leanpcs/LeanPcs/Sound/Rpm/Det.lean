@@ -2,21 +2,25 @@ module
 
 public import LeanPcs.Sound.Rpm.Experiment
 public import LeanPcs.RpmCalls
-import LeanPcs.Protocol.ExperimentBridge
-import LeanPcs.Common.QueryCost
+import LeanVM.Protocol.ExperimentBridge
+import Common.QueryCost
 import VCVio.EvalDist.Monad.Basic
+public import LeanPcs.Protocol.WithHash
+public import LeanPcs.Protocol.Compile.Rom.Bridge
+public import LeanPcs.Protocol.Compile.Prover
+public import LeanPcs.Protocol.Compile.Rom.Prover
 
 /-!
 # The extraction experiment against a deterministic adversary
 
 A run against an adversary with coins is bounded by one against a deterministic adversary
-(`LeanPcs.Protocol.Rpm.rpmRun_le_det`), on which the proofs run. leanPCS's
+(`LeanVM.RpmVcv.rpmRun_le_det`), on which the proofs run. leanPCS's
 adversary has two phases, and the extractor reads the queries of the first. Derandomized as one
 computation, the second phase could choose what the first returned, the commitment included. So
 the coins are removed phase by phase (`exists_det_twoPhase`): the deterministic adversary's first
 phase returns the commitment and a deterministic second phase (`ExtractionAdversaryDet`). Its two
 phases, the first recorded (`recordPerm`), are one deterministic computation (`twoPhase`), and the
-experiment is `pcsDetRun (twoPhase logInvRate A) W.V`, for a verifier `W` over leanPCS's calls
+experiment is `pcsDetRun (twoPhase A) W.V`, for a verifier `W` over leanPCS's calls
 (`PcsVerifier`: a computation over `PcsCalls` that is the statement's verifier over the lazily
 sampled permutation, follows the duplex discipline and makes at most `QV` permutation calls):
 
@@ -24,10 +28,8 @@ sampled permutation, follows the duplex discipline and makes at most `QV` permut
   `twoPhase`, as the transfer asks;
 * `extractionExperimentVcv_le_det`: for an extractor that reads the commit log's permutation
   queries only, the break event of `extractionExperimentVcv` has at most the probability of a
-  break in `pcsDetRun (twoPhase logInvRate A) W.V`, for some deterministic `A` of the same budget.
+  break in `pcsDetRun (twoPhase A) W.V`, for some deterministic `A` of the same budget.
 -/
-
-open LeanPCS
 
 @[expose] public section
 
@@ -36,10 +38,10 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Common LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
-open LeanPcs.Common (RandomPermutationOracles OracleQueryLog PermutationEdges lazyRandomPermutationOracles)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol Common LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanVM.Protocol
+open Common (RandomPermutationOracles OracleQueryLog PermutationEdges lazyRandomPermutationOracles)
 
 /-- `π` and `π⁻¹` alone. -/
 abbrev PermSpec := Common.permutationOracleSpec KeccakState
@@ -65,21 +67,21 @@ commitment, the claim and the proof. -/
 structure ExtractionInput where
   shape : Shape
   commitment : Commitment
-  commitTranscript : PermutationTranscript
+  commitTranscript : LeanVM.PermutationTranscript
   claim : PcsClaim shape.n
   proof : Proof
 
 /-- A query of `π` or `π⁻¹`, recorded. -/
-def recordPerm : QueryImpl PermSpec (StateT PermutationTranscript (OracleComp PermSpec)) :=
+def recordPerm : QueryImpl PermSpec (StateT LeanVM.PermutationTranscript (OracleComp PermSpec)) :=
   fun q ↦ StateT.mk fun T ↦
     (fun a ↦ (a, T ++ [(q, a)])) <$> (liftM (PermSpec.query q) : OracleComp PermSpec KeccakState)
 
 /-- **The two phases as one computation**: the first, recorded, then the opening. -/
-def twoPhase (logInvRate : Nat) (adversary : ExtractionAdversaryDet) :
+def twoPhase (adversary : ExtractionAdversaryDet) :
     OracleComp PermSpec ExtractionInput := do
   let (output, commitTranscript) ← (simulateQ recordPerm adversary).run []
   let (claim, proof) ← output.opening
-  return ⟨⟨output.n, logInvRate⟩, output.commitment, commitTranscript, claim, proof⟩
+  return ⟨⟨output.n⟩, output.commitment, commitTranscript, claim, proof⟩
 
 /-- **A verifier over leanPCS's calls**, with what the transfer asks of it: over the calls in the
 random-permutation model it is the statement's verifier over the lazily sampled permutation, it
@@ -95,7 +97,7 @@ structure PcsVerifier (QV : Nat) where
 
 /-- An extractor on a transcript of permutation queries. -/
 abbrev TranscriptExtractor : Type :=
-  (shape : Shape) → Commitment → PermutationTranscript → Option (Vector K (2 ^ shape.n))
+  (shape : Shape) → Commitment → LeanVM.PermutationTranscript → Option (Vector K (2 ^ shape.n))
 
 /-- The adversary breaks extraction, in `pcsDetRun`'s outcome. -/
 def BreaksDet (extractor : TranscriptExtractor) (z : ExtractionInput × Bool) : Prop :=
@@ -117,7 +119,7 @@ theorem queryCostAtMost_map_iff {ι α β : Type} {spec : OracleSpec.{0, 0} ι}
 /-- A recorded computation, then a continuation of its output, makes as many queries as the
 computation then the continuation. -/
 theorem isTotalQueryBound_recordPerm {α β : Type} (f : α → OracleComp PermSpec β) :
-    ∀ (A : OracleComp PermSpec α) (T : PermutationTranscript) (Q : Nat),
+    ∀ (A : OracleComp PermSpec α) (T : LeanVM.PermutationTranscript) (Q : Nat),
       (A >>= f).IsTotalQueryBound Q →
         ((simulateQ recordPerm A).run T >>= fun p ↦ f p.1).IsTotalQueryBound Q := by
   intro A
@@ -131,9 +133,9 @@ theorem isTotalQueryBound_recordPerm {α β : Type} (f : α → OracleComp PermS
     exact isTotalQueryBound_query_bind_iff.mpr ⟨h.1, fun u ↦ ih u _ _ (h.2 u)⟩
 
 /-- **The budget over both phases bounds the queries of `twoPhase`**, as the transfer asks. -/
-theorem callsAtMost_isTotalQueryBound (logInvRate : Nat) {adversary : ExtractionAdversaryDet}
+theorem callsAtMost_isTotalQueryBound {adversary : ExtractionAdversaryDet}
     {Q : Nat} (h : adversary.CallsAtMost Q) :
-    (twoPhase logInvRate adversary).IsTotalQueryBound Q := by
+    (twoPhase adversary).IsTotalQueryBound Q := by
   have h' := isTotalQueryBound_recordPerm
     (fun output : CommitmentAndOpeningDet ↦ (fun _ ↦ ()) <$> output.opening) adversary [] Q h
   rw [← isTotalQueryBound_map_iff _ (fun _ ↦ ())]
@@ -147,22 +149,22 @@ adversary with coins whose two phases make at most `Q` calls of `π` and `π⁻�
 some deterministic two-phase adversary of the same budget, for any continuation `h` of the
 commitment, the state at the commitment, the opening and the state after it, and any event. -/
 theorem exists_det_twoPhase {γ : Type}
-    (h : (n : Nat) → Commitment → PermutationEdges KeccakState × PermutationTranscript →
-      PcsClaim n × Proof → PermutationEdges KeccakState × PermutationTranscript → ProbComp γ)
+    (h : (n : Nat) → Commitment → PermutationEdges KeccakState × LeanVM.PermutationTranscript →
+      PcsClaim n × Proof → PermutationEdges KeccakState × LeanVM.PermutationTranscript → ProbComp γ)
     (E : γ → Prop) :
     ∀ (X : ExtractionAdversaryVcv) (Q : Nat), X.CallsAtMost Q →
-      ∀ s : PermutationEdges KeccakState × PermutationTranscript,
+      ∀ s : PermutationEdges KeccakState × LeanVM.PermutationTranscript,
         ∃ A : ExtractionAdversaryDet, A.CallsAtMost Q ∧
-          Pr{let y ← (simulateQ loggedRandomPermutationOracles X).run s >>= fun p ↦
-              (simulateQ loggedRandomPermutationOracles p.1.opening).run p.2 >>= fun q ↦
+          Pr{let y ← (simulateQ LeanVM.loggedRandomPermutationOracles X).run s >>= fun p ↦
+              (simulateQ LeanVM.loggedRandomPermutationOracles p.1.opening).run p.2 >>= fun q ↦
                 h p.1.n p.1.commitment p.2 q.1 q.2}[E y] ≤
-            Pr{let y ← (simulateQ loggedPermDet A).run s >>= fun p ↦
-              (simulateQ loggedPermDet p.1.opening).run p.2 >>= fun q ↦
+            Pr{let y ← (simulateQ LeanVM.RpmVcv.loggedPermDet A).run s >>= fun p ↦
+              (simulateQ LeanVM.RpmVcv.loggedPermDet p.1.opening).run p.2 >>= fun q ↦
                 h p.1.n p.1.commitment p.2 q.1 q.2}[E y] := by
-  have hcoin : ∀ (n : Nat) (s : PermutationEdges KeccakState × PermutationTranscript),
-      ∀ z ∈ support ((loggedRandomPermutationOracles (.inl n)).run s), z.2 = s := by
+  have hcoin : ∀ (n : Nat) (s : PermutationEdges KeccakState × LeanVM.PermutationTranscript),
+      ∀ z ∈ support ((LeanVM.loggedRandomPermutationOracles (.inl n)).run s), z.2 = s := by
     intro n s z hz
-    simp only [loggedRandomPermutationOracles, liftM, monadLift, MonadLift.monadLift,
+    simp only [LeanVM.loggedRandomPermutationOracles, liftM, monadLift, MonadLift.monadLift,
       StateT.run_lift, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff] at hz
     obtain ⟨u, -, rfl⟩ := hz
     rfl
@@ -171,8 +173,9 @@ theorem exists_det_twoPhase {γ : Type}
   | pure o =>
     intro Q hX s
     rw [ExtractionAdversaryVcv.CallsAtMost, pure_bind, queryCostAtMost_map_iff] at hX
-    obtain ⟨O, hO, hle⟩ := exists_det_of loggedRandomPermutationOracles
-      (fun s q a ↦ (stepLog s.1 q a, s.2 ++ [(q, a)])) hcoin (fun _ _ _ hz ↦ snd_eq_stepLog hz)
+    obtain ⟨O, hO, hle⟩ := LeanVM.RpmVcv.exists_det_of LeanVM.loggedRandomPermutationOracles
+      (fun s q a ↦ (LeanVM.RpmVcv.stepLog s.1 q a, s.2 ++ [(q, a)])) hcoin (fun _ _ _ hz ↦
+        LeanVM.RpmVcv.snd_eq_stepLog hz)
       Common.permutationCallCost (fun _ ↦ rfl) (fun _ ↦ rfl)
       (fun q ↦ h o.n o.commitment s q.1 q.2) E o.opening Q hX s
     refine ⟨pure ⟨o.n, o.commitment, O⟩, ?_, ?_⟩
@@ -191,8 +194,8 @@ theorem exists_det_twoPhase {γ : Type}
         simpa [ExtractionAdversaryVcv.CallsAtMost, Common.permutationCallCost] using hk u
       choose A hA hle using fun u ↦ ih u Q (hk' u) s
       let f : Fin (n + 1) → ℝ≥0∞ := fun u ↦
-        Pr{let y ← (simulateQ loggedPermDet (A u)).run s >>= fun p ↦
-          (simulateQ loggedPermDet p.1.opening).run p.2 >>= fun q ↦
+        Pr{let y ← (simulateQ LeanVM.RpmVcv.loggedPermDet (A u)).run s >>= fun p ↦
+          (simulateQ LeanVM.RpmVcv.loggedPermDet p.1.opening).run p.2 >>= fun q ↦
             h p.1.n p.1.commitment p.2 q.1 q.2}[E y]
       obtain ⟨u₀, hu₀⟩ := Finite.exists_max f
       refine ⟨A u₀, hA u₀, ?_⟩
@@ -202,14 +205,14 @@ theorem exists_det_twoPhase {γ : Type}
     · have hQ : 1 ≤ Q := ht
       have hk' : ∀ u, ExtractionAdversaryVcv.CallsAtMost (k u) (Q - 1) := fun u ↦ hk u
       choose A hA hle using fun u ↦ ih u (Q - 1) (hk' u)
-        ((fun s q a ↦ (stepLog s.1 q a, s.2 ++ [(q, a)])) s t u)
+        ((fun s q a ↦ (LeanVM.RpmVcv.stepLog s.1 q a, s.2 ++ [(q, a)])) s t u)
       refine ⟨liftM (PermSpec.query t) >>= A, ?_, ?_⟩
       · rw [ExtractionAdversaryDet.CallsAtMost, bind_assoc]
         exact isTotalQueryBound_query_bind_iff.mpr ⟨by omega, hA⟩
       · simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
           OracleQuery.cont_query, id_map, StateT.run_bind, bind_assoc]
         refine prEvent_bind_mono_of_forall_le_of_support _ _ _ _ _ fun z hz ↦ ?_
-        rw [snd_eq_stepLog hz]
+        rw [LeanVM.RpmVcv.snd_eq_stepLog hz]
         exact hle z.1
 
 /-! ## The experiment -/
@@ -218,29 +221,29 @@ variable {QV : Nat} (W : PcsVerifier QV)
 
 /-- What follows the opening, from the commit transcript `T`, the opening's output and the
 permutation's edges: the verifier, the two calls answered by the model. -/
-noncomputable def afterOpening (logInvRate n : Nat) (commitment : Commitment)
-    (T : PermutationTranscript) (opened : PcsClaim n × Proof) (E : PermutationEdges KeccakState) :
+noncomputable def afterOpening (n : Nat) (commitment : Commitment)
+    (T : LeanVM.PermutationTranscript) (opened : PcsClaim n × Proof) (E : PermutationEdges KeccakState) :
     ProbComp (ExtractionInput × Bool) :=
-  (fun v ↦ (⟨⟨n, logInvRate⟩, commitment, T, opened.1, opened.2⟩, v)) <$>
+  (fun v ↦ (⟨⟨n⟩, commitment, T, opened.1, opened.2⟩, v)) <$>
     (simulateQ pcsCallsOverRandomPermutation
-      (W.V ⟨⟨n, logInvRate⟩, commitment, T, opened.1, opened.2⟩)).run' E
+      (W.V ⟨⟨n⟩, commitment, T, opened.1, opened.2⟩)).run' E
 
 /-- What the extractor and the verifier read of an outcome, its commit log's coins left out. -/
 def ExtractionOutcomeVcv.toInput (z : ExtractionOutcomeVcv) : ExtractionInput × Bool :=
-  (⟨z.shape, z.commitment, permutationQueriesVcv z.commitLog, z.claim, z.proof⟩, z.accepted)
+  (⟨z.shape, z.commitment, LeanVM.permutationQueriesVcv z.commitLog, z.claim, z.proof⟩, z.accepted)
 
 /-- The experiment in the lazy permutation's form: the adversary, its queries recorded, then the
 opening and `afterOpening`, the commit log's coins left out. -/
-noncomputable def lazyExperiment (logInvRate : Nat) (adversary : ExtractionAdversaryVcv) :
+noncomputable def lazyExperiment (adversary : ExtractionAdversaryVcv) :
     ProbComp (ExtractionInput × Bool) :=
   (simulateQ lazyRandomPermutationOracles ((simulateQ Common.loggedOracles adversary).run [])).run
     [] >>= fun p ↦ (simulateQ lazyRandomPermutationOracles p.1.1.opening).run p.2 >>= fun q ↦
-      afterOpening W logInvRate p.1.1.n p.1.1.commitment (permutationQueriesVcv p.1.2) q.1 q.2
+      afterOpening W p.1.1.n p.1.1.commitment (LeanVM.permutationQueriesVcv p.1.2) q.1 q.2
 
 /-- **The experiment, its commit log's coins left out**, in the lazy permutation's form. -/
-theorem map_extractionExperimentVcv (logInvRate : Nat) (adversary : ExtractionAdversaryVcv) :
-    ExtractionOutcomeVcv.toInput <$> extractionExperimentVcv logInvRate adversary =
-      lazyExperiment W logInvRate adversary := by
+theorem map_extractionExperimentVcv (adversary : ExtractionAdversaryVcv) :
+    ExtractionOutcomeVcv.toInput <$> extractionExperimentVcv adversary =
+      lazyExperiment W adversary := by
   simp only [extractionExperimentVcv, Common.runWithRandomPermutation, StateT.run'_eq,
     simulateQ_bind, StateT.run_bind, map_bind, simulateQ_pure, StateT.run_pure, map_pure,
     afterOpening, W.real, Functor.map_map, ExtractionOutcomeVcv.toInput, lazyExperiment]
@@ -249,47 +252,47 @@ theorem map_extractionExperimentVcv (logInvRate : Nat) (adversary : ExtractionAd
   rfl
 
 /-- **The run with the queries recorded by the model** is the lazy permutation's form. -/
-theorem logged_eq_lazy (logInvRate : Nat) (adversary : ExtractionAdversaryVcv) :
-    ((simulateQ loggedRandomPermutationOracles adversary).run ([], []) >>= fun p ↦
-      (simulateQ loggedRandomPermutationOracles p.1.opening).run p.2 >>= fun q ↦
-        afterOpening W logInvRate p.1.n p.1.commitment p.2.2 q.1 q.2.1) =
-      lazyExperiment W logInvRate adversary := by
-  have hB := logged_run adversary [] []
-  rw [permutationQueriesVcv_nil] at hB
-  have hB' : (simulateQ loggedRandomPermutationOracles adversary).run ([], []) =
-      (fun p ↦ (p.1.1, p.2, permutationQueriesVcv p.1.2)) <$>
+theorem logged_eq_lazy (adversary : ExtractionAdversaryVcv) :
+    ((simulateQ LeanVM.loggedRandomPermutationOracles adversary).run ([], []) >>= fun p ↦
+      (simulateQ LeanVM.loggedRandomPermutationOracles p.1.opening).run p.2 >>= fun q ↦
+        afterOpening W p.1.n p.1.commitment p.2.2 q.1 q.2.1) =
+      lazyExperiment W adversary := by
+  have hB := LeanVM.logged_run adversary [] []
+  rw [LeanVM.permutationQueriesVcv_nil] at hB
+  have hB' : (simulateQ LeanVM.loggedRandomPermutationOracles adversary).run ([], []) =
+      (fun p ↦ (p.1.1, p.2, LeanVM.permutationQueriesVcv p.1.2)) <$>
         (simulateQ lazyRandomPermutationOracles ((simulateQ Common.loggedOracles adversary).run
           [])).run [] := by
     rw [hB]
     simp
   rw [lazyExperiment, hB', bind_map_left]
   refine bind_congr fun p ↦ ?_
-  rw [← logged_run_forget p.1.1.opening p.2 (permutationQueriesVcv p.1.2), bind_map_left]
+  rw [← LeanVM.logged_run_forget p.1.1.opening p.2 (LeanVM.permutationQueriesVcv p.1.2), bind_map_left]
 
-theorem twoPhase_eq (logInvRate : Nat) (A : ExtractionAdversaryDet) :
-    twoPhase logInvRate A = (simulateQ recordPerm A).run [] >>= fun x ↦
-      x.1.opening >>= fun r ↦ pure ⟨⟨x.1.n, logInvRate⟩, x.1.commitment, x.2, r.1, r.2⟩ := rfl
+theorem twoPhase_eq (A : ExtractionAdversaryDet) :
+    twoPhase A = (simulateQ recordPerm A).run [] >>= fun x ↦
+      x.1.opening >>= fun r ↦ pure ⟨⟨x.1.n⟩, x.1.commitment, x.2, r.1, r.2⟩ := rfl
 
 /-- Recording a transcript inside the model's recording records the same transcript. -/
 theorem loggedPermDet_recordPerm {α : Type} (A : OracleComp PermSpec α) :
-    ∀ (E : PermutationEdges KeccakState) (T : PermutationTranscript),
-      (simulateQ loggedPermDet ((simulateQ recordPerm A).run T)).run (E, T) =
-        (fun p ↦ ((p.1, p.2.2), p.2)) <$> (simulateQ loggedPermDet A).run (E, T) := by
+    ∀ (E : PermutationEdges KeccakState) (T : LeanVM.PermutationTranscript),
+      (simulateQ LeanVM.RpmVcv.loggedPermDet ((simulateQ recordPerm A).run T)).run (E, T) =
+        (fun p ↦ ((p.1, p.2.2), p.2)) <$> (simulateQ LeanVM.RpmVcv.loggedPermDet A).run (E, T) := by
   induction A using OracleComp.inductionOn with
   | pure a => intro E T; simp
   | query_bind q k ih =>
     intro E T
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      id_map, StateT.run_bind, recordPerm, StateT.run_mk, bind_map_left, map_bind, loggedPermDet,
-      loggedRandomPermutationOracles]
+      id_map, StateT.run_bind, recordPerm, StateT.run_mk, bind_map_left, map_bind, LeanVM.RpmVcv.loggedPermDet,
+      LeanVM.loggedRandomPermutationOracles]
     exact bind_congr fun a ↦ ih a.1 a.2 _
 
 /-- **`pcsDetRun` of `twoPhase`** is the two phases run against the model, then the verifier. -/
-theorem detRun_twoPhase (logInvRate : Nat) (A : ExtractionAdversaryDet) :
-    pcsDetRun (twoPhase logInvRate A) W.V =
-      (simulateQ loggedPermDet A).run ([], []) >>= fun p ↦
-        (simulateQ loggedPermDet p.1.opening).run p.2 >>= fun q ↦
-          afterOpening W logInvRate p.1.n p.1.commitment p.2.2 q.1 q.2.1 := by
+theorem detRun_twoPhase (A : ExtractionAdversaryDet) :
+    pcsDetRun (twoPhase A) W.V =
+      (simulateQ LeanVM.RpmVcv.loggedPermDet A).run ([], []) >>= fun p ↦
+        (simulateQ LeanVM.RpmVcv.loggedPermDet p.1.opening).run p.2 >>= fun q ↦
+          afterOpening W p.1.n p.1.commitment p.2.2 q.1 q.2.1 := by
   rw [pcsDetRun, twoPhase_eq, simulateQ_bind, StateT.run_bind, loggedPermDet_recordPerm,
     bind_map_left]
   simp only [simulateQ_bind, StateT.run_bind, bind_assoc, simulateQ_pure, StateT.run_pure,
@@ -299,19 +302,19 @@ theorem detRun_twoPhase (logInvRate : Nat) (A : ExtractionAdversaryDet) :
 /-- **The extraction experiment against an adversary with coins is bounded by `pcsDetRun` against a
 deterministic two-phase adversary** of the same budget, for an extractor that reads the commit
 log's permutation queries only. -/
-theorem extractionExperimentVcv_le_det (logInvRate : Nat) (extractor : TranscriptExtractor)
+theorem extractionExperimentVcv_le_det (extractor : TranscriptExtractor)
     {adversary : ExtractionAdversaryVcv} {Q : Nat} (h : adversary.CallsAtMost Q) :
     ∃ A : ExtractionAdversaryDet, A.CallsAtMost Q ∧
-      Pr{let z ← extractionExperimentVcv logInvRate adversary}[BreaksExtractionVcv
-          (fun shape commitment log ↦ extractor shape commitment (permutationQueriesVcv log)) z] ≤
-        Pr{let z ← pcsDetRun (twoPhase logInvRate A) W.V}[BreaksDet extractor z] := by
+      Pr{let z ← extractionExperimentVcv adversary}[BreaksExtractionVcv
+          (fun shape commitment log ↦ extractor shape commitment (LeanVM.permutationQueriesVcv log)) z] ≤
+        Pr{let z ← pcsDetRun (twoPhase A) W.V}[BreaksDet extractor z] := by
   obtain ⟨A, hA, hle⟩ := exists_det_twoPhase
-    (fun n commitment s1 opened s2 ↦ afterOpening W logInvRate n commitment s1.2 opened s2.1)
+    (fun n commitment s1 opened s2 ↦ afterOpening W n commitment s1.2 opened s2.1)
     (BreaksDet extractor) adversary Q h ([], [])
   refine ⟨A, hA, ?_⟩
-  have e : Pr{let z ← extractionExperimentVcv logInvRate adversary}[BreaksExtractionVcv
-      (fun shape commitment log ↦ extractor shape commitment (permutationQueriesVcv log)) z] =
-      Pr{let z ← ExtractionOutcomeVcv.toInput <$> extractionExperimentVcv logInvRate adversary}[
+  have e : Pr{let z ← extractionExperimentVcv adversary}[BreaksExtractionVcv
+      (fun shape commitment log ↦ extractor shape commitment (LeanVM.permutationQueriesVcv log)) z] =
+      Pr{let z ← ExtractionOutcomeVcv.toInput <$> extractionExperimentVcv adversary}[
         BreaksDet extractor z] := by
     rw [prEvent_map]
     rfl

@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.SizesUAnnounced
 public import VerifierCircuit.Proof.FinishUTopologyWalk
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The stack and the bus depth of each class that the universal circuit reads
 
 Each run of `Stacking.new` has a stack one-hot and a depth one-hot whose largest values are at most the stack log of
@@ -19,12 +17,16 @@ stack and a bus depth of fewer than 64 coordinates (`stackFits_of_capacity`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout buildLayout tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout tables)
 
 /-- The stack one-hot and the depth one-hot of each run of `Stacking.new` are at most the stack log of the layout. -/
 theorem stacking_highs_le {s t : Builder} {memory : OneHot} {heights : List OneHot} {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog)
     (push : l.push.length = (tables.map (·.flushes.push.length)).sum)
     (lowFits : stackTotal l.logBytecode memory.low (heights.map (·.low)) ≤ 2 ^ l.stackLog)
     {st : Stacking} (run : (Stacking.new memory heights l).run s = some (st, t)) :
@@ -86,7 +88,7 @@ theorem stackFits_of_capacity {code : List K} {capacity : Nat} {r : Range} {l : 
     rw [List.getElem_map, this, getElem!_pos _ i h₂]
   rw [← (announcedSize_bounds hMemory).1, ← lows] at lowFits
   have small := stacking_highs_le window.1 push lowFits hStacking
-  have top : Spec.Verifier.Whir.maxLogStack = 30 := rfl
+  have top : LeanVM.Parameters.Whir.maxLogStack = 30 := rfl
   dsimp only
   exact ⟨by omega, by omega⟩
 
@@ -95,7 +97,7 @@ theorem stackFits_of_capacity {code : List K} {capacity : Nat} {r : Range} {l : 
 these inputs and not the range. -/
 theorem stacking_highs_guard : ∃ (code : List K) (lc l : Layout) (memory : OneHot) (heights : List OneHot),
     buildLayout code 16 (List.replicate 6 (2 ^ 10)) = some lc ∧ l.stackLog = 27 ∧
-    Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.push.length = (tables.map (·.flushes.push.length)).sum ∧
+    LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.push.length = (tables.map (·.flushes.push.length)).sum ∧
     stackTotal l.logBytecode memory.low (heights.map (·.low)) ≤ 2 ^ l.stackLog := by
   obtain ⟨code, lc, l, memory, heights, built, top, window, push, fits, -⟩ := stacking_facts_guard
   exact ⟨code, lc, l, memory, heights, built, top, window.1, push, fits⟩

@@ -4,13 +4,14 @@ public import VerifierCircuit.Proof.MerkleRun
 public import VerifierCircuit.Proof.WalkGrind
 public import VerifierCircuit.Proof.WalkDigest
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem grindCheck_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (n : Nat) :
     Checked s ((Transcript.grindCheck n).run t) (fun r b => SpongeBound r.2.sponge b)
@@ -47,12 +48,12 @@ theorem grindCheck_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht
 
 theorem nextDigest_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
     Checked s (Transcript.nextDigest.run t) (fun r b => Ready r.2 b ∧ Bounded r.1 b)
-      (fun w r => r.2.front.toList = t.front.toList ++ r.1.toList ∧ ∀ h width row rest roots log, ∃ log',
-        stockRun (VerifierProgram.readCommitment h width row)
+      (fun w r => r.2.front.toList = t.front.toList ++ r.1.toList ∧ ∀ h width rest roots log, ∃ log',
+        stockRun (VerifierProgram.readCommitment h width)
           (stockState w t (frontBytes w r.1.toList ++ rest) roots log) =
-          some ((), stockState w r.2 rest (roots ++ [(r.1.map w, h, width, row)]) log')) := by
+          some ((), stockState w r.2 rest (roots ++ [(r.1.map w, h, width)]) log')) := by
   refine Checked.ofReplay (frontDigest_stage hs ht) fun w base => ⟨fun he hw => ?_⟩
-  have stock h width row := (nextDigest_stock w base.zero base.oneExt t h width row).read he hw
-  exact ⟨(stock 0 0 0).1,(stock 0 0 0).2.1,fun h width row rest roots log => ⟨_,(stock h width row).2.2 rest roots log⟩⟩
+  have stock h width := (nextDigest_stock w base.zero base.oneExt t h width).read he hw
+  exact ⟨(stock 0 0).1,(stock 0 0).2.1,fun h width rest roots log => ⟨_,(stock h width).2.2 rest roots log⟩⟩
 
 end VerifierCircuit.Proof

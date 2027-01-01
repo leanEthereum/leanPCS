@@ -16,17 +16,19 @@ writer's transcript (`runW_written`), whose last check holds (`check_honest`) wh
 (`FrontFacts`), and whose claims are the committed words' values at the point (`claimOn_words`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec Spec.Field Spec.Keccak Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Pi1.Proof.Knowledge (chainLayout tailChalsOf prog check modelOf roundAt)
-open LeanPCS.Spec.Transcript (KeccakChannel)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
-open LeanPCS.Security.Pi1 (Input Root Protocol)
+open Spec.Pi1 (KeccakChannel)
+open Spec.VerifierCircuit (Circuit)
+open Security.Pi1 (Input Root Protocol)
 
 /-- **The honest commitment** at a valid shape is a commitment to the words. -/
 theorem commit_valid (π : KeccakState → Id KeccakState) {shape : Spec.LeanPcs.Shape} (h : shape.Valid)
@@ -84,7 +86,7 @@ theorem acc_readerAt {α : Type} (a : α) {c : KeccakChannel} (hc : Written c) :
 /-- **The front of the honest run holds.** For the setup at a root and a witness for the input, the ports start with
 the input's words and send the bytecode's point and its true value, the bytecode is in `F`, and the first five
 challenges are good at every `α` off the poles. -/
-def FrontFacts (p : Spec.LeanIsa.LeanIsaProgram) (c : Circuit) (bytecode : List UInt64) (shape : Bytes) : Prop :=
+def FrontFacts (p : LeanVM.Semantics.LeanIsaProgram) (c : Circuit) (bytecode : List UInt64) (shape : Bytes) : Prop :=
   ∀ (root : Root) (s : Setup) (i : Input) (w : Array UInt64),
     Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s →
     VerifierCircuit.Statement.satisfied p c i w →

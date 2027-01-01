@@ -8,25 +8,25 @@ public import VerifierCircuit.Proof.KeccakPhase
 public import VerifierCircuit.Proof.BusPrerequisites
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.Verifier.Whir (Level)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open LeanVM.Parameters.Whir (Level)
 
 theorem recordedLayout {sh : Shape} {code : List K} {l : Layout} (fixed : sh.layout code=some l) :
-    l.tableLogHeights = sh.tableLogHeights ∧ ∃ a as', Spec.Verifier.Whir.ladder l.stackLog sh.logInvRate = some
+    l.tableLogHeights = sh.tableLogHeights ∧ ∃ a as', LeanVM.Parameters.Whir.ladder l.stackLog sh.logInvRate = some
     (a::as') := by
   unfold Shape.layout at fixed
   by_cases rate : 1 ≤ sh.logInvRate ∧ sh.logInvRate ≤ 4
-  · cases built : Spec.Verifier.buildLayout code sh.logMemory (sh.tableLogHeights.map (2^·)) with
+  · cases built : LeanVM.Protocol.Verifier.buildLayout code sh.logMemory (sh.tableLogHeights.map (2^·)) with
     | none => simp [rate,built] at fixed
     | some x =>
       by_cases same : x.tableLogHeights=sh.tableLogHeights
-      · cases lad : Spec.Verifier.Whir.ladder x.stackLog sh.logInvRate with
+      · cases lad : LeanVM.Parameters.Whir.ladder x.stackLog sh.logInvRate with
         | none => simp [rate,built,same,lad,discard] at fixed; contradiction
         | some ls =>
           simp [rate,built,same,lad,discard] at fixed
@@ -36,7 +36,7 @@ theorem recordedLayout {sh : Shape} {code : List K} {l : Layout} (fixed : sh.lay
           cases ls with
           | cons a as' => exact ⟨a,as',lad⟩
           | nil =>
-            unfold Spec.Verifier.Whir.ladder at lad
+            unfold LeanVM.Parameters.Whir.ladder at lad
             split at lad <;> try contradiction
             dsimp only at lad
             split at lad <;> try contradiction
@@ -44,7 +44,7 @@ theorem recordedLayout {sh : Shape} {code : List K} {l : Layout} (fixed : sh.lay
             have len := congrArg (Option.map List.length) lad
             simp only [Option.map_some,Option.some.injEq,List.length_zipWith,List.length_nil,← sameSize,
                 Nat.min_self] at len
-            simp [Spec.Verifier.Whir.ladderShape] at len
+            simp [LeanVM.Parameters.Whir.ladderShape] at len
       · simp [rate,built,same] at fixed
   · simp [rate] at fixed
 

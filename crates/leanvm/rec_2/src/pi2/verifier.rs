@@ -23,15 +23,15 @@
 //! 4. the pushes `P_v(t) = v_0 + w_m A / B`, `A / B = Σ_g (N_g / D_g)(E_g(v_{c ⊕ k_g}) + v_0)` over every group (the
 //!    ports' too: their fingerprints are their pushes), accumulated as one fraction;
 //! 5. the public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`;
-//! 6. the claim on `Q` (`docs/recursion.md`): `Q`'s sixteen slots of `2^m` are `slot = b_0 + 2 b_1 + 4 limb`
-//!    ([`QUOTIENT_SLOTS`]): `H = x h'` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)`, a zero slot `G` at
-//!    `(1, 1)`, for limbs 0..2; limb code 3 zero. `h' = h + c(α) L_0` (`L_0 = Z_V / x`, the Lagrange polynomial of `0`)
-//!    sums to zero on `V_m`; the identity `Z_V q = h D + w (α + σ) + (P_v + κ)(α + x)` (`D = (α + x)(α + σ)`) reads
-//!    `c_h h'(t) + w_m q(t) = R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) + (P_v(t) + κ(t))(α + t)` (`c_h = D(t)`), which,
-//!    times `t`, is the claim at `(u, z_0, z_1, y_0, y_1)` whose slot ratios are `a = z_0 / (1 + z_0) = t w_m / c_h` and
-//!    `b = z_1 / (1 + z_1) = a w_m`: `H + a q_0 + b q_1 = t h' + a q`, and `G` weighs `a b`, which carries `t² w_m³`.
-//!    With `H` one slot (degree below `N`) the identity at `x = 0` forces `H(0) = 0`, so `h'` has degree below `N - 1`
-//!    and `Σ_V h' = 0`, that is `Σ_V h = c(α)`: no claim reads the sum;
+//! 6. the claim on `Q` (`docs/recursion.md`): `Q`'s sixteen slots of `2^m` are `slot = b_0 + 2 b_1 + 4 code`
+//!    ([`QUOTIENT_SLOTS`]): a zero slot `G` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)`, `H = x h'` at `(1,
+//!    1)`, limb `l` at the code `3 - l`; the code 0 zero. `h' = h + c(α) L_0` (`L_0 = Z_V / x`, the Lagrange polynomial
+//!    of `0`) sums to zero on `V_m`; the identity `Z_V q = h D + w (α + σ) + (P_v + κ)(α + x)` (`D = (α + x)(α + σ)`)
+//!    reads `c_h h'(t) + w_m q(t) = R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) + (P_v(t) + κ(t))(α + t)` (`c_h = D(t)`),
+//!    which, times `t`, is the claim at `(u, z_0, z_1, y_0, y_1)` whose slot ratios are `a = (1 + z_1) / z_1 = t w_m /
+//!    c_h` and `b = (1 + z_0) / z_0 = a w_m`: `H + a q_0 + b q_1 = t h' + a q`, and `G` weighs `a b`, which carries `t²
+//!    w_m³`. With `H` one slot (degree below `N`) the identity at `x = 0` forces `H(0) = 0`, so `h'` has degree below
+//!    `N - 1` and `Σ_V h' = 0`, that is `Σ_V h = c(α)`: no claim reads the sum;
 //! 7. one inversion of `w_m · Y_1 Y_2 · B C_d · c_h` (nonzero required; `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`),
 //!    and the digits' inverses down from `1/w_m`: `1/w_l = (1 + w_l) / w_{l+1}`;
 //!
@@ -59,12 +59,12 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 /// own claims. One name for every row width with the fold values (D8t's 8, the tests' 16): the IV binds the width, as
 /// it hashes the circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment
 /// (`prover::iv`).
-pub const NAME: &[u8] = b"leanvm-rec-pi2v12";
+pub const NAME: &[u8] = b"leanvm-rec-pi2v13";
 
 /// The transcript's name with the block fold ([`Fold::Block`], S32's): its stream after `t` is not the fold values',
 /// and the name keeps the two apart (the IV binds the circuit and its layout, and the tests run both folds on one
 /// circuit of rows of 16).
-pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v12-block";
+pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v13-block";
 
 /// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, recursion
 /// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
@@ -138,20 +138,24 @@ pub fn stack_vars(log_n: usize) -> [usize; 3] {
     ]
 }
 
-/// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 limb` (`docs/recursion.md`). For limbs 0, 1, 2:
-/// `H = x h'` (one digit) at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)` (slots `4 l + 1`, `4 l + 2`:
-/// contiguous), a zero slot `G` at `(1, 1)`; limb code 3 (slots 12 … 15) zero.
+/// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 code` (`docs/recursion.md`), limb `l` at the code
+/// `3 - l`. For limbs 0, 1, 2: a zero slot `G` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)` (slots
+/// `13 - 4 l`, `14 - 4 l`: contiguous), `H = x h'` (one digit) at `(1, 1)`; the code 0 (slots 0 … 3) zero.
 pub const QUOTIENT_SLOTS: usize = 16;
 
 /// The slot of `H`'s limb `l`, of `q`'s limb `l` digit 0 (digit 1 the next).
 pub fn h_slot(l: usize) -> usize {
-    4 * l
+    15 - 4 * l
 }
 pub fn q_slot(l: usize) -> usize {
-    1 + 4 * l
+    13 - 4 * l
 }
-/// The zero slots: `G`'s three limbs, then limb code 3.
-pub const EMPTY_SLOTS: [usize; 7] = [3, 7, 11, 12, 13, 14, 15];
+/// The zero slots: `G`'s three limbs, then the code 0.
+pub const EMPTY_SLOTS: [usize; 7] = [12, 8, 4, 0, 1, 2, 3];
+/// The first slot that is not zero. The five before it are the stack's first 20 lanes, which `Q`'s commitment leaves
+/// out (`pcs_claim::lean_pcs::Options::first_lane`): a leaf of its tree lists its lanes from lane 0, so their zeros
+/// head it, a whole SHAKE256 block of them (17 lanes) absorbed once for all leaves.
+pub const FIRST_SLOT: usize = 5;
 
 /// π2's claims: `W`'s, the setup's, `Q`'s.
 pub const CLAIMS: usize = 3;
@@ -863,14 +867,15 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     };
 
     let _phase = enter("pi2: identity and claims");
-    // The identity at `t` (`docs/recursion.md`): `c_h h'(t) + w_m q(t) = R`, `R = c(α) (w_m / t) c_h + v_0 (α +
-    // σ(t)) + (P_v(t) + κ(t))(α + t)`, `c_h = (α + t)(α + σ(t))`. Times `t B C_d`: `R t B C_d = num_1 = w_m c_h C_n B +
-    // t C_d (B (v_0 (α + σ(t)) + (v_0 + κ(t))(α + t)) + w_m A (α + t))`. A slot's weighted value at the position
-    // coordinates `u` is `(t / w_m)` times its polynomial's value at `t` (`Π_{l < m} (1 + w_l)^{-1}` telescopes); the
-    // limbs' `(y_0, y_1)` weigh limb `l` by `scale Y^l`. The claim at `(u, z_0, z_1, y_0, y_1)`, slot ratios `a = t w_m
-    // / c_h`, `b = a w_m` (`z_0 = t w_m / Y_1`, `z_1 = t w_m² / Y_2`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so `1 +
-    // z_0 = c_h / Y_1`, `1 + z_1 = c_h / Y_2`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale t² c_h R
-    // / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
+    // The identity at `t` (`docs/recursion.md`): `c_h h'(t) + w_m q(t) = R`, `R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) +
+    // (P_v(t) + κ(t))(α + t)`, `c_h = (α + t)(α + σ(t))`. Times `t B C_d`: `R t B C_d = num_1 = w_m c_h C_n B + t C_d
+    // (B (v_0 (α + σ(t)) + (v_0 + κ(t))(α + t)) + w_m A (α + t))`. A slot's weighted value at the position coordinates
+    // `u` is `(t / w_m)` times its polynomial's value at `t` (`Π_{l < m} (1 + w_l)^{-1}` telescopes); the limbs' `(y_0,
+    // y_1)` weigh limb `l`, at the code `3 - l`, by `scale Y^l`. The claim at `(u, z_0, z_1, y_0, y_1)`, slot ratios `a
+    // = t w_m / c_h`, `b = a w_m` (`z_0 = c_h / Y_2`, `z_1 = c_h / Y_1`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so
+    // `1 + z_0 = t w_m² / Y_2`, `1 + z_1 = t w_m / Y_1`: `H` at `(1, 1)` weighs `z_0 z_1`, `q`'s digits `(1 + z_1) z_0`
+    // and `(1 + z_0) z_1`, `G` `(1 + z_0)(1 + z_1)`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale
+    // t² c_h R / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
     let quotient = quotient_claim(channel, &w, alpha, t, sigma_t, den, c_den, |z, a_t, a_s, c_h| {
         z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t)
     })?;
@@ -949,8 +954,8 @@ fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (
 }
 
 /// The identity at `t` as the claim on `Q` (its point and value; `docs/recursion.md`): `num_1` given `w_m`,
-/// `α + t`, `α + σ(t)` and `c_h`, then one inversion, of `w_m`, `Y_1`, `Y_2`, `B`, `C_d` and `c_h` (nonzero: `1 + z_0`,
-/// `1 + z_1` are not zero, so the claim binds `H(t)`), and the digits' inverses down from it.
+/// `α + t`, `α + σ(t)` and `c_h`, then one inversion, of `w_m`, `Y_1`, `Y_2`, `B`, `C_d` and `c_h` (nonzero: `z_0`,
+/// `z_1` are not zero, so the claim binds `H(t)`), and the digits' inverses down from it.
 #[allow(clippy::too_many_arguments)]
 fn quotient_claim<S: Limbs, C: Channel<S>>(
     channel: &mut C,
@@ -996,9 +1001,10 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
         w_invs[l] = (one + w[l]) * w_invs[l + 1];
     }
     let ([ey0, ey1], escale) = extension();
-    let (y0, y1c, scale) = (ext::<S>(ey0), ext::<S>(ey1), ext::<S>(escale));
-    let z0 = tz * inv_y1;
-    let z1 = tz * z * inv_y2;
+    // `(y_0, y_1)`: the complements of `extension`'s coordinates, which weigh the code `c` by `scale Y^c`.
+    let (y0, y1c, scale) = (ext::<S>(ey0 + F192::ONE), ext::<S>(ey1 + F192::ONE), ext::<S>(escale));
+    let z0 = c_h * inv_y2;
+    let z1 = c_h * inv_y1;
     let quotient_value = scale * t * c_h * num1 * inv_p4;
     // `1/(1 + w_l) = 1/w_l + 1/w_{l+1}`.
     let u: Vec<S> = (0..m).map(|l| one + w_invs[l] + w_invs[l + 1]).collect();

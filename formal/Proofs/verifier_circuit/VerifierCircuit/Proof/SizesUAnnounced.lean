@@ -4,11 +4,9 @@ public import VerifierCircuit.Proof.SizesUStack
 public import VerifierCircuit.Proof.SizesUClass
 public import VerifierCircuit.Proof.SizesURowCount
 public import VerifierCircuit.Proof.ComposeReadSizes
-public import LeanPCS.Spec.VerifierCircuit.Universal.Counts
+public import Spec.VerifierCircuit.Universal.Counts
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WhirQueriesU
-
-open LeanPCS
 
 /-! # The announced sizes of a class of the range
 
@@ -22,16 +20,21 @@ and the stock `readAnnouncedSizes` reads the same prefix of the proof to the lay
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables tableLogFloors readAnnouncedSizes)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables tableLogFloors readAnnouncedSizes)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- The one-hots of `counts` read as the sizes of the class `c` and the derived sizes of its stock layout `lc`. -/
 def CountsRead (w : Word → UInt64) (counts : Universal.Counts) (c : Shape) (lc : Layout) : Prop :=
   OneHotReads w counts.memory c.logMemory ∧ List.Forall₂ (OneHotReads w) counts.heights c.tableLogHeights ∧
     OneHotReads w counts.rate c.logInvRate ∧ OneHotReads w counts.stacking.stack lc.stackLog ∧
     OneHotReads w counts.stacking.lanes lc.stackLanes ∧
-    OneHotReads w counts.stacking.depth (Spec.Verifier.busLayout [0, lc.logMemory, lc.logBytecode] lc.push).depth
+    OneHotReads w counts.stacking.depth (LeanVM.Protocol.Verifier.busLayout [0, 1, lc.logMemory, lc.logBytecode]
+                                          lc.push).depth
 
 /-- Each value of `counts` is bounded. -/
 def CountsBound (counts : Universal.Counts) (t : Builder) : Prop :=
@@ -42,7 +45,7 @@ def CountsBound (counts : Universal.Counts) (t : Builder) : Prop :=
 def ladderOf (stack rate lanes : OneHot) : Build Universal.Whir.Ladder := do
   let configs ← (List.range' stack.low (stack.high + 1 - stack.low)).mapM fun stackLog =>
     (List.range' rate.low (rate.high + 1 - rate.low)).mapM fun logInvRate => do
-      return (⟨stackLog, ← liftM (Spec.Verifier.Whir.ladder stackLog logInvRate)⟩ : Universal.Whir.Config)
+      return (⟨stackLog, ← liftM (LeanVM.Parameters.Whir.ladder stackLog logInvRate)⟩ : Universal.Whir.Config)
   Universal.Whir.Ladder.new stack rate lanes configs
 
 /-- The ladder of the counts keeps the allocation and the constraints that an assignment satisfies, with a bound and a
@@ -254,7 +257,7 @@ private theorem sizes_checked {Bound : Universal.Whir.Ladder → Builder → Pro
     highLength between
   obtain ⟨-, -, -, -, -, memoryMax, -, -, -, -, classWindow⟩ := class_window hr has hsLength
   have small := totals_small (m := m) (hs := hs') bytecodeSmall
-    (by have := memoryMax; unfold Spec.LeanIsa.maxLogMem at this; omega)
+    (by have := memoryMax; unfold LeanVM.Parameters.maxLogMem at this; omega)
     (fun i => by
       by_cases hi : i < tables.length
       · have := classWindow i hi

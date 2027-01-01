@@ -16,13 +16,11 @@ twice nor left half-selected: each `selected[t]` is one byte or `0`. The pieces:
 once `i = 256`, and `t < min(60, p − 7)` leaves out no live `t` since `a ≤ p − 8` at byte `p`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Ball
 
-open Spec.Field Mldsa.Bits
+open LeanVM.Parameters Mldsa.Bits
 
 /-! ## Bits -/
 

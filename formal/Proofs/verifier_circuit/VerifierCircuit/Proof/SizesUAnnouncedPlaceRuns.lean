@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.SizesUAnnouncedPlaceParts
 public import VerifierCircuit.Proof.StackUPlaceReplayPlace
 import Mathlib.Data.List.SplitBy
 
-open LeanPCS
-
 /-! # The runs of blocks laid out at the offsets of `stackOffsets`
 
 Each block of blocks laid out (`LaidOut`) is aligned to its size and ends inside the total (`laidOut_block`). A run of
@@ -17,8 +15,12 @@ one kappa lies at consecutive offsets (`laidOut_run`), so it fits a cube where t
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (gpow stackOffsets)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (gpow stackOffsets)
 
 attribute [local instance] lexOrd
 

@@ -4,11 +4,11 @@ public import VerifierCircuit.Proof.FinishComputedCells
 import VerifierCircuit.Proof.ComposePinsAssert
 import VerifierCircuit.Proof.FinishBooleanClasses
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- Preservation restricted to raw input words, which cannot be destinations of arithmetic gates. -/

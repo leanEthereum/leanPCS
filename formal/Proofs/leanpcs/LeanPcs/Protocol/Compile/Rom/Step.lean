@@ -9,6 +9,7 @@
 module
 
 public import LeanPcs.Protocol.Compile.Rom.Potential
+public import LeanVM.Protocol.Compile.Rom.Step
 
 /-!
 # The step inequality
@@ -41,14 +42,14 @@ The proof (see `LeanPcs.Protocol.Compile.Rom.Potential` for the terms):
   (`sum_powOk_mul_challengeOf_div_le`), so the average is at most `2^-min(b, 64) · esc D h p`.
 -/
 
-open LeanPCS
-
-
-open Spec.Verifier.Compile
+open LeanVM.Protocol.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
-open _root_.LeanPCS.Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open scoped ENNReal
 
 @[expose] public section
@@ -60,20 +61,10 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 
 variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool}
 
-/-- The certificate's bound at a doomed boundary, discounted by the proof of work before it. -/
-theorem ind_mul_esc_le {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
-    (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) {h : List Ev} {p : VerifierProgram Bool}
-    (hr : P.Reachable h) (hb : Boundary h) (ha : P.after h = some p) :
-    ind (C.D h) * (2⁻¹ ^ min (grindBits h) 64 * esc C.D h p) ≤ εmax := by
-  by_cases hD : C.D h
-  · rw [ind_of hD, one_mul]
-    exact (mul_le_mul_right (esc_le_eps C hr hb ha hD) _).trans (hε h)
-  · rw [ind_of_not hD, zero_mul]; exact bot_le
-
 /-- **The new record averages to at most `εmax`.** -/
 theorem term_step_new {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
     (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log dw) (t : KeccakState) :
-    (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
+    (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
         term C.D (ℓ ++ [.inr (t, u)]) ((stepF σ P ℓ (decode σ P ℓ) t).1, u)) /
           Fintype.card KeccakState ≤ εmax := by
   have hok := stepF_shapeOk (σ := σ) (P := P) ℓ t
@@ -90,20 +81,20 @@ theorem term_step_new {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞
     · -- after the seed: the group's squeezes are later permutations
       simp only [Option.map_none, Option.getD_none, Nat.zero_min, pow_zero, one_mul] at hcert
       refine le_trans (avg_le_of_le fun u ↦ ?_) hcert
-      simp only [term, powF, stGv, one_mul]
+      simp only [term, Rom.powF, stGv, one_mul]
       by_cases hf : Fresh (ℓ ++ [.inr (t, u)]) u
       · rw [ind_of hf, one_mul, gv_fresh C.D hf]
       · rw [ind_of_not hf, zero_mul]; exact bot_le
     · -- after a nonce: the permutation draws the proof of work and the first challenge
       simp only [Option.map_some, Option.getD_some] at hcert
-      have h1 : (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
+      have h1 : (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
           term C.D (ℓ ++ [.inr (t, u)]) (Shape.st h p (some (b, n)), u)) /
             Fintype.card KeccakState ≤
-          ind (C.D h) * ((∑ u, ind (powOk b (F1600.lane u 3) = true) *
+          Rom.ind (C.D h) * ((∑ u, Rom.ind (powOk b (LeanVM.Semantics.Keccak.lane u 3) = true) *
             escAt C.D (challengeOf u) h p) / Fintype.card KeccakState) := by
         rw [← mul_div_assoc, Finset.mul_sum]
         refine ENNReal.div_le_div_right (Finset.sum_le_sum fun u _ ↦ ?_) _
-        simp only [term, powF, stGv]
+        simp only [term, Rom.powF, stGv]
         by_cases hf : Fresh (ℓ ++ [.inr (t, u)]) u
         · rw [ind_of hf, one_mul, gv1_fresh C.D hf]
         · rw [ind_of_not hf, zero_mul]; exact bot_le
@@ -114,9 +105,9 @@ theorem term_step_new {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞
     obtain ⟨hr, hb, ha, hg⟩ := hok
     have hcert := ind_mul_esc_le C hε hr hb ha
     rw [hg, min_eq_left (Nat.zero_le _), pow_zero, one_mul] at hcert
-    have heq : (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
+    have heq : (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
         term C.D (ℓ ++ [.inr (t, u)]) (Shape.sq h p, u)) / Fintype.card KeccakState =
-          ind (C.D h) * ((∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
+          Rom.ind (C.D h) * ((∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
             gv1 C.D (ℓ ++ [.inr (t, u)]) u h p) / Fintype.card KeccakState) := by
       simp only [term]
       rw [← mul_div_assoc, Finset.mul_sum]
@@ -125,33 +116,15 @@ theorem term_step_new {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞
     rw [heq]
     exact (mul_le_mul_right (gv1_new C.D h p) _).trans hcert
 
-/-- Averaging `f + c` adds `c` to the average of `f`. -/
-theorem avg_add_const {γ : Type} [Fintype γ] [Nonempty γ] (f : γ → ℝ≥0∞) (c : ℝ≥0∞) :
-    (∑ u, (f u + c)) / Fintype.card γ = (∑ u, f u) / Fintype.card γ + c := by
-  have hcard : (Fintype.card γ : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-  rw [Finset.sum_add_distrib, ENNReal.add_div, Finset.sum_const, Finset.card_univ,
-    nsmul_eq_mul, mul_comm, ENNReal.mul_div_cancel_right hcard (ENNReal.natCast_ne_top _)]
-
-/-- A capped sum grows by at most the increment. -/
-theorem min_one_add_le (a ε : ℝ≥0∞) : min 1 (a + ε) ≤ min 1 a + ε := by
-  rcases le_total a 1 with h | h
-  · rw [min_eq_right h]; exact min_le_right _ _
-  · rw [min_eq_left h]; exact (min_le_left _ _).trans le_self_add
-
-/-- A list sum divided by a constant. -/
-theorem list_sum_div {β : Type} (L : List β) (f : β → ℝ≥0∞) (c : ℝ≥0∞) :
-    (L.map f).sum / c = (L.map fun x ↦ f x / c).sum := by
-  simp only [div_eq_mul_inv, List.sum_map_mul_right]
-
 /-- The failure bound of one hash answer. -/
 theorem sum_badH_div_le (R : HashRefs kit) (ℓ : Log dw) (x : Bytes) :
-    (∑ u, ind (BadH R ℓ x u)) / Fintype.card (Digest dw) ≤ failStep R ℓ.length := by
+    (∑ u, Rom.ind (BadH R ℓ x u)) / Fintype.card (Digest dw) ≤ failStep R ℓ.length := by
   rw [failStep, card_digest, Nat.cast_pow, Nat.cast_ofNat]
   exact ENNReal.div_le_div_right (sum_badH_le R ℓ x) _
 
 /-- The failure bound of one permutation answer. -/
 theorem sum_badF_div_le' (R : HashRefs kit) (ℓ : Log dw) (s : KeccakState) :
-    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ failStep R ℓ.length := by
+    (∑ u, Rom.ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ failStep R ℓ.length := by
   refine (sum_badF_div_le kit ℓ s).trans ?_
   rw [failStep, div_eq_mul_inv, ENNReal.inv_pow]
   gcongr
@@ -160,7 +133,7 @@ theorem sum_badF_div_le' (R : HashRefs kit) (ℓ : Log dw) (s : KeccakState) :
 
 /-- A hash entry raises the potential only by failing. -/
 theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log dw) (x : Bytes) (u : Digest dw) :
-    pot D σ P (ℓ ++ [.inl (x, u)]) ≤ ind (BadH σ.toHashRefs ℓ x u) + pot D σ P ℓ := by
+    pot D σ P (ℓ ++ [.inl (x, u)]) ≤ Rom.ind (BadH σ.toHashRefs ℓ x u) + pot D σ P ℓ := by
   by_cases hb : BadH σ.toHashRefs ℓ x u
   · rw [ind_of hb]; exact (pot_le_one D σ P _).trans le_self_add
   · rw [ind_of_not hb, zero_add]
@@ -177,9 +150,9 @@ theorem step_ineqH (D : List Ev → Prop) (ℓ : Log dw) (x : Bytes) :
     (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card (Digest dw) ≤
       pot D σ P ℓ + failStep σ.toHashRefs ℓ.length := by
   have h1 : (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card (Digest dw) ≤
-      (∑ u, (ind (BadH σ.toHashRefs ℓ x u) + pot D σ P ℓ)) / Fintype.card (Digest dw) :=
+      (∑ u, (Rom.ind (BadH σ.toHashRefs ℓ x u) + pot D σ P ℓ)) / Fintype.card (Digest dw) :=
     ENNReal.div_le_div_right (Finset.sum_le_sum fun u _ ↦ pot_append_inl_le D ℓ x u) _
-  rw [avg_add_const] at h1
+  rw [Rom.avg_add_const] at h1
   refine h1.trans ?_
   rw [add_comm (pot D σ P ℓ)]
   exact add_le_add (sum_badH_div_le σ.toHashRefs ℓ x) le_rfl
@@ -201,7 +174,7 @@ theorem step_ineqF {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
   set s := (stepF σ P ℓ (decode σ P ℓ) t).1
   -- the potential after the entry, pointwise
   have hpt : ∀ u, pot C.D σ P (ℓ' u) ≤
-      ind (BadF ℓ t u) + ind (Fresh (ℓ' u) u) * min 1 (termSum C.D σ P (ℓ' u)) := by
+      Rom.ind (BadF ℓ t u) + Rom.ind (Fresh (ℓ' u) u) * min 1 (termSum C.D σ P (ℓ' u)) := by
     intro u
     by_cases hb : BadF ℓ t u
     · rw [ind_of hb]; exact (pot_le_one C.D σ P _).trans le_self_add
@@ -210,11 +183,11 @@ theorem step_ineqF {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
       rw [ind_of_not hb, zero_add, ind_of (fresh_of_not_badF hb), one_mul]
       simp only [pot, hnf, ↓reduceIte, le_refl]
   -- the sum of the terms after the entry, on fresh answers
-  have hsum : (∑ u, ind (Fresh (ℓ' u) u) * termSum C.D σ P (ℓ' u)) / Fintype.card KeccakState ≤
+  have hsum : (∑ u, Rom.ind (Fresh (ℓ' u) u) * termSum C.D σ P (ℓ' u)) / Fintype.card KeccakState ≤
       termSum C.D σ P ℓ + εmax := by
-    have hsplit : ∀ u, ind (Fresh (ℓ' u) u) * termSum C.D σ P (ℓ' u) =
-        ((decode σ P ℓ).kinds.map fun κ ↦ ind (Fresh (ℓ' u) u) * term C.D (ℓ' u) κ).sum +
-          ind (Fresh (ℓ' u) u) * term C.D (ℓ' u) (s, u) := by
+    have hsplit : ∀ u, Rom.ind (Fresh (ℓ' u) u) * termSum C.D σ P (ℓ' u) =
+        ((decode σ P ℓ).kinds.map fun κ ↦ Rom.ind (Fresh (ℓ' u) u) * term C.D (ℓ' u) κ).sum +
+          Rom.ind (Fresh (ℓ' u) u) * term C.D (ℓ' u) (s, u) := by
       intro u
       simp only [termSum, hℓ', kinds_decode_append_inr, List.map_append, List.sum_append,
         List.map_singleton, List.sum_singleton, mul_add, List.sum_map_mul_left]
@@ -224,7 +197,7 @@ theorem step_ineqF {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
     refine add_le_add ?_ (term_step_new C hε ℓ t)
     exact List.sum_le_sum fun κ _ ↦ term_step_old C.D ht κ
   -- assemble
-  have hfresh : (∑ u, ind (Fresh (ℓ' u) u) * min 1 (termSum C.D σ P (ℓ' u))) /
+  have hfresh : (∑ u, Rom.ind (Fresh (ℓ' u) u) * min 1 (termSum C.D σ P (ℓ' u))) /
       Fintype.card KeccakState ≤ min 1 (termSum C.D σ P ℓ) + εmax := by
     refine (le_min ?_ ?_).trans (min_one_add_le _ _)
     · exact avg_le_of_le fun u ↦
@@ -233,8 +206,8 @@ theorem step_ineqF {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
       exact mul_le_mul_right (min_le_right _ _) _
   have hbad := sum_badF_div_le' σ.toHashRefs ℓ t
   have h1 : (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      (∑ u, (ind (BadF ℓ t u) +
-        ind (Fresh (ℓ' u) u) * min 1 (termSum C.D σ P (ℓ' u)))) / Fintype.card KeccakState :=
+      (∑ u, (Rom.ind (BadF ℓ t u) +
+        Rom.ind (Fresh (ℓ' u) u) * min 1 (termSum C.D σ P (ℓ' u)))) / Fintype.card KeccakState :=
     ENNReal.div_le_div_right (Finset.sum_le_sum fun u _ ↦ hpt u) _
   rw [Finset.sum_add_distrib, ENNReal.add_div] at h1
   refine h1.trans ((add_le_add hbad hfresh).trans (le_of_eq ?_))

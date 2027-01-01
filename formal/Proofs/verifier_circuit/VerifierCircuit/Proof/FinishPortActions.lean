@@ -1,16 +1,18 @@
 module
 
 public import VerifierCircuit.Proof.FinishPorts
-public import LeanPCS.Spec.VerifierCircuit.Walk
+public import Spec.VerifierCircuit.Walk
 import Batteries.Control.Lemmas
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- Preservation of the ordered public ports across ordinary builder and transcript actions. -/
 class PortActions (m : Type → Type) [Monad m] where

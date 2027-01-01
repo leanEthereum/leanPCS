@@ -10,15 +10,15 @@ The stacking that the layout of a class derives from bounded one-hots of its siz
 finisher and is bounded (`StackingBound`), for any hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Source Kappa Order Block Total)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Source Kappa Order Block Total)
 
 /-- Each block that a run of `next` over the columns hands out is a block of its start list. -/
 private theorem mapM_next (sources : List (Option Source)) :
@@ -82,16 +82,17 @@ theorem Stacking.new_ready {memory : OneHot} {heights : List OneHot} {s : Builde
       obtain ⟨⟨columns', rest⟩, run, e⟩ := Option.map_eq_some_iff.mp hbyColumn
       cases e
       exact mapM_next _ _ _ _ run
-    apply (readyOption (P := fun q _ => byColumn[Spec.Verifier.qkeccak]?.join = some q) _ _ fun _ e => e).bind
+    apply (readyOption (P := fun q _ => byColumn[LeanVM.Protocol.Verifier.qkeccak]?.join = some q) _ _ fun _ e =>
+                                                                                                            e).bind
     intro qkeccak b₆ _ z₆ hqk
     have qkeccakBound : ValBound qkeccak.power b₆ := by
-      cases found : byColumn[Spec.Verifier.qkeccak]? with
+      cases found : byColumn[LeanVM.Protocol.Verifier.qkeccak]? with
       | none => simp [found] at hqk
       | some column =>
         have e : column = some qkeccak := by simpa [found] using hqk
         subst e
         exact valBound_grow (hs _ (fromStack _ (List.mem_of_getElem? found) _ rfl)) (by omega)
-    apply (readyOption (P := fun h _ => heights[Spec.Verifier.opKeccak]? = some h) _ _ fun _ e => e).bind
+    apply (readyOption (P := fun h _ => heights[LeanVM.Protocol.Verifier.opKeccak]? = some h) _ _ fun _ e => e).bind
     intro height _ _ z₇ hheight
     have heightBound := (hh height (List.mem_of_getElem? hheight)).grow (z₀.trans (z.trans (z₁.trans (z₂.trans
       (z₃.trans (z₄.trans (z₅.trans (z₆.trans z₇))))))))
@@ -110,7 +111,7 @@ theorem Stacking.new_ready {memory : OneHot} {heights : List OneHot} {s : Builde
       exact .pure fun b hb => by
         cases Option.mem_def.mp hb
         exact valBound_grow (hs _ (fromStack _ mem _ rfl)) (by omega)
-    · cases Spec.Verifier.keccakSlot y.2 with
+    · cases LeanVM.Protocol.Verifier.keccakSlot y.2 with
       | none => exact .pure fun b hb => by cases hb
       | some slot =>
         simp only [Option.mapM, map_eq_pure_bind, bind_assoc, pure_bind]

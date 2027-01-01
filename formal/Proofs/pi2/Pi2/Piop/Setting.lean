@@ -18,13 +18,11 @@ A circuit `c` (`Spec.Pi2.Circuit`) with the setup's column `sigma` is a copy sys
 `Z_V = S^m` is `Vanishing` on the points (`vanishing_omega`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 Polynomial
+open LeanVM.Parameters Spec.Pi2 Polynomial
 open QuotientSecurity (digitPoly)
 
 local notation "sq" => QuotientSecurity.sq

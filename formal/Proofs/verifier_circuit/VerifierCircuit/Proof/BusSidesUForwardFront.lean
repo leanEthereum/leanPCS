@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.BusSidesUFront
 public import VerifierCircuit.Proof.BusForwardFront
 public import VerifierCircuit.Proof.BusGkrUForward
 
-open LeanPCS
-
 /-! # The front of the bus balance of a range from an accepting stock run
 
 At hints that read the one-hots of the bus depth and of the memory height as those of the class `lc`, the front of the
@@ -19,9 +17,11 @@ the class (`busFrontTail_forward`). A lifted step that only an extract lemma rea
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout busBits)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts GkrSlots Bus.masked)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout busBits)
+open Spec.VerifierCircuit.Universal (Counts GkrSlots Bus.masked)
 
 /-- A lifted recorder step that records for any hints replays a pure stock program. Its result reads as its extract
 lemma says at each assignment that agrees with the end. -/
@@ -98,7 +98,9 @@ theorem busFrontTail_forward {s : Builder} (t : Transcript) (l lc : Layout) (cou
   have e₆ := p₆.size
   have back₆ (w : Word → UInt64) (hw : Agrees w b₆) : Agrees w b₃ := p₄.agrees w (p₅.agrees w (p₆.agrees w hw))
   have back₃ (w : Word → UInt64) (hw : Agrees w b₃) : Agrees w s := p₁.agrees w (p₂.agrees w (p₃.agrees w hw))
-  refine (ForwardU.lift (indexMle m) (Spec.Verifier.indexMle (pt'.take lc.logMemory)) (R := fun w a y => eval w a = y)
+  refine (ForwardU.lift (indexMle m) (LeanVM.Protocol.Verifier.indexMle (pt'.take lc.logMemory)) (R := fun w a y =>
+                                                                                                            eval w a =
+                                                                                                                y)
     (fun h => indexMle_replay h m (listBound_grow hm (by omega))) fun w base hw => (indexMle_reads w base m).imp
       fun x hx => by rw [hx, nm w (back₆ w hw), indexMle_zeros, cut w (back₃ w (back₆ w hw)) _ memoryLe]).recordValue
     fun mi u₇ b₇ p₇ hmi nmi => ?_

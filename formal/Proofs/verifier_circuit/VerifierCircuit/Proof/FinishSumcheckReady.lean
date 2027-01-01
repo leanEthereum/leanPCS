@@ -3,12 +3,12 @@ module
 public import VerifierCircuit.Proof.FinishTranscriptReady
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem StateStep.foldList {I : Builder → Prop} {α β : Type} {s : Builder} (items : List α) (init : β)
     (f : β → α → Build β) (P : β → Builder → Prop) (start : P init s)

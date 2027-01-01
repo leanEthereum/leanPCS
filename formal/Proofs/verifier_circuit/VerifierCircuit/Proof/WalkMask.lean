@@ -1,12 +1,10 @@
 module
 
-public import LeanPCS.Spec.Verifier.Layout
-public import LeanPcs.Common.FieldLaws
+public import Spec.Verifier.Layout
+public import Common.FieldLaws
 import LeanPcs.Field
 import Mathlib.Algebra.BigOperators.Group.List.Basic
 import Mathlib.Tactic.Ring
-
-open LeanPCS
 
 /-! # The stock evaluations on padded and masked points
 
@@ -21,8 +19,10 @@ product is the class's `eqAbove` (`eqAbove_bits`) and its stacked weight (`stack
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field
-open LeanPCS.Spec.Verifier (Placement eqEval indexMle indexMleFrom paddingWeight prodE selectorPoint)
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement eqEval indexMle indexMleFrom paddingWeight prodE selectorPoint)
 
 private theorem eqEval_prod (left right : List E) :
     eqEval left right = (List.zipWith (fun x z ↦ 1 + x + z) left right).prod := by

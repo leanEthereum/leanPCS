@@ -11,13 +11,11 @@ zero at the rates' challenges (`Pi2.Complete.Alg.verifyCore_values_honest`; `α,
 setup's at the second rate's `t` and the circuit shaped, that is `α ∈ alphaBad` or `t ∈ tBad` (`verifyCore_refused`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
 
-open Spec Spec.Pi2 Spec.Field
+open Spec Spec.Pi2 LeanVM.Parameters
 open Pi2.Sound (verifyCore)
 open Pi2.Complete.Alg (honestHead tailBytes)
 

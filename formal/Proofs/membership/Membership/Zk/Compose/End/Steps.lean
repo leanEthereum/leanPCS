@@ -37,20 +37,20 @@ hybrids of `Games.lean`:
   `Security.Membership.zkBound Q` (`errors_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Security.LeanPcs
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (chain lazyImpl plainBase runRom)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
-open LeanPCS.Security.Membership (proofCalls)
+open Security.Membership (proofCalls)
 open scoped ENNReal
 
 /-! ## leanPCS's steps in a membership layout -/

@@ -1,9 +1,9 @@
 module
 
-public import LeanPCS.Spec.Pi1.Prover.Weights
+public import Spec.Pi1.Prover.Weights
 public import Pi1.Proof.Eq
 public import Pi1.Proof.Fold
-public import LeanPcs.ToMathlib.Array
+public import LeanVM.ToMathlib.Array
 
 /-!
 # Scatters as sums, and the Spec prover's weights at `u = 1`
@@ -17,13 +17,13 @@ pack and call (`foldl_raw`, `sum_raw_rows`).
 pack `p` is `u^p` times its weight at `u = 1` (`chiWeight_one`, `rawBitWeight_one`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## Arrays of functions -/
 

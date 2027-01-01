@@ -6,8 +6,6 @@ public import Membership.F0.SigmaEq
 public import Membership.Statement
 import Base.Facts
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -31,7 +29,7 @@ namespace Membership.F0
 
 open Base.Ntt
 
-open Spec.Membership Spec.Field
+open Spec.Membership LeanVM.Parameters
 open Membership.F1 (Cell)
 
 /-! ## The wiring and the instance -/

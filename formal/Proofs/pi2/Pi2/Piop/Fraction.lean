@@ -1,7 +1,7 @@
 module
 
-public import LeanPCS.Spec.Pi2.Verifier
-public import LeanPcs.Common.FieldLaws
+public import Spec.Pi2.Verifier
+public import Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Field
 
 /-!
@@ -12,13 +12,11 @@ public import Mathlib.Algebra.BigOperators.Field
 (`fractionOf_foldl_addFraction`); the public side `c(α) = C_n / C_d` is `Σ_J F_J / (α + ω_(τ_J))` (`publicSide_div`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2
+open LeanVM.Parameters Spec.Pi2
 
 /-- **A fold of `addFraction` is the sum of its terms**, from a running fraction with a nonzero denominator. -/
 theorem foldl_addFraction {ι : Type} (l : List ι) (v d : ι → E) (hd : ∀ x ∈ l, d x ≠ 0) (acc : Option (E × E))

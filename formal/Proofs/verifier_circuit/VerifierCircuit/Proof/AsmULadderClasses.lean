@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirLevelUFactsHeight
 import VerifierCircuit.Proof.WhirLevelULadderLevel
 import VerifierCircuit.Proof.ComposePinsWhirBase
 
-open LeanPCS
-
 /-! # The copy class facts of the ladder of the size gadget
 
 The tree height of each level of a stock ladder is at least `logN + rate - 15`, and its folds are positive. A kernel
@@ -22,22 +20,27 @@ selector and whose levels have a least tree height of at least 2 (`readAnnounced
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder bit)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Range)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder bit)
 
-private theorem window_depth : ∀ logN < 31, ∀ rate < 5, ∀ levels ∈ (Spec.Verifier.Whir.ladder logN rate).toList,
+private theorem window_depth : ∀ logN < 31, ∀ rate < 5, ∀ levels ∈ (LeanVM.Parameters.Whir.ladder logN rate).toList,
     ∀ i < levels.length, 0 < (levels.map (·.fold))[i]! ∧
       logN + rate ≤ logN - ((levels.map (·.fold)).take (i + 1)).sum + (levels.map (·.logInvRate))[i]! + 15 := by
   decide +kernel
 
 /-- Each fold of a stock ladder is positive, and the tree height of each level is at least `logN + rate - 15`. -/
-theorem ladder_depth {logN rate : Nat} {levels : List Spec.Verifier.Whir.Level}
-    (h : Spec.Verifier.Whir.ladder logN rate = some levels) : ∀ i < levels.length, 0 < (levels.map (·.fold))[i]! ∧
+theorem ladder_depth {logN rate : Nat} {levels : List LeanVM.Parameters.Whir.Level} (h : LeanVM.Parameters.Whir.ladder
+                                                                                      logN rate = some levels) : ∀ i <
+                                                                                          levels.length, 0 <
+                                                                                              (levels.map (·.fold))[i]!
+                                                                                                  ∧
       logN + rate ≤ logN - ((levels.map (·.fold)).take (i + 1)).sum + (levels.map (·.logInvRate))[i]! + 15 := by
   have admissible := admissible_of_ladder h
-  unfold Spec.Verifier.Whir.Admissible Spec.Verifier.Whir.maxLogStack at admissible
+  unfold LeanVM.Parameters.Whir.Admissible LeanVM.Parameters.Whir.maxLogStack at admissible
   exact window_depth logN (by omega) rate (by omega) levels (by simp [h])
 
 /-- A pick of a value that all configs share is that value. -/
@@ -124,10 +127,10 @@ private theorem ladderOf_classes (stack rate lanes : OneHot) :
       (fun ladder => FoldsAt ladder 0 ∧ ∀ slot ∈ ladder.levels, 2 ≤ slot.height.low) := by
   unfold ladderOf
   refine (mapM_returns₂ _ fun k => mapM_returns₂ (R := fun r (c : Config) =>
-      c.logN = k ∧ Spec.Verifier.Whir.ladder k r = some c.levels) _ fun r =>
+      c.logN = k ∧ LeanVM.Parameters.Whir.ladder k r = some c.levels) _ fun r =>
     (liftM_returns _).bind fun levels h => BuildReturns.pure ⟨rfl, h⟩).bind fun configs grid => ?_
   refine (new_classes stack rate lanes configs).imp fun ladder ⟨hconfigs, top, htop, hlen, hlevels⟩ => ?_
-  have stock : ∀ c ∈ configs.flatten, ∃ r, Spec.Verifier.Whir.ladder c.logN r = some c.levels := by
+  have stock : ∀ c ∈ configs.flatten, ∃ r, LeanVM.Parameters.Whir.ladder c.logN r = some c.levels := by
     intro c hc
     obtain ⟨row, hrow, hc⟩ := List.mem_flatten.mp hc
     obtain ⟨k, -, cells⟩ := forall₂_mem grid hrow
@@ -151,7 +154,7 @@ private theorem ladderOf_classes (stack rate lanes : OneHot) :
   obtain ⟨row₀, -, cells₀⟩ := forall₂_getElem? grid (List.getElem?_range' stackPos)
   obtain ⟨c₀, -, -, low₀⟩ := forall₂_getElem? cells₀ (List.getElem?_range' ratePos)
   have lows := admissible_of_ladder low₀
-  unfold Spec.Verifier.Whir.Admissible Spec.Verifier.Whir.minLogStack at lows
+  unfold LeanVM.Parameters.Whir.Admissible LeanVM.Parameters.Whir.minLogStack at lows
   obtain ⟨R, hR⟩ := stock top (List.mem_flatten.mpr ⟨row, rowMem, topMem⟩)
   have depth := ladder_depth hR
   have rate₀ : top.logInvRates[0]! = R := getElem!_zero_of_head? (ladder_stock hR).1

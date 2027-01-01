@@ -1,20 +1,18 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from `Chain/Couple.lean`.
 module
 
-public import LeanPcs.Common.RandomPermutationEager
+public import LeanPcs.RandomPermutationEager
 public import PcsUse.Basic
-public import LeanPcs.Common.Probability
+public import Common.Probability
 
 /-!
 # Games compared with the permutation fixed
 
 The model's permutation is lazily sampled; a game's event has the average, over every permutation `σ` fixed from the
-start, of its probability when `π` is `σ` (`LeanPcs.Common.prEvent_runWithRandomPermutation_eq_avg`).
+start, of its probability when `π` is `σ` (`Common.prEvent_runWithRandomPermutation_eq_avg`).
 With `σ` fixed (`atPerm σ`) a computation keeps only its coins. So games compare by what they compute at each `σ`
 (`Pr_le`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 
@@ -22,7 +20,11 @@ open Security LeanPcs
 
 namespace Pi1.Proof.Knowledge
 
-open OracleComp OracleSpec Spec Spec.Field Spec.Keccak
+open OracleComp OracleSpec Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open scoped ENNReal
 
 /-- **A computation with `π` fixed to `σ`**: coins only. -/

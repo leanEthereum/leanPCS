@@ -6,18 +6,19 @@ public import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 public import VerifierCircuit.Proof.MerkleHonestSteps
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem dot_named {s : Builder} (hs : Allocated s) (xs ys : List Val) (hx : ListBound xs s)
     (hy : ListBound ys s) (len : xs.length = ys.length) :
     Replay s (dot xs ys) (fun v t => ValBound v t ∧
-      ∀ w, Agrees w t → eval w v = Spec.Verifier.dot (xs.map (eval w)) (ys.map (eval w))) := by
+      ∀ w, Agrees w t → eval w v = LeanVM.Protocol.Verifier.dot (xs.map (eval w)) (ys.map (eval w))) := by
   simp only [Spec.VerifierCircuit.dot, len, guard_true, pure_bind]
   suffices h : ∀ (ps : List (Val × Val)) (a : Val) (s : Builder), Allocated s → ValBound a s →
       (∀ p ∈ ps, ValBound p.1 s ∧ ValBound p.2 s) →
@@ -25,7 +26,7 @@ private theorem dot_named {s : Builder} (hs : Allocated s) (xs ys : List Val) (h
         ∀ w, Agrees w t → eval w v = ps.foldl (fun e p => e + eval w p.1 * eval w p.2) (eval w a)) by
     refine (h _ _ s hs (constant_bound 0 s) fun p hp =>
       ⟨hx _ (List.of_mem_zip hp).1, hy _ (List.of_mem_zip hp).2⟩).imp fun v t _ _ h => ⟨h.1, fun w hw => ?_⟩
-    rw [h.2 w hw, Spec.Verifier.dot, List.zipWith_map, ← List.map_uncurry_zip_eq_zipWith, List.foldl_map]
+    rw [h.2 w hw, LeanVM.Protocol.Verifier.dot, List.zipWith_map, ← List.map_uncurry_zip_eq_zipWith, List.foldl_map]
     simp [Function.uncurry_def]
   intro ps
   induction ps with
@@ -49,8 +50,8 @@ private theorem triples_named {q : Builder} (hq : Allocated q) : ∀ ws : List W
           | [a, b, c] => pure (Val.fromLimbs #v[a, b, c])
           | _ => failure) (groupsOfThree ws))
       (fun vals t => ListBound vals t ∧ vals.length = ws.length / 3 ∧
-        ∀ w, vals.map (eval w) = Spec.Verifier.extRow ((ws.map w).map K.ofLane))
-  | [], _, _ => Replay.pure hq ⟨by simp [ListBound], rfl, fun _ => by simp [Spec.Verifier.extRow]⟩
+        ∀ w, vals.map (eval w) = LeanVM.Protocol.Verifier.extRow ((ws.map w).map K.ofLane))
+  | [], _, _ => Replay.pure hq ⟨by simp [ListBound], rfl, fun _ => by simp [LeanVM.Protocol.Verifier.extRow]⟩
   | [_], _, h | [_, _], _, h => by simp at h
   | a :: b :: c :: rest, hws, h => by
     simp only [groupsOfThree, List.mapM_cons, pure_bind]
@@ -61,7 +62,7 @@ private theorem triples_named {q : Builder} (hq : Allocated q) : ∀ ws : List W
         simp only [Vector.toList_mk, List.mem_cons, List.not_mem_nil, or_false] at hj
         rcases hj with rfl | rfl | rfl <;> exact (hws _ (by simp)).trans_le qt.size
       · exact hv.1 v hv'
-    · simp [hv.2.2 w, Spec.Verifier.extRow, eval, Val.fromLimbs, readExt]
+    · simp [hv.2.2 w, LeanVM.Protocol.Verifier.extRow, eval, Val.fromLimbs, readExt]
 
 theorem rowFold_named {q : Builder} (hq : Allocated q) (i : Nat) (eq : List Val) (heq : ListBound eq q)
     (ws : List Word) (hws : ∀ x ∈ ws, x < q.values.size)
@@ -75,7 +76,7 @@ theorem rowFold_named {q : Builder} (hq : Allocated q) (i : Nat) (eq : List Val)
           | _ => failure) (groupsOfThree ws)
         dot eq vals)
       (fun v t => ValBound v t ∧
-        ∀ w, Agrees w t → eval w v = Spec.Verifier.dot (eq.map (eval w)) (rowLanes i (ws.map w))) := by
+        ∀ w, Agrees w t → eval w v = LeanVM.Protocol.Verifier.dot (eq.map (eval w)) (rowLanes i (ws.map w))) := by
   by_cases hi : i = 0
   · simp only [hi, ↓reduceIte, pure_bind] at hlen ⊢
     refine (dot_named hq eq _ heq (fun v hv => ?_) (by simpa using hlen)).imp fun v t ht _ h => ⟨h.1, fun w hw => ?_⟩

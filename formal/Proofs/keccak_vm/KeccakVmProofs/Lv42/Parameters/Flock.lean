@@ -7,7 +7,7 @@
 
   The constants of leanVM's Flock argument: the block sizes, the constant wire, the
   map `φ_8`, the fixed coordinates of the zerocheck point and the ring-switching shifts.
-  The rest of `LeanPCS/Spec/Verifier.lean` is not ported; the arithmetization reads only these constants of
+  The rest of `Spec/Verifier.lean` is not ported; the arithmetization reads only these constants of
   it (`FlockRegion`, `FlockSpec`), so they are its own module here, unchanged.
 -/
 
@@ -17,10 +17,8 @@ public import LeanPcs.Field
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.CharP.Two
 
-open LeanPCS
-
 namespace Lv42.Parameters
-open Spec.Field
+open LeanVM.Parameters
 
 @[expose] public section
 

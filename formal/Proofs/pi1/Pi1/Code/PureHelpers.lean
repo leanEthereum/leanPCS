@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Transcript
+public import Spec.Transcript
 public import KeccakVmProofs.UniStatement.FlockFacts
 public import KeccakVmProofs.UniStatement.FlockBase
 
@@ -8,18 +8,16 @@ public import KeccakVmProofs.UniStatement.FlockBase
 # The verifier's helpers on `E` are pure
 
 On `E` (`Spec.Transcript.ChannelM m`, any lawful monad `m`), every scalar operation of `Spec.Scalar.Channel` is `pure`
-(`const_eq`, `add_eq`, `mul_eq`), so the generic helpers of `LeanPCS/Spec/Scalar.lean` that only
+(`const_eq`, `add_eq`, `mul_eq`), so the generic helpers of `Spec/Scalar.lean` that only
 compute are `pure` of the pure transcriptions `KeccakVmProofs` reasons about (`KeccakVmProofs.UniStatement`'s):
 `sumList_eq`, `sumMap_eq`, `eqKernel_eq`, `eqEval_eq`, `dot_eq`.
 -/
-
-open LeanPCS
 
 @[expose] public section
 
 namespace Pi1.Flock
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Finset
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters Finset
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

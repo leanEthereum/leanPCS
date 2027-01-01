@@ -11,12 +11,12 @@ new gate outputs. So the residual branch of a level gives new entries with pairw
 cells where its last selector and its block masks are not the constant 0 (`residualBranch_new`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 /-- The first limbs of the values with cells. -/
@@ -214,14 +214,14 @@ theorem residualBranch_new {sel : Val} {blocks : List Val} {s b : Builder} {t u 
     (run : ((Transcript.switched sel (List.replicate (4 * blocks.length) (Val.constant 0), Val.constant 0) do
         let residual ← blocks.mapM fun block =>
           Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-        Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+        Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
         return (residual.flatten, ← Transcript.sample)).run t).run s = some ((p, u), b)) :
     RecordingGrowth s b ∧ p.1.length = 4 * blocks.length ∧ NewEntries s.values.size b.values.size p.1 ∧
       (sel ≠ .constant 0 → (∀ x ∈ blocks, x ≠ .constant 0) → ∀ x ∈ p.1, x.cells.isSome) := by
   have body : ∀ {t u : Transcript} {s b : Builder} {p : List Val × Val}, ((do
       let residual ← blocks.mapM fun block =>
         Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-      Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+      Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
       return (residual.flatten, ← Transcript.sample) : Walk (List Val × Val)).run t).run s = some ((p, u), b) →
       RecordingGrowth s b ∧ p.1.length = 4 * blocks.length ∧ NewEntries s.values.size b.values.size p.1 ∧
         ((∀ x ∈ blocks, x ≠ .constant 0) → ∀ x ∈ p.1, x.cells.isSome) := by

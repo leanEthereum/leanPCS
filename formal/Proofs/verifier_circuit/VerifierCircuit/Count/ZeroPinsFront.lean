@@ -14,13 +14,16 @@ The recording of the public words, the transcript seed and the walk of a range k
 `Pins.Front.walkU_pins`; each phase with assertions supplies `ZeroSafe` or plain cells at its assertions.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins
+open Proof.Pins.Front
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem vector_inv {α β : Type} {n : Nat} (v : Vector α n) (f : α → Build β) {I : Builder → Prop}
     (h : ∀ x, ∀ {s y t}, (f x).run s = some (y,t) → I s → I t) :
@@ -82,7 +85,7 @@ private theorem exposeCalm (v : Val) : Calm (do
 
 /-- The walk of a range from a separate builder with `ZeroPins` and a transcript without a held challenge ends with
 `ZeroPins`. The steps follow `Pins.Front.walkU_pins`. -/
-theorem walkU_zero {l : Spec.Verifier.Layout} {r : Range} {ws : Digest} {tr tr' : Transcript} {s t : Builder}
+theorem walkU_zero {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {ws : Digest} {tr tr' : Transcript} {s t : Builder}
     {res : Universal.WalkResult} (stack : l.stackLog < 64) (st : PinState s) (z : ZeroPins s)
     (g : tr.sponge.ground = none) (run : ((Universal.walk l r ws).run tr).run s = some ((res,tr'),t)) :
     ZeroPins t := by
@@ -108,9 +111,9 @@ theorem walkU_zero {l : Spec.Verifier.Layout} {r : Range} {ws : Digest} {tr tr' 
   have sel (u9 : Builder) (ev : List TableEvaluations)
       (hev : ∀ r ∈ ev, Marks (Fenced (List.range s2.parent.size) s3.parent.size) u9 r.1 ∧
         Marks (Fenced (List.range s2.parent.size) s3.parent.size) u9 r.2) :
-      Marks (Fenced (List.range s2.parent.size) s3.parent.size) u9 ev[Spec.Verifier.opKeccak]!.1 ∧
-        Marks (Fenced (List.range s2.parent.size) s3.parent.size) u9 ev[Spec.Verifier.opKeccak]!.2 := by
-    by_cases hin : Spec.Verifier.opKeccak < ev.length
+      Marks (Fenced (List.range s2.parent.size) s3.parent.size) u9 ev[LeanVM.Protocol.Verifier.opKeccak]!.1 ∧
+        Marks (Fenced (List.range s2.parent.size) s3.parent.size) u9 ev[LeanVM.Protocol.Verifier.opKeccak]!.2 := by
+    by_cases hin : LeanVM.Protocol.Verifier.opKeccak < ev.length
     · rw [getElem!_pos ev _ hin]; exact hev _ (List.getElem_mem hin)
     · rw [getElem!_neg ev _ hin]; constructor <;> intro _ m <;> cases m
   refine busTablesU_zero (R := fun _ _ => True) l counts placements rows len (fun v m => fb (hc.depth v m))
@@ -118,7 +121,7 @@ theorem walkU_zero {l : Spec.Verifier.Layout} {r : Range} {ws : Digest} {tr tr' 
     (fun u9 tr9 bus ev le9 hpt hev => ?steps) (fun u9 tr9 bus ev le9 hpt hev => ?keep) _ _ _ k4 r4 g4 z4
   case steps =>
     have sl := sel u9 ev hev
-    generalize ev[Spec.Verifier.opKeccak]! = e at sl ⊢
+    generalize ev[LeanVM.Protocol.Verifier.opKeccak]! = e at sl ⊢
     obtain ⟨pt,vs⟩ := e
     refine Steps.bind (Steps.calm Calm.sample) fun u10 tr10 c le10 q10 => ?_
     refine Steps.bind (Steps.calm (by repeat calm_step)) fun u11 tr11 claims le11 q11 => ?_
@@ -145,7 +148,7 @@ theorem walkU_zero {l : Spec.Verifier.Layout} {r : Range} {ws : Digest} {tr tr' 
     · intro _ _ _ run; simp [StateT.run_failure,Option.failure_eq_none] at run
   case keep =>
     have sl := sel u9 ev hev
-    generalize ev[Spec.Verifier.opKeccak]! = e at sl ⊢
+    generalize ev[LeanVM.Protocol.Verifier.opKeccak]! = e at sl ⊢
     obtain ⟨pt,vs⟩ := e
     refine ZKeeps.bind (Steps.calm Calm.sample) (ZKeeps.calm Calm.sample) fun u10 tr10 c le10 q10 => ?_
     refine ZKeeps.bind (Steps.calm (by repeat calm_step)) (ZKeeps.calm (by repeat calm_step))
@@ -173,8 +176,8 @@ theorem walkU_zero {l : Spec.Verifier.Layout} {r : Range} {ws : Digest} {tr tr' 
     · intro _ _ _ run; simp [StateT.run_failure,Option.failure_eq_none] at run
 
 /-- The front recording of a range with its layout ends with `ZeroPins`, for any input and proof hints. -/
-theorem recordedFrontU_zeroPins {l : Spec.Verifier.Layout} {r : Range} {code : List K} {i : Vector UInt8 32}
-    {u : Spec.Verifier.Compile.Bytes} {f : FrontTraceU} (hr : r.layout code = some l)
+theorem recordedFrontU_zeroPins {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Vector UInt8 32}
+    {u : LeanVM.Protocol.Compile.Bytes} {f : FrontTraceU} (hr : r.layout code = some l)
     (front : recordedFrontU l r code i u f) : ZeroPins f.builder := by
   obtain ⟨ws, b, t, a, pub, seed, walk⟩ := frontU_parts front
   have p1 := (publicWords_pins _ pub initial_pinState).state
@@ -188,7 +191,7 @@ theorem recordedFrontU_zeroPins {l : Spec.Verifier.Layout} {r : Range} {code : L
     obtain ⟨_,_,_,hsp⟩ := build_bind hsp
     cases hsp; rfl
   have stack := (range_layout_window hr).1.2
-  exact walkU_zero (by unfold Spec.Verifier.Whir.maxLogStack at stack; omega) (q.state p1)
+  exact walkU_zero (by unfold LeanVM.Parameters.Whir.maxLogStack at stack; omega) (q.state p1)
     ((publicWords_zero pub).quiet p1 q) g walk
 
 end VerifierCircuit.Count

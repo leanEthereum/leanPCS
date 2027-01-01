@@ -13,14 +13,14 @@ constant one as its selector (`FoldsAt`). The bound of the pool and the walk evi
 height entries after entry 0 of the ladder go through the opening of `OpeningsClasses`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (FoldState Openings Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (FoldState Openings Ladder)
 open Pins.Front (lift_run)
 attribute [local instance] growthInvariant
 
@@ -112,7 +112,7 @@ theorem levelU_frontClasses {merkle : Openings} {bound : merkle.Pool → Builder
     rintro lambda u₆ b₆ g₆ r ⟨⟨hl, zl, q, cl⟩, f⟩
     have h₆ := g₆.forest h₅
     have r := (r.move f).push ⟨hl, zl⟩
-    refine (rowsU_frontClasses h pool tree positions rowWords leafWords _ h₆ q cl r.onPool r.onWords
+    refine (rowsU_frontClasses h pool tree positions rowWords _ h₆ q cl r.onPool r.onWords
       (fun x m => r.onData x (by simp [m])) (fun ws => ?_) (fun ws => ?_) r.onFront).bindWith
         (LevelCarried.grow h) h₆ r ?_
     · split

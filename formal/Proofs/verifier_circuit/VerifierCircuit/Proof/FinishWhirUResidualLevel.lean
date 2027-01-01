@@ -11,12 +11,12 @@ that writes a block for each four entries, with a last selector and block masks 
 has cells (`residualCells_of`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 private theorem walkLift_run {α : Type} {f : Build α} {t u : Transcript} {s b : Builder} {x : α}

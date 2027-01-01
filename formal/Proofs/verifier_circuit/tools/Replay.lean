@@ -1,9 +1,8 @@
 import VerifierCircuit.Statement
-import LeanPCS.Spec.VerifierCircuit.Universal.Walk
+import Spec.VerifierCircuit.Universal.Walk
 
-open LeanPCS
-
-open Spec Field VerifierCircuit Keccak
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier VerifierCircuit LeanVM LeanVM.Protocol
+open LeanVM.Semantics
 
 private def wordsOfFile (p : System.FilePath) : IO (List UInt64) := do
   let bs ← IO.FS.readBinFile p
@@ -27,7 +26,8 @@ private def satisfiedAt (code : List K) (c : Circuit) (input : Vector UInt8 32) 
   let own := c.ports.toList.map (w.getD · 0)
   let point := extsOfLimbs ((own.drop 4).take (own.length - 7))
   2 ^ point.length == code.length && decide (c.Satisfied w
-    (_root_.VerifierCircuit.Statement.publicWords input point (Verifier.multilinearEval (code.map ofK) point)))
+    (_root_.VerifierCircuit.Statement.publicWords input point (LeanVM.Protocol.Verifier.multilinearEval (code.map ofK)
+                                                                point)))
 
 /-- Each case of `cases.rs` at its class: the Lean stock verifier gives the Rust verdict, the Lean builder the Rust
 witness, whether the cursors meet and whether the witness satisfies the circuit. The circuit accepts exactly what the
@@ -40,7 +40,7 @@ private def checkCases (dir : System.FilePath) (code : List K) (s : Shape) (rang
     let input ← readInput (caseDir / "input")
     let proof := (← IO.FS.readBinFile (caseDir / "proof")).data.toList
     let s' ← readShape (caseDir / "shape")
-    let accepts := Id.run (Verifier.verifyWith keccakPerm code (Security.Pi1.digest input) proof)
+    let accepts := Id.run (LeanVM.Protocol.Verifier.verifyWith keccakPerm code (Security.Pi1.digest input) proof)
     unless (if accepts then "accept" else "reject") == stock do
       throw <| IO.userError s!"{name}: the Lean stock verifier differs"
     let some c := if s' == s then some c else (Universal.circuit code (range s')).map (·.1)
@@ -75,13 +75,14 @@ def main (args : List String) : IO Unit := do
   unless cs.flatMap (fun v => (words v).toList) == (← wordsOfFile (dir / "claim")) do
     throw <| IO.userError "bytecode claim differs"
   unless 2 ^ claim.bytecodePoint.length == code.length &&
-      Verifier.multilinearEval (code.map ofK) claim.bytecodePoint == claim.bytecodeValue do
+      LeanVM.Protocol.Verifier.multilinearEval (code.map ofK) claim.bytecodePoint == claim.bytecodeValue do
     throw <| IO.userError "fixed bytecode evaluation differs"
   let pub := _root_.VerifierCircuit.Statement.publicWords input claim.bytecodePoint claim.bytecodeValue
   unless decide (c.Satisfied r.witness pub) do throw <| IO.userError "unsatisfied circuit"
   let digest := Security.Pi1.digest input
-  unless Verifier.verifyDeferred code (Verifier.fiatShamirIv code) digest claim bytes &&
-      Id.run (Verifier.verifyWith keccakPerm code digest bytes) do throw <| IO.userError "stock verifier rejected"
+  unless LeanVM.Protocol.Verifier.verifyDeferred code (LeanVM.Protocol.Verifier.fiatShamirIv code) digest claim bytes
+      && Id.run (LeanVM.Protocol.Verifier.verifyWith keccakPerm code digest bytes) do throw <| IO.userError
+                                                                                       "stock verifier rejected"
   IO.println <| s!"{r.witness.size} witness cells agree, {bytes.length} bytes recovered, " ++
     "both stock verification modes accepted"
   let some wide := Universal.Range.ofCapacity code capacity | throw <| IO.userError "no range of the capacity"

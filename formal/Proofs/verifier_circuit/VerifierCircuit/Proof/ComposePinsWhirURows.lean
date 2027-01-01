@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.ComposePinsWhirUSwitch
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 import Batteries.Control.Lemmas
 
 /-! # The WHIR frame of the rows of a universal level
@@ -12,22 +12,22 @@ separation. The rows of a level then keep the frame, and their values are new, a
 word.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The pin facts of the Merkle openings that the level loop of WHIR reads. An opening joins only the words of its
 query slots and new words, keeps the sponge and returns one fresh value for each slot. `close` keeps the pin
 separation. -/
 structure OpeningsPins (merkle : Universal.Whir.Openings) : Prop where
   «open» : ∀ (pool : merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot)
-    (leafWords : Nat) (fold : List Word → Build Val) {s : Builder} {tr : Transcript}, PinState s →
+    (fold : List Word → Build Val) {s : Builder} {tr : Transcript}, PinState s →
     (∀ ws, Quietly (fold ws)) → (∀ v ∈ queries, ∀ w ∈ cellWords v, w < s.parent.size) →
-    WEnds s tr (merkle.open pool tree queries rowWords leafWords fold) fun r u t =>
+    WEnds s tr (merkle.open pool tree queries rowWords fold) fun r u t =>
       Reach (queries.flatMap cellWords) s t ∧ u.sponge = tr.sponge ∧ OpenedValues s t r.1 ∧
         r.1.length = queries.length
   close : ∀ (pool : merkle.Pool) (sizes : Universal.Merkle.Sizes) {s t : Builder} {p : merkle.Pool},
@@ -135,10 +135,10 @@ end
 /-- The rows of a level keep the frame. Their values have offset zero, are new since the start of the rows, have no
 cells or alone cells and share no word, and there is one value for each query slot. -/
 theorem rows_frame {merkle : Universal.Whir.Openings} (hm : OpeningsPins merkle) {s₁ s : Builder} {tr : Transcript}
-    {pool : merkle.Pool} {tree : Universal.Merkle.Tree} {positions : List Val} {rowWords : OneHot} {leafWords : Nat}
+    {pool : merkle.Pool} {tree : Universal.Merkle.Tree} {positions : List Val} {rowWords : OneHot}
     {fold : List Word → Build Val} (r : Reach [] s₁ s) (g : Held s₁.parent.size tr) (hfold : ∀ ws, Quietly (fold ws))
     (hq : ∀ v ∈ positions, QueryVal s₁ s v) :
-    WEnds s tr (Universal.Whir.rows merkle pool tree positions rowWords leafWords fold) fun p u t =>
+    WEnds s tr (Universal.Whir.rows merkle pool tree positions rowWords fold) fun p u t =>
       Frame s₁ s tr t u ∧ ((∀ v ∈ p.1, v.offset = 0 ∧ Lone t v ∧ NewVal s.parent.size v) ∧
         p.1.Pairwise Front.Apart ∧ p.1.length = positions.length) := by
   unfold Universal.Whir.rows
@@ -150,7 +150,7 @@ theorem rows_frame {merkle : Universal.Whir.Openings} (hm : OpeningsPins merkle)
       (fun _ _ => Quietly.pure _) _ _) fun one zero y t rt le hy => ⟨fun {x t'} h => ?_⟩
   · obtain ⟨_,_,rfl⟩ := List.mem_map.mp m
     exact ⟨rfl,.inl rfl,newVal_zero⟩
-  · refine (hm.open pool tree positions rowWords leafWords fold r.state hfold fun v m w mw => ?_).imp
+  · refine (hm.open pool tree positions rowWords fold r.state hfold fun v m w mw => ?_).imp
       fun p u t ⟨rt,eu,ov,len⟩ => ⟨⟨reach_chain r rt fun w m => ?_,rt.size,fun c hc => g c (e ▸ eu ▸ hc),
         fun h => eu ▸ e ▸ h⟩,(openedValues_rows ov).1,(openedValues_rows ov).2,len⟩
     · rcases (hq v m).2 w mw with rfl | ⟨_,hi⟩

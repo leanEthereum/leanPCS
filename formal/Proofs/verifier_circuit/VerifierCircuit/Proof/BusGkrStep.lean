@@ -1,16 +1,16 @@
 module
 
 public import VerifierCircuit.Proof.WalkMultilinear
-public import LeanPCS.Spec.VerifierCircuit.Bus
+public import Spec.VerifierCircuit.Bus
 public import VerifierCircuit.Proof.WalkRoundAllocation
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem CheckedWalk.letValue {α β γ δ : Type} {s : Builder} {t : Transcript} {f : Walk α} {g : α → Walk β}
     {v : (Word → UInt64) → α → γ} {out : (Word → UInt64) → β → δ} {b : (Word → UInt64) → γ}

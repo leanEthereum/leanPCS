@@ -17,13 +17,13 @@ facts of each call give the alone powers of the runs of one block and their apar
 count side has no run of one block, and a run of one block of the push side is new after the stack call.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem state_bind {σ α β : Type} {f : StateT σ Build α} {g : α → StateT σ Build β} {p : σ} {s t : Builder}
     {y : β × σ} (run : ((f >>= g).run p).run s = some (y,t)) :
@@ -98,16 +98,17 @@ theorem stackingFresh_of_layOut (h : LayOutFacts) : StackingFresh := by
   subst u10
   have q10 := Quietly.list _ (fun x => by
     repeat quiet_step
-    cases Spec.Verifier.keccakSlot x.snd
+    cases LeanVM.Protocol.Verifier.keccakSlot x.snd
     · exact Quietly.pure _
     · simp only [Option.mapM_some]
       repeat quiet_step) hcols r6.state.size
-  have cols := mapM_forall₂ (P := fun x c => c = x.1 ∨ (Spec.Verifier.keccakSlot x.2).isSome) (fun x _ y _ hrun => by
+  have cols := mapM_forall₂ (P := fun x c => c = x.1 ∨ (LeanVM.Protocol.Verifier.keccakSlot x.2).isSome)
+      (fun x _ y _ hrun => by
     split at hrun
     · rename_i block e
       cases hrun; exact .inl e.symm
     · rename_i e
-      cases hk : Spec.Verifier.keccakSlot x.snd with
+      cases hk : LeanVM.Protocol.Verifier.keccakSlot x.snd with
       | none => rw [hk] at hrun; cases hrun; exact .inl e.symm
       | some slot => exact .inr rfl) hcols
   have hcs : checkedStack st = c1.1 := checkedStack_eq_stacked (fun bs => by
@@ -154,5 +155,6 @@ theorem stackingFresh_of_layOut (h : LayOutFacts) : StackingFresh := by
     · intro x y _ hy; rw [n] at hy; cases hy
     · exact Apart.of_new (bd1 b (mem m mb)) nv
   · exact absurd one (count1 r' m')
+
 
 end VerifierCircuit.Proof.Pins.Front

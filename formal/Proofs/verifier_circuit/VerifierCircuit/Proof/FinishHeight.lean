@@ -1,15 +1,17 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Shape
+public import Spec.VerifierCircuit.Shape
 public import VerifierCircuit.Proof.FinishWindow
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Keccak Spec.VerifierCircuit Spec.Field
+open LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem log2Ceil_le (n h : Nat) : log2Ceil n ≤ h ↔ n ≤ 2^h := by
   by_cases small : n-1 = 0

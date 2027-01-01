@@ -13,15 +13,15 @@ the switched sumcheck replays the stock sumcheck of the class. The weights, the 
 the rest of the stock table sumcheck (`tableTailU_forward`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Table tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts switchedSumcheck Bus.masked)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Table tables)
+open Spec.VerifierCircuit.Universal (Counts switchedSumcheck Bus.masked)
 
 /-- At masks of one-hots that read as the heights of the class, and at a point that reads as the class point `pt`
 continued by zeros, the rows replay the stock rows of the class, each point continued by zeros. -/
@@ -86,30 +86,29 @@ theorem readRowsU_forward {s : Builder} (t : Transcript) (point : List Val) (pt 
 stock challenges `cs`, the weights, the rows and the terminal check replay the stock table sumcheck after its
 sumcheck. -/
 theorem tableTailU_forward {s : Builder} (t : Transcript) (os : List OneHot) (below : List (List Val))
-    (busForms : FormGrid) (cp fp equalityPoint active challenges : List Val) (claim : Val) (heights : List Nat)
-    (gs : StockGrid) (cp' fp' bp' cs : List E) (y : E) (a : Nat)
+    (busForms : FormGrid) (fp equalityPoint active challenges : List Val) (claim : Val) (heights : List Nat)
+    (gs : StockGrid) (fp' bp' cs : List E) (y : E) (a : Nat)
     (matchGrid : ∀ w, Agrees w s → GridMatches w busForms gs) (lo : os.length = tables.length)
     (nh : heights.length = tables.length) (ng : gs.length = tables.length) (lb : below.length = tables.length)
     (widths : busForms.toList.map Array.size = List.replicate tables.length fp.length)
-    (capacity : (tables.map Table.nConstraints).sum ≤ cp.length)
     (tops : ∀ o ∈ os, o.high ≤ challenges.length) (fits : ∀ h ∈ heights, h ≤ cs.length)
     (hb : ∀ m ∈ below, ListBound m s) (gridBound : GridBound busForms s) (he : ListBound equalityPoint s)
-    (hc : ListBound cp s) (hf : ListBound fp s) (ha : ListBound active s) (hch : ListBound challenges s)
+    (hf : ListBound fp s) (ha : ListBound active s) (hch : ListBound challenges s)
     (hclaim : ValBound claim s)
-    (vc : NamedValue s (fun w => List.map (eval w)) cp cp') (vf : NamedValue s (fun w => List.map (eval w)) fp fp')
+    (vf : NamedValue s (fun w => List.map (eval w)) fp fp')
     (vp : NamedValue s (fun w => List.map (eval w)) equalityPoint bp')
     (facts : ∀ w, Agrees w s → List.Forall₂ (OneHotAt w) os heights ∧
       below.map (List.map (eval w)) = List.zipWith (fun o k => maskValues o.high k) os heights ∧
       active.map (eval w) = List.replicate cs.length 1 ++ List.replicate a 0 ∧
       challenges.map (eval w) = List.replicate a 0 ++ cs ∧ eval w claim = y) :
-    Forward s t (tableTailU below busForms cp fp equalityPoint active challenges claim)
-      (stockTableTail heights gs cp' fp' bp' cs y) RowsBound
+    Forward s t (tableTailU below busForms fp equalityPoint active challenges claim)
+      (stockTableTail heights gs fp' bp' cs y) RowsBound
       (fun w rs z => rowsAt w heights rs = z ∧ PaddedRows w os heights rs) := by
   have hrev : ListBound challenges.reverse s := fun v hv => hch v (List.mem_reverse.mp hv)
   have point (w : Word → UInt64) (hw : Agrees w s) :
       challenges.reverse.map (eval w) = cs.reverse ++ List.replicate a 0 := by
     rw [List.map_reverse, (facts w hw).2.2.2.1, List.reverse_append, List.reverse_replicate]
-  let ws := Spec.Verifier.tableWeights heights bp' cs.reverse
+  let ws := LeanVM.Protocol.Verifier.tableWeights heights bp' cs.reverse
   have weights : Forward s t (liftM (tableWeightCellsU below tables.length equalityPoint challenges.reverse active))
       (Pure.pure ws) (SizedWeights tables.length) (fun w a z => arrayValues w a = z) := by
     refine Forward.lift _ _ (fun hs => tableWeightCellsU_replay hs below tables.length equalityPoint
@@ -127,30 +126,29 @@ theorem tableTailU_forward {s : Builder} (t : Transcript) (os : List OneHot) (be
     fun w hw => ⟨(facts w (sd.agrees w hw)).1, (facts w (sd.agrees w hw)).2.1, point w (sd.agrees w hw)⟩).bind
     fun rows tr e stockRows de ⟨hr, nr⟩ rowEq => ?_
   have se := sd.trans de
-  let terminal := stockTerminal cp' fp' (tables.zip (heights.zip (gs.zip ws))) stockRows (0, 0)
-  have cells : Forward e tr (liftM (tableTerminalCells busForms weight cp fp rows)) (Pure.pure terminal)
-      (fun a b => ValBound a.2 b) (fun w a z => (a.1, eval w a.2) = z) := by
-    refine Forward.lift _ _ (fun he => tableTerminal_replay he _ _ _ _ _ (gridBound.grow se.size)
-      (listBound_grow boundW de.size) (listBound_grow hc se.size) (listBound_grow hf se.size) (fun r h => (hr r h).2)
-      nr widths capacity) fun w base hw => ?_
-    have r := tableTerminal_stock w base busForms gs weight heights cp fp rows (matchGrid w (se.agrees w hw)) nr nh ng
+  let terminal := stockTerminal fp' (tables.zip (heights.zip (gs.zip ws))) stockRows 0
+  have cells : Forward e tr (liftM (tableTerminalCells busForms weight fp rows)) (Pure.pure terminal)
+      ValBound (fun w a z => eval w a = z) := by
+    refine Forward.lift _ _ (fun he => tableTerminal_replay he _ _ _ _ (gridBound.grow se.size)
+      (listBound_grow boundW de.size) (listBound_grow hf se.size) (fun r h => (hr r h).2)
+      nr widths) fun w base hw => ?_
+    have r := tableTerminal_stock w base busForms gs weight heights fp rows (matchGrid w (se.agrees w hw)) nr nh ng
       lenW
-    have ec : cp.map (eval w) = cp' := vc w (se.agrees w hw)
     have ef : fp.map (eval w) = fp' := vf w (se.agrees w hw)
     have ew : arrayValues w weight = ws := valueW w (de.agrees w hw)
-    rw [ec, ef, ew,
-      stockTerminal_values _ _ _ _ _ _ (rowsAt_values w heights rows (nr.trans nh.symm)).symm, (rowEq w hw).1] at r
+    rw [ef, ew,
+      stockTerminal_values _ _ _ _ _ (rowsAt_values w heights rows (nr.trans nh.symm)).symm, (rowEq w hw).1] at r
     exact r
   refine cells.recordValue fun term z j ej bt valueT => ?_
-  refine (assertEq_forward z bt (valBound_grow hclaim (se.trans ej).size) (fun w h => congrArg Prod.snd (valueT w h))
+  refine (assertEq_forward z bt (valBound_grow hclaim (se.trans ej).size) valueT
     fun w h => (facts w ((se.trans ej).agrees w h)).2.2.2.2).bind fun _ last f _ jf _ _ => ?_
   exact Forward.pure (B := RowsBound) rows stockRows (fun r hit => ⟨listBound_grow (hr r hit).1 (ej.size.trans jf.size),
     listBound_grow (hr r hit).2 (ej.size.trans jf.size)⟩) fun w h => rowEq w ((ej.trans jf).agrees w h)
 
 /-- The walk after the switched sumcheck keeps the units and the reads flag. -/
 private theorem tableTailU_keeps (below : List (List Val)) (busForms : FormGrid)
-    (cp fp equalityPoint active challenges : List Val) (claim : Val) :
-    KeepsUnits (tableTailU below busForms cp fp equalityPoint active challenges claim) := by
+    (fp equalityPoint active challenges : List Val) (claim : Val) :
+    KeepsUnits (tableTailU below busForms fp equalityPoint active challenges claim) := by
   unfold tableTailU readRowsU
   exact (KeepsUnits.lift _).bind fun _ => (KeepsUnits.mapM (fun _ => (KeepsUnits.lift _).bind fun _ =>
     (KeepsUnits.nextScalars _).bind fun _ => KeepsUnits.pure _) _).bind fun _ => (KeepsUnits.lift _).bind fun _ =>
@@ -190,18 +188,17 @@ private theorem forwardU_comap {α β γ : Type} {s : Builder} {t : Transcript} 
 whose heights the one-hots name. Each table's point is the stock point continued by zeros up to the largest height of
 the table. -/
 theorem tableSumcheckU_forward {s : Builder} (t : Transcript) (empty : t.sponge.pending = []) (counts : Counts)
-    (busForms : FormGrid) (cp fp equalityPoint : List Val) (target : Val) (heights : List Nat) (gs : StockGrid)
-    (cp' fp' bp' : List E) (target' : E)
+    (busForms : FormGrid) (fp equalityPoint : List Val) (target : Val) (heights : List Nat) (gs : StockGrid)
+    (fp' bp' : List E) (target' : E)
     (classHeights : ∀ w, Agrees w s → List.Forall₂ (OneHotAt w) counts.heights heights)
     (matchGrid : ∀ w, Agrees w s → GridMatches w busForms gs) (count : counts.heights.length = tables.length)
     (widths : busForms.toList.map Array.size = List.replicate tables.length fp.length)
-    (capacity : (tables.map Table.nConstraints).sum ≤ cp.length)
     (entries : ∀ o ∈ counts.heights, ∀ x ∈ o.entries, ValBound x s) (gridBound : GridBound busForms s)
-    (he : ListBound equalityPoint s) (hc : ListBound cp s) (hf : ListBound fp s) (hv : ValBound target s)
-    (vc : NamedValue s (fun w => List.map (eval w)) cp cp') (vf : NamedValue s (fun w => List.map (eval w)) fp fp')
+    (he : ListBound equalityPoint s) (hf : ListBound fp s) (hv : ValBound target s)
+    (vf : NamedValue s (fun w => List.map (eval w)) fp fp')
     (vp : NamedValue s (fun w => List.map (eval w)) equalityPoint bp') (vt : NamedValue s eval target target') :
-    ForwardU s t (Universal.tableSumcheck tables counts busForms cp fp equalityPoint target)
-      (Spec.Verifier.tableSumcheck heights gs cp' fp' bp' target') RowsBound
+    ForwardU s t (Universal.tableSumcheck tables counts busForms fp equalityPoint target)
+      (LeanVM.Protocol.Verifier.tableSumcheck heights gs fp' bp' target') RowsBound
       (fun w rs z => rowsAt w heights rs = z ∧ PaddedRows w counts.heights heights rs) := by
   have classes := classHeights (hints s) fun _ _ => rfl
   have nh : heights.length = tables.length := classes.length_eq.symm.trans count
@@ -262,7 +259,7 @@ theorem tableSumcheckU_forward {s : Builder} (t : Transcript) (empty : t.sponge.
     bounds bools
   rw [stock] at sum
   refine (forwardU_comap (fun r => (List.replicate (N - H) 0 ++ r.1, r.2)) sum
-    (q := Spec.Verifier.sumcheck target' 4 (List.replicate H none))
+    (q := LeanVM.Protocol.Verifier.sumcheck target' 4 (List.replicate H none))
     (by rw [switchedStock_front, switchedStock_ones])).bindRun
     fun ⟨challenges, claim⟩ u b' ⟨cs, y⟩ run pre ⟨hch, hclaim⟩ named => ?_
   have point (w : Word → UInt64) (hw : Agrees w b') :
@@ -276,11 +273,11 @@ theorem tableSumcheckU_forward {s : Builder} (t : Transcript) (empty : t.sponge.
     omega
   have back (w : Word → UInt64) (hw : Agrees w b') : Agrees w s := sb.agrees w (pre.agrees w hw)
   have sd : s.values.size ≤ b'.values.size := sb.size.trans pre.size
-  refine (tableTailU_forward u counts.heights below busForms cp fp equalityPoint active challenges claim heights gs
-    cp' fp' bp' cs y (N - H) (fun w hw => matchGrid w (back w hw)) count nh ng (lb.trans count) widths capacity
+  refine (tableTailU_forward u counts.heights below busForms fp equalityPoint active challenges claim heights gs
+    fp' bp' cs y (N - H) (fun w hw => matchGrid w (back w hw)) count nh ng (lb.trans count) widths
     (fun o ho => lr ▸ tops o ho) (fun h hm => lcs ▸ le_foldl_max hm) (fun m hm => listBound_grow (hbm m hm) pre.size)
-    (gridBound.grow sd) (listBound_grow he sd) (listBound_grow hc sd) (listBound_grow hf sd)
-    (listBound_grow ha pre.size) hch hclaim (fun w hw => vc w (back w hw)) (fun w hw => vf w (back w hw))
+    (gridBound.grow sd) (listBound_grow he sd) (listBound_grow hf sd)
+    (listBound_grow ha pre.size) hch hclaim (fun w hw => vf w (back w hw))
     (fun w hw => vp w (back w hw)) fun w hw => ?_).toU (tableTailU_keeps _ _ _ _ _ _ _ _)
   exact ⟨classHeights w (back w hw), (masks w (pre.agrees w hw)).1, lcs ▸ (masks w (pre.agrees w hw)).2,
     (point w hw).1, (point w hw).2⟩

@@ -5,13 +5,13 @@ public import VerifierCircuit.Proof.WhirLast
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WhirFrontBasis
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A weight captured by the recorder may be checked in a later builder. -/
 def BasisChecked (f : Weight) (b : Builder) : Prop :=

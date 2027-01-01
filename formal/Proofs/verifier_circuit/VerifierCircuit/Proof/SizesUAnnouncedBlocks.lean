@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.SizesUAnnounced
 public import VerifierCircuit.Proof.SizesUBlocks
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The announced sizes and the blocks of the stacking
 
 A satisfying assignment of the size gadget `Universal.readAnnounced` reads, besides the facts of
@@ -18,9 +16,13 @@ place of `stacking_checked`.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout buildLayout tables tableLogFloors readAnnouncedSizes)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout tables tableLogFloors readAnnouncedSizes)
+open Spec.VerifierCircuit.Universal (Range)
 
 /-- The blocks of the stacking of `counts` read as the stock placements of each stock layout of the class `c` with the
 bytecode log of `l`. -/
@@ -114,7 +116,7 @@ private theorem sizesBlocks_checked {Bound : Universal.Whir.Ladder → Builder �
     highLength between
   obtain ⟨-, -, -, -, -, memoryMax, -, -, -, -, classWindow⟩ := class_window hr has hsLength
   have small := totals_small (m := m) (hs := hs') bytecodeSmall
-    (by have := memoryMax; unfold Spec.LeanIsa.maxLogMem at this; omega)
+    (by have := memoryMax; unfold LeanVM.Parameters.maxLogMem at this; omega)
     (fun i => by
       by_cases hi : i < tables.length
       · have := classWindow i hi

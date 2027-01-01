@@ -14,14 +14,14 @@ aligned and apart, `σ` permutes the positions (`positions_bijOn`) and `F` holds
 layout is a `CopyLayout` (`layoutOf_copy`). Hence **`setupFitsOf`**.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 
 variable (c : Circuit) (bytecode : List UInt64) (root : Spec.Bytes)
 

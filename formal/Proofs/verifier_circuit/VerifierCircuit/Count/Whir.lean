@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Count.Library
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 
 /-!
 # The sizes of the WHIR verification
@@ -11,13 +11,15 @@ and `verifyWhir`. `WhirSizes` holds upper bounds of the list lengths of a ladder
 the configurations. The Merkle openings and the pool are arguments of `verifyWhir`, so their bounds are hypotheses.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal.Whir
 
 /-- Upper bounds of the list lengths of a level. They are its fold rounds, its query samples, query slots, OOD
@@ -472,13 +474,13 @@ theorem foldLevel_costs (merkle : Openings) (opening : Universal.Opening) (s : W
     (sized : LadderFits opening.ladder s)
     (lows : ∀ l ∈ s.levels, 0 < l.low ∧ 1 ≤ l.queries) (inv : Nat → merkle.Pool → Prop)
     (hmono : ∀ n pool, inv n pool → inv (n + 1) pool) (openCost : LevelSizes → Sizes)
-    (hopen : ∀ (i : Nat) (l : LevelSizes) pool tree (positions : List Val) (rowWords : OneHot) (leafWords : Nat) fold,
+    (hopen : ∀ (i : Nat) (l : LevelSizes) pool tree (positions : List Val) (rowWords : OneHot) fold,
       s.levels[i]? = some l → inv i pool → tree.number = i →
       positions.length ≤ l.queries → tree.height.entries.length = l.heights → tree.height.low = l.low →
-      leafWords ≤ 3 * 2 ^ l.count → rowWords.entries.length ≤ max s.lanes 1 →
-      rowWords.value ≤ max s.lanes leafWords →
+      rowWords.entries.length ≤ max s.lanes 1 →
+      rowWords.value ≤ max s.lanes (3 * 2 ^ l.count) →
       (∀ row, Costs (fold row) (2 ^ l.count • ⟨4, 0, 0⟩)) →
-      costs (merkle.open pool tree positions rowWords leafWords fold) (openCost l) fun r ↦ inv (i + 1) r.2)
+      costs (merkle.open pool tree positions rowWords fold) (openCost l) fun r ↦ inv (i + 1) r.2)
     (state : FoldState) (pool : merkle.Pool) (i : Nat) (l : LevelSizes) (hl : s.levels[i]? = some l)
     (hstate : StateFits s i state) (hpool : inv i pool) :
     costs (state.level merkle pool opening.ladder i) (foldLevelCost s l (openCost l))
@@ -531,8 +533,6 @@ theorem foldLevel_costs (merkle : Openings) (opening : Universal.Opening) (s : W
     fun next hnext ↦ ?_
   refine Counted.bind (queries_costs _ slot l (hfits i slot l hslot hl) hpositive.1) fun positions hpositions ↦ ?_
   have hpos : positions.length ≤ l.queries := by omega
-  have hleaf : (if i = 0 then 2 ^ count else 3 * 2 ^ count) ≤ 3 * 2 ^ l.count := by
-    have := Nat.pow_le_pow_right (n := 2) (by omega) hcount'; split <;> omega
   have hdrop : (List.drop state.folds.length rounds.2).length ≤ l.count := by simp only [List.length_drop]; omega
   have hlog : 2 ^ log2Ceil 1 = 1 := by first | rfl | decide | simp [log2Ceil]
   have hpow : 2 ^ count ≤ 2 ^ l.count := Nat.pow_le_pow_right (by omega) hcount'
@@ -551,8 +551,8 @@ theorem foldLevel_costs (merkle : Openings) (opening : Universal.Opening) (s : W
     (switched_costs sample_costs trivial fun _ ↦ muxVal_costs _ _ _) (by sizes_le)) fun lambda _ ↦ ?_)
   all_goals (refine Counted.bind (Counted.mono (k := openCost l + ⟨79 + l.queries * 5, 0, 0⟩)
     (switched_keeps (Q := fun r ↦ inv (i + 1) r.2) (k := (positions.map fun _ ↦ Val.constant 0).length • ⟨5, 0, 0⟩)
-      (hopen i l pool _ positions rowWords _ _ hl hpool rfl hpos
-      hentries hlowEq (by omega) hrow.1 hrow.2 ?_) (hmono i pool hpool) fun x hx ↦ ?_)
+      (hopen i l pool _ positions rowWords _ hl hpool rfl hpos
+      hentries hlowEq hrow.1 (by have := hrow.2; omega) ?_) (hmono i pool hpool) fun x hx ↦ ?_)
     (by sizes_le) fun _ h ↦ h) fun opened hopened ↦ ?_)
   all_goals first
     | (intro row; try dsimp only
@@ -737,13 +737,13 @@ theorem verifyWhir_costs (merkle : Openings) (opening : Universal.Opening) (s : 
     (lows : ∀ l ∈ s.levels, 0 < l.low ∧ 1 ≤ l.queries) (inv : Nat → merkle.Pool → Prop)
     (hdefault : inv 0 merkle.default) (hmono : ∀ n pool, inv n pool → inv (n + 1) pool)
     (openCost : LevelSizes → Sizes)
-    (hopen : ∀ (i : Nat) (l : LevelSizes) pool tree (positions : List Val) (rowWords : OneHot) (leafWords : Nat) fold,
+    (hopen : ∀ (i : Nat) (l : LevelSizes) pool tree (positions : List Val) (rowWords : OneHot) fold,
       s.levels[i]? = some l → inv i pool → tree.number = i →
       positions.length ≤ l.queries → tree.height.entries.length = l.heights → tree.height.low = l.low →
-      leafWords ≤ 3 * 2 ^ l.count → rowWords.entries.length ≤ max s.lanes 1 →
-      rowWords.value ≤ max s.lanes leafWords →
+      rowWords.entries.length ≤ max s.lanes 1 →
+      rowWords.value ≤ max s.lanes (3 * 2 ^ l.count) →
       (∀ row, Costs (fold row) (2 ^ l.count • ⟨4, 0, 0⟩)) →
-      costs (merkle.open pool tree positions rowWords leafWords fold) (openCost l) fun r ↦ inv (i + 1) r.2)
+      costs (merkle.open pool tree positions rowWords fold) (openCost l) fun r ↦ inv (i + 1) r.2)
     (closeCost : Sizes)
     (hclose : ∀ pool sizes, inv s.levels.length pool → opening.ladder.pool = some sizes →
       Costs (merkle.close pool sizes) closeCost)

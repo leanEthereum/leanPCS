@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.FinishPortArithmetic
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 
 @[instance_reducible] private def sizeInvariant : BuilderInvariant where

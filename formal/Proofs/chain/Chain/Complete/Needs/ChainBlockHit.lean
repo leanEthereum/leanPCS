@@ -12,18 +12,16 @@ witness are the hits `HitTB` and `HitXB`. A degenerate challenge of the block fo
 collision or a fresh answer in `rBadB` (`hit_bad_block`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
 
 section
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
-open LeanPCS.Spec.LeanPcs (Digest320)
-open LeanPcs (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad length_stateOf)
 open PcsUse.Chain (Born freshBad_mono)
 open PcsUse.TranscriptChain (born_before prevOf_eq)
@@ -31,24 +29,24 @@ open PcsUse.Chain (born_of_answer not_bad_of_born)
 open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
 
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/
-def WFacts (T : LeanPcs.PermutationTranscript) (c : Circuit) (wc : Spec.LeanPcs.Commitment) (w : Array K) : Prop :=
+def WFacts (T : LeanVM.PermutationTranscript) (c : Circuit) (wc : Spec.LeanPcs.Commitment) (w : Array K) : Prop :=
   w.size = 2 ^ c.logN ∧ ∀ A, Pi2.Sound.Answers A T →
     Pi2.Sound.honestCommitOf A c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w)) = some wc
 
-theorem WFacts.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} {wc :
+theorem WFacts.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} {wc :
     Spec.LeanPcs.Commitment}
     {w : Array K} (hw : WFacts T c wc w) : WFacts T' c wc w :=
   ⟨hw.1, fun A hA ↦ hw.2 A (hA.anti h)⟩
 
 /-- **A degenerate `t` at the block fold.** -/
-def HitTB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
+def HitTB (T : LeanVM.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα : Digest320) (seg : Bytes) (dt : Digest320),
     s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ ChainRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
     ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 40 ∧
     chalOf dt ∈ tBadBlock c w (chalOf dα)
 
 /-- **A degenerate `x` at the block fold.** -/
-def HitXB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
+def HitXB (T : LeanVM.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα : Digest320) (seg : Bytes) (dt : Digest320)
     (seg2 : Bytes) (dx : Digest320),
     s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ ChainRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
@@ -76,10 +74,12 @@ theorem rootOfMsg_alpha (s0 reads : Bytes) (h0 : s0.length = 40) (hr : reads.len
 
 end
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
-open LeanPCS.Spec.LeanPcs (Digest320)
-open LeanPcs (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad length_stateOf)
 open PcsUse.Chain (Born freshBad_mono)
 open PcsUse.TranscriptChain (born_before prevOf_eq)
@@ -88,7 +88,7 @@ open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
 
 section Hit
 
-variable {T : Target} {R Rc : LeanPcs.PermutationTranscript}
+variable {T : Target} {R Rc : LeanVM.PermutationTranscript}
   {c1 : Spec.LeanPcs.Commitment}
   (hfacts : Pi2.Sound.CommitFacts (T.shape) (T.words) c1 Rc)
   (hpre : Rc <+: R) (hc : ¬ PcsUse.CapBad R) (hf : ¬ FreshBad (rBadB T) R)
@@ -187,7 +187,7 @@ end Hit
 
 /-- A degenerate challenge of the block fold's honest chain is a capacity collision or a fresh bad answer. -/
 theorem hit_bad_block {T : Target} {R Rc :
-    LeanPcs.PermutationTranscript}
+    LeanVM.PermutationTranscript}
     {c1 : Spec.LeanPcs.Commitment}
     (hfacts : Pi2.Sound.CommitFacts (T.shape) (T.words) c1 Rc)
     (hpre : Rc <+: R) (h16 : minLogStack ≤ (T.circuitAt c1).logN)

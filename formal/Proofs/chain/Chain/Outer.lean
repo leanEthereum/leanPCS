@@ -13,13 +13,15 @@ opening is accepted, and π1's check passes. `outerReduction_of` gives `Security
 `OuterSound`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain
 
-open OracleComp Spec Spec.Keccak
+open OracleComp Spec LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Security Security.Pi1 Chain.Couple
 open Pi2.Sound (Reads TraceOutcome blockOk)
 
@@ -50,7 +52,7 @@ theorem pi1Attempt_of {i : Input} {stream : Bytes} {openings : List Opening} (h 
   simp only [h, ↓reduceDIte]
   exact ⟨_, rfl, rfl, rfl, by simp⟩
 
-variable (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentExtractor)
+variable (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : Security.LeanPcs.CommitmentExtractor)
 
 /-- At a fixed permutation, a frame accepted while π1's check fails is π2 failing or a collision. -/
 theorem break_cases (x : Pre) (h : (gameAt σ d fold pcs x).frame = true ∧

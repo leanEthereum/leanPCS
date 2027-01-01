@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Step.BadSplit
 public import LeanPcs.Zk.FirstMessage
-import LeanPcs.WhirProver.Mle
+import LeanVM.Prover.Mle
 
 /-!
 # A value that shifts of the secret move is uniform
@@ -17,17 +17,17 @@ layout.
   first round polynomial of level `0`, then its coefficient of `X²`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open LeanPCS.Spec.Prover (prodRound)
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -94,25 +94,25 @@ end Shift
 of `X²`. -/
 theorem wire_prodRound (st : Array E × Array E) :
     wire none (prodRound st) = [(prodRound st).headD 0, (prodRound st).getD 2 0] := by
-  obtain ⟨a, b, c, h⟩ := List.length_eq_three.mp (LeanPcs.WhirProver.length_prodRound st)
+  obtain ⟨a, b, c, h⟩ := List.length_eq_three.mp (LeanVM.Prover.length_prodRound st)
   rw [h]
   rfl
 
 /-- **The prover's first two moves on a table**: it sends the constant coefficient of the first
 round polynomial of level `0`, then its coefficient of `X²`. -/
-theorem tableMoves_eq_send_send {m logInvRate : Nat} (first : Spec.LeanPcs.Level)
-    (rest : List Spec.LeanPcs.Level) (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold)
+theorem tableMoves_eq_send_send {m : Nat} (first : Spec.LeanPcs.Level)
+    (rest : List Spec.LeanPcs.Level) (hfold : first.whir.fold = LeanVM.Parameters.Whir.initialFold)
     (point : List E) (table : Vector K (2 ^ m)) :
-    ∃ k : Unit → Security.Rpm.Free (Move Word) Move.Answer Unit,
-      tableMoves (first :: rest) m logInvRate point table =
+    ∃ k : Unit → Rpm.Free (Move Word) Move.Answer Unit,
+      tableMoves (first :: rest) m point table =
         .query (.send ((prodRound (level0Fold point table [])).headD 0)) fun (_ : Unit) ↦
           .query (.send ((prodRound (level0Fold point table [])).getD 2 0)) k := by
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
-  obtain rfl : fold = Spec.Verifier.Whir.initialFold := hfold
+  obtain rfl : fold = LeanVM.Parameters.Whir.initialFold := hfold
   have hw := wire_prodRound (level0Fold point table [])
   unfold tableMoves Spec.LeanPcs.Prover.proveWhir Spec.LeanPcs.Prover.levelsA
-  simp only [Spec.Verifier.Whir.initialFold, Spec.LeanPcs.Prover.groundFoldRounds]
-  rw [show (Spec.Prover.basisTableA m [1] [.ood point 0], Spec.Prover.stackTableA m table.toArray) =
+  simp only [LeanVM.Parameters.Whir.initialFold, Spec.LeanPcs.Prover.groundFoldRounds]
+  rw [show (LeanVM.Prover.basisTableA m [1] [.ood point 0], LeanVM.Prover.stackTableA m table.toArray) =
     level0Fold point table [] from rfl, hw]
   exact ⟨_, rfl⟩
 

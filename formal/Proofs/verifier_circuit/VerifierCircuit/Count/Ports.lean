@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi1.Layout
+public import Spec.Pi1.Layout
 public import VerifierCircuit.Count.Bus
 public import VerifierCircuit.Proof.AsmUWalkFacts
 public import VerifierCircuit.Proof.ComposeUVerifier
@@ -13,14 +13,17 @@ The bus depth covers the bytecode, and the share sumcheck adds four coordinates.
 The opening and the final renumbering preserve the number of ports.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Spec.Keccak
-open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 open Spec.Pi1 (inputPorts)
 open Statement (Admitted circuit)
 open Proof
@@ -39,22 +42,22 @@ theorem circuit_recorded (ha : Admitted p cap) (hc : circuit (bytecodeWords p) c
   rw [Statement.circuit, range] at hc
   exact ⟨r, l, f, o, range, layout, front, opening, (Prod.mk.inj (Option.some.inj (hc.symm.trans built))).1⟩
 
-private theorem logBytecode {r : Universal.Range} {l : Spec.Verifier.Layout}
+private theorem logBytecode {r : Universal.Range} {l : LeanVM.Protocol.Verifier.Layout}
     (hr : r.layout (bytecodeWords p) = some l) : l.logBytecode = p.logSize := by
   obtain ⟨-, -, -, -, top, built, rfl⟩ := range_layout_facts hr
   obtain ⟨n, hn, -, -, -, -, -, -, -, -, -, eq, -⟩ := buildLayout_parts built
   have length : (bytecodeWords p).length = 2 ^ (p.logSize + 4) := by
     simp [bytecodeWords, List.length_flatMap, pow_add]
     omega
-  rw [Spec.Verifier.log2Strict, length] at hn
+  rw [LeanVM.Protocol.Verifier.log2Strict, length] at hn
   split at hn
   · cases hn
     change top.logBytecode = _
-    simp [eq, bitLength, Spec.Verifier.busBits]
+    simp [eq, bitLength, LeanVM.Protocol.Verifier.busBits]
   · contradiction
 
-private theorem stacking_depth (l : Spec.Verifier.Layout) (memory : OneHot) (heights : List OneHot)
-    (push : l.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum) :
+private theorem stacking_depth (l : LeanVM.Protocol.Verifier.Layout) (memory : OneHot) (heights : List OneHot) (push :
+                                                                                                                 l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum) :
     BuildReturns (Universal.Stacking.new memory heights l) fun st => l.logBytecode ≤ st.depth.high := by
   constructor
   intro s t st run
@@ -67,7 +70,7 @@ private theorem stacking_depth (l : Spec.Verifier.Layout) (memory : OneHot) (hei
   iterate 6 apply Nat.le_add_right_of_le
   exact Nat.le_add_left _ _
 
-private theorem announced_depth {r : Universal.Range} {l : Spec.Verifier.Layout} {code : List K}
+private theorem announced_depth {r : Universal.Range} {l : LeanVM.Protocol.Verifier.Layout} {code : List K}
     (hr : r.layout code = some l) :
     WalkReturns (Universal.readAnnounced l r) fun x => l.logBytecode ≤ x.1.stacking.depth.high := by
   rw [readAnnouncedU_form]
@@ -82,7 +85,7 @@ private theorem announced_depth {r : Universal.Range} {l : Spec.Verifier.Layout}
 
 open Pins.Front (walk_bind lift_run)
 
-private theorem after_gkr {l : Spec.Verifier.Layout} {point : List Val} (hpt : l.logBytecode ≤ point.length)
+private theorem after_gkr {l : LeanVM.Protocol.Verifier.Layout} {point : List Val} (hpt : l.logBytecode ≤ point.length)
     (counts : Universal.Counts) (ws : List Val) (beta count : Val) (trees : List Val) :
     WalkReturns (busFrontTail l counts ws beta count point trees)
       fun r => r.1.bytecodePoint.length = l.logBytecode + 4 := by
@@ -91,7 +94,7 @@ private theorem after_gkr {l : Spec.Verifier.Layout} {point : List Val} (hpt : l
   unfold bytecodeShare
   rw [bind_assoc]
   refine WalkReturns.skip _ fun share => ?_
-  have slots : WalkReturns (sumcheck share 3 (List.replicate Spec.Verifier.busBits none))
+  have slots : WalkReturns (sumcheck share 3 (List.replicate LeanVM.Protocol.Verifier.busBits none))
       fun x => x.1.length = 4 := by
     constructor
     rintro _ _ _ _ ⟨pt, v⟩ h
@@ -101,10 +104,11 @@ private theorem after_gkr {l : Spec.Verifier.Layout} {point : List Val} (hpt : l
   repeat first | rw [bind_assoc] | rw [pure_bind] | refine WalkReturns.skip _ fun _ => ?_
   exact WalkReturns.pure (by simp only [List.length_append, List.length_take, Nat.min_eq_left hpt, len])
 
-private theorem bus_length {l : Spec.Verifier.Layout} {counts : Universal.Counts}
-    {placements : Universal.Placements} {rows : List (List Val)} {s b : Builder} {t u : Transcript} {bus : BusResult}
+private theorem bus_length {l : LeanVM.Protocol.Verifier.Layout} {counts : Universal.Counts}
+    {placements : Universal.Placements} {rows : List (List Val)} {input : Digest} {s b : Builder} {t u : Transcript}
+    {bus : BusResult}
     (depth : l.logBytecode ≤ counts.stacking.depth.high) (hs : Balanced s) (ht : Ready t)
-    (run : ((Universal.verifyBusBalance l counts placements rows).run t).run s = some ((bus, u), b)) :
+    (run : ((Universal.verifyBusBalance l counts placements rows input).run t).run s = some ((bus, u), b)) :
     bus.bytecodePoint.length = l.logBytecode + 4 := by
   rw [busU_split] at run
   obtain ⟨⟨v, m⟩, _, _, front, body⟩ := walk_bind run
@@ -160,7 +164,7 @@ theorem seed_shuffles {i iv u ws s t a} (pub : (publicWords i).run {} = some (ws
     Eq.trans (KeepsPorts.eq words pub) (KeepsPorts.eq start seed)
   exact eq.symm
 
-private theorem walk_length {r : Universal.Range} {l : Spec.Verifier.Layout} {code : List K}
+private theorem walk_length {r : Universal.Range} {l : LeanVM.Protocol.Verifier.Layout} {code : List K}
     {s b : Builder} {t u : Transcript} {res : Universal.WalkResult} {ws : Digest}
     (hr : r.layout code = some l) (hs : Balanced s) (ht : QueueOk t.sponge)
     (walk : ((Universal.walk l r ws).run t).run s = some ((res, u), b)) :

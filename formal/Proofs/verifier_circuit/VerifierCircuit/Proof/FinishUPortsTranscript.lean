@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishUFlushes
 public import VerifierCircuit.Proof.FinishUPortsCounts
-public import LeanPCS.Spec.VerifierCircuit.Universal.Walk
+public import Spec.VerifierCircuit.Universal.Walk
 import Batteries.Control.Lemmas
 
 /-! # Ports of the transcript steps of the walk of a range
@@ -12,13 +12,13 @@ the predicate of the instance, and a masked point keeps the ports. A switched st
 flush lemmas of `FinishUFlushes`. `bind_transcript` is `transcript_step` after `monad_port`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 macro "bind_transcript" : tactic => `(tactic| first
   | monad_port | with_reducible apply transcript_lift | transcript_step)
@@ -72,7 +72,8 @@ theorem readOodU_ports (stack : OneHot) : PortsKept (Universal.readOod stack) :=
 set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 /-- The announced sizes keep the predicate. -/
-theorem readAnnouncedU_ports (l : Spec.Verifier.Layout) (r : Range) : PortsKept (Universal.readAnnounced l r) := by
+theorem readAnnouncedU_ports (l : LeanVM.Protocol.Verifier.Layout) (r : Range) : PortsKept (Universal.readAnnounced l
+                                                                                             r) := by
   dsimp only [Universal.readAnnounced]
   repeat first | monad_port | with_reducible apply rules.nextScalars | with_reducible exact rules.reject
                | with_reducible apply Range.find_ports | with_reducible apply OneHot.new_ports

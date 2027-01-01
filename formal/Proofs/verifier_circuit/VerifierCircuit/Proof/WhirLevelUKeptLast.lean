@@ -10,16 +10,18 @@ import LeanPcs.Field
 import Mathlib.Tactic.Ring
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The part after the levels against the stock's last level after its openings -/
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile LeanPcs.Field
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- One step of the fold of `Whir.novelEval`. Each pair `(a, b)` gives `a + r b`. -/
 def halveAt (r : E) : List E → List E
@@ -175,11 +177,12 @@ private theorem BackRunU.window {w : Word → UInt64} {t u : Transcript} {roots 
     (h : BackRunU w t u roots [] [] (switchedStock claim count
       (List.replicate m (true, none) ++ List.replicate n (false, none))) (point, y)) :
     ∃ tail, tail.length = m ∧ point = tail ++ List.replicate n 0 ∧
-      BackRunU w t u roots [] [] (Spec.Verifier.sumcheck claim count (List.replicate m none)) (tail, y) := by
+      BackRunU w t u roots [] [] (LeanVM.Protocol.Verifier.sumcheck claim count (List.replicate m none)) (tail, y) := by
   have key : ∀ σ σ', stockRun (switchedStock claim count
       (List.replicate m (true, none) ++ List.replicate n (false, none))) σ = some ((point, y), σ') →
       (point.take m).length = m ∧ point = point.take m ++ List.replicate n 0 ∧
-      stockRun (Spec.Verifier.sumcheck claim count (List.replicate m none)) σ = some ((point.take m, y), σ') := by
+      stockRun (LeanVM.Protocol.Verifier.sumcheck claim count (List.replicate m none)) σ = some ((point.take m, y), σ')
+          := by
     intro σ σ' run
     rw [switchedStock_spread] at run
     obtain ⟨⟨x, z⟩, σ₁, hx, he⟩ := stockRun_bind_some run

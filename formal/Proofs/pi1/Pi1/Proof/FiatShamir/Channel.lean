@@ -1,13 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Transcript
+public import Spec.Transcript
 public import Mathlib.Tactic
 
 /-!
 # The code-level link: the channel's runs
 
-The verifier on `E` runs in `Spec.Transcript.ChannelM m` (`LeanPCS/Spec/Transcript.lean`): a reader of the permutation
+The verifier on `E` runs in `Spec.Transcript.ChannelM m` (`Spec/Transcript.lean`): a reader of the permutation
 `π`, the errors before the checks, the channel. This file gives, for every lawful monad `m` and every `π`:
 
 * **the run of a channel program** from a channel (`runC`), and its bind, pure, reads and draws as computations of `m`
@@ -19,13 +19,15 @@ The verifier on `E` runs in `Spec.Transcript.ChannelM m` (`LeanPCS/Spec/Transcri
   looks at the values required zero and a rejected run's channel is not observed.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Keccak
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 section Run
 

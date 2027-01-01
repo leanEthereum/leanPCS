@@ -1,19 +1,17 @@
 module
 
-public import LeanPcs.Generator
+public import LeanVM.Parameters.Generator
 import LeanPcs.Field
-import LeanPcs.MulN
-import LeanPcs.MulNPoly
+import LeanVM.Parameters.MulN
+import LeanVM.Parameters.MulNPoly
 import Mathlib.Algebra.Polynomial.Coeff
-
-open LeanPCS
 
 /-! # The level and index words of the pool
 
 A claim of the pool has a level word `g^(2^32 τ + d)` for depth `d` in tree `τ` and an index word `K.ofBits i`. A
 unit at the words `(λ, u)` takes its children at `(λ g, u g)` and `(λ g, u g + 1)`.
 
-The generator has the order `2^64 - 1` (`LeanPcs.Generator.orderOf_g`). Thus two powers are equal exactly when their
+The generator has the order `2^64 - 1` (`LeanVM.Parameters.orderOf_g`). Thus two powers are equal exactly when their
 exponents are equal modulo `2^64 - 1` (`gpow_eq_gpow_iff`), and the level words of two trees or two depths are
 distinct (`levelWord_inj`). Multiplication by `g` cancels (`mul_g_inj`) and moves a level word one depth up
 (`mul_g_eq_gpow_succ`). It doubles an index below `2^63` (`ofBits_mul_g`) and sets bit `0` of an index with bit `63`
@@ -24,22 +22,24 @@ public section
 
 namespace VerifierCircuit.Proof.Pool
 
-open Spec.Field
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The level words of two trees below `2^32 - 1` at two depths below `2^32` are equal only for the same tree and the
 same depth. -/
 theorem levelWord_inj {τ τ' d d' : Nat} (tree : τ < 2 ^ 32 - 1) (tree' : τ' < 2 ^ 32 - 1) (depth : d < 2 ^ 32)
     (depth' : d' < 2 ^ 32) (h : g ^ (2 ^ 32 * τ + d) = g ^ (2 ^ 32 * τ' + d')) : τ = τ' ∧ d = d' := by
   have e : 2 ^ 32 * τ + d = 2 ^ 32 * τ' + d' :=
-    LeanPcs.Generator.gpow_injOn (show 2 ^ 32 * τ + d < 2 ^ 64 - 1 by omega)
+    LeanVM.Parameters.gpow_injOn (show 2 ^ 32 * τ + d < 2 ^ 64 - 1 by omega)
       (show 2 ^ 32 * τ' + d' < 2 ^ 64 - 1 by omega) h
   omega
 
 /-- Multiplication by `g` is injective. -/
 theorem mul_g_inj {a b : K} (h : a * g = b * g) : a = b :=
-  mul_right_cancel₀ LeanPcs.Generator.g_ne_zero h
+  mul_right_cancel₀ LeanVM.Parameters.g_ne_zero h
 
-open LeanPcs.MulNBits LeanPcs.MulNPoly Polynomial in
+open LeanVM.Parameters Polynomial in
 /-- The carry-less product with `x` is the doubling of the low `64` bits. -/
 private theorem clmulN_two (n : Nat) : clmulN n 2 = 2 * (n % 2 ^ 64) := by
   have two : bitsPoly (2 % w64) = X := by
@@ -60,8 +60,8 @@ private theorem clmulN_two (n : Nat) : clmulN n 2 = 2 * (n % 2 ^ 64) := by
 /-- The product with `g` is the carry-less doubling of the word, reduced. -/
 private theorem ofBits_mul_g_eq (n : Nat) :
     K.ofBits n * g =
-      K.ofBits (LeanPcs.MulNBits.reduceN ((2 * (n % 2 ^ 64)) >>> 64) (2 * (n % 2 ^ 64) % 2 ^ 64)) := by
-  rw [g, ← LeanPcs.MulN.ofBits_mulN, LeanPcs.MulNBits.mulN, clmulN_two, LeanPcs.MulNBits.w64_eq]
+      K.ofBits (LeanVM.Parameters.reduceN ((2 * (n % 2 ^ 64)) >>> 64) (2 * (n % 2 ^ 64) % 2 ^ 64)) := by
+  rw [g, ← LeanVM.Parameters.ofBits_mulN, LeanVM.Parameters.mulN, clmulN_two, LeanVM.Parameters.w64_eq]
   rfl
 
 /-- The product with `g` doubles an index below `2^63`. -/
@@ -69,7 +69,7 @@ theorem ofBits_mul_g {n : Nat} (low : n < 2 ^ 63) : K.ofBits n * g = K.ofBits (2
   rw [ofBits_mul_g_eq, Nat.mod_eq_of_lt (by omega : n < 2 ^ 64),
     Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt (by omega : 2 * n < 2 ^ 64),
     Nat.mod_eq_of_lt (by omega : 2 * n < 2 ^ 64)]
-  simp [LeanPcs.MulNBits.reduceN, LeanPcs.MulNBits.tailLowN, LeanPcs.MulNBits.tailHighN]
+  simp [LeanVM.Parameters.reduceN, LeanVM.Parameters.tailLowN, LeanVM.Parameters.tailHighN]
 
 /-- A child index `u g + c` of an index below `2^63` is the word of `2 n + c`. -/
 theorem ofBits_mul_g_add {n c : Nat} (low : n < 2 ^ 63) (bit : c ≤ 1) :

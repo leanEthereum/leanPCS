@@ -10,13 +10,13 @@ A round of the sumcheck keeps the units and records one topology. Each round of 
 step of a round, so the switched sumcheck records one topology for any hints and gives the same point and claim.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A round of the sumcheck keeps the units and records one topology. -/
 theorem sumcheckRoundU_topology (count : Nat) (claim : Val) (eq : Option Val) :

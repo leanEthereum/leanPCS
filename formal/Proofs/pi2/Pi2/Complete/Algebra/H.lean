@@ -10,13 +10,11 @@ public import Pi2.Complete.Algebra.Poly
 `pushAt_eq`). Off the poles, `h_i = w_i / (α + ω_i) + p_i / (α + ω_(σ(i)))` (`hValues_getD_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop LeanPcs.Field
 
 /-! ## The pair covering a position -/
 

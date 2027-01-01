@@ -11,8 +11,6 @@ public import Pi2.Sound.CommitFacts
 The bounds of three events for any run before π2's prover with `PreFacts` give `Needs` (`needs_of`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -21,7 +19,7 @@ namespace Chain.Complete
 
 open Spec Spec.Pi2
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 open PcsUse.Honest (mergeE AlwaysE AlwaysOk AlwaysR CostE)
 
 /-! ## The three events -/
@@ -50,7 +48,7 @@ abbrev gameN (T : Target) (pre : ExceptT NOut Rpm.Comp B0) : Rpm.Comp NOut := me
 
 /-- What the run holds before π2's prover, recorded. A stop is not the chain's, or the
 claim is π2's with its facts and the first setup's commitment has its facts at a prefix of the record. -/
-def PreR (T : Target) (r : Except NOut B0) (R : LeanPcs.PermutationTranscript) : Prop :=
+def PreR (T : Target) (r : Except NOut B0) (R : LeanVM.PermutationTranscript) : Prop :=
   (∀ e, r = .error e → ¬ ChainEv e) ∧
     ∀ b, r = .ok b → PreOk b ∧ ClaimFacts b.claim ∧
       ∃ Rc, Rc <+: R ∧ Pi2.Sound.CommitFacts T.shape T.words b.setup.fixed Rc

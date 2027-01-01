@@ -18,13 +18,13 @@ at `z` is its words read at `w_0(z), …, w_(v−1)(z)` (`polyAt`), with `w_0 = 
 * **`BusEq`** says that on `E` the bus's pairs sum to `I_0 + Σ_X η^(1+X) I_X + η^(1+B) I_T + η^(2+B) I_glob`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The coordinates `y_0(t), …, y_(r−1)(t)` (`coordinates`). -/
 def coordinatesAt (t : E) (r : ℕ) : List E :=

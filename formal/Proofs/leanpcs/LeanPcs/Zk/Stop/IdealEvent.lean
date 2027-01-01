@@ -26,14 +26,13 @@ through the stop.
   (`good_queries`), `Bad` reading no position.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
 
@@ -52,9 +51,9 @@ def otherRows (height leaf : Nat) (Q : List Nat) : List Nat :=
   Q.filter fun q ↦ decide (q < 2 ^ height ∧ q ≠ leaf)
 
 /-- **Good challenges stay good at other positions**, if there are at most `2^lowBits - 2`. -/
-theorem good_queries {n logInvRate : Nat} {p : Vector E n} {coins : Level0Coins}
-    (h : good n logInvRate p coins) (Q : List Nat) (hQ : Q.length + 2 ≤ 2 ^ lowBits) :
-    good n logInvRate p { coins with queries := Q } := by
+theorem good_queries {n : Nat} {p : Vector E n} {coins : Level0Coins}
+    (h : good n p coins) (Q : List Nat) (hQ : Q.length + 2 ≤ 2 ^ lowBits) :
+    good n p { coins with queries := Q } := by
   obtain ⟨hp, hα, hαK, -, hbad⟩ := h
   exact ⟨hp, hα, hαK, hQ, hbad⟩
 
@@ -121,7 +120,7 @@ theorem exists_alphas_completion (αs : List E) (j : Nat) (y : Nat → E) (hα :
 /-- **What the ideal opening draws**: six fold challenges, and positions drawn by `queries`. -/
 theorem idealDraws_support {queries : ProbComp (List Nat)} {c : Level0Coins}
     (hc : c ∈ support (idealDraws queries)) :
-    c.alphas.length = Spec.Verifier.Whir.initialFold ∧ c.queries ∈ support queries := by
+    c.alphas.length = LeanVM.Parameters.Whir.initialFold ∧ c.queries ∈ support queries := by
   simp only [idealDraws, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hc
   obtain ⟨a, -, positions, hpos, rfl⟩ := hc
   exact ⟨List.length_ofFn, hpos⟩
@@ -144,11 +143,11 @@ theorem idealOpening_conjugate_le {n : Nat} (e : Nat) (p : Vector E n)
 /-- **Challenges whose first `j` fold challenges are outside `K` are completed to good ones**, if
 they are not `Bad`: at a point that hides the data, for at most `2^lowBits - 2` positions, some
 good challenges have the positions and the first `j` fold challenges. -/
-theorem exists_good_completion {n logInvRate : Nat} (p : Vector E n) (c : Level0Coins) (j : Nat)
+theorem exists_good_completion {n : Nat} (p : Vector E n) (c : Level0Coins) (j : Nat)
     (hp : Zk.hides p = true) (hα : c.alphas.length = 6)
     (hpre : ∀ x ∈ c.alphas.take j, inK x = false) (hQ : c.queries.length + 2 ≤ 2 ^ lowBits)
     (hbad : ∀ (e : Nat) (h : n = e + 5), ¬Bad (h ▸ p) c.alphas) :
-    ∃ coins : Level0Coins, good n logInvRate p coins ∧ coins.queries = c.queries ∧
+    ∃ coins : Level0Coins, good n p coins ∧ coins.queries = c.queries ∧
       coins.alphas.take j = c.alphas.take j := by
   obtain ⟨βs, hlen, hK, htake, hβ⟩ := exists_alphas_completion c.alphas j
     (fun i ↦ p.toList.getD (n - 5 + (i - 1)) 0) hα hpre
@@ -166,11 +165,11 @@ noncomputable def goodError : ℝ := 15 / 2 ^ 192
 
 /-- **Every view of challenges is completed by good ones**, if the challenges are not `Bad`: at a
 point that hides the data, for six fold challenges and at most `2^lowBits - 2` positions. -/
-theorem goodStop_of_stopView {n logInvRate : Nat} {p : Vector E n} {coins c : Level0Coins}
+theorem goodStop_of_stopView {n : Nat} {p : Vector E n} {coins c : Level0Coins}
     (hv : StopView coins c) (hp : Zk.hides p = true) (hα : coins.alphas.length = 6)
     (hQ : coins.queries.length + 2 ≤ 2 ^ lowBits)
     (hbad : ∀ (e : Nat) (h : n = e + 5), ¬Bad (h ▸ p) coins.alphas) :
-    goodStop n logInvRate p c := by
+    goodStop n p c := by
   unfold StopView at hv
   split at hv
   · next hnone =>
@@ -182,7 +181,7 @@ theorem goodStop_of_stopView {n logInvRate : Nat} {p : Vector E n} {coins c : Le
     have hpre : ∀ x ∈ coins.alphas.take j, inK x = false := fun x hx ↦ by
       obtain ⟨i, hi, rfl⟩ := List.mem_take_iff_getElem.mp hx
       simpa using hjpre i (by omega)
-    obtain ⟨coins', hgood, hq', htake'⟩ := exists_good_completion (logInvRate := logInvRate)
+    obtain ⟨coins', hgood, hq', htake'⟩ := exists_good_completion
       p ⟨coins.alphas, []⟩ j hp hα hpre (by simp [lowBits]) hbad
     have hcj : c.alphas[j]? = some coins.alphas[j] := by
       rw [getElem?_eq_of_take_eq htake (Nat.lt_add_one j), List.getElem?_eq_getElem hj]
@@ -194,19 +193,19 @@ theorem goodStop_of_stopView {n logInvRate : Nat} {p : Vector E n} {coins c : Le
 
 /-- **No good challenges complete a view of the challenges of the ideal opening** with
 probability at most `goodError`. -/
-theorem idealOpening_not_goodStop_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem idealOpening_not_goodStop_le {n : Nat} (hvalid : ZkValid n)
     (p : Vector E n) (hp : Zk.hides p = true) (queries : ProbComp (List Nat))
     (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
     Pr{let b ← idealOpening
-        (fun p coins ↦ ∃ c, StopView coins c ∧ ¬goodStop n logInvRate p c) p queries}[b] ≤
+        (fun p coins ↦ ∃ c, StopView coins c ∧ ¬goodStop n p c) p queries}[b] ≤
       ENNReal.ofReal goodError := by
-  obtain ⟨⟨-, hmax, -, -⟩, hmin⟩ := hvalid
+  obtain ⟨⟨-, hmax⟩, hmin⟩ := hvalid
   dsimp only at hmax
   unfold Spec.LeanPcs.maxVariables at hmax
   unfold Zk.minVariables at hmin
   obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by omega⟩
   have hsub : Pr{let c ← idealDraws queries}[∃ c', StopView c c' ∧
-        ¬goodStop (e + 5) logInvRate p c'] ≤
+        ¬goodStop (e + 5) p c'] ≤
       Pr{let c ← idealDraws queries}[
         ∃ i : Fin 5, IsConjugate (c.alphas.getD (i + 1) 0) (p.toList.getD (e + i) 0)] := by
     refine prEvent_mono_of_support _ _ _ fun c hc ⟨c', hv, hng⟩ ↦ ?_
@@ -221,17 +220,17 @@ theorem idealOpening_not_goodStop_le {n logInvRate : Nat} (hvalid : ZkValid n lo
 
 /-- **The challenges of a history that stops, that may leave a leaf not hidden**: those that no
 good challenges complete, and positions too many for a leaf to join them. -/
-def LeafOpen (n logInvRate : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
-  ¬goodStop n logInvRate p c ∨ ¬(c.queries.length + 3 ≤ 2 ^ lowBits)
+def LeafOpen (n : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
+  ¬goodStop n p c ∨ ¬(c.queries.length + 3 ≤ 2 ^ lowBits)
 
 /-- **A view of the challenges of the ideal opening leaves a leaf not hidden** with probability
 at most the bound of `idealOpening_not_goodStop_le`: good challenges stay good with a leaf among
 their positions. -/
-theorem idealOpening_leafOpen_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem idealOpening_leafOpen_le {n : Nat} (hvalid : ZkValid n)
     (p : Vector E n) (hp : Zk.hides p = true) (queries : ProbComp (List Nat))
     (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
     Pr{let b ← idealOpening
-        (fun p coins ↦ ∃ c, StopView coins c ∧ LeafOpen n logInvRate p c) p queries}[b] ≤
+        (fun p coins ↦ ∃ c, StopView coins c ∧ LeafOpen n p c) p queries}[b] ≤
       ENNReal.ofReal goodError := by
   refine le_trans ?_ (idealOpening_not_goodStop_le hvalid p hp queries hqueries)
   refine prEvent_mono_of_support (idealDraws queries) _ _ fun c hc ⟨c', hv, hl⟩ ↦ ⟨c', hv, ?_⟩

@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.KeccakUGrouped
 public import VerifierCircuit.Proof.KeccakUSwitched
 public import VerifierCircuit.Proof.KeccakRecordLocal
 
-open LeanPCS
-
 /-! # The records of the layers of the Keccak reduction at a height that is data
 
 The switched sumcheck of a layer starts after a sample and build steps, so its sponge has no pending value and no
@@ -14,9 +12,11 @@ retained challenge (`RecordingStage.sample`, `RecordingStage.lift`). -/
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
-open LeanPCS.Spec.Verifier (productBits keccakLocalBits keccakSegmentBits keccakDepth)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanVM.Protocol.Verifier (productBits keccakLocalBits keccakSegmentBits keccakDepth)
 
 /-- The switched sumcheck for the same builder invariant as the surrounding layer. -/
 structure SwitchedFor (I : Builder → Prop) : Prop where

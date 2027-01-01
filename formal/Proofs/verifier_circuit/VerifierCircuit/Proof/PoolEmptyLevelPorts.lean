@@ -7,8 +7,6 @@ import VerifierCircuit.Proof.FinishFrontCoverage
 import VerifierCircuit.Proof.FinishWhirUPorts
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The parts of a level at the empty proof
 
 A level is its front (`levelFront`), its query slots, the equality table and the batching challenge
@@ -23,8 +21,10 @@ part keeps the values, ends allocated and keeps `EmptyCursor` (`step_empty`). Th
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- The part of a level before its query slots, which is the fold rounds, the last branch and the next branch. -/
 def levelFront (state : FoldState) (slot : Level) (count : Nat) :
@@ -59,9 +59,9 @@ include act rules in
 guarded grind. -/
 theorem levelFront_ports
     (block : ∀ sel, PortsKept (Transcript.switched sel (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)))
-    (grind : ∀ sel, PortsKept (Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits))
+    (grind : ∀ sel, PortsKept (Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits))
     (state : FoldState) (slot : Level) (count : Nat) : PortsKept (levelFront state slot count) := by
-  have pos : 0 < Spec.Verifier.Whir.queryGrindingBits := by decide
+  have pos : 0 < LeanVM.Parameters.Whir.queryGrindingBits := by decide
   have any {P : Spec.VerifierCircuit.Sponge → Prop} {α : Type} (f : Walk α) :
     SpongePost P (fun _ => True) f := ⟨fun _ _ => trivial⟩
   have val (sel : Val) : ∀ a b : Val, PortsKept (Mux.mux a sel b) := fun a b => Mux.val_ports a sel b

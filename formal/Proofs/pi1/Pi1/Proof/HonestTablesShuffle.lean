@@ -12,14 +12,14 @@ with repeats (**`values_perm`**), so each row finds a row, and the ordinals are 
 half that keeps the values (**`ordinals_match`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit Record Shuffle readExt)
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Record Shuffle readExt)
 
 section Match
 

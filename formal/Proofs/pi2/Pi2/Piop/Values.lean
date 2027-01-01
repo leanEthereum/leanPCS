@@ -13,13 +13,12 @@ the public side, the claim on `Q` (`quotientPure`, behind its one check `valuesA
 (`valuesReduced`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Keccak Spec.Pi2
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2
+open LeanVM.Semantics (KeccakState)
 
 /-- **The pushes' fraction** `A / B` from the row's cells (`reduce`'s grouping, `κ`'s share). -/
 def valuesFraction (spec : VerifierSpec) (t : E) (gammas : Nat → E) (cells : Array E) : E × E :=

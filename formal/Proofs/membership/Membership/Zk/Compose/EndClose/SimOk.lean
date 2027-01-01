@@ -12,15 +12,13 @@ point of `F` the cache answers is an edge (`simOk_init`, `simOk_of_mem_support_r
 `F` at distinct points for distinct inputs (`simKey_injective`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Field
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open OracleComp OracleSpec
 open scoped ENNReal
 

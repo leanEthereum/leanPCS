@@ -15,13 +15,13 @@ gives a residual and a first query sample of data values with no offset (`lastBr
 another level gives its value and its first query sample in the same form (`nextBranch_classes`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 private theorem scalarStep {s b : Builder} {tr u : Transcript} {v : Val} (queue : QueueReady tr.sponge)
@@ -229,11 +229,11 @@ theorem lastBranch_classes (last : Val) (blocks : List Val) {s : Builder} {tr : 
     InputWalk s tr (Transcript.switched last (List.replicate (4 * blocks.length) (Val.constant 0), Val.constant 0) (do
       let residual ← blocks.mapM fun block =>
         Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-      Transcript.grindCheckIf last Spec.Verifier.Whir.queryGrindingBits
+      Transcript.grindCheckIf last LeanVM.Parameters.Whir.queryGrindingBits
       return (residual.flatten, ← Transcript.sample)))
       (fun p u b => QueueReady u.sponge ∧ u.sponge.ground = none ∧ (∀ v ∈ p.1, DataValue b v ∧ v.offset = 0) ∧
         DataValue b p.2 ∧ p.2.offset = 0) := by
-  have pos : 0 < Spec.Verifier.Whir.queryGrindingBits := by decide
+  have pos : 0 < LeanVM.Parameters.Whir.queryGrindingBits := by decide
   refine InputWalk.switched hs (fun a => Mux.prod_classes (fun x y => Mux.list_classes (fun x y => Mux.val_ports x _ y)
       (fun x y => Pins.Mux.val_quiet x _ y) x y) (fun x y => Mux.val_classes x _ y) a _)
     (fun tr' e => ?_) (fun _ _ _ _ => id) (fun _ => ⟨queue, clear, fun v m => by
@@ -297,11 +297,11 @@ theorem nextBranch_classes (next : Val) (ood : List Val) (root : Digest) (first 
         let root ← Transcript.nextDigest
         let ood ← ood.mapM fun sample => Transcript.switched sample (Val.constant 0) Transcript.sample
         let value ← Transcript.nextScalar
-        Transcript.grindCheckIf next Spec.Verifier.Whir.queryGrindingBits
+        Transcript.grindCheckIf next LeanVM.Parameters.Whir.queryGrindingBits
         return ((root, ood), (value, ← Transcript.sample))))
       (fun p u b => QueueReady u.sponge ∧ u.sponge.ground = none ∧ DataValue b p.2.1 ∧ p.2.1.offset = 0 ∧
         DataValue b p.2.2 ∧ p.2.2.offset = 0) := by
-  have pos : 0 < Spec.Verifier.Whir.queryGrindingBits := by decide
+  have pos : 0 < LeanVM.Parameters.Whir.queryGrindingBits := by decide
   have val (sel : Val) (x y : Val) : ClassAction (Mux.mux x sel y) := Mux.val_classes x sel y
   refine InputWalk.switched hs (fun a => Mux.prod_classes (fun x y => Mux.prod_classes
       (fun x y => Mux.vector_classes x _ y) (fun x y => Mux.list_classes (fun x y => Mux.val_ports x _ y)

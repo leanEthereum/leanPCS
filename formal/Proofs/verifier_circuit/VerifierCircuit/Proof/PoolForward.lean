@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.PoolRecords
 
-open LeanPCS
-
 /-! # The honest witness satisfies the closed pool
 
 When the openings and the units of a pool fit its sizes (`PlanFits`), `Pool.close` succeeds on the values of the
@@ -20,8 +18,10 @@ is injective, so each equality of the close joins two records with one value.
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Merkle (Sizes plan)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Merkle (Sizes plan)
 
 private theorem hintOf_injective : Function.Injective hintOf := by
   rintro ⟨⟨⟨a0⟩, ⟨a1⟩, ⟨a2⟩⟩, ⟨⟨a3⟩, ⟨a4⟩, ⟨a5⟩⟩⟩ ⟨⟨⟨b0⟩, ⟨b1⟩, ⟨b2⟩⟩, ⟨⟨b3⟩, ⟨b4⟩, ⟨b5⟩⟩⟩ h

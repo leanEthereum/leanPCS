@@ -1,6 +1,6 @@
 module
 
-public import LeanPcs.Zk.Masked.Stop.LazyWalk
+public import LeanPcs.Zk.Masked.Step.LazyWalk
 public import LeanPcs.Zk.Masked.Step.LazyOracle
 public import LeanPcs.Zk.Masked.Step.M2Defs
 public import LeanPcs.Zk.Masked.Step.Strategy
@@ -32,8 +32,6 @@ programmed at both, holds one.
   (`refusalCauses`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -42,14 +40,17 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPcs.Protocol.EndToEnd (laneBits)
-open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Protocol.EndToEnd (laneBits)
+open LeanVM.Prover (stackWordFast grindTries)
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
+
+attribute [local irreducible] LeanVM.Prover.stackWordFast
 
 /-! ## The opening -/
 
@@ -58,90 +59,90 @@ level `0` is in `K`**. In every outcome of the run of the prover's moves in `dri
 found no nonce; or one of the first six challenges of the history is in `K`; or the driver wrote a
 proof on which every outcome of the verifier's run returns fold challenges, those of level `0` the
 first six challenges of the history. -/
-theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
+theorem lazyOpen_accepted [ZkLayoutFacts L] {n : ℕ} (hvalid : L.Valid n)
     (data : Vector K (L.dataLen n)) (masks : Vector K (2 ^ (n + 2)))
     (levels : Array (Array Digest320)) (p : Vector E n) (seed : KeccakState) (σ : RomSim)
     (c : RomCache)
     (hseed : ∀ π : KeccakState → Id KeccakState, PermExt σ π →
-      claimSeedWith (M := Id) π ⟨n + 2, r⟩ ⟨plantedRoot n r levels⟩ ⟨L.point p, L.value data p⟩ =
+      Spec.LeanPcs.claimSeedWith (M := Id) π ⟨n + 2⟩ ⟨plantedRoot n levels⟩ ⟨L.point p, L.value data p⟩ =
         seed)
-    (hnodes : NodesIn c (zkHeight n r) levels)
-    (hnd : (plantedLeaves L n r data masks).Nodup) :
-    ∀ z ∈ support (runS (((tableMoves (zkLevels n r) (n + 2) r (L.point p).toList
+    (hnodes : NodesIn c (zkHeight n) levels)
+    (hnd : (plantedLeaves L n data masks).Nodup) :
+    ∀ z ∈ support (runS (((tableMoves (zkLevels n) (n + 2) (L.point p).toList
         (L.table data masks)).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
-        (openDriver L n r levels p (L.value data p) seed)) σ c),
+        (openDriver L n levels p (L.value data p) seed)) σ c),
       z.1.1.2.failed = true ∨
-        (∃ x ∈ (challengesOf z.1.1.2.heard).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
+        (∃ x ∈ (challengesOf z.1.1.2.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true) ∨
         ∃ proof, z.1.1.2.proof = some proof ∧
-          ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩
-              ⟨plantedRoot n r levels⟩ ⟨L.point p, L.value data p⟩ proof) z.1.2 z.2),
-            ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Verifier.Whir.initialFold =
-              (challengesOf z.1.1.2.heard).take Spec.Verifier.Whir.initialFold := by
+          ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2⟩
+              ⟨plantedRoot n levels⟩ ⟨L.point p, L.value data p⟩ proof) z.1.2 z.2),
+            ∃ folds, w.1.1 = some folds ∧ folds.take LeanVM.Parameters.Whir.initialFold =
+              (challengesOf z.1.1.2.heard).take LeanVM.Parameters.Whir.initialFold := by
   intro z hz
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := LeanPcs.Complete.exists_ladder hvalid.zk.1
   obtain ⟨first', rest', hl', hfold, -⟩ := ladder_zkValid hvalid.zk
   obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj (hl'.symm.trans hl))
-  have hzl : zkLevels n r = first' :: rest' := by simp only [zkLevels, hl', Option.getD_some]
-  have hzh : zkHeight n r = levelHeight (n + 2) first'.whir := by
+  have hzl : zkLevels n = first' :: rest' := by simp only [zkLevels, hl', Option.getD_some]
+  have hzh : zkHeight n = levelHeight (n + 2) first'.whir := by
     simp only [zkHeight, zkLevels, hl', Option.getD_some, List.head?_cons, Option.map_some]
-  have hheight : zkHeight n r = n - 4 + r := hzh.trans (levelHeight_first hvalid.zk hl')
+  have hheight : zkHeight n = n - 4 + logInvRate := hzh.trans (levelHeight_first hvalid.zk hl')
   have hn : 16 ≤ n := by
     have := hvalid.zk.2
     simp only [Zk.minVariables] at this
     omega
-  have hshape : RowShaped (2 ^ laneBits) (2 ^ laneBits)
-      (stackWordFast (n + 2) r (L.table data masks).toArray) :=
-    LeanPcs.Complete.rowShaped_word0 (shape := ⟨n + 2, r⟩) hvalid.zk.1 (L.table data masks)
-  have hlen : ∀ x, (leafBytesOf ⟨zkHeight n r,
-      stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩ x).length = 512 := by
+  have hshape : WellShaped (2 ^ laneBits) (stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray) :=
+    LeanPcs.Complete.wellShaped_word0 (shape := ⟨n + 2⟩) hvalid.zk.1 (L.table data masks)
+  have hlen : ∀ x, (leafBytesOf ⟨zkHeight n,
+      stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩ x).length = 512 := by
     intro x
-    show ((stackWordFast (n + 2) r (L.table data masks).toArray x).flatMap K.toBytes).length = 512
-    rw [length_flatMap_toBytes, hshape.wellShaped x]
+    show ((stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray x).flatMap K.toBytes).length = 512
+    rw [length_flatMap_toBytes, hshape x]
     rfl
-  have hclash : ∀ x < 2 ^ zkHeight n r, ∀ x' < 2 ^ zkHeight n r,
-      leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩ x =
-        leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+  have hclash : ∀ x < 2 ^ zkHeight n, ∀ x' < 2 ^ zkHeight n,
+      leafBytesOf ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩ x =
+        leafBytesOf ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩
           x' →
-      leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+      leafDigestOf ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩
           x =
-        leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+        leafDigestOf ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩
           x' := by
     intro x hx x' hx' he
     rw [hheight] at hx hx'
     have hinj := List.inj_on_of_nodup_map (f := fun x ↦
-      (stackWordFast (n + 2) r (L.table data masks).toArray x).flatMap K.toBytes)
-      (l := List.range (2 ^ (n - 4 + r))) hnd
+      (stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray x).flatMap K.toBytes)
+      (l := List.range (2 ^ (n - 4 + logInvRate))) hnd
     rw [hinj (List.mem_range.mpr hx) (List.mem_range.mpr hx') he]
-  have hF : LeanPcs.Protocol.Whir.Complete.Follows (fun _ _ _ ↦ True)
+  have hF : Whir.Complete.Follows (fun _ _ _ ↦ True)
       (proveWhir (first' :: rest') (n + 2) (L.table data masks).toArray (L.point p).toList)
       (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (L.point p).toList (L.value data p))
-      (cmts ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+      (cmts ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩
         (2 ^ laneBits) []) := by
-    have h := LeanPcs.Complete.follows_verifyWhir (shape := ⟨n + 2, r⟩) hvalid.zk.1 hl'
+    have h := LeanPcs.Complete.follows_verifyWhir (shape := ⟨n + 2⟩) hvalid.zk.1 hl'
       (L.table data masks) (L.point p).toList (by simp)
-    have hcm : cmts ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+    have hcm : cmts ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩
         (2 ^ laneBits) [] =
-        [(n + 2 - laneBits + r, 2 ^ laneBits,
-          stackWordFast (n + 2) r (L.table data masks).toArray)] := by
-      show [(zkHeight n r, 2 ^ laneBits, stackWordFast (n + 2) r (L.table data masks).toArray)] = _
-      rw [hheight, show n - 4 + r = n + 2 - laneBits + r by show n - 4 + r = n + 2 - 6 + r; omega]
+        [(n + 2 - laneBits + logInvRate, 2 ^ laneBits,
+          stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray)] := by
+      show [(zkHeight n, 2 ^ laneBits, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray)] = _
+      rw [hheight, show n - 4 + logInvRate = n + 2 - laneBits + logInvRate by
+        show n - 4 + logInvRate = n + 2 - 6 + logInvRate; omega]
     rw [show multilinearEval ((L.table data masks).toList.map ofK) (L.point p).toList =
       L.value data p from ZkLayoutFacts.layoutEval hvalid data masks p] at h
     rw [hcm]
     exact h
-  have hM := LeanPcs.Complete.moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl
+  have hM := LeanPcs.Complete.moves_verifyWhir (B := LeanVM.Parameters.Whir.queryGrindingBits) le_rfl
     (first' :: rest') hq (n + 2) (L.point p).toList (L.value data p)
   have hT := tracks_verifyWhir (p := fun w ↦ 8 * w ≠ 512)
     (fun f ↦ by show 8 * (3 * 2 ^ f) ≠ 512; omega) first' rest' hfold (n + 2)
     (L.point p).toList (L.value data p)
   unfold tableMoves openDriver at hz
   rw [hzl] at hz
-  rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 0 Spec.Verifier.Whir.initialFold
-      ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
-      (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes 512 hshape hlen (by norm_num) hclash
+  rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 0 LeanVM.Parameters.Whir.initialFold (read := {})
+      ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩
+      (2 ^ laneBits) 512 hshape hlen (by norm_num) hclash
       (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (L.point p).toList (L.value data p))
       (proveWhir (first' :: rest') (n + 2) (L.table data masks).toArray (L.point p).toList) 0
-      Spec.Verifier.Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
+      LeanVM.Parameters.Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
       (by simp [challengesOf]) (by simp [challengesOf]) hF hM hT (.inl rfl) hnodes
       (fun b hb ↦ absurd hb List.not_mem_nil) z hz with
     hfail | hK | ⟨he, -, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
@@ -151,24 +152,22 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
   · refine Or.inr (Or.inr ⟨F ++ Bk, ?_, fun w hw ↦ ?_⟩)
     · rw [LazyDriver.proof, hnf, hfront, hback]
       simp
-    · obtain ⟨he', hc', hfz⟩ := (isHP_verifyFoldsH ⟨n + 2, r⟩ ⟨plantedRoot n r levels⟩
+    · obtain ⟨he', hc', hfz⟩ := (isHP_verifyFoldsH ⟨n + 2⟩ ⟨plantedRoot n levels⟩
         ⟨L.point p, L.value data p⟩ (F ++ Bk)).frozen z.1.2 z.2 w hw
       obtain ⟨H, π, hH, hπ⟩ := exists_ext w.1.2 w.2
       have hπσ : PermExt σ π := (hπ.mono he').mono he
       have hrun' := hrun H π (hH.mono hc') (hπ.mono he')
-      have hroots : vRoots ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray,
-          levels⟩ (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes [] =
-          [(plantedRoot n r levels, levelHeight (n + 2) first'.whir, (⟨n + 2, r⟩ : Shape).lanes,
-            (⟨n + 2, r⟩ : Shape).lanes)] := by
-        show [(plantedRoot n r levels, zkHeight n r, (⟨n + 2, r⟩ : Shape).lanes,
-          (⟨n + 2, r⟩ : Shape).lanes)] = _
+      have hroots : vRoots ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray,
+          levels⟩ (2 ^ laneBits) [] =
+          [(plantedRoot n levels, levelHeight (n + 2) first'.whir, (⟨n + 2⟩ : Shape).lanes)] := by
+        show [(plantedRoot n levels, zkHeight n, (⟨n + 2⟩ : Shape).lanes)] = _
         rw [hzh]
       rw [hroots, ← hseed π hπσ] at hrun'
       refine ⟨a, ?_, hQ⟩
       rw [← hfz H π hH hπ]
       unfold verifyFoldsH
       simp only [hl']
-      have key : ∀ o : Option (List E × PcsState), o = some (a, st) →
+      have key : ∀ o : Option (List E × LeanPcsState), o = some (a, st) →
           (match o with
             | some (folds, s) => if s.proof.isEmpty then some folds else none
             | none => none) = some a := by
@@ -178,12 +177,12 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
 
 /-- **The start of an opening, in the run**: the oracles keep what they held, and the simulator
 answers the seed. -/
-theorem mem_support_runS_openStep {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
+theorem mem_support_runS_openStep {n : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
     {σ : RomSim} {c : RomCache} {y : (KeccakState × RomSim) × RomCache}
-    (hy : y ∈ support (runS (openStep L n r commitment p value) σ c)) :
+    (hy : y ∈ support (runS (openStep L n commitment p value) σ c)) :
     c ≤ y.2 ∧ ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
-      claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨L.point p, value⟩ = y.1.1 := by
-  obtain ⟨-, hc, hf⟩ := (isHP_claimSeed ⟨n + 2, r⟩ commitment ⟨L.point p, value⟩).frozen_perm σ c
+      Spec.LeanPcs.claimSeedWith (M := Id) π ⟨n + 2⟩ commitment ⟨L.point p, value⟩ = y.1.1 := by
+  obtain ⟨-, hc, hf⟩ := (isHP_claimSeed ⟨n + 2⟩ commitment ⟨L.point p, value⟩).frozen_perm σ c
     y hy
   exact ⟨hc, hf⟩
 
@@ -192,18 +191,18 @@ fold challenges of level `0`, the first six challenges of the history, is in `K`
 verifier's run on the driver's proof returns fold challenges, those of level `0` the first six
 challenges of the history, then the opening is none only if a grind found no nonce or one of those
 six challenges is in `K`. -/
-theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
+theorem lazyEnd_none {n : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
     {driver : LazyDriver (List E)} {σ : RomSim} {c : RomCache}
     (hacc : driver.failed = true ∨
-      (∃ x ∈ (challengesOf driver.heard).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
+      (∃ x ∈ (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true) ∨
       ∃ proof, driver.proof = some proof ∧
-      ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
+      ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2⟩ commitment
           ⟨L.point p, value⟩ proof) σ c),
-        ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Verifier.Whir.initialFold =
-          (challengesOf driver.heard).take Spec.Verifier.Whir.initialFold) :
-    ∀ u ∈ support (runS (lazyEnd L n r commitment p value driver) σ c), u.1.1 = none →
+        ∃ folds, w.1.1 = some folds ∧ folds.take LeanVM.Parameters.Whir.initialFold =
+          (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold) :
+    ∀ u ∈ support (runS (lazyEnd L n commitment p value driver) σ c), u.1.1 = none →
       driver.failed = true ∨
-        ∃ x ∈ (challengesOf driver.heard).take Spec.Verifier.Whir.initialFold, inK x = true := by
+        ∃ x ∈ (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true := by
   intro u hu hnone
   rcases hacc with hfail | hK | ⟨proof, hproof, hacc⟩
   · exact Or.inl hfail
@@ -215,7 +214,7 @@ theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {val
     rw [hfolds] at hu
     simp only [runS_pure, support_pure, Set.mem_singleton_iff] at hu
     rw [hu] at hnone
-    by_cases hall : ((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x) = true
+    by_cases hall : ((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x) = true
     · simp [hall] at hnone
     · rw [List.all_eq_true] at hall
       push Not at hall
@@ -229,7 +228,7 @@ grind found no nonce; one of the six fold challenges of level `0`, the first six
 history, is in `K`; or `collide`, two leaves of the committed table with the same bytes. -/
 def OpenCause (driver : LazyDriver (List E)) (collide : Prop) : Prop :=
   driver.failed = true ∨
-    (∃ x ∈ (challengesOf driver.heard).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
+    (∃ x ∈ (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true) ∨
     collide
 
 /-- **The commitment announced and opened, then the end.** From a state of the game that holds
@@ -238,14 +237,14 @@ keeping the cache: the commitment of the honest table on the masks `m` is announ
 and at the end the environment decides, with the function its choice of the point `p` gave
 (`Φ`), on a proof that is none, if `p` hides the data, only for a cause of `OpenCause`. -/
 theorem attempt_end [ZkLayoutFacts L] (choice : EnvChoice L)
-    (hvalid : L.Valid choice.n choice.logInvRate)
+    (hvalid : L.Valid choice.n)
     (Φ : Vector E choice.n → (Option Proof → OracleComp ESpec Bool) → Prop)
     (hΦ : ∀ (commitment : Commitment) (σ : RomSim) (c : RomCache),
       ∀ y ∈ support (runS (lazyOps.env (choice.choosePoint commitment)) σ c),
         Φ y.1.1.1 y.1.1.2 ∧ c ≤ y.2)
     (m : Vector K (2 ^ (choice.n + 2))) (g : GameState choice.n) (σ : RomSim)
-    (c : RomCache) (hnodes : NodesIn c (zkHeight choice.n choice.logInvRate) g.levels) :
-    ∀ z ∈ support (runS (((attemptMoves L (realPick L choice.n choice.data) choice.logInvRate
+    (c : RomCache) (hnodes : NodesIn c (zkHeight choice.n) g.levels) :
+    ∀ z ∈ support (runS (((attemptMoves L (realPick L choice.n choice.data)
         m).interp (gameMove choice)).run g) σ c),
       ∃ (p : Vector E choice.n) (decide : Option Proof → OracleComp ESpec Bool),
         z.1.1.2.decide = some decide ∧ Φ p decide ∧
@@ -253,7 +252,7 @@ theorem attempt_end [ZkLayoutFacts L] (choice : EnvChoice L)
           ∃ (proof : Option Proof) (σ' : RomSim) (c' : RomCache),
             w ∈ support (runS (lazyOps.env (decide proof)) σ' c') ∧
             (L.hides p = true → proof = none → OpenCause z.1.1.2.driver
-              (¬ (plantedLeaves L choice.n choice.logInvRate choice.data m).Nodup)) := by
+              (¬ (plantedLeaves L choice.n choice.data m).Nodup)) := by
   intro z hz
   rw [attemptMoves, Rpm.Free.interp_query, StateT.run_bind, gameMove_announce_run] at hz
   simp only [bind_assoc] at hz
@@ -274,14 +273,14 @@ theorem attempt_end [ZkLayoutFacts L] (choice : EnvChoice L)
     obtain ⟨y₃, hy₃, rfl⟩ := mem_support_runS_map hz
     obtain ⟨hc₂, hseed⟩ := mem_support_runS_openStep hy₂
     refine ⟨y.1.1.1, y.1.1.2, rfl, hΦy, fun w hw ↦ ?_⟩
-    have hw' : w ∈ support (runS (lazyEnd L choice.n choice.logInvRate
-        ⟨plantedRoot choice.n choice.logInvRate g.levels⟩ y.1.1.1
+    have hw' : w ∈ support (runS (lazyEnd L choice.n
+        ⟨plantedRoot choice.n g.levels⟩ y.1.1.1
         (L.value choice.data y.1.1.1) y₃.1.1.2 >>= fun proof ↦
           lazyOps.env (y.1.1.2 proof)) y₃.1.2 y₃.2) := hw
     rw [runS_bind, mem_support_bind_iff] at hw'
     obtain ⟨u, hu, hw'⟩ := hw'
     refine ⟨u.1.1, u.1.2, u.2, hw', fun _ hnone ↦ ?_⟩
-    by_cases hndp : (plantedLeaves L choice.n choice.logInvRate choice.data m).Nodup
+    by_cases hndp : (plantedLeaves L choice.n choice.data m).Nodup
     swap
     · exact Or.inr (Or.inr hndp)
     rcases lazyEnd_none (lazyOpen_accepted hvalid choice.data m g.levels y.1.1.1 y₂.1.1
@@ -295,14 +294,14 @@ environment's choice of the point keeping the cache: the environment decides, wi
 its choice of the point `p` gave (`Φ`), on a proof that is none, if `p` hides the data, only for a
 cause of `OpenCause`. -/
 theorem gameStrategy_end [ZkLayoutFacts L] (choice : EnvChoice L)
-    (hvalid : L.Valid choice.n choice.logInvRate)
+    (hvalid : L.Valid choice.n)
     (Φ : Vector E choice.n → (Option Proof → OracleComp ESpec Bool) → Prop)
     (hΦ : ∀ (commitment : Commitment) (σ : RomSim) (c : RomCache),
       ∀ y ∈ support (runS (lazyOps.env (choice.choosePoint commitment)) σ c),
         Φ y.1.1.1 y.1.1.2 ∧ c ≤ y.2)
     (masks : Vector K (2 ^ (choice.n + 2))) (g : GameState choice.n) (σ : RomSim)
     (c : RomCache) :
-    ∀ z ∈ support (runS (((gameStrategy L (realPick L choice.n choice.data) choice.logInvRate
+    ∀ z ∈ support (runS (((gameStrategy L (realPick L choice.n choice.data)
         masks).interp (gameMove choice)).run g) σ c),
       ∃ (p : Vector E choice.n) (decide : Option Proof → OracleComp ESpec Bool),
         z.1.1.2.decide = some decide ∧ Φ p decide ∧
@@ -310,7 +309,7 @@ theorem gameStrategy_end [ZkLayoutFacts L] (choice : EnvChoice L)
           ∃ (proof : Option Proof) (σ' : RomSim) (c' : RomCache),
             w ∈ support (runS (lazyOps.env (decide proof)) σ' c') ∧
             (L.hides p = true → proof = none → OpenCause z.1.1.2.driver
-              (PlantedCollide L choice.n choice.logInvRate choice.data masks)) := by
+              (PlantedCollide L choice.n choice.data masks)) := by
   intro z hz
   rw [gameStrategy, Rpm.Free.interp_query, StateT.run_bind, gameMove_plant_run] at hz
   simp only [bind_assoc, pure_bind] at hz
@@ -353,7 +352,7 @@ def RefusalDecides {n : ℕ} (p : Vector E n) (decide : Option Proof → OracleC
 /-- **A choice that counts the refusals**: admitted, its choice of the point keeping the cache and
 deciding as `RefusalDecides` says. -/
 def CountsRefusals (choice : EnvChoice L) : Prop :=
-  L.Valid choice.n choice.logInvRate ∧
+  L.Valid choice.n ∧
     ∀ (commitment : Commitment) (σ : RomSim) (c : RomCache),
       ∀ y ∈ support (runS (lazyOps.env (choice.choosePoint commitment)) σ c),
         RefusalDecides L y.1.1.1 y.1.1.2 ∧ c ≤ y.2
@@ -363,13 +362,13 @@ and the state the environment's choice left. -/
 noncomputable abbrev strategyEndRun (c : EnvChoice L × (RomSim × RomCache))
     (masks : Vector K (2 ^ (c.1.n + 2))) :
     ProbComp (Unit × GameState c.1.n × (RomSim × RomCache)) :=
-  ((gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks).interp
+  ((gameStrategy L (realPick L c.1.n c.1.data) masks).interp
     (gameEnv plainBase c.1)).run (GameState.start c.1.n, c.2)
 
 /-- **A cause of a refusal**, of the last state of the strategy's run: a cause of `OpenCause`. -/
 def RefusalCause (c : EnvChoice L × (RomSim × RomCache)) (masks : Vector K (2 ^ (c.1.n + 2)))
     (z : Unit × GameState c.1.n × (RomSim × RomCache)) : Prop :=
-  OpenCause z.2.1.driver (PlantedCollide L c.1.n c.1.logInvRate c.1.data masks)
+  OpenCause z.2.1.driver (PlantedCollide L c.1.n c.1.data masks)
 
 /-- **The refusals of the Merkle-lazy world on the honest table.** For a choice that counts the
 refusals, at the end of the strategy's run in the environment, on any masks, the bit is false only
@@ -405,7 +404,7 @@ theorem refusal_causes [ZkLayoutFacts L] (c : EnvChoice L × (RomSim × RomCache
 choice and the state it leaves: on an admitted layout the masks are drawn and the strategy on the
 honest table runs in the environment. Never on another layout. -/
 noncomputable def refusalCauses (c : EnvChoice L × (RomSim × RomCache)) : ProbComp Prop :=
-  if L.Valid c.1.n c.1.logInvRate then
+  if L.Valid c.1.n then
     masksLaw (c.1.n + 2) >>= fun masks ↦ RefusalCause c masks <$> strategyEndRun c masks
   else pure False
 

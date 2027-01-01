@@ -10,17 +10,17 @@ This file generalizes `Pi2.Sound.Core` to a target. Off a leanPCS break (`PcsBre
 (`ChainHit`), the algebra gives π2's part (`good_of`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop Pi2.Sound
-open LeanPCS.Security.Recursion (Setup statementOf)
-open LeanPCS.Security.Pi1 (FrameAdversary)
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup statementOf)
+open Security.Pi1 (FrameAdversary)
 open PcsUse (Always always_true)
 
 variable (T : Target)

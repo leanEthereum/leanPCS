@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.ComposePinsStep
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A property of cell vectors that quiet steps keep and that new alone words have. -/
 structure Mark (ok : Builder → Prop) (G : Builder → Ext → Prop) : Prop where

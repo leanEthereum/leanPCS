@@ -1,8 +1,12 @@
 module
 
 public import LeanPcs.RpmCalls
-public import LeanPcs.Protocol.ExperimentRpm
+public import LeanVM.Protocol.ExperimentRpm
 public import LeanPcs.Protocol.ToVCVio.Rom.LoggedOracle
+public import LeanPcs.Protocol.WithHash
+public import LeanPcs.Protocol.Compile.Rom.Bridge
+public import LeanPcs.Protocol.Compile.Prover
+public import LeanPcs.Protocol.Compile.Rom.Prover
 
 /-!
 # The commit log and the experiment split at the commitment
@@ -10,7 +14,7 @@ public import LeanPcs.Protocol.ToVCVio.Rom.LoggedOracle
 What leanPCS's extractor reads, and the random-oracle experiment its proof runs in:
 
 * `commitQueries`, `commitEvals`: the permutation queries of the statement's commit log
-  (`Security.Rpm.Log`), and the hash evaluations they hold (`pcsEvaluations`). An extractor defined through
+  (`Rpm.Log`), and the hash evaluations they hold (`pcsEvaluations`). An extractor defined through
   them reads VCVio's log through its permutation queries (`commitQueries_transcriptOfVcv`).
 * `commitExperiment`: the experiment against the two random oracles of leanPCS's calls over one
   ordered log (`PcsLog`, `Rom.loggedRO`), split at the commitment: the commit phase, then the
@@ -19,16 +23,13 @@ What leanPCS's extractor reads, and the random-oracle experiment its proof runs 
   prefix of the final one (`prefix_of_mem_support_loggedRO`).
 -/
 
-open LeanPCS
-
 @[expose] public section
-
-open Security
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -36,7 +37,7 @@ open scoped ENNReal
 
 /-- The permutation queries of the statement's log and their answers, oldest first: its coins
 left out. -/
-def commitQueries (log : Rpm.Log) : PermutationTranscript :=
+def commitQueries (log : Rpm.Log) : LeanVM.PermutationTranscript :=
   log.filterMap fun
     | ⟨.coin _, _⟩ => none
     | ⟨.permutation (.forward x), y⟩ => some (.forward x, y)
@@ -47,12 +48,13 @@ def commitEvals (log : Rpm.Log) : List (Bytes × Digest320) := pcsEvaluations (c
 
 /-- **The statement's commit log, read from VCVio's, has VCVio's permutation queries.** -/
 theorem commitQueries_transcriptOfVcv (log : Common.OracleQueryLog) :
-    commitQueries (transcriptOfVcv log) = permutationQueriesVcv log := by
+    commitQueries (LeanVM.transcriptOfVcv log) = LeanVM.permutationQueriesVcv log := by
   induction log with
   | nil => rfl
   | cons e log ih =>
     rcases e with ⟨n | x | y, u⟩ <;>
-      simp_all [commitQueries, transcriptOfVcv, permutationQueriesVcv, entryOfVcv, queryOfVcv]
+      simp_all [commitQueries, LeanVM.transcriptOfVcv, LeanVM.permutationQueriesVcv, LeanVM.entryOfVcv,
+        LeanVM.queryOfVcv]
 
 /-! ## The experiment split at the commitment -/
 

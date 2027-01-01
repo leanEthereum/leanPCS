@@ -4,12 +4,12 @@ public import VerifierCircuit.Proof.FinishClassActions
 import VerifierCircuit.Proof.FinishDescriptorClasses
 import VerifierCircuit.Proof.FinishShuffleDestinations
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] growthInvariant
 
 private theorem leftJoins (ps : List (Word × Word)) {s t : Builder} (hs : ForestReady s)

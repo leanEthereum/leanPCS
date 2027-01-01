@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.StackUReads
 public import VerifierCircuit.Proof.SizesULog
 
-open LeanPCS
-
 /-! # Steps of the placements in the extract direction
 
 A step of the placements is a `StateT Placements Build` program. Its extract reading is `Checked` of its run from the
@@ -17,8 +15,10 @@ constant indices.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement Layout gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement Layout gpow)
 
 attribute [local instance] lexOrd
 
@@ -101,17 +101,19 @@ theorem allConstant_quiet (slots : List (Nat × Block)) (P : Placements) (s : Bu
 of q_keccak, whose size is larger by the slot bits. -/
 def InSlot (pq p : Placement) (slot : Nat) : Prop :=
   p.index = pq.index + slot * 2 ^ p.variableCount ∧
-    pq.variableCount = p.variableCount + Spec.Verifier.qkeccakSlotBits ∧ slot < 2 ^ Spec.Verifier.qkeccakSlotBits
+    pq.variableCount = p.variableCount + LeanVM.Protocol.Verifier.qkeccakSlotBits ∧ slot < 2 ^
+        LeanVM.Protocol.Verifier.qkeccakSlotBits
 
 /-- A slot block reads as the stock placement of its column, which lies in a slot of q_keccak. -/
 def SlotReads (w : Word → UInt64) (value : Source → Nat) (pq : Placement) (x : Nat × Block) (p : Placement) : Prop :=
-  BlockReads w value x.2 p ∧ p.index < 2 ^ 32 ∧ ∃ slot, Spec.Verifier.keccakSlot x.1 = some slot ∧ InSlot pq p slot
+  BlockReads w value x.2 p ∧ p.index < 2 ^ 32 ∧ ∃ slot, LeanVM.Protocol.Verifier.keccakSlot x.1 = some slot ∧ InSlot pq
+      p slot
 
 /-- Group `g` reads as the group of the stock placement `pq` of q_keccak: its candidate `U_0` reads as the index, and
 the window of the group starts at the size of q_keccak. -/
 def QkGroup (w : Word → UInt64) (value : Source → Nat) (groups : List Group) (g : Nat) (pq : Placement) : Prop :=
   ∃ group : Group, groups[g]? = some group ∧ group.high[0] ≠ [] ∧
-    group.high[0].map (eval w) = Spec.Verifier.selectorPoint pq.index group.high[0].length ∧
+    group.high[0].map (eval w) = LeanVM.Protocol.Verifier.selectorPoint pq.index group.high[0].length ∧
     value group.kappa + group.width = pq.variableCount ∧ 2 ^ pq.variableCount ∣ pq.index
 
 /-- The place of a run of one block, an empty window and the constant carry zero, gives the group of the block. -/
@@ -136,7 +138,7 @@ theorem QkGroup.of_place {w : Word → UInt64} {value : Source → Nat} {groups 
 theorem QkGroup.slot {w : Word → UInt64} {value : Source → Nat} {groups : List Group} {g : Nat}
     {pq p : Placement} {kappa : Source} {slot : Nat} (h : QkGroup w value groups g pq)
     (size : value kappa = p.variableCount) (inSlot : InSlot pq p slot) :
-    PlaceReads w value groups (.grouped g kappa ((List.range Spec.Verifier.qkeccakSlotBits).map fun m =>
+    PlaceReads w value groups (.grouped g kappa ((List.range LeanVM.Protocol.Verifier.qkeccakSlotBits).map fun m =>
       Val.constant (if slot.testBit m then 1 else 0)) (.constant 0)) p := by
   obtain ⟨group, hg, hne, high, width, divides⟩ := h
   obtain ⟨index, larger, fits⟩ := inSlot
@@ -273,7 +275,7 @@ theorem constantSlots_checked {s : Builder} (hs : Allocated s) {P : Placements} 
       have fits : (stock y.1).index < 2 ^ 64 - 1 := lt_of_lt_of_le small (by decide : 2 ^ 32 ≤ 2 ^ 64 - 1)
       obtain ⟨-, bitsRead⟩ := read (stock y.1).index fits power
       refine ⟨.fixed bits y.2.kappa, by simp [length ▸ inside], size, ?_⟩
-      show List.map (eval w) bits = Spec.Verifier.selectorPoint (stock y.1).index bits.length
+      show List.map (eval w) bits = LeanVM.Protocol.Verifier.selectorPoint (stock y.1).index bits.length
       rw [bitsRead, blength, selectorPoint_natBits]
 
 /-- The slots that take the group `g` of q_keccak: the place of each holds the group with the bits of its slot as the
@@ -281,10 +283,10 @@ window. -/
 theorem groupedSlots_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP : PlacementsBound P s)
     (slots : List (Nat × Block)) (g : Nat) (nodup : (slots.map Prod.fst).Nodup) :
     Checked s ((forIn slots PUnit.unit fun x _ => do
-        let slot ← liftM (Spec.Verifier.keccakSlot x.1)
+        let slot ← liftM (LeanVM.Protocol.Verifier.keccakSlot x.1)
         modify fun placements =>
           { placements with columns := placements.columns.set x.1 (some (Place.grouped g x.2.kappa
-            ((List.range Spec.Verifier.qkeccakSlotBits).map fun m =>
+            ((List.range LeanVM.Protocol.Verifier.qkeccakSlotBits).map fun m =>
               Val.constant (if slot.testBit m then 1 else 0)) (.constant 0))) }
         pure (ForInStep.yield PUnit.unit) : StateT Placements Build PUnit).run P)
       (fun r t => SlotsSet P slots r.2 t)
@@ -323,7 +325,7 @@ theorem groupedSlots_checked {s : Builder} (hs : Allocated s) {P : Placements} (
       obtain ⟨⟨size, -⟩, -, slot', hslot', inSlot⟩ := blocks y (by simp [split])
       rw [hslot] at hslot'
       cases hslot'
-      refine ⟨Place.grouped g y.2.kappa ((List.range Spec.Verifier.qkeccakSlotBits).map fun m =>
+      refine ⟨Place.grouped g y.2.kappa ((List.range LeanVM.Protocol.Verifier.qkeccakSlotBits).map fun m =>
         Val.constant (if slot.testBit m then 1 else 0)) (.constant 0), by simp [length ▸ inside], ?_⟩
       simpa [groups] using group.slot size inSlot
 
@@ -340,15 +342,15 @@ of `Placements.group` (`GroupOne`). -/
 theorem placeSlots_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP : PlacementsBound P s)
     (slots : List (Nat × Block)) (qk : Block) (top : Nat)
     (hslots : ∀ x ∈ slots, ValBound x.2.power s) (nodup : (slots.map Prod.fst).Nodup)
-    (shape : ∀ place, P.columns[Spec.Verifier.qkeccak]? = some (some place) →
+    (shape : ∀ place, P.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some place) →
       (∃ bits kappa, place = .fixed bits kappa) ∨ ∃ g, place = .grouped g qk.kappa [] (.constant 0))
     (single : GroupOne) (one : 1 ≤ top) (top31 : top ≤ 31) (hqk : ValBound qk.power s)
     (small : ∀ (source : Source) (kappa : Kappa), P.kappas[source]? = some kappa → kappa.oneHot.high ≤ 31) :
-    Checked s ((Placements.placeSlots slots qk Spec.Verifier.qkeccakSlotBits top).run P)
+    Checked s ((Placements.placeSlots slots qk LeanVM.Protocol.Verifier.qkeccakSlotBits top).run P)
       (fun r t => SlotsSet P slots r.2 t)
       (fun w r => ∀ value pq (stock : Nat → Placement), KappasRead w value P → BlockReads w value qk pq →
         pq.index < 2 ^ 32 →
-        (∀ place, P.columns[Spec.Verifier.qkeccak]? = some (some place) →
+        (∀ place, P.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some place) →
           PlaceReads w value P.groups[0] place pq) →
         (∀ x ∈ slots, SlotReads w value pq x (stock x.1)) →
         ∀ x ∈ slots, x.1 < P.columns.length →
@@ -360,8 +362,8 @@ theorem placeSlots_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP
   · simp only [Bool.false_eq_true, ite_false]
     refine Checked.quietState (a := P) rfl ?_
     refine Checked.liftOption fun place hplace => ?_
-    have qkAt : P.columns[Spec.Verifier.qkeccak]? = some (some place) := by
-      cases e : P.columns[Spec.Verifier.qkeccak]? with
+    have qkAt : P.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some place) := by
+      cases e : P.columns[LeanVM.Protocol.Verifier.qkeccak]? with
       | none => rw [e] at hplace; cases hplace
       | some o => rw [e] at hplace; cases o <;> cases hplace; rfl
     cases place with

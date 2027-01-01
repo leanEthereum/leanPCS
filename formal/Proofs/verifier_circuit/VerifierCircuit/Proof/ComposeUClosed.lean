@@ -12,8 +12,6 @@ public import VerifierCircuit.Proof.FinishWhirUHeightsRecorded
 selectors, the heights and the rows of the recordings (`pendingRecordsU`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

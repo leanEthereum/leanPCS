@@ -11,13 +11,15 @@ The sizes that the stacking derives from like one-hots are like: the log sizes a
 layout must be below 64.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 attribute [local instance] lexOrd
 
@@ -114,7 +116,7 @@ private theorem zipIdx_forall₂ {α β : Type} {R : α → β → Prop} {xs : L
 /-- Stackings of like sizes are like. -/
 theorem stackingNew_topology {memory memory' : OneHot} {heights heights' : List OneHot}
     (hm : Erase.oneHot memory = Erase.oneHot memory') (hh : heights.map Erase.oneHot = heights'.map Erase.oneHot)
-    (l : Spec.Verifier.Layout) (small : l.stackLog < 64) :
+    (l : LeanVM.Protocol.Verifier.Layout) (small : l.stackLog < 64) :
     SameRuns (Stacking.new memory heights l) (Stacking.new memory' heights' l) StackingLike := by
   unfold Stacking.new
   dsimp only
@@ -132,7 +134,7 @@ theorem stackingNew_topology {memory memory' : OneHot} {heights heights' : List 
     ⟨⟨hStacked, hStack, hPush, hBus, hCount, stackCap, busCap⟩, ho₂⟩
   dsimp only
   apply SameRuns.bind
-    (logSize_topology hStack _ (capped_small Spec.Verifier.Whir.minLogStack _ (by decide) small stackCap))
+    (logSize_topology hStack _ (capped_small LeanVM.Parameters.Whir.minLogStack _ (by decide) small stackCap))
   rintro ⟨stack, bits⟩ ⟨stack', _⟩ ⟨hs, rfl⟩
   apply SameRuns.bind (lanes_topology hs bits hStack); intro lanes lanes' hl
   apply SameRuns.bind (logSize_topology hBus _ (capped_small 0 _ (by decide) small busCap))
@@ -166,7 +168,7 @@ theorem stackingNew_topology {memory memory' : OneHot} {heights heights' : List 
         · rintro ⟨b, j⟩ ⟨b', j'⟩ ⟨hb, rfl⟩
           cases b <;> cases b' <;> simp only [Option.map_none, Option.map_some, reduceCtorEq] at hb
           · dsimp only
-            cases Spec.Verifier.keccakSlot j with
+            cases LeanVM.Protocol.Verifier.keccakSlot j with
             | none => simp only [Option.mapM_none]; apply SameRuns.pure; rfl
             | some slot =>
               simp only [Option.mapM_some, OneHot.select_like hh'.symm, OneHot.low_like hh'.symm,
@@ -176,9 +178,10 @@ theorem stackingNew_topology {memory memory' : OneHot} {heights heights' : List 
               apply SameRuns.pure; rfl
           · apply SameRuns.pure; simp [hb]
       · rw [← List.getElem?_map, ← List.getElem?_map, hh]
-    · have e := congrArg (fun xs => (xs[Spec.Verifier.qkeccak]?).join) hc
+    · have e := congrArg (fun xs => (xs[LeanVM.Protocol.Verifier.qkeccak]?).join) hc
       simp only [List.getElem?_map] at e
-      cases h1 : byColumn[Spec.Verifier.qkeccak]? <;> cases h2 : byColumn'[Spec.Verifier.qkeccak]? <;>
+      cases h1 : byColumn[LeanVM.Protocol.Verifier.qkeccak]? <;> cases h2 :
+          byColumn'[LeanVM.Protocol.Verifier.qkeccak]? <;>
         simp_all
   · simp only at hStacked
     have e1 := pops_erase spec (columnKappaSources l.logBytecode) stacked

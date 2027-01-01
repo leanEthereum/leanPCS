@@ -2,7 +2,7 @@
 -- `Pi1/Sound/Pcs.lean` of `formal/Proofs/pi1` at `9c933c59a`.
 module
 
-public import LeanPCS.Security.Pi1
+public import Security.Pi1
 public import PcsUse.Multi
 public import PcsUse.Cost
 public import PcsUse.Chain
@@ -21,16 +21,16 @@ does not read (`Pr_setupNotExtracted_le`). `RoundsBreak` is an accepted attempt 
 whose extracted proof fails.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Security.Pi1 Spec.Field
-open LeanPCS.Security.Frame (recorded)
+open Spec Security.Pi1 LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Frame (recorded)
 open PcsUse (Always)
 
 export PcsUse (always_true)
@@ -242,7 +242,7 @@ theorem game_eq_setupGame (a : Root → Rpm.Comp Attempt) :
 /-- **The setup's bound**, its commitment within `Cc` calls and its honest opening within `Co`. -/
 theorem Pr_setupNotExtracted_le (a : Root → Rpm.Comp Attempt) {Q : ℕ} (h : Budget a Q) (hQ : Q < 2 ^ 250)
     (hs : m.fixedShape.Valid) {Cc Co : ℕ} (hc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ Cc)
-    (ho : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries m.fixedShape ≤ Co) :
+    (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ Co) :
     Rpm.Pr (Rpm.run (experimentO m a)) (SetupNotExtracted m) ≤
       Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (Cc + (Q + Co))) +
         (m.fixedShape.n : ℚ) / 2 ^ 192 := by

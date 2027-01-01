@@ -18,13 +18,11 @@ conic witness claim on a wrong revealed triple (`bad₃t`, at most two, `badT`) 
 accepts, so each state back to `State₁` holds, which is the relation on the extracted cells.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field
+open Spec Spec.Membership LeanVM.Parameters
 open Membership.F1 (Params Cell Msg₁ Msg₂ Index State₁ State₂ State₃ State₄)
 open Membership.Claims (Holds)
 

@@ -14,15 +14,13 @@ reading and the run of the recorded graph at the setup's layout, each with three
 no setup, both readings reject.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
 open Spec Spec.Pi1 Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram)
+open Spec.VerifierCircuit (Circuit)
+open LeanVM.Semantics (LeanIsaProgram)
 
 /-- The reference root of `F`. -/
 def refRoot : Root := ⟨Vector.replicate 5 0⟩
@@ -34,14 +32,14 @@ def toClaims (claims : List Bytes) : Option (Vector Bytes 3) :=
 /-- **π1 as a protocol** for the program `p` with the capacity `cap`, the circuit `c`, the serializer of its cells, the
 bytecode and the shape's bytes of its setup, and the prover `prove`. -/
 def protocolOf (p : LeanIsaProgram) (cap : Security.Pi1.Capacity) (c : Circuit)
-    (serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)) (bytecode : List UInt64)
+    (serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)) (bytecode : List UInt64)
     (shape : Bytes) (prove : Perm → Perm → Bytes → Root → Input → Bytes → Rpm.Comp (Option Security.Pi1.Proof)) :
     Protocol where
   program := p
   capacity := cap
   fixedShape := match Setup.new c bytecode shape (Spec.LeanPcs.digestBytes refRoot.root) with
     | some s => stackShape s.layout f
-    | none => ⟨0, Spec.Frame.logInvRate⟩
+    | none => ⟨0⟩
   fixedWords := Vector.ofFn fun x ↦
     ((Setup.new c bytecode shape (Spec.LeanPcs.digestBytes refRoot.root)).map (·.fixed.getD x 0)).getD 0
   Cells := Array UInt64

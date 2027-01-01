@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.SizesUOrder
 public import VerifierCircuit.Proof.SizesUBaseReplay
 import Mathlib.Data.List.SplitBy
 
-open LeanPCS
-
 /-! # The honest recording of the order
 
 At the hints of a class, `Order.new`, `Order.greater` and `Order.layOut` record runs that leave an honest builder
@@ -17,8 +15,10 @@ finds its kappa. The bounds and the readings come from the extract lemmas of `Si
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open Spec.Verifier (gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (gpow)
 
 attribute [local instance] lexOrd
 

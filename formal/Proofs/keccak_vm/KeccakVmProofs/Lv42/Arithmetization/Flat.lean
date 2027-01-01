@@ -23,13 +23,11 @@ statement here reads; so they are restated here, over its components:
   `verifierTable` (the verifier's one row, the public input), `allTables`, `interactions`, `Constraints`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Lv42.Flat
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Arithmetization
 open Air.Flat (Component)
 

@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.BusRowSizes
 public import VerifierCircuit.Proof.KeccakClaimBounds
 public import VerifierCircuit.Proof.KeccakWalk
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables opKeccak keccakOut keccakInw keccakOutputWords keccakInputWords)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak keccakOut keccakInw keccakOutputWords keccakInputWords)
 
 private theorem get_bound {α : Type} (xs : List α) (d : α) {i : Nat} (hi : i<xs.length) : xs.getD i d = xs[i] := by
   simp [List.getD,List.getElem?_eq_getElem hi]

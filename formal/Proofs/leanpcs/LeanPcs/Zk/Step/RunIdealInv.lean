@@ -21,14 +21,13 @@ fresh answer (`simInv_kept_proved`), a call at a time.
 * **A call** (`query_inv`), and the sum over the calls (`stepErr_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier LeanVM.Protocol
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -40,7 +39,7 @@ theorem digest_of_squeezeLike {x : Common.KState320} (h : SqueezeLike x) :
   refine Vector.ext fun j hj ↦ ?_
   have h1 := state320_fst_fst (state320Equiv.symm x) j hj
   rw [state320Equiv.apply_symm_apply] at h1
-  rw [h1, ← lane_eq_getElem (state320Equiv.symm x) (j / 8) (by omega), h (j / 8) (by omega),
+  rw [h1, ← LeanVM.RpmVcv.lane_eq_getElem (state320Equiv.symm x) (j / 8) (by omega), h (j / 8) (by omega),
     wordBytes_zero_getD, Vector.getElem_replicate]
 
 /-- **A seed-like state has a zero capacity.** -/
@@ -48,7 +47,7 @@ theorem cap_of_seedLike {x : Common.KState320} (h : SeedLike x) : x.2 = Vector.r
   refine Vector.ext fun j hj ↦ ?_
   have h1 := state320_snd (state320Equiv.symm x) j hj
   rw [state320Equiv.apply_symm_apply] at h1
-  rw [h1, ← lane_eq_getElem (state320Equiv.symm x) ((136 + j) / 8) (by omega),
+  rw [h1, ← LeanVM.RpmVcv.lane_eq_getElem (state320Equiv.symm x) ((136 + j) / 8) (by omega),
     h ((136 + j) / 8) (by omega) (by omega), wordBytes_zero_getD, Vector.getElem_replicate]
 
 /-- **Two states of one last rate lane have the same last byte of the rate.** -/
@@ -57,8 +56,8 @@ theorem lastByte_of_lastRate {r x : Common.KState320} (h : lastRate r = lastRate
   have hx := state320_fst_snd (state320Equiv.symm x) 95 (by omega)
   have hr := state320_fst_snd (state320Equiv.symm r) 95 (by omega)
   rw [state320Equiv.apply_symm_apply] at hx hr
-  rw [hx, hr, ← lane_eq_getElem (state320Equiv.symm x) ((40 + 95) / 8) (by omega),
-    ← lane_eq_getElem (state320Equiv.symm r) ((40 + 95) / 8) (by omega)]
+  rw [hx, hr, ← LeanVM.RpmVcv.lane_eq_getElem (state320Equiv.symm x) ((40 + 95) / 8) (by omega),
+    ← LeanVM.RpmVcv.lane_eq_getElem (state320Equiv.symm r) ((40 + 95) / 8) (by omega)]
   exact congrArg (fun w ↦ (wordBytes w).getD ((40 + 95) % 8) 0) h.symm
 
 /-! ## The coincidences of a uniform state -/

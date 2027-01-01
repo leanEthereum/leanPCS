@@ -19,8 +19,6 @@ honest proof, whose three claims have at most `834` bytes (`alwaysOk_proveAll`),
 (`frameS_cost`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -29,8 +27,10 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs LeanPcs.Protocol Spec.Keccak
-open Spec.Field Spec Spec.Membership
+open LeanPcs.Protocol LeanVM.Protocol.KeccakHash Security.LeanPcs LeanVM.Protocol
+open _root_.LeanPcs hiding Claim Statement elementBytes elementOfBytes
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Parameters Spec Spec.Membership
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind0)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
@@ -232,7 +232,7 @@ theorem checkTWith_cost (index : Spec.LeanPcs.Commitment) (att : Security.Frame.
           unfold Spec.Frame.blockProvesWith
           simp only []
           refine cost_bind ?_ fun _ ↦ ?_
-          · refine cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
+          · refine cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _) ?_
             have h16 : att.openings.length ≤ 16 := by simpa using hk
             calc att.openings.length * LeanPcs.verifierCallBound
                 ≤ 16 * LeanPcs.verifierCallBound := Nat.mul_le_mul_right _ h16
@@ -274,7 +274,7 @@ theorem commitS_cost (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (
 /-- An opening at a valid shape costs at most `openCost`. -/
 theorem proveS_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Prover.Committed shape)
     (z : Vector E shape.n) (f : Fail) :
-    CostE (proveS Rpm.queryPermutation err c z f) (openCost Spec.Prover.grindTries shape) :=
+    CostE (proveS Rpm.queryPermutation err c z f) (openCost LeanVM.Prover.grindTries shape) :=
   costE_someOr (PcsUse.prove_cost' hv c z) _
 
 /-- `stageA` costs at most `2` on a well-formed statement. -/

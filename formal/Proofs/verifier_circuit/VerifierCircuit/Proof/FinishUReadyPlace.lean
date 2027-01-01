@@ -13,15 +13,15 @@ of a bounded stacking keep the builder ready for the finisher and bound the plac
 hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Source Kappa Block Place Group Placements Stacking)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Source Kappa Block Place Group Placements Stacking)
 
 attribute [local instance] lexOrd
 
@@ -146,7 +146,7 @@ theorem Placements.group_ready (cube : Nat) (run : List Block) (top : Nat) {s : 
         intro a'' y₃ u₃ w₃ hy₃ h₃
         exact StateReady.lift placementsGrow hy₃ (readyMul _ _ (valBound_grow hw (by omega)) h₃)
       intro within y'' u'' zu'' hy'' hw
-      have hcarry := getD_bound (listBound_grow hbits zu'') (Spec.Keccak.log2Ceil (first :: tail).length)
+      have hcarry := getD_bound (listBound_grow hbits zu'') (LeanVM.log2Ceil (first :: tail).length)
         (constant_bound 0 _)
       apply (StateReady.lift placementsGrow hy'' (readyMux _ _ _ hcarry (valBound_grow hhp (by omega))
         (valBound_grow hlp (by omega)))).bind
@@ -225,7 +225,7 @@ theorem Placements.placeSlots_ready (slots : List (Nat × Block)) (qkeccak : Blo
       StateReady PlacementsBound u y (do
         forIn slots PUnit.unit fun x _ => match x with
           | (column, block) => do
-            let slot ← liftM (Spec.Verifier.keccakSlot column)
+            let slot ← liftM (LeanVM.Protocol.Verifier.keccakSlot column)
             let window := (List.range width).map fun m => Val.constant (if slot.testBit m = true then 1 else 0)
             modify fun placements => { placements with
               columns := placements.columns.set column (some (Place.grouped group block.kappa window (.constant 0))) }
@@ -316,10 +316,10 @@ theorem Placements.new_ready {st : Stacking} {s : Builder} (hst : StackingBound 
     exact .pure hy'' trivial
   intro _ y₁ t₁ z₂ hy₁ _
   apply (StateReady.lift placementsGrow hy₁ (readyOption
-    (P := fun q _ => st.columns[Spec.Verifier.qkeccak]?.join = some q) _ _ fun _ e => e)).bind
+    (P := fun q _ => st.columns[LeanVM.Protocol.Verifier.qkeccak]?.join = some q) _ _ fun _ e => e)).bind
   intro qk y₂ t₂ z₃ hy₂ hqk
   have hq : ValBound qk.power t₂ := by
-    cases found : st.columns[Spec.Verifier.qkeccak]? with
+    cases found : st.columns[LeanVM.Protocol.Verifier.qkeccak]? with
     | none => simp [found] at hqk
     | some column =>
       have e : column = some qk := by simpa [found] using hqk

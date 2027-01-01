@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.FinishUPortsCounts
 import VerifierCircuit.Proof.WhirLevelULadderReplay
 import VerifierCircuit.Proof.WhirLevelULadderNew
 
-open LeanPCS
-
 /-! # The tree height hints of the ladder at the recorded values
 
 Each run of `Ladder.new` records the tree heights as the sums of the products of the entries of the one-hots of the
@@ -21,8 +19,10 @@ satisfy the circuit.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
 
 -- `KeptRun` stays folded, so that a term of it is not applied to its implicit arguments.
 attribute [local irreducible] KeptRun

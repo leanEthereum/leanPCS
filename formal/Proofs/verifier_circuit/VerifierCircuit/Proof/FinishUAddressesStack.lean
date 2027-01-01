@@ -2,27 +2,30 @@ module
 
 public import VerifierCircuit.Proof.WalkOffsets
 public import VerifierCircuit.Proof.KeccakClaims
-public import LeanPCS.Spec.VerifierCircuit.Universal.Counts
+public import Spec.VerifierCircuit.Universal.Counts
 
 /-! # The least values of the one-hots of the walk of a range
 
 Each run of `Universal.readAnnounced` gives a stack one-hot whose least value is at least
-`Spec.Verifier.Whir.minLogStack` (`readAnnouncedU_stackLow`), and one table one-hot for each table, whose least value is
+`LeanVM.Parameters.Whir.minLogStack` (`readAnnouncedU_stackLow`), and one table one-hot for each table, whose least
+    value is
 the height of the table in `r.low` and which has an entry (`readAnnouncedU_heights`, `HeightsOf.positive`). The least
 value of `logSize` is the log of the least total, at least the floor (`logSize_low`), and `Stacking.new` takes the
 stack one-hot from `logSize` at the floor `minLogStack`. So the mask of the stack starts with a constant one, which the
 out-of-domain sample needs.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout tables)
-open LeanPCS.Spec.Verifier.Whir (minLogStack)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables)
+open LeanVM.Parameters.Whir (minLogStack)
 
 /-- The least value of the one-hot of each run of `logSize` is the log of the least total, at least the floor. -/
 theorem logSize_low (total : Universal.Total) (floor : Nat) :

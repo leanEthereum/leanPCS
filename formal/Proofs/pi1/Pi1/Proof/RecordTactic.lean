@@ -17,13 +17,14 @@ composes:
   then the generic functions), the related values by `rel`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Transcript Spec.Field Spec.Record Spec.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 
 variable {env : Env}
 
@@ -125,9 +126,9 @@ open Lean Elab Tactic Meta in
 `match` on them reduced). A bus is taken apart on both sides, its data fields made one. Split
 a builder only when the goal applies a builder operation to it. -/
 elab "rel_split" : tactic => do
-  let structs : List (Name × Nat) := [(`LeanPCS.Spec.Pi1.Claim, 3), (`LeanPCS.Spec.Pi1.Aff, 2),
-      (`LeanPCS.Spec.Pi1.Draws, 5),
-    (`LeanPCS.Spec.Pi1.Generic.Terminal, 2), (`LeanPCS.Spec.Pi1.Generic.Steps, 4)]
+  let structs : List (Name × Nat) := [(`Spec.Pi1.Claim, 3), (`Spec.Pi1.Aff, 2),
+      (`Spec.Pi1.Draws, 5),
+    (`Spec.Pi1.Generic.Terminal, 2), (`Spec.Pi1.Generic.Steps, 4)]
   let mut progress := true
   let mut any := false
   let mut tried : List Name := []

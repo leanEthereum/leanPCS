@@ -1,7 +1,7 @@
 module
 
 public import Pi1.Proof.Parts.Phases
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Algebra.CharP.Two
@@ -15,13 +15,13 @@ message's error against the true upper half `U = Σ_(k<n) ψ^k(t_(k+n))` (`foldD
 false for every `λ` if `Δ = 0`, and for all `λ` but one otherwise (**`card_foldBad_le_one`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Parameters Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## `φ` and `ψ` -/
 

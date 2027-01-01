@@ -2,7 +2,7 @@ module
 
 public import Pi2.Eval.Circuit.Bits
 public import Pi2.Eval.Circuit.Rows
-public import LeanPCS.Spec.Pi2.Compile.Builder
+public import Spec.Pi2.Compile.Builder
 
 /-!
 # `Pi2.Circuit.Lin`: the definitions of the evaluated checks
@@ -11,13 +11,11 @@ The definitions of `Pi2.Circuit.Lin` that `pi1-witness-check` evaluates, without
 (which stay in `Pi2.Circuit.Lin`), so that the runner compiles no proof module.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **A linear form over values**: a constant plus `Σ coefficient · word(value)`. -/
 structure LinForm where

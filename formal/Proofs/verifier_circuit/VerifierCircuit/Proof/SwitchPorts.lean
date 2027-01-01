@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishPortArithmetic
-public import LeanPCS.Spec.VerifierCircuit.Switch
+public import Spec.VerifierCircuit.Switch
 
 /-! # Ports of switched steps
 
@@ -10,13 +10,15 @@ builder invariant, and so the public ports. The class `TranscriptRules` has no r
 `readIf` and `switched` use, so the lemmas take the walk instance of `FinishPortActions`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 -- An implicit invariant keeps each lemma for each instance without an instance assumption.
 variable {inv : BuilderInvariant}

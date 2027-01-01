@@ -4,13 +4,14 @@ public import VerifierCircuit.Proof.ComposeRowLayout
 public import VerifierCircuit.Proof.FinishRowCheck
 public import VerifierCircuit.Proof.WalkChecks
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile Spec.Keccak
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem scalar_nat {n : Nat} (h : n < 2^64) : kToNat ((eOfNat n).limb 0) = n := by
   change (UInt64.ofNat n).toNat = n
@@ -71,7 +72,7 @@ theorem stock_announced {s : Shape} {code : List K} {l : Layout} (fixed : s.layo
     VerifierProgram.require (Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack)
     pure (layout,rate)) finish = _
   rw [allBase,head,last,rows,built]
-  simp only [VerifierProgram.require,lo,hi,and_self,ite_true,Spec.Verifier.liftOption]
+  simp only [VerifierProgram.require,lo,hi,and_self,ite_true,LeanVM.Protocol.Verifier.liftOption]
   change stockRun (do
     (if Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Whir.maxLogStack then VerifierProgram.ret ()
       else VerifierProgram.fail)

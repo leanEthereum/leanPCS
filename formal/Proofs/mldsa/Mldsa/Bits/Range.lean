@@ -2,7 +2,7 @@
 module
 
 public import Mldsa.Bits.Compare
-public import LeanPCS.Spec.Mldsa.Fips204.Params
+public import Spec.Mldsa.Fips204.Params
 public import Mathlib.Algebra.Order.Group.Unbundled.Int
 public import Mathlib.Data.Nat.ModEq
 
@@ -14,8 +14,6 @@ public import Mathlib.Data.Nat.ModEq
 `v + q − (γ1 − β − 1)`, `Mldsa.Bits.Weighted`). `z_sound`: then `|z| < γ1 − β`, FIPS 204's `‖z‖∞ < γ1 − β` on that
 coefficient. `gamma1`, `beta`, `zmax` are FIPS 204's constants (`Spec.Mldsa.Fips204`) as the integers the proofs read.
 -/
-
-open LeanPCS
 
 @[expose] public section
 

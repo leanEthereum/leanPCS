@@ -10,13 +10,15 @@ A run of the walk of a range appends the limbs of the bytecode point and value t
 (`walkU_port_order`). `Ordered` and its lemmas are private copies of those of `FinishPortOrder`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private structure Ordered {α : Type} (ps : List Word) (f : Walk α) (out : α → List Word) : Prop where
   run {s b : Builder} {t u : Transcript} {v} : s.circuit.ports.toList = ps →
@@ -97,18 +99,18 @@ theorem walkU_port_order {l r ws s b t u} {res : Universal.WalkResult}
     apply Ordered.skip (keepPorts_lift (Placements.new_ports _ _)); intro _
     apply Ordered.skip digest_ports; intro _
     apply Ordered.skip (readOodU_ports _); intro _
-    apply Ordered.skip (busBalanceU_ports _ _ _ _); intro _
+    apply Ordered.skip (busBalanceU_ports _ _ _ _ _); intro _
     apply Ordered.skip sample_ports; intro _
     apply Ordered.skip (keepPorts_lift (powers_ports _ _)); intro _
     apply Ordered.skip (keepPorts_lift (dot_ports _ _)); intro _
-    apply Ordered.skip (tableSumcheckU_ports _ _ _ _ _ _ _); intro _
+    apply Ordered.skip (tableSumcheckU_ports _ _ _ _ _ _); intro _
     apply Ordered.skip sample_ports; intro _
     apply Ordered.skip
     · apply keepPorts_for; rintro ⟨⟨a,b⟩,n⟩ acc
       exact PortActions.bind (keepPorts_lift (mle_ports _ _)) fun _ => PortActions.pure _
     intro _
     apply Ordered.skip (keccakClaims_ports _ _); rintro ⟨⟨out,ov⟩,ins,iv⟩
-    cases announced.1.heights[Spec.Verifier.opKeccak]? with
+    cases announced.1.heights[LeanVM.Protocol.Verifier.opKeccak]? with
     | none => exact Ordered.failure _
     | some height =>
       apply Ordered.skip (keccakReductionU_ports _ _ _ _ _ _ _); rintro ⟨kpt,slices⟩

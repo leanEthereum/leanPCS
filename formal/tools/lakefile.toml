@@ -16,19 +16,19 @@ path = "../Proofs/all"
 name = "pi1-setup-diff"
 root = "Pi1SetupDiff"
 
-# π2's release on π1, both folds: the facts of `LeanPCS.Security.Pi1.ModelIsDeployed` that data decides, and those the
+# π2's release on π1, both folds: the facts of `Security.Pi1.ModelIsDeployed` that data decides, and those the
 # contract's replay takes.
 [[lean_exe]]
 name = "pi2-release-check"
 root = "Pi2ReleaseCheck"
 
-# `LeanPCS.Spec.Pi1.Setup.newFast`, `LeanPCS.Spec.Pi1.Prover.proveFast` and the `csimp` lemmas that make each
+# `Spec.Pi1.Setup.newFast`, `Spec.Pi1.Prover.proveFast` and the `csimp` lemmas that make each
 # compiled `Setup.new` and `prove` run them.
 [[lean_lib]]
 name = "Tools"
 roots = ["Pi1SetupFast", "Pi1ProverFast"]
 
-# π1's Lean prover (`LeanPCS.Spec.Pi1.Prover.prove`) against the Rust prover on the sample of π1's tests.
+# π1's Lean prover (`Spec.Pi1.Prover.prove`) against the Rust prover on the sample of π1's tests.
 [[lean_exe]]
 name = "pi1-prover-diff"
 root = "Pi1ProverDiff"

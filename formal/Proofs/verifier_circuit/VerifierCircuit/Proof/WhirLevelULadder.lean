@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.WhirLevelU
 public import VerifierCircuit.Proof.SizesUOrderStep
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The selections of the ladder by the stack log and the rate
 
 `Ladder.pick` selects a value of each config by the rate in each row and then by the stack log. A satisfying
@@ -18,8 +16,10 @@ assignment reads it as the value of the config that the one-hots select (`Ladder
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder bit)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder bit)
 
 /-- `x` reads as `value c` at each config `c` that the one-hots of the stack log and the rate select. -/
 def PickReads (w : Word → UInt64) (ladder : Ladder) (x : Val) (value : Config → Val) : Prop :=

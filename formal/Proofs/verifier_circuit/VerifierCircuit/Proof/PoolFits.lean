@@ -1,8 +1,6 @@
 module
 
-public import LeanPCS.Spec.Verifier.Whir
-
-open LeanPCS
+public import Spec.Verifier.Whir
 
 /-!
 # The pool size of a capacity
@@ -19,7 +17,7 @@ it grows with the stack log. Thus a capacity `cap` needs a pool of `poolSize cap
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Verifier Spec.Verifier.Whir
+open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir
 
 /-- The union bound of `q` positions in a tree of height `height`. At depth `j` from the root the
 paths have at most `min (2 ^ j) q` nodes. -/
@@ -38,10 +36,10 @@ def poolSize (logN rate : Nat) : Nat :=
   | some levels => ((ladderTrees logN 0 levels).map fun (h, q) ↦ unionBound h q).sum
   | none => 0
 
-private theorem window_half : ∀ logN < 31, ∀ rate < 5, poolSize logN rate ≤ poolSize logN 1 := by
+private theorem window_half : ∀ logN < 33, ∀ rate < 5, poolSize logN rate ≤ poolSize logN 1 := by
   decide +kernel
 
-private theorem window_grows : ∀ cap < 31, ∀ logN ≤ cap, poolSize logN 1 ≤ poolSize cap 1 := by
+private theorem window_grows : ∀ cap < 33, ∀ logN ≤ cap, poolSize logN 1 ≤ poolSize cap 1 := by
   decide +kernel
 
 private theorem poolSize_eq_zero {logN rate : Nat} (h : ¬ Admissible logN rate) :
@@ -50,7 +48,7 @@ private theorem poolSize_eq_zero {logN rate : Nat} (h : ¬ Admissible logN rate)
 
 /-- The pool of a stack log is largest at rate 1/2. -/
 theorem poolSize_le_half (logN rate : Nat) : poolSize logN rate ≤ poolSize logN 1 := by
-  by_cases h : logN < 31 ∧ rate < 5
+  by_cases h : logN < 33 ∧ rate < 5
   · exact window_half logN h.1 rate h.2
   · rw [poolSize_eq_zero (by unfold Admissible maxLogStack; omega)]
     exact Nat.zero_le _

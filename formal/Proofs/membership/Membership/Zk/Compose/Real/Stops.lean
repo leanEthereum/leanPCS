@@ -14,15 +14,13 @@ leanPCS bounds the refusals of the Merkle-lazy world on the honest table for an 
 at `W`'s layout and at `T`'s.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Field
+open LeanPcs Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open LeanPcs.Zk.Masked
 open LeanPcs.Zk (plainBase)
 open OracleComp OracleSpec

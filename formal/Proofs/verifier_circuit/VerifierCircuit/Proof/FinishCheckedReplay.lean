@@ -6,12 +6,12 @@ public import VerifierCircuit.Proof.FinishValueInputs
 
 /-! # Arithmetic replays that preserve finisher readiness -/
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A guarded arithmetic replay whose successful runs also preserve finisher readiness. -/
 structure CheckedReplay {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop where

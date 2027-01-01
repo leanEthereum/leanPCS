@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WalkOffsetRounds
 import VerifierCircuit.Proof.SizesULogReplay
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The bounds of the hints of the WHIR ladder
 
 The level-0 lanes of each run of `Universal.lanes` are at most `2^initialFold` (`lanes_value_le`), and the ladder of
@@ -21,9 +19,12 @@ where the stack log and the rate lie in their one-hots, the tree height hint of 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
-open LeanPCS.Spec.Verifier.Whir (initialFold)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Parameters.Whir (initialFold)
 
 private theorem guard_returns {p : Prop} [Decidable p] {α : Type} (g : Unit → Build α) :
     BuildReturns (guard p >>= g) (fun _ => p) :=

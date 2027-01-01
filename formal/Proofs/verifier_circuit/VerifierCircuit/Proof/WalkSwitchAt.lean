@@ -9,13 +9,13 @@ A present `CheckedAt` lemma of a walk with no switched step holds over the activ
 from `WalkSwitch` because `WalkAt` comes late in the build.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A present checked walk with no switched step reads the same over the active front words. -/
 theorem CheckedAt.toU {α β : Type} {w : Word → UInt64} {s : Builder} {t : Transcript} {f : Walk α}

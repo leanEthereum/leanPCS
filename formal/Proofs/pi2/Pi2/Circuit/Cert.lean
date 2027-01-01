@@ -3,7 +3,7 @@ module
 public import Pi2.Circuit.Flow
 public import Pi2.Circuit.D8Check
 public import Pi2.Circuit.S32Check
-public import LeanPCS.Spec.Pi2.Plan
+public import Spec.Pi2.Plan
 public import Pi2.Eval.Circuit.Cert
 
 /-!

@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.SizesURowCountRuns
 public import VerifierCircuit.Proof.SwitchRecords
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # Records of the row count for any hints
 
 A selection over values that are zero or cells, from a one-hot whose entries have cells, returns the selected value or
@@ -19,7 +17,11 @@ bit have different cells.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- A product with a factor that has cells is zero or has cells. -/
 theorem mul_zero_or_cells (a b : Val) (has : a.cells.isSome ∨ b.cells.isSome) :

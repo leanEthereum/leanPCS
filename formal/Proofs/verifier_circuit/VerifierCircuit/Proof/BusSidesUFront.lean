@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.WalkSwitchAt
 public import VerifierCircuit.Proof.BusGeometry
 public import VerifierCircuit.Proof.BusOffsets
 
-open LeanPCS
-
 /-! # The front of the bus balance of a range at each satisfying assignment
 
 At the one-hots of the bus depth and of the memory height of the class, the front of the universal bus balance reads
@@ -20,12 +18,14 @@ the front after the GKR as the stock front at the point of the class (`busFrontT
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout busLayout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts GkrSlots Bus.masked)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout busLayout)
+open Spec.VerifierCircuit.Universal (Counts GkrSlots Bus.masked)
 
 /-- The depth of the bus GKR of the class `l`. -/
-def busDepth (l : Layout) : Nat := (busLayout [0, l.logMemory, l.logBytecode] l.push).depth
+def busDepth (l : Layout) : Nat := (busLayout [0, 1, l.logMemory, l.logBytecode] l.push).depth
 
 /-- The values of a front with its point cut to the first `d` coordinates. -/
 def BusFront.classValues (v : BusFront Val) (w : Word → UInt64) (d : Nat) : BusFront E :=
@@ -38,14 +38,14 @@ def stockFrontTail (l : Layout) (ws : List E) (beta count : E) (point trees : Li
   let mem ← VerifierProgram.readScalars 3
   let mf ← VerifierProgram.readScalar
   let bf ← VerifierProgram.readScalar
-  let (share, pt, v) ← Spec.Verifier.bytecodeShare ws (point.take l.logBytecode)
-  return ⟨ws, beta, point, trees, mem, mf, bf, Spec.Verifier.indexMle (point.take l.logMemory),
-    Spec.Verifier.indexMle (point.take l.logBytecode), share, pt, v⟩
+  let (share, pt, v) ← LeanVM.Protocol.Verifier.bytecodeShare ws (point.take l.logBytecode)
+  return ⟨ws, beta, point, trees, mem, mf, bf, LeanVM.Protocol.Verifier.indexMle (point.take l.logMemory),
+    LeanVM.Protocol.Verifier.indexMle (point.take l.logBytecode), share, pt, v⟩
 
 theorem stockBusFront_tail (l : Layout) : stockBusFront l = (do
-    let ws ← VerifierProgram.sampleChallenges (2 ^ Spec.Verifier.busBits)
+    let ws ← VerifierProgram.sampleChallenges (2 ^ LeanVM.Protocol.Verifier.busBits)
     let beta ← VerifierProgram.sampleChallenge
-    let (count, point, trees) ← Spec.Verifier.verifyGkrGrandProducts (busDepth l)
+    let (count, point, trees) ← LeanVM.Protocol.Verifier.verifyGkrGrandProducts (busDepth l)
     stockFrontTail l ws beta count point trees) := rfl
 
 /-- The bus depth of a class has a coordinate and covers the memory and the bytecode. -/
@@ -93,15 +93,6 @@ theorem Checked.atU {α : Type} {w : Word → UInt64} {s : Builder} {t : Transcr
   cases eq
   obtain ⟨hd, sd, ha, law⟩ := h.check he
   exact ⟨hd, sd, ht.grow sd, ha, fun sat => ⟨(law w base sat).1, fun _ => ⟨(law w base sat).2, FrontRunU.pure w t ()⟩⟩⟩
-
-theorem KeepsUnits.bytecodeShare (ws low : List Val) : KeepsUnits (bytecodeShare ws low) := by
-  unfold VerifierCircuit.Proof.bytecodeShare
-  refine KeepsUnits.nextScalar.bind fun share => (KeepsUnits.sumcheck share 3 _).bind fun ⟨slots, target⟩ =>
-    KeepsUnits.nextScalar.bind fun v => ?_
-  repeat' first
-    | exact KeepsUnits.pure _
-    | apply KeepsUnits.bind (KeepsUnits.lift _)
-    | intro _
 
 /-- The front after the GKR at a point that reads as zero after the bus depth `d` of the class. -/
 theorem busFrontTail_at {w : Word → UInt64} (base : BaseWords w) {s : Builder} {t : Transcript} (hs : Allocated s)
@@ -155,13 +146,15 @@ theorem busFrontTail_at {w : Word → UInt64} (base : BaseWords w) {s : Builder}
   refine (scalar h₄ r₄ _).plainBind fun mf t₅ s₅ h₅ e₅ r₅ hmf => ?_
   refine (scalar h₅ r₅ _).plainBind fun bf t₆ s₆ h₆ e₆ r₆ hbf => ?_
   let tail := fun (mi bi : E) => do
-    let (share, pt, v) ← Spec.Verifier.bytecodeShare (ws.map (eval w)) ((point.take l.logBytecode).map (eval w))
+    let (share, pt, v) ← LeanVM.Protocol.Verifier.bytecodeShare (ws.map (eval w)) ((point.take l.logBytecode).map (eval
+                                                                                                                    w))
     Pure.pure (⟨ws.map (eval w), eval w beta, (point.map (eval w)).take d, trees.map (eval w), mem.map (eval w),
       eval w mf, eval w bf, mi, bi, share, pt, v⟩ : BusFront E)
   have to₆ : s₃.values.size ≤ s₆.values.size := e₄.trans (e₅.trans e₆)
   have code : ListBound (point.take l.logBytecode) s₆ := fun x hx =>
     valBound_grow (pointBound x (List.mem_of_mem_take hx)) (e₃.trans to₆)
-  refine CheckedAtU.letValue (fun mi => tail mi (Spec.Verifier.indexMle ((point.take l.logBytecode).map (eval w))))
+  refine CheckedAtU.letValue (fun mi => tail mi (LeanVM.Protocol.Verifier.indexMle ((point.take l.logBytecode).map
+                                                                                     (eval w))))
     ((CheckedAt.lift r₆ (indexMle_replay h₆ m (listBound_grow hm.2 to₆)).partial (indexMle_reads w base m).raw
       fun ok => (indexMle_reads w base m).imp fun x hx => ⟨trivial, hx.trans (by rw [ok.2, indexMle_zeros])⟩).toU
         (KeepsUnits.lift _)) fun mi t₇ s₇ h₇ e₇ r₇ hmi => ?_

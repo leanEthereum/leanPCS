@@ -2,7 +2,7 @@
 
 # Limitations
 
-What the end statements (`LeanPCS/Security/Pi1.lean`, proved for each guest program of at most `2^27` instructions
+What the end statements (`Security/Pi1.lean`, proved for each guest program of at most `2^27` instructions
 by `EipFormal.genericClosed`, and at the deployment of the capacity 30 by `EipFormal.Xmss.theorems_hold`) do not prove.
 
 ## The two key assumptions
@@ -38,5 +38,5 @@ by `EipFormal.genericClosed`, and at the deployment of the capacity 30 by `EipFo
   `pi2-differential` also compares π2's with `verifyFrame` at the released roots.
 - The deployed membership prover draws its coins from ChaCha12 with a Keccak-256 key derivation. So its zero
   knowledge is computational, while the statement is for uniform coins.
-- The Rust verifiers and provers are tested against `LeanPCS.Spec` (the differential runners, `README.md`), not proved
+- The Rust verifiers and provers are tested against `Spec` (the differential runners, `README.md`), not proved
   equal to it. The evaluated checks rest on Lean's compiler, not on the kernel.

@@ -1,10 +1,11 @@
 module
 
 public import LeanPcs.Zk.Step.BadSplit
-public import LeanPcs.Zk.Alg.BadCount
-public import LeanPcs.Protocol.FieldOracle
+public import LeanPcs.Zk.Alg.Conds
+public import LeanPcs.Zk.Alg.Count
+public import LeanVM.Protocol.FieldOracle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
-import LeanPcs.Common.FieldLaws
+import Common.FieldLaws
 
 /-!
 # The ideal opening
@@ -18,14 +19,13 @@ uniform (`idealDraws`) and the opened positions follow any law.
 * `idealOpening_eq`: the ideal opening as its draws in order.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
 
@@ -34,7 +34,7 @@ open scoped ENNReal
 /-- **The challenges of the ideal opening**: six uniform fold challenges of level `0`, and opened
 positions drawn by `queries`. -/
 noncomputable def idealDraws (queries : ProbComp (List Nat)) : ProbComp Level0Coins :=
-  ($ᵗ (Fin Spec.Verifier.Whir.initialFold → E)) >>= fun a ↦
+  ($ᵗ (Fin LeanVM.Parameters.Whir.initialFold → E)) >>= fun a ↦
     queries >>= fun positions ↦ pure ⟨List.ofFn a, positions⟩
 
 /-- **Whether the challenges of the ideal opening at the point `p` are in `B`.** -/
@@ -170,7 +170,7 @@ theorem prEvent_uniform_conjugate_left_le (y : Fin 5 → E) :
 theorem idealOpening_eq {n : Nat} (B : Vector E n → Level0Coins → Prop) (p : Vector E n)
     (queries : ProbComp (List Nat)) :
     idealOpening B p queries =
-      ($ᵗ (Fin Spec.Verifier.Whir.initialFold → E)) >>= fun a ↦
+      ($ᵗ (Fin LeanVM.Parameters.Whir.initialFold → E)) >>= fun a ↦
         queries >>= fun positions ↦ pure (B p ⟨List.ofFn a, positions⟩) := by
   simp only [idealOpening, idealDraws, map_bind, map_pure]
 

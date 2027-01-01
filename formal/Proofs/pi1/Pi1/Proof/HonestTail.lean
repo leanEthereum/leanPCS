@@ -14,13 +14,15 @@ true start each message keeps the claim true at every challenge (`Tail.won_hones
 prover at every challenge (**`tailComplete`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Pi1.Statement Finset Polynomial Pi1.Rounds
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Pi1.Statement Finset Polynomial Pi1.Rounds
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 namespace Tail
 

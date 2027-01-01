@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.KeccakSliceWalk
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (keccakSegments keccakSegmentBits keccakDepth)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (keccakSegments keccakSegmentBits keccakDepth)
 
 def firstCells (inst out segPt : List Val) (ov committed : Val) : Build Claim := do
   let seg ← eqKernel segPt
@@ -39,11 +39,12 @@ theorem firstCells_replay {s : Builder} (hs : Allocated s) (inst out segment : L
 
 theorem firstCells_stock (w : Word → UInt64) (h : BaseWords w) (inst out segment : List Val) (ov cv : Val) :
     Reads w (firstCells inst out segment ov cv) (fun c => claimValue w c =
-      Spec.Verifier.keccakFirstClaim (inst.map (eval w)) (segment.map (eval w)) (out.map (eval w),eval w ov)
+      LeanVM.Protocol.Verifier.keccakFirstClaim (inst.map (eval w)) (segment.map (eval w)) (out.map (eval w),eval w ov)
           (eval w cv)) := by
   let R := fun (v : E) =>
-    (⟨v,Spec.Verifier.eqKernel ((inst.map (eval w)).take 4),(inst.map (eval w)).drop 4 ++ segment.map (eval w),
-        out.map (eval w)⟩ : Spec.Verifier.KeccakClaim)
+    (⟨v,LeanVM.Protocol.Verifier.eqKernel ((inst.map (eval w)).take 4),(inst.map (eval w)).drop 4 ++ segment.map (eval
+                                                                                                                   w),
+                                                                                                                       out.map (eval w)⟩ : LeanVM.Protocol.Verifier.KeccakClaim)
   apply Reads.calc (out := claimValue w) (fun vs => R (eval w cv + vs.getD (keccakSegments-1) 0 *
       eval w ov)) (eqKernel_reads w h segment)
   intro seg
@@ -59,11 +60,11 @@ theorem firstCells_stock (w : Word → UInt64) (h : BaseWords w) (inst out segme
   simp only [claimValue,weightExpansion,R,List.map_append,List.map_drop,hm,List.map_take]
 
 theorem stockKeccak_grouped (n : Nat) (inst : List E) (out ins : List E × E) :
-    Spec.Verifier.verifyKeccak n inst out ins =
+    LeanVM.Protocol.Verifier.verifyKeccak n inst out ins =
     (do let segment ← VerifierProgram.sampleChallenges keccakSegmentBits
         let cv ← VerifierProgram.readScalar
-        let first := Spec.Verifier.keccakFirstClaim inst segment out cv
-        let c ← Spec.Verifier.keccakLayers n (List.range keccakDepth) first
+        let first := LeanVM.Protocol.Verifier.keccakFirstClaim inst segment out cv
+        let c ← LeanVM.Protocol.Verifier.keccakLayers n (List.range keccakDepth) first
         stockSlot n c first inst ins.1 cv ins.2) := by
   rfl
 

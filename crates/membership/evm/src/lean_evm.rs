@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The deployed contract's recorded graph in `formal/LeanPCS/Spec/Evm`'s language, with calldata and what the contract returns
-//! on each, for `lake exe evm-graph-diff` (`formal/Proofs/all/Test/EvmGraph.lean`): the Lean's `LeanPCS.Spec.Evm.run` of
+//! The deployed contract's recorded graph in `formal/Spec/Evm`'s language, with calldata and what the contract returns
+//! on each, for `lake exe evm-graph-diff` (`formal/Proofs/all/Test/EvmGraph.lean`): the Lean's `Spec.Evm.run` of
 //! the graph must return exactly what the bytecode returns (revm, the pure context).
 //!
-//! The graph is [`crate::v5z::contract`]'s (`deployed`), its nodes as `LeanPCS.Spec.Evm.Node`s (`Statement` and `Calldata` as
+//! The graph is [`crate::v5z::contract`]'s (`deployed`), its nodes as `Spec.Evm.Node`s (`Statement` and `Calldata` as
 //! calldata reads at their absolute offsets, `Seed` as `shakeSeed`, `Hash` as `hash`, `Wide` as `wide`); the seed's
 //! prefix is the transcript's name and the circuit's IV, then the resolved claim. Run with
 //! `LEAN_EVM_GRAPH=<file>` (ignored: it proves a full-size proof); the file is a test input, not checked in.
@@ -36,7 +36,7 @@ pub(crate) fn word(w: &Word) -> String {
     }
 }
 
-/// A node as `LeanPCS.Spec.Evm.Node` (`crate::codegen`'s `Dag::code`).
+/// A node as `Spec.Evm.Node` (`crate::codegen`'s `Dag::code`).
 pub(crate) fn node(n: &Node) -> String {
     match *n {
         Node::Const([c0, c1, c2]) => format!("c {c0} {c1} {c2}"),

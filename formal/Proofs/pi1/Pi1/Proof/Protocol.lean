@@ -14,15 +14,16 @@ bytecode is the program's, and at each root the setup exists and fits π1's argu
 whose result is three claims (`map_runW`). Both readings commute with a monad morphism (`claimsWith_natural`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec Spec.Field Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open Spec LeanVM.Parameters Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir Security Security.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 
 theorem toList_toClaims {o : Option (List Bytes)} (h : ∀ l, o = some l → l.length = 3) :
     (o.bind toClaims).map Vector.toList = o := by
@@ -53,7 +54,7 @@ variable {M : Type → Type} [Monad M] [LawfulMonad M]
 theorem verifier_toClaims {s : Setup}
     (hobs : ∀ pi, ObsEq (m := M) (verify s.layout (Spec.Record.publicWords pi))
       (runW (Knowledge.prog s (Spec.Record.publicWords pi)) Knowledge.chainLayout))
-    (fs : Spec.Keccak.KeccakState → M Spec.Keccak.KeccakState) (iv pi stream : Bytes) :
+    (fs : LeanVM.Semantics.KeccakState → M LeanVM.Semantics.KeccakState) (iv pi stream : Bytes) :
     (·.map Vector.toList) <$> (·.bind toClaims) <$> claimsWith fs s.layout iv pi stream =
       claimsWith fs s.layout iv pi stream := by
   rw [claimsWith_eq_of_obsEq fs (hobs pi), map_bind, map_bind]
@@ -67,7 +68,7 @@ theorem verifier_toClaims {s : Setup}
 
 /-- **A recorded graph's run has three claims** where the graph has three calls. -/
 theorem recorded_toClaims {g : Spec.Record.Graph} (hcalls : g.calls.length = 3)
-    (fs : Spec.Keccak.KeccakState → M Spec.Keccak.KeccakState) (iv pi stream : Bytes) :
+    (fs : LeanVM.Semantics.KeccakState → M LeanVM.Semantics.KeccakState) (iv pi stream : Bytes) :
     (·.map Vector.toList) <$> (·.bind toClaims) <$> g.runWith fs iv pi stream = g.runWith fs iv pi stream := by
   unfold Spec.Record.Graph.runWith
   split_ifs
@@ -115,7 +116,7 @@ theorem calls_length {root : Bytes} {s : Setup} (hnew : Setup.new c bytecode sha
     simp [threeClaims]
 
 variable {p : LeanIsaProgram} {cap : Security.Pi1.Capacity}
-  {serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)}
+  {serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)}
   {prove : Perm → Perm → Bytes → Root → Input → Bytes → Rpm.Comp (Option Security.Pi1.Proof)}
 
 /- Unification must not unfold the copy blocks, which are the same in the layouts at two roots. -/
@@ -156,14 +157,14 @@ include hpure hbind in
 theorem claimsWith_natural
     (hsetup : ∀ root : Root, ∃ s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s ∧
       SetupFits s)
-    (r : Reading) (fs : Spec.Keccak.KeccakState → M Spec.Keccak.KeccakState) (root : Root) (i : Input)
+    (r : Reading) (fs : LeanVM.Semantics.KeccakState → M LeanVM.Semantics.KeccakState) (root : Root) (i : Input)
     (stream : Bytes) :
     φ ((protocolOf p cap c serialize bytecode shape prove).claimsWith r fs root i stream) =
       (protocolOf p cap c serialize bytecode shape prove).claimsWith r (fun x ↦ φ (fs x)) root i stream := by
   obtain ⟨s, hnew, hfits⟩ := hsetup root
   simp only [Protocol.claimsWith, protocolOf, hnew, hbind, PcsUse.chainStateWith_natural φ hpure hbind]
   refine bind_congr fun iv ↦ ?_
-  rw [LeanPcs.Common.OverPermutation.map_natural φ hpure hbind]
+  rw [HashSig.OverPermutation.map_natural φ hpure hbind]
   cases r
   · rw [Game.claimsWith_natural φ hpure hbind fs (fun pi n _ _ ↦ Knowledge.obsEq_prog hnew hfits pi n)]
   · rw [Game.runWith_natural φ hpure hbind fs]

@@ -7,8 +7,6 @@ import VerifierCircuit.Proof.SizesUBlocksBus
 import VerifierCircuit.Proof.SizesUStacking
 import Mathlib.Data.List.ReduceOption
 
-open LeanPCS
-
 /-! # The parts of a stacking fit its placements
 
 A stacking with the parts of `StackingParts` and the honest values of its powers has the data that `Placements.new`
@@ -21,8 +19,12 @@ size fits the stack.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout gpow keccakSlot opKeccak qkeccak qkeccakSlotBits tables)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout gpow keccakSlot opKeccak qkeccak qkeccakSlotBits tables)
 
 attribute [local instance] lexOrd
 
@@ -41,7 +43,7 @@ theorem newFits_of_parts {memory : OneHot} {heights : List OneHot} {l : Layout} 
     (classFits : stackTotal l.logBytecode memory.value (heights.map (·.value)) ≤ 2 ^ l.stackLog)
     (stackRuns : ∀ source, (columnKappaSources l.logBytecode).reduceOption.count source *
       2 ^ kappaValue memory.high (heights.map (·.high)) source ≤ 2 ^ l.stackLog)
-    (pushRuns : ∀ source, ((blockKappaSources l.logBytecode).take (3 + l.push.length)).count source *
+    (pushRuns : ∀ source, ((blockKappaSources l.logBytecode).take (4 + l.push.length)).count source *
       2 ^ kappaValue memory.high (heights.map (·.high)) source ≤ 2 ^ l.stackLog)
     (values : ∃ w, StackingHonest w st ∧
       ∀ (c : Nat) (b : Block), st.columns[c]? = some (some b) → eval w b.power = gpow b.index) :
@@ -75,11 +77,11 @@ theorem newFits_of_parts {memory : OneHot} {heights : List OneHot} {l : Layout} 
   -- The push side, smaller than the stack, and the count side, smaller than the push side.
   have pairs : (tables.map (·.flushes.pull.length)).sum = (tables.map (·.flushes.push.length)).sum := by
     decide +kernel
-  have pushSides : (blockKappaSources l.logBytecode).take (3 + l.push.length) =
+  have pushSides : (blockKappaSources l.logBytecode).take (4 + l.push.length) =
       [(0, 0), (1, 0), (0, l.logBytecode)] ++ tableSources (·.flushes.push.length) := by
     rw [push]
     exact pushSources _
-  have countSides : ((blockKappaSources l.logBytecode).drop (3 + l.push.length)).drop (3 + l.pull.length) =
+  have countSides : ((blockKappaSources l.logBytecode).drop (4 + l.push.length)).drop (4 + l.pull.length) =
       tableSources (·.countColumns.length) := by
     rw [push, pull, pairs]
     exact countSources _
@@ -101,7 +103,7 @@ theorem newFits_of_parts {memory : OneHot} {heights : List OneHot} {l : Layout} 
       List.sum_append]
     exact (tableSources_le _ _ _ countColumns_le_push).trans (Nat.le_add_left _ _)
   have countHighs : ∀ (source : Source) (kappa : Kappa), st.kappas[source]? = some kappa →
-      (((blockKappaSources l.logBytecode).drop (3 + l.push.length)).drop (3 + l.pull.length)).count source *
+      (((blockKappaSources l.logBytecode).drop (4 + l.push.length)).drop (4 + l.pull.length)).count source *
         2 ^ kappa.oneHot.high ≤ 2 ^ st.depth.high := by
     intro source kappa found
     have less := tableSources_le (fun x => if x = source then 1 else 0) _ _ countColumns_le_push

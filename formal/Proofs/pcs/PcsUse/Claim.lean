@@ -4,7 +4,7 @@ public import LeanPcs.Sound.Seedings
 public import LeanPcs.Protocol.OpenWithHash
 public import PcsUse.Multi
 public import LeanPcs.OpenPruned
-import LeanPcs.Facts.Lanes
+import LeanVM.Facts.Lanes
 
 /-!
 # A claim's bytes decode to the claim
@@ -17,15 +17,15 @@ bytes are extracted (`ClaimExtracted`) exactly when the claim holds of the extra
 24 bytes.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+ 
+open LeanPcs hiding verifyBytesWith
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
 
 /-- **An element is read back off its 24 bytes.** -/
 theorem elementOfBytes_elementBytes (x : E) : elementOfBytes (elementBytes x) = x := by
@@ -55,15 +55,15 @@ theorem take_drop_flatMap_elementBytes : ∀ (l : List E) (tail : Bytes) (j : �
 /-- **A claim's bytes decode to the claim**, at a valid shape. -/
 theorem decodeClaim_claimBytes {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Commitment)
     (claim : PcsClaim shape.n) :
-    decodeClaim shape.logInvRate (claimBytes shape c claim) = some ⟨shape, c, claim⟩ := by
-  obtain ⟨n, r⟩ := shape
+    decodeClaim (claimBytes shape c claim) = some ⟨shape, c, claim⟩ := by
+  obtain ⟨n⟩ := shape
   have hn : n.toUInt8.toNat = n := by
     have := hv.n_lt
     simp only at this
     simpa [Nat.toUInt8, UInt8.toNat_ofNat] using Nat.mod_eq_of_lt this
-  have hbytes : claimBytes ⟨n, r⟩ c claim = version.toUInt8 :: n.toUInt8 ::
+  have hbytes : claimBytes ⟨n⟩ c claim = version.toUInt8 :: n.toUInt8 ::
       (digestBytes c.root ++ (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value)) := by
-    simp [claimBytes, Commitment.bytes, List.append_assoc]
+    simp [LeanPcs.claimBytes_eq, List.append_assoc]
   have htake : takeBytes 40 (digestBytes c.root ++
       (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value)) =
       some (digestBytes c.root, claim.point.toList.flatMap elementBytes ++ elementBytes claim.value) := by
@@ -90,22 +90,20 @@ theorem decodeClaim_claimBytes {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (
   simp [hv, guard]
 
 /-- **leanPCS's verifier on a claim's bytes is the verifier on the claim**, at a valid shape. -/
-theorem verifyBytesWith_claimBytes {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+theorem verifyBytesWith_claimBytes {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
     {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Commitment) (claim : PcsClaim shape.n)
     (proof : Bytes) :
-    verifyBytesWith π shape.logInvRate (claimBytes shape c claim) proof =
+    verifyBytesWith π (claimBytes shape c claim) proof =
       verifyWith π shape c claim proof :=
   verifyBytesWith_of_decode π (decodeClaim_claimBytes hv c claim)
 
 /-- **A claim's bytes are extracted exactly when the claim holds of the extracted words**, at a
-valid shape of leanPCS's rate. -/
-theorem claimExtracted_claimBytes_iff (extractor : CommitmentExtractor) (log : Security.Rpm.Log)
-    {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate = Spec.Frame.logInvRate)
-    (c : Commitment) (claim : PcsClaim shape.n) :
+valid shape. -/
+theorem claimExtracted_claimBytes_iff (extractor : CommitmentExtractor) (log : Rpm.Log)
+    {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Commitment) (claim : PcsClaim shape.n) :
     ClaimExtracted extractor log (claimBytes shape c claim) ↔
       ∃ words, extractor shape c log = some words ∧ claim.Holds words := by
   have hd := decodeClaim_claimBytes hv c claim
-  rw [hr] at hd
   refine ⟨fun h ↦ h _ hd, fun h d hd' ↦ ?_⟩
   rw [Option.mem_def, hd] at hd'
   cases hd'

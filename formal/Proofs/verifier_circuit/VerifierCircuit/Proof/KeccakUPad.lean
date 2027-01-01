@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.KeccakSliceTerminal
 public import VerifierCircuit.Proof.WalkMask
 
-open LeanPCS
-
 /-! # The stock Keccak reduction on points padded by zeros
 
 The circuit of a range runs the step coordinates at the largest KECCAK height `k + d`. The `d` coordinates past the
@@ -16,8 +14,10 @@ padded points. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (KeccakClaim keccakSlotRow keccakFirstClaim eqKernel eqEval)
+open LeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (KeccakClaim keccakSlotRow keccakFirstClaim eqKernel eqEval)
 
 /-- `p` with `d` zeros before position `cut`. -/
 def insertZeros (cut d : Nat) (p : List E) : List E := p.take cut ++ List.replicate d 0 ++ p.drop cut

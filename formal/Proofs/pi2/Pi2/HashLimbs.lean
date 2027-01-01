@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Pi2.Stream
+public import Spec.Pi2.Stream
 
 /-!
 # A claim hash's five scalars
@@ -10,13 +10,11 @@ public import LeanPCS.Spec.Pi2.Stream
 each, big-endian), which the soundness proof (`Pi2.Sound`) and the contract's replay (`Pi2.Contract`) share.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2
 
-open Spec Spec.Pi2 Spec.Field
+open Spec Spec.Pi2 LeanVM.Parameters
 
 /-- A claim hash's five scalars, as π2's verifier reads them (`readPublic`'s `.hash`). -/
 def hashLimbs (b : Bytes) : List E := (List.range 5).map fun k ↦ ofK (beK (slice b (8 * k) (8 * k + 8)))

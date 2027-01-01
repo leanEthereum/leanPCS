@@ -12,13 +12,13 @@ The first product gives the GKR evaluation three fresh limbs. The share and tabl
 alone words and word 0, including when the table sumcheck has no rounds.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {s t : Builder} {a b : Val}
@@ -159,7 +159,7 @@ private theorem LoneZero.switched {sels : List Val} (hc : LoneZero s claim) :
       (fun _ _ => Mux.val_quiet _ _ _) Ends.any fun u'' q' =>
         (hb.quiet q').mux (h.quiet (qu.trans q'))) fun _ _ h => h.2
 
-private theorem LoneZero.constraints (tb : Spec.Verifier.Table) {xs : List Val}
+private theorem LoneZero.constraints (tb : LeanVM.Protocol.Verifier.Table) {xs : List Val}
     (h : ∀ x ∈ xs, LoneZero s x) :
     Ends (fun _ => True) s (Spec.VerifierCircuit.constraints tb xs) fun t cs => ∀ x ∈ cs, LoneZero t x := by
   have get (i : Nat) : LoneZero s xs[i]! := by
@@ -214,9 +214,10 @@ private theorem ZKeeps.test {a b : Val} {g : Walk β}
   obtain ⟨st,z'⟩ := h (lift_run h1).1 r.state z
   exact z'.quiet st (q tr1 h2 st.size)
 
-private theorem table_zero (tables : List Spec.Verifier.Table) (counts : Counts) (forms : Array (Array SymForm))
-    (cp fp point : List Val) (target : Val) (hf : ∀ x ∈ fp, LoneZero s x) (ht : LoneZero s target) :
-    ZKeeps old s₀ s tr (Universal.tableSumcheck tables counts forms cp fp point target) := by
+private theorem table_zero (tables : List LeanVM.Protocol.Verifier.Table) (counts : Counts) (forms : Array (Array
+                                                                                                             SymForm))
+    (fp point : List Val) (target : Val) (hf : ∀ x ∈ fp, LoneZero s x) (ht : LoneZero s target) :
+    ZKeeps old s₀ s tr (Universal.tableSumcheck tables counts forms fp point target) := by
   unfold Universal.tableSumcheck
   refine ZKeeps.calmQ (Calm.lift (Quietly.list _ fun _ => OneHot.mask_quiet _)) fun u1 tr1 below q1 => ?_
   refine ZKeeps.calmQ (Calm.lift (Quietly.list _ fun _ => by dsimp only; split <;> repeat quiet_step))
@@ -513,18 +514,18 @@ private theorem read_lone : WEnds (fun _ => True) s tr Transcript.nextScalar Lon
   exact ⟨g',(nextScalar_wire.run run).2,hm⟩
 
 private theorem share_lone {share : Val} (h : LoneZero s share) :
-    WEnds (fun _ => True) s tr (sumcheck share 3 (List.replicate Spec.Verifier.busBits none))
+    WEnds (fun _ => True) s tr (sumcheck share 3 (List.replicate LeanVM.Protocol.Verifier.busBits none))
       fun t p => LoneZero t p.2 := by
   intro p tr' t run st o g
-  have he : ∀ e ∈ List.replicate Spec.Verifier.busBits (none : Option Val),
+  have he : ∀ e ∈ List.replicate LeanVM.Protocol.Verifier.busBits (none : Option Val),
       ∀ v, e = some v → Marked AloneCells s v := by
     intro e m v ev; rw [(List.mem_replicate.mp m).2] at ev; cases ev
   obtain ⟨g',-,hm⟩ := sumcheck_marked alone_mark h.2 he _ _ _ run st o g
   exact ⟨g',(sumcheck_zero_offsets _ _ _ h.1).run run,hm⟩
 
-private theorem bus_zero (l : Spec.Verifier.Layout) (counts : Counts) (placements : Placements)
-    (rows : List (List Val)) (hd : Marks (Fenced old s₀.parent.size) s counts.stacking.depth.entries) :
-    ZKeeps old s₀ s tr (Universal.verifyBusBalance l counts placements rows) := by
+private theorem bus_zero (l : LeanVM.Protocol.Verifier.Layout) (counts : Counts) (placements : Placements)
+    (rows : List (List Val)) (input : Digest) (hd : Marks (Fenced old s₀.parent.size) s counts.stacking.depth.entries) :
+    ZKeeps old s₀ s tr (Universal.verifyBusBalance l counts placements rows input) := by
   unfold Universal.verifyBusBalance
   dsimp only
   refine ZKeeps.bind (Steps.calm (Calm.list fun _ => Calm.sample)) (ZKeeps.quiet (Transcript.samples_quiet _))
@@ -558,10 +559,10 @@ end
 
 /-- Bus balance and table sumcheck preserve the class of word 0 through a continuation that does so
 on the fenced point and rows. -/
-theorem busTablesU_zero {old : List Word} {s₀ s : Builder} {tr : Transcript} (l : Spec.Verifier.Layout)
+theorem busTablesU_zero {old : List Word} {s₀ s : Builder} {tr : Transcript} (l : LeanVM.Protocol.Verifier.Layout)
     (counts : Counts) (placements : Placements)
-    (rows : List (List Val)) {β : Type} {k : BusResult → List TableEvaluations → Walk β} {R : Builder → β → Prop}
-    (len : counts.heights.length ≤ Spec.Verifier.tables.length)
+    (rows : List (List Val)) (input : Digest) {β : Type} {k : BusResult → List TableEvaluations → Walk β} {R : Builder → β → Prop}
+    (len : counts.heights.length ≤ LeanVM.Protocol.Verifier.tables.length)
     (hdepth : Marks (Fenced old s₀.parent.size) s counts.stacking.depth.entries)
     (hh : ∀ h ∈ counts.heights, Marks (Fenced old s₀.parent.size) s h.entries)
     (hd : ∀ h ∈ counts.heights, OneHot.Distinct h)
@@ -572,29 +573,27 @@ theorem busTablesU_zero {old : List Word} {s₀ s : Builder} {tr : Transcript} (
       (∀ r ∈ ev, Marks (Fenced old s₀.parent.size) u r.1 ∧ Marks (Fenced old s₀.parent.size) u r.2) →
       ZKeeps old s₀ u tr' (k bus ev)) :
     ZKeeps old s₀ s tr (do
-      let bus ← verifyBusBalance l counts placements rows
-      let nc := (Spec.Verifier.tables.map (·.nConstraints)).sum
-      let xi ← powers (← Transcript.sample) (nc + 3)
-      let (cp, fp) := xi.splitAt nc
-      let ev ← Universal.tableSumcheck Spec.Verifier.tables counts bus.forms cp fp bus.point (← dot fp bus.totals)
+      let bus ← verifyBusBalance l counts placements rows input
+      let fp ← powers (← Transcript.sample) LeanVM.Protocol.Verifier.nTrees
+      let ev ← Universal.tableSumcheck LeanVM.Protocol.Verifier.tables counts bus.forms fp bus.point (← dot fp
+                                                                                                       bus.totals)
       k bus ev) := by
   let part : Walk (BusResult × List TableEvaluations) := do
-    let bus ← verifyBusBalance l counts placements rows
-    let nc := (Spec.Verifier.tables.map (·.nConstraints)).sum
-    let xi ← powers (← Transcript.sample) (nc + 3)
-    let (cp, fp) := xi.splitAt nc
-    let ev ← Universal.tableSumcheck Spec.Verifier.tables counts bus.forms cp fp bus.point (← dot fp bus.totals)
+    let bus ← verifyBusBalance l counts placements rows input
+    let fp ← powers (← Transcript.sample) LeanVM.Protocol.Verifier.nTrees
+    let ev ← Universal.tableSumcheck LeanVM.Protocol.Verifier.tables counts bus.forms fp bus.point (← dot fp
+                                                                                                     bus.totals)
     return (bus,ev)
   have steps : Steps old s₀ s tr part (fun u p => ∀ tr',
       Steps old s₀ u tr' (k p.1 p.2) R ∧ ZKeeps old s₀ u tr' (k p.1 p.2)) :=
-    busTablesU_steps l counts placements rows (k := fun bus ev => pure (bus,ev)) len hdepth hh hd
+    busTablesU_steps l counts placements rows input (k := fun bus ev => pure (bus,ev)) len hdepth hh hd
       fun u _ bus ev le hpt hev => Steps.pure fun tr' =>
         ⟨hk u tr' bus ev le hpt hev,hkz u tr' bus ev le hpt hev⟩
   suffices h : ZKeeps old s₀ s tr (part >>= fun p => k p.1 p.2) by
     simpa only [part,bind_assoc,pure_bind,List.splitAt_eq] using h
   refine ZKeeps.bind steps ?_ fun _ tr' _ _ h => (h tr').2
   unfold part
-  refine ZKeeps.bind (busU_steps l counts placements rows hdepth) (bus_zero l counts placements rows hdepth)
+  refine ZKeeps.bind (busU_steps l counts placements rows input hdepth) (bus_zero l counts placements rows input hdepth)
     fun _ _ bus _ _ => ?_
   simp only [List.splitAt_eq]
   refine ZKeeps.mark Transcript.sample_quiet (R := LoneZero) ?_ fun _ _ base _ hb => ?_
@@ -603,15 +602,15 @@ theorem busTablesU_zero {old : List Word} {s₀ s : Builder} {tr : Transcript} (
     exact ⟨g',(sample_run run st.size g).1,h.2⟩
   refine ZKeeps.mark (WalkQuietly.lift (powers_quiet _ _)) (WEnds.lift (hb.powers _))
     fun u _ xi _ all => ?_
-  have ncPos : 1 ≤ (Spec.Verifier.tables.map (·.nConstraints)).sum := by decide
-  have fp : ∀ v ∈ xi.drop (Spec.Verifier.tables.map (·.nConstraints)).sum, LoneZero u v :=
-    fun v m => all v (List.mem_of_mem_drop (i := (Spec.Verifier.tables.map (·.nConstraints)).sum - 1)
+  have ncPos : 1 ≤ (LeanVM.Protocol.Verifier.tables.map (·.nConstraints)).sum := by decide
+  have fp : ∀ v ∈ xi.drop (LeanVM.Protocol.Verifier.tables.map (·.nConstraints)).sum, LoneZero u v :=
+    fun v m => all v (List.mem_of_mem_drop (i := (LeanVM.Protocol.Verifier.tables.map (·.nConstraints)).sum - 1)
       (by simpa only [List.drop_drop,Nat.add_sub_of_le ncPos] using m))
   refine ZKeeps.mark (WalkQuietly.lift (dot_quiet _ _)) (WEnds.lift (LoneZero.dot (.inl fp)))
     fun _ _ target q ht => ?_
   intro p tr' t run r g z
   obtain ⟨ev,tr1,u1,h,e⟩ := walk_bind run
   cases e
-  exact table_zero _ counts bus.forms _ _ bus.point target (fun v m => (fp v m).quiet q) ht _ _ _ h r g z
+  exact table_zero _ counts bus.forms _ bus.point target (fun v m => (fp v m).quiet q) ht _ _ _ h r g z
 
 end VerifierCircuit.Count

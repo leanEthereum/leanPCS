@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.FinishPinClasses
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

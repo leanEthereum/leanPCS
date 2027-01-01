@@ -14,17 +14,16 @@ simulator kept but for a coincidence of a fresh answer.
 * `seedLike_seedInput`, `seedAt_claimSeed`: the seed of a claim is the answer to a seed-like edge.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Protocol (Digest256)
+open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -36,7 +35,7 @@ namespace Announce
 theorem seedLike_seedInput (iv : Digest256) (a : UInt64) :
     SeedLike (state320Equiv (seedInput iv #v[a, 0, 0, 0])) := by
   intro i h5 h25
-  rw [state320Equiv.symm_apply_apply, lane_eq_getElem _ _ h25, seedInput, Vector.getElem_ofFn]
+  rw [state320Equiv.symm_apply_apply, LeanVM.RpmVcv.lane_eq_getElem _ _ h25, seedInput, Vector.getElem_ofFn]
   by_cases h8 : i < 8
   · obtain rfl | rfl | rfl : i = 5 ∨ i = 6 ∨ i = 7 := by omega
     all_goals rfl
@@ -45,10 +44,10 @@ theorem seedLike_seedInput (iv : Digest256) (a : UInt64) :
 /-- **The seed of a claim is held by the simulator** once it is computed. -/
 theorem seedAt_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (s : RomSim) (c : RomCache) :
-    ∀ w ∈ support (runS (claimSeedWith lazyOps.perm shape commitment claim) s c),
+    ∀ w ∈ support (runS (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim) s c),
       SeedAt w.1.2 w.1.1 := by
   intro w hw
-  rw [claimSeedWith, runS_bind, mem_support_bind_iff] at hw
+  rw [Spec.LeanPcs.claimSeedWith, runS_bind, mem_support_bind_iff] at hw
   obtain ⟨v, -, hw⟩ := hw
   have hw' : w ∈ support (runS (lazyOps.perm (seedInput
       #v[v.1.1[0], v.1.1[1], v.1.1[2], v.1.1[3]] #v[v.1.1[4], 0, 0, 0])) v.1.2 v.2) := hw
@@ -65,7 +64,7 @@ open Announce
 environment that chooses its point in at most `Q₂` calls, `announce` leaves what `AnnouncePost`
 says but with probability `announceErr N Q₂`. -/
 theorem announce_step_proved {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (st : GState choice.n)
+    (hvalid : L.Valid choice.n) {N Q₂ : Nat} (st : GState choice.n)
     (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂) :

@@ -9,13 +9,13 @@ public import Pi1.Proof.RecordScalar
 a bus and a builder are related field by field. The data fields of a bus and a builder are equal.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Record Spec.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable {env : Env}
 

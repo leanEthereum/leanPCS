@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.RingSwitchWalk
 import Mathlib.Tactic.Ring
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The switched steps of a level
 
 The fold rounds of a level are a switched sumcheck with one selector (`foldRounds_eq`). The branch of the last level
@@ -19,7 +17,10 @@ the next root, the OOD samples under their mask and the OOD value, grinds and sa
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The fold rounds of a level, a loop over the rounds with the claim and the folds, are the switched sumcheck. -/
 theorem foldRounds_eq (sel claim : Val) (folds : List Val) (n : Nat) :
@@ -74,7 +75,7 @@ theorem foldRounds_kept {s : Builder} {t : Transcript} (hs : Allocated s) (ht : 
         pure (r.2, folds ++ r.1) : Walk (Val × List Val)).run t)
       (fun r b => Ready r.2 b ∧ ValBound r.1.1 b ∧ ∃ pt, r.1.2 = folds ++ pt ∧ ListBound pt b ∧ pt.length = n)
       (fun w r => (eval w sel = 0 ∨ eval w sel = 1) → ∀ roots, BackRunU w t r.2 roots [] []
-        (if eval w sel = 1 then Spec.Verifier.sumcheck (eval w claim) 3 (List.replicate n none)
+        (if eval w sel = 1 then LeanVM.Protocol.Verifier.sumcheck (eval w claim) 3 (List.replicate n none)
           else Pure.pure (List.replicate n 0, eval w claim))
         (((r.1.2.drop folds.length).map (eval w)), eval w r.1.1)) := by
   rw [StateT.run_bind]
@@ -188,14 +189,14 @@ sample. -/
 def residualStep (sel : Val) (blocks : List Val) : Walk (List Val × Val) := do
   let residual ← blocks.mapM fun block =>
     Transcript.switched block (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)
-  Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+  Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
   let first ← Transcript.sample
   pure (residual.flatten, first)
 
 /-- The stock read of the residual in `m` blocks of four, the grind and the first query sample. -/
 def stockResidual (m : Nat) : VerifierProgram (List E × E) := do
   let folded ← VerifierProgram.readScalars (4 * m)
-  VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+  VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
   let first ← VerifierProgram.sampleChallenge
   Pure.pure (folded, first)
 
@@ -260,8 +261,8 @@ theorem residualStep_kept {s : Builder} {t : Transcript} (hs : Allocated s) (ht 
 /-- A digest read as a run that adds its root. -/
 theorem nextDigest_back {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
     Checked s (Transcript.nextDigest.run t) (fun r b => Bounded r.1 b ∧ Ready r.2 b)
-      (fun w r => ∀ roots height width row, BackRunU w t r.2 roots [(r.1.map w, height, width, row)] []
-        (VerifierProgram.readCommitment height width row) ()) := by
+      (fun w r => ∀ roots height width, BackRunU w t r.2 roots [(r.1.map w, height, width)] []
+        (VerifierProgram.readCommitment height width) ()) := by
   constructor
   intro ⟨d, u⟩ b run
   obtain ⟨hb, sb, ⟨hu, hd⟩, law⟩ := (nextDigest_checked hs ht).check run
@@ -275,17 +276,17 @@ def nextStep (sel : Val) (ood : List Val) : Walk ((Digest × List Val) × Val ×
   let root ← Transcript.nextDigest
   let ood ← ood.mapM fun sample => Transcript.switched sample (Val.constant 0) Transcript.sample
   let value ← Transcript.nextScalar
-  Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+  Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
   let first ← Transcript.sample
   pure ((root, ood), value, first)
 
 /-- The stock read of the next commitment, `m` OOD samples, the OOD value, the grind and the first query
 sample. -/
 def stockNext (height width row m : Nat) : VerifierProgram (List E × E × E) := do
-  VerifierProgram.readCommitment height width row
+  VerifierProgram.readCommitment height width
   let ood ← VerifierProgram.sampleChallenges m
   let value ← VerifierProgram.readScalar
-  VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+  VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
   let first ← VerifierProgram.sampleChallenge
   Pure.pure (ood, value, first)
 
@@ -321,7 +322,7 @@ theorem nextStep_kept {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
   rw [stockNext, sampleChallenges_repeat, ← List.map_take]
   simpa using (hdigest roots j.2.1 j.2.2.1 j.2.2.2).bind (k := fun _ =>
       repeatProgram VerifierProgram.sampleChallenge j.1 >>= fun xs => VerifierProgram.readScalar >>= fun value =>
-        VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits >>= fun _ =>
+        VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits >>= fun _ =>
           VerifierProgram.sampleChallenge >>= fun first => Pure.pure (xs, value, first))
     ((run _).then ((hvalue _).then ((hgrind one _).then ((hsample _).then (BackRunU.pure w u₅ _ _)))))
 

@@ -12,8 +12,6 @@ also evaluates the check on the graph with one node that reads a later node, whi
 root. It exits `1` when a check fails, and `2` when all hold but the run is partial (`--points` or a fold label).
 -/
 
-open LeanPCS
-
 open Spec Spec.Pi2
 
 def folds : List (String × Fold) := [("D8t", .values), ("S32", .block)]

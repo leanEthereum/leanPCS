@@ -23,14 +23,11 @@ those hashes (`reads_honest`), and π2's relation holds (`satAll_honest`). The p
 (`wPoly_ne_zero_of_facts`: a final position pulls a `one`, `oneOk`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Piop Pi2.Circuit Pi2.Sound
-  LeanPcs.Common
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Piop Pi2.Circuit Pi2.Sound Common
 
 /-! ## Bytes -/
 

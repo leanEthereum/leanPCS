@@ -27,13 +27,15 @@ A round's bytes (`ChainLayout.roundBytes`): `4` an integer, `24` a scalar, `40` 
 scalar).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Keccak
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Pi2.Rounds (RoundSpec)
 
 /-! ## The transcript as the verifier's code reads it -/

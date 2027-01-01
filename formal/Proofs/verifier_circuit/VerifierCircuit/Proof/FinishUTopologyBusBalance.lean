@@ -13,14 +13,14 @@ the bus sides, which give the same selectors for two placements with like kappas
 their hint values and from like placements record one topology for any hints and give the same result.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
 
 /-- The padding weights of the tables do not read the values of the height one-hots. -/
 private theorem pads_erase (rows : List (List Val)) (point : List Val) (heights : List OneHot) :
@@ -36,8 +36,8 @@ private theorem addTerms_fixed (f : SymForm) (ts : List (List Nat × Val)) (w : 
 /-- Two runs of the bus balance from sizes that agree up to their hint values and from like placements record one
 topology for any hints and give the same result. -/
 theorem verifyBusBalanceU_topology (l : Layout) {a b : Counts} (counts : Erase.counts a = Erase.counts b)
-    {p q : Placements} (placements : PlacementsLike p q) (rows : List (List Val)) :
-    WalkPairU (Universal.verifyBusBalance l a p rows) (Universal.verifyBusBalance l b q rows) Eq := by
+    {p q : Placements} (placements : PlacementsLike p q) (rows : List (List Val)) (input : Digest) :
+    WalkPairU (Universal.verifyBusBalance l a p rows input) (Universal.verifyBusBalance l b q rows input) Eq := by
   have depth : Erase.oneHot a.stacking.depth = Erase.oneHot b.stacking.depth := congrArg (·.stacking.depth) counts
   have memory : a.memory.mask = b.memory.mask := OneHot.mask_like (congrArg Counts.memory counts)
   have heights : a.heights.map Erase.oneHot = b.heights.map Erase.oneHot := congrArg Counts.heights counts

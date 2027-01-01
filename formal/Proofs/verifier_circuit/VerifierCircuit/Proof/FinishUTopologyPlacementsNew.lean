@@ -11,13 +11,15 @@ it only through hints of its bits, and a block with a constant power has the sam
 (`group_topology`, `place_topology`, `placeSlots_topology`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 attribute [local instance] lexOrd
 
@@ -320,7 +322,7 @@ private theorem pairs_rel {xs ys : List (Nat × Block)}
 
 /-- Like stackings give like placements, where the stack log and the bus depth are below 64. -/
 theorem placementsNew_topology {stacking stacking' : Stacking} (h : StackingLike stacking stacking')
-    (l : Spec.Verifier.Layout) (small : stacking.stack.high < 64 ∧ stacking.depth.high < 64) :
+    (l : LeanVM.Protocol.Verifier.Layout) (small : stacking.stack.high < 64 ∧ stacking.depth.high < 64) :
     SameRuns (Placements.new stacking l) (Placements.new stacking' l) PlacementsLike := by
   obtain ⟨hstack, hdepth, hcols, hsides⟩ := stacking_fields h
   unfold Placements.new
@@ -349,8 +351,8 @@ theorem placementsNew_topology {stacking stacking' : Stacking} (h : StackingLike
     · rintro ⟨_, p⟩ ⟨_, p'⟩ ⟨_, like⟩
       apply SameRuns.pure; exact like
     · simp only [List.partition_eq_filter_filter]
-      have stacked := part (fun x => !(Spec.Verifier.keccakSlot x.1).isSome) fun _ => rfl
-      have slots := part (fun x => (Spec.Verifier.keccakSlot x.1).isSome) fun _ => rfl
+      have stacked := part (fun x => !(LeanVM.Protocol.Verifier.keccakSlot x.1).isSome) fun _ => rfl
+      have slots := part (fun x => (LeanVM.Protocol.Verifier.keccakSlot x.1).isSome) fun _ => rfl
       apply (place_topology 0 ?_ _ small.1).bind
       · rintro places _ rfl
         apply (StatePair.loop (P := Eq) (zip_same (pairs_rel stacked) places) rfl fun x y hxy _ _ _ => ?_).bind
@@ -375,10 +377,10 @@ theorem placementsNew_topology {stacking stacking' : Stacking} (h : StackingLike
             refine StatePair.modify fun x y like => ?_
             obtain ⟨a, g, c, -, q⟩ := fields like
             exact like_of like.1 a g c rfl q
-          · have e := congrArg (fun xs => (xs[Spec.Verifier.qkeccak]?).join) hcols
+          · have e := congrArg (fun xs => (xs[LeanVM.Protocol.Verifier.qkeccak]?).join) hcols
             simp only [List.getElem?_map] at e
-            cases h1 : stacking.columns[Spec.Verifier.qkeccak]? <;>
-              cases h2 : stacking'.columns[Spec.Verifier.qkeccak]? <;> simp_all
+            cases h1 : stacking.columns[LeanVM.Protocol.Verifier.qkeccak]? <;>
+              cases h2 : stacking'.columns[LeanVM.Protocol.Verifier.qkeccak]? <;> simp_all
         · obtain ⟨⟨column, b⟩, place⟩ := x
           obtain ⟨⟨column', b'⟩, place'⟩ := y
           obtain ⟨⟨rfl, -⟩, rfl⟩ := hxy

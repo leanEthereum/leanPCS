@@ -16,8 +16,6 @@ import Membership.Completeness.Tables
   (`Membership.F1.sum_eq_A_add_Y3B` with no error terms), zero for cells satisfying the deployed instance.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity
@@ -28,7 +26,7 @@ namespace Membership.Completeness.Honest
 
 open Base.Novel
 
-open Spec.Field Spec.Membership LeanPcs.Field LeanPcs.Common
+open LeanVM.Parameters Spec.Membership LeanPcs.Field Common
 open Membership.Completeness.Novel
 open Membership.Claims (params)
 open Base.Ntt (cubeIdx)

@@ -22,33 +22,36 @@ The range and the layout of an admitted capacity and their size facts, and the r
 any input and proof hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Pi1 (Input)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
+open Security.Pi1 (Input)
 
 /-- The open facts that the records of the universal circuit take. -/
 structure PendingRecords : Prop where
   /-- The cells of the selectors of the units have compact addresses. -/
-  unitAddresses : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
+  unitAddresses : ∀ {code : List K} {cap : Nat} {r : Range} {l : LeanVM.Protocol.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →
     ∀ x ∈ o.transcript.units, ∀ c ∈ x.2.2.cells, ∀ j ∈ c.toList, j < o.builder.parent.size ∧ Addressable o.builder j
   /-- The height entries after entry 0 of each level of the ladder that are two-use product outputs have
   compact addresses. -/
-  heightProducts : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
+  heightProducts : ∀ {code : List K} {cap : Nat} {r : Range} {l : LeanVM.Protocol.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →
     ∀ slot ∈ f.result.opening.ladder.levels, ∀ x ∈ slot.height.entries.drop 1, ∀ c ∈ x.cells, ∀ j ∈ c.toList,
       twoUseProduct o.builder j → Addressable o.builder j
   /-- The entries after entry 0 of the row one-hot of each opening of the closed pool have compact addresses. -/
-  rowAddresses : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
+  rowAddresses : ∀ {code : List K} {cap : Nat} {r : Range} {l : LeanVM.Protocol.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →
     ∀ x ∈ o.pool.openings, ∀ v ∈ x.rowWords.entries.drop 1, ∀ c ∈ v.cells, ∀ j ∈ c.toList,
@@ -58,8 +61,8 @@ structure PendingRecords : Prop where
 def OpeningRecordable (opening : Universal.Opening) (b : Builder) : Prop :=
   ValBound opening.target b ∧ Bounded opening.root b ∧ LadderCells opening.ladder b ∧
     LadderShape opening.ladder ∧ opening.ladder.levels ≠ [] ∧
-    (0 < opening.ladder.lanes.high ∧ opening.ladder.lanes.high ≤ 2 ^ Spec.Verifier.Whir.initialFold ∧
-      opening.ladder.lanes.value ≤ 2 ^ Spec.Verifier.Whir.initialFold) ∧
+    (0 < opening.ladder.lanes.high ∧ opening.ladder.lanes.high ≤ 2 ^ LeanVM.Parameters.Whir.initialFold ∧
+      opening.ladder.lanes.value ≤ 2 ^ LeanVM.Parameters.Whir.initialFold) ∧
     (∀ slot ∈ opening.ladder.levels, slot.active ≠ .constant 0) ∧
     (∀ slot ∈ opening.ladder.levels, LeafClaims.InK slot.active ∧ ∀ x ∈ slot.height.entries, LeafClaims.InK x) ∧
     (opening.ladder.stack.low ≤ opening.ladder.stack.value ∧
@@ -71,14 +74,14 @@ def OpeningRecordable (opening : Universal.Opening) (b : Builder) : Prop :=
 /-- The walk of the range of a capacity records from each allocated state with a ready transcript, for any hints,
 and ends with no pending sponge value and an opening that WHIR on the pool can record. -/
 theorem walkU_recordingStage {code : List K} {cap : Nat} {r : Range}
-    {l : Spec.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l)
+    {l : LeanVM.Protocol.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l)
     {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (zero : s.constants[(0 : UInt64)]? = some 0)
     {ws : Digest} (hw : Bounded ws s) :
     RecordingRun s t (Universal.walk l r ws) (fun res u b =>
       u.sponge.pending = [] ∧ OpeningRecordable res.opening b) := by
   have runs := keccakRunsU_of_layout hr
-  have floor : 0 < r.low.tableLogHeights[Spec.Verifier.opKeccak]! :=
-    lt_of_lt_of_le (by decide) ((range_window hr).2.2.2.2 Spec.Verifier.opKeccak (by decide)).1
+  have floor : 0 < r.low.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! :=
+    lt_of_lt_of_le (by decide) ((range_window hr).2.2.2.2 LeanVM.Protocol.Verifier.opKeccak (by decide)).1
   unfold Universal.walk
   refine RecordingRun.bind (readAnnouncedU_records hr hs ht) ?_
   rintro ⟨counts, rows⟩ u₁ b₁ run₁ hb₁ z₁ hu₁ ⟨hcounts, -, hrows⟩
@@ -108,33 +111,33 @@ theorem walkU_recordingStage {code : List K} {cap : Nat} {r : Range}
     facts.depthEntries (hcounts.1.grow (by omega)) (fun o m => (hcounts.2.1 o m).grow (by omega)) facts.heights
     (fun row m => listBound_grow (hrows row m) (by omega)) facts.rowLengths) ?_
   rintro bus u₅ b₅ run₅ hb₅ z₅ hu₅ ⟨hbus, forms, totals⟩
-  have busCount := (verifyBusBalanceU_count l counts placements rows).run run₅
-  have busPoints := (verifyBusBalanceU_claimPoints l counts placements rows sizes.1).run run₅
+  have busCount := (verifyBusBalanceU_count l counts placements rows _).run run₅
+  have busPoints := (verifyBusBalanceU_claimPoints l counts placements rows _ sizes.1).run run₅
   refine RecordingRun.sample hb₅ hu₅ fun xc u₆ b₆ hb₆ z₆ hu₆ empty₆ hxc => ?_
   refine RecordingRun.lift ((powers_replay hb₆ xc hxc _).withReturns (powers_returns _ _)).records
     fun xi b₇ hb₇ z₇ ⟨hxi, xiLength⟩ => ?_
   simp only [List.splitAt_eq]
   have hcp (n : Nat) : ListBound (xi.take n) b₇ := fun v m => hxi v (List.mem_of_mem_take m)
   have hfp (n : Nat) : ListBound (xi.drop n) b₇ := fun v m => hxi v (List.mem_of_mem_drop m)
-  have fpLength : (xi.drop (Spec.Verifier.tables.map (·.nConstraints)).sum).length = 3 := by
+  have fpLength : (xi.drop (LeanVM.Protocol.Verifier.tables.map (·.nConstraints)).sum).length = 3 := by
     simp [xiLength]
   refine RecordingRun.lift (dot_replay hb₇ _ _ (hfp _) (listBound_grow hbus.totals (by omega))
     (by rw [fpLength, totals])).records fun target b₈ hb₈ z₈ htarget => ?_
-  have positive := heightsOf.positive (t := Spec.Verifier.opKeccak) (by decide) floor
-  refine RecordingRun.bind (tableSumcheckU_records hb₈ (hu₆.grow (by omega)) empty₆ counts bus.forms _ _ bus.point
+  have positive := heightsOf.positive (t := LeanVM.Protocol.Verifier.opKeccak) (by decide) floor
+  refine RecordingRun.bind (tableSumcheckU_records hb₈ (hu₆.grow (by omega)) empty₆ counts bus.forms _ bus.point
     target facts.count positive (fun o m x hx => valBound_grow (hcounts.2.1 o m x hx) (by omega))
-    (hbus.forms.grow (by omega)) (listBound_grow hbus.point (by omega)) (listBound_grow (hcp _) z₈)
-    (listBound_grow (hfp _) z₈) htarget (by rw [fpLength]; exact forms) (by simp [xiLength])) ?_
+    (hbus.forms.grow (by omega)) (listBound_grow hbus.point (by omega))
+    (listBound_grow (hfp _) z₈) htarget (by rw [fpLength]; exact forms)) ?_
   rintro ev u₉ b₉ run₉ hb₉ z₉ hu₉ hev
-  have widths := (tableSumcheckU_widths counts bus.forms _ _ bus.point target facts.count).run run₉
+  have widths := (tableSumcheckU_widths counts bus.forms _ bus.point target facts.count).run run₉
   have keccakPoint := (runs.points counts bus.forms _ _ bus.point target).run run₉
-  have tablePoints := (tableSumcheckU_pointLengths counts bus.forms _ _ bus.point target).run run₉
+  have tablePoints := (tableSumcheckU_pointLengths counts bus.forms _ bus.point target).run run₉
   refine RecordingRun.sample hb₉ hu₉ fun c u₁₀ b₁₀ hb₁₀ z₁₀ hu₁₀ _ hcv => ?_
   have words (k : Nat) (hk : k < 4) : ValBound (ws.map Val.ofWord)[k] b₁₀ := by
     rw [Vector.getElem_map]
     exact valBound_ofWord (Nat.lt_of_lt_of_le (hw _ (Vector.mem_toList_iff.mpr (Vector.getElem_mem hk))) (by omega))
   let before := bus.claims ++ tableColumns ev
-  let pt := c :: List.replicate ((l.placement Spec.Verifier.memory0).variableCount - 1) (Val.constant 0)
+  let pt := c :: List.replicate ((l.placement LeanVM.Protocol.Verifier.memory0).variableCount - 1) (Val.constant 0)
   have beforeBound : ColumnsBound before b₁₀ := fun x m => (List.mem_append.mp m).elim
     (fun m => ⟨listBound_grow (hbus.claims x m).1 (by omega), valBound_grow (hbus.claims x m).2 (by omega)⟩)
     (fun m => (tableColumns_bound ev (hev.grow (by omega)) x m))
@@ -175,16 +178,18 @@ theorem walkU_recordingStage {code : List K} {cap : Nat} {r : Range}
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at mx
         exact .inr (by rw [mx])
   rintro claims u₁₁ b₁₁ - hb₁₁ z₁₁ hu₁₁ ⟨hclaims, claimsLength, claimsFrom⟩
-  have evLength : ev.length = Spec.Verifier.tableWidths.length := by simpa using congrArg List.length widths
-  have keccakIndex : Spec.Verifier.opKeccak < ev.length := by rw [evLength]; decide
-  have vsLength : (ev[Spec.Verifier.opKeccak]!).2.length = Spec.Verifier.keccakColumns.length := by
-    have h := congrArg (·[Spec.Verifier.opKeccak]?) widths
-    simp only [Spec.Verifier.tableWidths, List.getElem?_map, List.getElem?_eq_getElem keccakIndex,
-      List.getElem?_eq_getElem (show Spec.Verifier.opKeccak < Spec.Verifier.tables.length by decide),
+  have evLength : ev.length = LeanVM.Protocol.Verifier.tableWidths.length := by simpa using congrArg List.length widths
+  have keccakIndex : LeanVM.Protocol.Verifier.opKeccak < ev.length := by rw [evLength]; decide
+  have vsLength : (ev[LeanVM.Protocol.Verifier.opKeccak]!).2.length = LeanVM.Protocol.Verifier.keccakColumns.length :=
+      by
+    have h := congrArg (·[LeanVM.Protocol.Verifier.opKeccak]?) widths
+    simp only [LeanVM.Protocol.Verifier.tableWidths, List.getElem?_map, List.getElem?_eq_getElem keccakIndex,
+      List.getElem?_eq_getElem (show LeanVM.Protocol.Verifier.opKeccak < LeanVM.Protocol.Verifier.tables.length by
+                                 decide),
       Option.map_some, Option.some.injEq] at h
     rw [getElem!_pos ev _ keccakIndex, h]
     rfl
-  obtain ⟨hpt, hvs⟩ := RowsBound.index (hev.grow (by omega) : RowsBound ev b₁₁) Spec.Verifier.opKeccak
+  obtain ⟨hpt, hvs⟩ := RowsBound.index (hev.grow (by omega) : RowsBound ev b₁₁) LeanVM.Protocol.Verifier.opKeccak
   refine RecordingRun.bind (keccakClaims_stage hb₁₁ hu₁₁ _ _
     (fun v m => hvs v (List.mem_of_mem_drop (List.mem_of_mem_take m)))
     (fun v m => hvs v (List.mem_of_mem_drop (List.mem_of_mem_take m)))
@@ -267,7 +272,8 @@ private theorem seed_pinState {i : Input} {u : Bytes} {iv : Digest256} {ws : Dig
 
 /-- The walk of the range of a capacity records for any input and proof hints. -/
 theorem walkU_records {code : List K} {cap : Nat} {r : Range}
-    {l : Spec.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) (i : Input)
+    {l : LeanVM.Protocol.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) (i :
+                                                                                                                    Input)
     (u : Bytes) : ∃ f, recordedFrontU l r code i u f := by
   obtain ⟨ws,b,t,a,pub,seed,sync,inputs,-⟩ := honest_front_start code i u
   obtain ⟨res,v,c,run,-⟩ :=
@@ -279,7 +285,8 @@ theorem walkU_records {code : List K} {cap : Nat} {r : Range}
 /-- A front recording of the range of a capacity ends allocated, with a ready transcript, no pending sponge value, the
 constant zero and an opening that WHIR on the pool can record. -/
 theorem recordedFrontU_state {code : List K} {cap : Nat} {r : Range}
-    {l : Spec.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input}
+    {l : LeanVM.Protocol.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i :
+                                                                                                                    Input}
     {u : Bytes} {f : FrontTraceU} (front : recordedFrontU l r code i u f) :
     Allocated f.builder ∧ Ready f.transcript f.builder ∧ f.transcript.sponge.pending = [] ∧
       f.builder.constants[(0 : UInt64)]? = some 0 ∧ OpeningRecordable f.result.opening f.builder := by
@@ -301,7 +308,7 @@ theorem recordedFrontU_state {code : List K} {cap : Nat} {r : Range}
 /-- The basis of each run of the walk of the range of a capacity runs at each later bounded point of the length of the
 stack. -/
 theorem walkU_basis_replay {code : List K} {cap : Nat} {r : Range}
-    {l : Spec.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l)
+    {l : LeanVM.Protocol.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l)
     {s b : Builder} {t u : Transcript} {input : Digest} {res : Universal.WalkResult} (hs : Allocated s)
     (ht : Ready t s) (zero : s.constants[(0 : UInt64)]? = some 0) (hw : Bounded input s)
     (run : ((Universal.walk l r input).run t).run s = some ((res, u), b)) :

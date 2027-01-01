@@ -3,9 +3,7 @@ module
 public import VerifierCircuit.Proof.KeccakUPad
 public import VerifierCircuit.Proof.KeccakUSponge
 public import VerifierCircuit.Proof.WalkAt
-public import LeanPCS.Spec.VerifierCircuit.Universal.Transcript
-
-open LeanPCS
+public import Spec.VerifierCircuit.Universal.Transcript
 
 /-! # What the Keccak reduction needs from the switched sumcheck
 
@@ -21,8 +19,10 @@ The proofs of the reduction use the facts of the switched sumcheck through the s
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
 
 /-- The entries of `xs` at the places where `bits` is true, in order. -/
 def activeOf {α : Type} (bits : List Bool) (xs : List α) : List α :=
@@ -122,7 +122,7 @@ structure SwitchedExtract (At : ∀ {α β : Type}, (Word → UInt64) → Builde
       ∧ ∀ x ∈ r.2, ValBound x s) →
     bits.length = rounds.length →
     At w s t (switchedSumcheck claim count rounds)
-      (Spec.Verifier.sumcheck (eval w claim) count (activeOf bits (rounds.map fun r => r.2.map (eval w))))
+      (LeanVM.Protocol.Verifier.sumcheck (eval w claim) count (activeOf bits (rounds.map fun r => r.2.map (eval w))))
       (fun r => (activeOf bits (r.1.map (eval w)), eval w r.2))
       (fun r b => ListBound r.1 b ∧ ValBound r.2 b ∧ r.1.length = rounds.length)
       (rounds.map (fun r => eval w r.1) = bits.map bitValue) (fun r => ZerosOf bits (r.1.map (eval w)))

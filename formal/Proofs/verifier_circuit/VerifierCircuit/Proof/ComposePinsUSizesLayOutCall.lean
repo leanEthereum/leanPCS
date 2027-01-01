@@ -15,13 +15,13 @@ spans stay below the order of `x`, a start with the cells of a span is the only 
 never share a span, and the runs before a run of one block lie apart from it.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] lexOrd
 
@@ -62,14 +62,14 @@ private theorem map_eq_of_forall₂ {α β γ : Type} {f : α → γ} {g : β �
   | _, _, .nil => rfl
   | _, _, .cons r rest => by rw [List.map_cons,List.map_cons,h _ _ r,map_eq_of_forall₂ h rest]
 
-private theorem stackOffsets_length (l : List Nat) : (Spec.Verifier.stackOffsets l).1.length = l.length := by
+private theorem stackOffsets_length (l : List Nat) : (LeanVM.Protocol.Verifier.stackOffsets l).1.length = l.length := by
   have fold : ∀ (f : Nat → Nat) (order : List Nat) (acc : List Nat × Nat),
       (order.foldl (fun acc i => (acc.1.set i acc.2,acc.2 + f i)) acc).1.length = acc.1.length := by
     intro f order
     induction order with
     | nil => intro; rfl
     | cons i rest ih => intro acc; rw [List.foldl_cons,ih]; simp
-  unfold Spec.Verifier.stackOffsets
+  unfold LeanVM.Protocol.Verifier.stackOffsets
   exact (fold _ _ _).trans (by simp)
 
 private theorem Apart.none_left {v v' : Val} (h : v.cells = none) : Apart v v' :=
@@ -264,7 +264,7 @@ theorem layOut_ok : LayOutFacts := by
       rw [List.zipIdx_map_snd]; exact List.nodup_range' ..
     refine SSteps.bind (start_fold O.kappas groups[i].1 i u4.parent.size s.parent.size (others groups spans i) []
       ho4 hT4 (Nat.le_refl _) (fun y m => (spanOk y (List.mem_filter.mp m).1).quiet q4) nd
-      (.inl ⟨0,by simp [Spec.Verifier.gpow],fun y m => absurd m List.not_mem_nil,rfl⟩))
+      (.inl ⟨0,by simp [LeanVM.Protocol.Verifier.gpow],fun y m => absurd m List.not_mem_nil,rfl⟩))
       fun u5 start O5 _ ⟨q5,ho5,hT5,k5,hs5⟩ => ?_
     rw [List.nil_append] at hs5
     refine SSteps.bind (SSteps.option (R := fun t k p => t = u5 ∧ p = O5 ∧ O.kappas[groups[i].1]? = some k)
@@ -336,7 +336,7 @@ theorem layOut_ok : LayOutFacts := by
     rw [List.length_flatten,← map_eq_of_forall₂ (f := fun x : Source × Nat => x.2) (g := List.length)
       (fun x P h => h.symm) hlen']
     simpa using groups_sum_of_mapM (fun _ => 1) hgroups
-  have indices : kappas.length ≤ (Spec.Verifier.stackOffsets (sizes.map fun x => x.value)).1.length := by
+  have indices : kappas.length ≤ (LeanVM.Protocol.Verifier.stackOffsets (sizes.map fun x => x.value)).1.length := by
     rw [stackOffsets_length,List.length_map,← hsz.length_eq]
   refine SSteps.pure ⟨q3.trans (q6.trans q7),ho6.grow q7.size,hT6,
     sum_map_mono fun k m => Nat.pow_le_pow_right (by decide) (kappaOf k m),by simp [hpow,flat]; omega,?_,Ps,?_,?_,?_,

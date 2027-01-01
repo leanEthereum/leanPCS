@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.WhirLevelURecordsSteps
 public import VerifierCircuit.Proof.WalkOodUForward
 public import VerifierCircuit.Proof.WalkForwardDigest
 
-open LeanPCS
-
 /-! # Masked switched steps from an accepting stock run
 
 A list of switched steps whose selectors read `m` ones and then zeros replays `m` stock steps, and the other steps read
@@ -19,7 +17,9 @@ keeps an invariant of the sponge that fixes the tags of its pending values, as t
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The stock program of `n` switched steps whose selectors read `m` ones and then zeros. -/
 def maskStock {β : Type} (p : VerifierProgram β) (y₀ : β) : Nat → Nat → VerifierProgram (List β)
@@ -211,11 +211,11 @@ theorem residualStep_empty {s : Builder} {t : Transcript} {sel : Val} {blocks : 
       (fun r b => (r.1.length = 4 * blocks.length ∧ ∀ x ∈ r.1, ValBound x b) ∧ ValBound r.2 b) := by
   obtain ⟨⟨res, u₁⟩, b₁, run₁, hb₁, e₁, ⟨hu₁, hl₁, hres⟩, hg₁⟩ :=
     blocks_stage (t := { t with cursor := { proof := [] }, reads := false }) hs ht clear hb head
-  obtain ⟨u₂, b₂, run₂, hb₂, sb₂, ab₂, hon₂, sp₂⟩ := grindCheckIf_zero_forward Spec.Verifier.Whir.queryGrindingBits
+  obtain ⟨u₂, b₂, run₂, hb₂, sb₂, ab₂, hon₂, sp₂⟩ := grindCheckIf_zero_forward LeanVM.Parameters.Whir.queryGrindingBits
     (by decide) hb₁ hu₁ (e₁.honest hon) (valBound_grow hsel e₁.size)
     ((eval_agrees hsel (e₁.agrees fun _ _ => rfl)).trans zero)
   obtain ⟨⟨x, u₃⟩, b₃, run₃, hb₃, e₃, hu₃, hx₃⟩ := sample_stage hb₂ sp₂
-  have tail : ((do Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits; Transcript.sample).run
+  have tail : ((do Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits; Transcript.sample).run
       u₁).run b₁ = some ((x, u₃), b₃) := by
     simp [StateT.run_bind, run₂, run₃]
   have lengths : res.map List.length = List.replicate blocks.length 4 := by
@@ -258,11 +258,11 @@ theorem nextStep_empty {s : Builder} {t : Transcript} {sel : Val} {ood : List Va
     ood_stage hb₁ hu₁ (fun v hv => valBound_grow (hood v hv) e₁.size) head
   obtain ⟨⟨v, u₃⟩, b₃, run₃, hb₃, e₃, hu₃, hv₃⟩ := nextScalar_stage hb₂ hu₂
   have e := e₁.trans (e₂.trans e₃)
-  obtain ⟨u₄, b₄, run₄, hb₄, sb₄, ab₄, hon₄, sp₄⟩ := grindCheckIf_zero_forward Spec.Verifier.Whir.queryGrindingBits
+  obtain ⟨u₄, b₄, run₄, hb₄, sb₄, ab₄, hon₄, sp₄⟩ := grindCheckIf_zero_forward LeanVM.Parameters.Whir.queryGrindingBits
     (by decide) hb₃ hu₃ (e.honest hon) (valBound_grow hsel e.size)
     ((eval_agrees hsel (e.agrees fun _ _ => rfl)).trans zero)
   obtain ⟨⟨x, u₅⟩, b₅, run₅, hb₅, e₅, hu₅, hx₅⟩ := sample_stage hb₄ sp₄
-  have tail : ((do Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits; Transcript.sample).run
+  have tail : ((do Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits; Transcript.sample).run
       u₃).run b₃ = some ((x, u₅), b₅) := by
     simp [StateT.run_bind, run₄, run₅]
   have grow := sb₄.trans e₅.size
@@ -304,14 +304,14 @@ theorem grindSample_bind {γ δ : Type} {s : Builder} (t : Transcript) {sel : Va
     (h : ∀ x u b y, ForwardPrefixU s t b u → ValBound x b → (∀ w, Agrees w b → eval w x = y) →
       ForwardU b u (k x) (p y) C S) :
     ForwardU s t (do
-        Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+        Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
         let x ← Transcript.sample
         k x)
       (do
-        VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+        VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
         let y ← VerifierProgram.sampleChallenge
         p y) C S := by
-  have chain := (grindIfSample_forward s t Spec.Verifier.Whir.queryGrindingBits (by decide) hsel).bind h
+  have chain := (grindIfSample_forward s t LeanVM.Parameters.Whir.queryGrindingBits (by decide) hsel).bind h
   simpa only [bind_assoc, VerifierProgram.bind_assoc'] using chain
 
 /-- The residual step where the block masks read `m` ones, with the first block mask the constant one: `m` reads of four
@@ -328,11 +328,11 @@ theorem residualStep_forward {s : Builder} (t : Transcript) {sel : Val} {blocks 
       ValBound sel b → res.length = blocks.length → (∀ x ∈ res, x.length = 4 ∧ ∀ y ∈ x, ValBound y b) →
       (∀ w, Agrees w b → res.map (List.map (eval w)) = ys) →
       ForwardU b u (do
-          Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+          Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
           let x ← Transcript.sample
           Pure.pure (res.flatten, x))
         (do
-          VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+          VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
           let y ← VerifierProgram.sampleChallenge
           Pure.pure (ys.flatten, y))
         (fun r b => (r.1.length = 4 * blocks.length ∧ ∀ x ∈ r.1, ValBound x b) ∧ ValBound r.2 b)
@@ -414,7 +414,7 @@ theorem residualStep_forward {s : Builder} (t : Transcript) {sel : Val} {blocks 
         rw [Nat.add_sub_add_right, ← List.cons_append, List.flatten_append, List.flatten_replicate_replicate,
           Nat.mul_comm]
       calc _ = (do
-            VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+            VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
             let y ← VerifierProgram.sampleChallenge
             Pure.pure ((x :: (xs ++ List.replicate (rest.length - m') (List.replicate 4 (0 : E)))).flatten, y)) := rfl
         _ = _ := by rw [flat]; rfl
@@ -454,12 +454,12 @@ theorem nextStep_forward {s : Builder} (t : Transcript) {sel : Val} {ood : List 
       ValBound sel b → oods.length = ood.length → ListBound oods b → (∀ w, Agrees w b → oods.map (eval w) = zs) →
       ForwardU b u (do
           let value ← Transcript.nextScalar
-          Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits
+          Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits
           let first ← Transcript.sample
           Pure.pure ((root, oods), value, first))
         (do
           let value ← VerifierProgram.readScalar
-          VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+          VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
           let first ← VerifierProgram.sampleChallenge
           Pure.pure (((), zs), value, first))
         (fun r b => (Bounded r.1.1 b ∧ (r.1.2.length = ood.length ∧ ∀ x ∈ r.1.2, ValBound x b)) ∧

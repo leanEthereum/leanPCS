@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.LeafClaimsRecords
 public import VerifierCircuit.Proof.FinishUPortsCounts
 public import VerifierCircuit.Proof.SizesUAnnounced
 
-open LeanPCS
-
 /-! # The ladder in `K`
 
 Where the entries of the one-hots of the stack log and the rate are in `K`, the recording of `ladderOf` from a builder
@@ -17,8 +15,10 @@ whose cell zero is the constant zero keeps it, and the activity bit and the tree
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
 open LeafClaims
 
 theorem zeroKept_lift {α : Type} (o : Option α) : ZeroKept (liftM o : Build α) (fun a => o = some a) := by

@@ -12,8 +12,6 @@ This file generalizes `Pi2.Sound.End` to a target. The evaluated check at every 
 soundness on the target (`pi2Sound_of_checks`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -21,7 +19,7 @@ open Security
 namespace Chain.Target
 
 open Spec Spec.Pi2 Pi2.Sound
-open LeanPCS.Security.Pi1 (Budget FrameAdversary probability)
+open Security.Pi1 (Budget FrameAdversary probability)
 
 variable {T : Target}
 

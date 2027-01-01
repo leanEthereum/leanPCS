@@ -11,13 +11,13 @@ that agree up to their values give one reduction (`verifyKeccak_erase`). It runs
 over the step and slot coordinates, and records one topology for any hints.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The reduction does not read the value of the height one-hot. -/
 theorem verifyKeccak_erase (height : OneHot) (h : Nat) (inst out : List Val) (ov : Val) (inputs : List Val) (iv : Val) :

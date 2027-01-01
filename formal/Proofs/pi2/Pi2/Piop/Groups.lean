@@ -1,7 +1,7 @@
 module
 
-public import LeanPCS.Spec.Pi2.VerifierSpec
-public import LeanPcs.Common.FieldLaws
+public import Spec.Pi2.VerifierSpec
+public import Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Tactic.Ring
 
@@ -14,13 +14,11 @@ more by their formula relative to their role, role `0` (`groupsOf`). Every pair 
 (`groupsOf_key`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2
+open LeanVM.Parameters Spec.Pi2
 
 /-- A pair's key in `c`'s grouping: (role, formula), relative to the role in rows of 32 or more. -/
 def pairKey (c : Circuit) (p : Pair) : Nat × Formula :=

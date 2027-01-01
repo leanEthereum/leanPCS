@@ -11,14 +11,14 @@ A form's value at the stacks is its constant plus each stack's words against the
 coefficient (`formValue_affAdd`), so the form of `Bus.combine` has the value of the `ρ` batch (`combineEq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM)
 
 /-- A read's value is its column's words against the read's weight on its stack. -/
 theorem readValue_eq (bus : Bus E) (S : ℕ → ℕ → E) (j n : ℕ)

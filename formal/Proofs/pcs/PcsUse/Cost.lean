@@ -23,8 +23,6 @@ scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 
   evaluation of the ladders.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
@@ -33,11 +31,12 @@ namespace LeanPcs.Zk.Masked.Calls
 
 open LeanPcs.Zk.Calls
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPCS.Spec.Prover (Script grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.Verifier
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Prover (grindTries)
+open LeanVM.Prover (findNonceBelow)
 open OracleComp OracleSpec
 
 /-! ## The levels' budget -/
@@ -54,13 +53,13 @@ def levelsCost (c : Costs) (logN : Nat) : Nat → List Level → Nat
   | _, [] => 0
   | a, [l] =>
     l.whir.fold * (2 * c.read + grindCost c l.foldGrindingBits + c.sample) +
-      (2 ^ (logN - (a + l.whir.fold)) * c.read + grindCost c Spec.Verifier.Whir.queryGrindingBits + l.whir.queries *
+      (2 ^ (logN - (a + l.whir.fold)) * c.read + grindCost c LeanVM.Parameters.Whir.queryGrindingBits + l.whir.queries *
         c.sample +
         c.query l.whir.queries + (logN - (a + l.whir.fold)) * (2 * c.read + c.sample))
   | a, l :: next :: rest =>
     l.whir.fold * (2 * c.read + grindCost c l.foldGrindingBits + c.sample) +
       (c.commit (levelHeight (logN - (a + l.whir.fold)) next.whir) + (logN - (a + l.whir.fold)) * c.sample +
-        c.read + grindCost c Spec.Verifier.Whir.queryGrindingBits + l.whir.queries * c.sample + c.sample +
+        c.read + grindCost c LeanVM.Parameters.Whir.queryGrindingBits + l.whir.queries * c.sample + c.sample +
         c.query l.whir.queries + levelsCost c logN (a + l.whir.fold) (next :: rest))
 
 section Pieces
@@ -148,7 +147,7 @@ theorem whirLevels_cost' (hmQ : ∀ a b, a ≤ b → c.query a ≤ c.query b) (l
         unfold levelHeight; omega
       refine PCost.bind (Q := fun _ ↦ True)
         (a := c.commit (levelHeight (logN - (s.alphas.length + level.fold)) next)) ?_ (by omega) fun _ _ ↦ ?_
-      · exact ⟨hh, le_rfl, hnl.1, le_rfl, trivial⟩
+      · exact ⟨hh, hnl.1, le_rfl, trivial⟩
       generalize hmu : logN - (s.alphas.length + level.fold) = mu
       refine PCost.bind (sampleChallenges_cost _) (a := mu * c.sample) (by omega) fun _ _ ↦ ?_
       refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
@@ -177,7 +176,7 @@ end Program
 
 /-- **The verifier's program's budget at a shape**: its levels, `0` outside the valid shapes. -/
 def programCost (c : Costs) (shape : Shape) : Nat :=
-  match ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder shape.n with
   | some levels => levelsCost c shape.n 0 levels
   | none => 0
 
@@ -191,7 +190,7 @@ theorem fits_of_crude {levels : List Level} (h : Crude levels) : Fits levels :=
 
 /-- **The ladder of a valid shape**: a first level and the others, which fit. -/
 theorem ladder_fits {shape : Shape} (h : shape.Valid) :
-    ∃ (first : Level) (rest : List Level), ladder shape.n shape.logInvRate = some (first :: rest) ∧
+    ∃ (first : Level) (rest : List Level), Spec.LeanPcs.ladder shape.n = some (first :: rest) ∧
       Fits (first :: rest) := by
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude h
   exact ⟨first, rest, hl, fits_of_crude hcr⟩
@@ -207,7 +206,7 @@ theorem fits_costs {levels : List Level} (hf : Fits levels) {n : Nat} (hn : n �
 /-- **The commitment's budget**: the first level's tree, `5` calls a leaf of `64` words and one a node, `0` outside
 the valid shapes. -/
 def commitCost (shape : Shape) : Nat :=
-  match ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder shape.n with
   | some (first :: _) => 2 ^ levelHeight shape.n first.whir * 5
   | _ => 0
 
@@ -233,13 +232,13 @@ include hc
 theorem commitH_cost' (shape : Shape) (words : Vector K (2 ^ shape.n)) :
     Common.QueryCostAtMost (Prover.commitH H shape words) w (commitCost shape) := by
   unfold Prover.commitH commitCost
-  rcases hl : ladder shape.n shape.logInvRate with _ | _ | ⟨first, rest⟩
+  rcases hl : Spec.LeanPcs.ladder shape.n with _ | _ | ⟨first, rest⟩
   · exact cost_pure _ _
   · exact cost_pure _ _
   · dsimp only
     refine cost_bind (a := 2 ^ levelHeight shape.n first.whir * 5) (b := 0)
       ((LeanPcs.Zk.Calls.buildTreeH_cost hc _ 64 _
-      (fun x ↦ (stackWordFast_length _ _ _ _).le)).mono (by
+      (fun x ↦ (stackWordFast_length _ _ _ _ _).le)).mono (by
         have h5 : blocks (8 * 64) + 1 = 5 := by decide
         rw [h5])) (fun _ ↦ cost_pure _ 0) (by omega)
 
@@ -249,7 +248,7 @@ theorem proveH_cost' {shape : Shape} (hv : shape.Valid) (committed : Prover.Comm
     Common.QueryCostAtMost (Prover.proveH H F committed point fuel) w (openCost fuel shape) := by
   obtain ⟨first, rest, hl, hf⟩ := ladder_fits hv
   simp only [Prover.proveH, hl, openCost, programCost]
-  have hn := hv.2.1
+  have hn := hv.2
   unfold Spec.LeanPcs.maxVariables at hn
   refine cost_bind (a := 8) ((claimSeedWith_cost hc _ _ _).mono (claimSeed_le hv)) (fun _ ↦ ?_) le_rfl
   refine (runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _
@@ -265,7 +264,7 @@ theorem proveStopH_cost' {shape : Shape} (hv : shape.Valid) (committed : Prover.
     Common.QueryCostAtMost (proveStopH H F committed point fuel) w (openCost fuel shape) := by
   obtain ⟨first, rest, hl, hf⟩ := ladder_fits hv
   simp only [proveStopH, hl, openCost, programCost]
-  have hn := hv.2.1
+  have hn := hv.2
   unfold Spec.LeanPcs.maxVariables at hn
   refine cost_bind (a := 8) ((claimSeedWith_cost hc _ _ _).mono (claimSeed_le hv)) (fun _ ↦ ?_) le_rfl
   refine (runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _
@@ -282,20 +281,20 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
     Common.QueryCostAtMost (verifyFoldsH H F shape commitment claim proof) w (foldsCost shape) := by
   obtain ⟨first, rest, hl, hf⟩ := ladder_fits hv
   simp only [verifyFoldsH, hl, foldsCost, programCost]
-  have hn := hv.2.1
+  have hn := hv.2
   unfold Spec.LeanPcs.maxVariables at hn
   refine cost_bind (a := 8) ((claimSeedWith_cost hc _ _ _).mono (claimSeed_le hv)) (fun _ ↦ ?_) le_rfl
   refine cost_bind (b := 0)
-    (runH_cost hc 54 192 (post := fun _ ↦ True) _ _ _
+    (runWithHash_cost hc 54 192 (post := fun _ ↦ True) _ _ _
       (verifyWhir_cost' (fun a b hab ↦ Nat.mul_le_mul_right _ hab) (first :: rest) _ _ _
         (fits_costs hf hn le_rfl le_rfl)) ?_) (fun r ↦ ?_) (by omega)
   · intro r hr
     obtain rfl := List.mem_singleton.1 hr
     have h1 := (hf first (by simp)).2
-    refine ⟨?_, le_rfl, ?_⟩
+    refine ⟨?_, ?_⟩
     · show shape.n - first.whir.fold + first.whir.logInvRate ≤ 54
       omega
-    · unfold Shape.lanes Spec.Verifier.Whir.initialFold
+    · unfold Shape.lanes LeanPcs.lanes LeanVM.Parameters.Whir.initialFold
       norm_num
   · split
     · exact cost_pure _ _
@@ -303,9 +302,9 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
 
 variable {L : ZkLayout} in
 /-- **The commitment in a layout** within `commitCost`. -/
-theorem zkCommitH_cost' {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
+theorem zkCommitH_cost' {n : Nat} (data : Vector K (L.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (maskedCommitH L H logInvRate data masks) w (commitCost ⟨n + 2, logInvRate⟩) := by
+    Common.QueryCostAtMost (maskedCommitH L H data masks) w (commitCost ⟨n + 2⟩) := by
   unfold maskedCommitH
   split
   · exact cost_pure _ _
@@ -313,10 +312,10 @@ theorem zkCommitH_cost' {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen
 
 variable {L : ZkLayout} in
 /-- **The stopped opening in a layout** within the opening's and the verifier's run's budgets. -/
-theorem zkProveStopH_cost'' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
-    (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
+theorem zkProveStopH_cost'' {n : Nat} (hv : ZkValid n)
+    (committed : Prover.Committed ⟨n + 2⟩) (p : Vector E n) (fuel : Nat) :
     Common.QueryCostAtMost (zkProveStopH L H F committed p fuel) w
-      (openCost fuel ⟨n + 2, logInvRate⟩ + foldsCost ⟨n + 2, logInvRate⟩) := by
+      (openCost fuel ⟨n + 2⟩ + foldsCost ⟨n + 2⟩) := by
   unfold zkProveStopH
   split
   · exact cost_pure _ _
@@ -333,34 +332,34 @@ end Counts
 /-! ## The numbers at leanPCS's shapes of `2^24`, `2^26` and `2^28` words at rate `1/2` -/
 
 /-- `2^24` words: `15` fold grinds (none at level `0`), `4` query grinds. -/
-theorem openCost_24 : openCost grindTries ⟨24, 1⟩ ≤ 19 * 2 ^ 26 + 2 ^ 23 := by decide +kernel
+theorem openCost_24 : openCost grindTries ⟨24⟩ ≤ 19 * 2 ^ 26 + 2 ^ 23 := by decide +kernel
 
 /-- `2^26` words: `15` fold grinds (none at level `0`), `4` query grinds. -/
-theorem openCost_26 : openCost grindTries ⟨26, 1⟩ ≤ 19 * 2 ^ 26 + 2 ^ 23 := by decide +kernel
+theorem openCost_26 : openCost grindTries ⟨26⟩ ≤ 19 * 2 ^ 26 + 2 ^ 23 := by decide +kernel
 
 /-- `2^28` words: `20` fold grinds (none at level `0`), `5` query grinds. -/
-theorem openCost_28 : openCost grindTries ⟨28, 1⟩ ≤ 25 * 2 ^ 26 + 2 ^ 25 := by decide +kernel
+theorem openCost_28 : openCost grindTries ⟨28⟩ ≤ 25 * 2 ^ 26 + 2 ^ 25 := by decide +kernel
 
-/-- The verifier's run at `⟨26, 1⟩` makes at most `2^16` calls (level `0`'s `345` queries). -/
-theorem foldsCost_26 : foldsCost ⟨26, 1⟩ ≤ 2 ^ 16 := by decide +kernel
+/-- The verifier's run at `⟨26⟩` makes at most `2^16` calls (level `0`'s `345` queries). -/
+theorem foldsCost_26 : foldsCost ⟨26⟩ ≤ 2 ^ 16 := by decide +kernel
 
-/-- The verifier's run at `⟨28, 1⟩` makes at most `2^16` calls. -/
-theorem foldsCost_28 : foldsCost ⟨28, 1⟩ ≤ 2 ^ 16 := by decide +kernel
+/-- The verifier's run at `⟨28⟩` makes at most `2^16` calls. -/
+theorem foldsCost_28 : foldsCost ⟨28⟩ ≤ 2 ^ 16 := by decide +kernel
 
-/-- A commitment at `⟨24, 1⟩` makes at most `5 · 2^19` calls. -/
-theorem commitCost_24 : commitCost ⟨24, 1⟩ ≤ 5 * 2 ^ 19 := by decide +kernel
+/-- A commitment at `⟨24⟩` makes at most `5 · 2^19` calls. -/
+theorem commitCost_24 : commitCost ⟨24⟩ ≤ 5 * 2 ^ 19 := by decide +kernel
 
-/-- A commitment at `⟨26, 1⟩` makes at most `5 · 2^21` calls. -/
-theorem commitCost_26 : commitCost ⟨26, 1⟩ ≤ 5 * 2 ^ 21 := by decide +kernel
+/-- A commitment at `⟨26⟩` makes at most `5 · 2^21` calls. -/
+theorem commitCost_26 : commitCost ⟨26⟩ ≤ 5 * 2 ^ 21 := by decide +kernel
 
-/-- A commitment at `⟨28, 1⟩` makes at most `5 · 2^23` calls. -/
-theorem commitCost_28 : commitCost ⟨28, 1⟩ ≤ 5 * 2 ^ 23 := by decide +kernel
+/-- A commitment at `⟨28⟩` makes at most `5 · 2^23` calls. -/
+theorem commitCost_28 : commitCost ⟨28⟩ ≤ 5 * 2 ^ 23 := by decide +kernel
 
 end LeanPcs.Zk.Masked.Calls
 
 namespace PcsUse
 
-open LeanPcs Security.LeanPcs Spec.Field
+open LeanPcs Security.LeanPcs LeanVM.Parameters
 open LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls
 open LeanPcs.Zk.Calls (HashCost)
 open LeanPcs.Zk.Calls (HashCost blocks)
@@ -397,7 +396,7 @@ grinds' searches nearly all of them). -/
 theorem prove_cost' {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Prover.Committed shape)
     (z : Vector E shape.n) :
     (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost
-      (openCost Spec.Prover.grindTries shape) := by
+      (openCost LeanVM.Prover.grindTries shape) := by
   rw [LeanPcs.Prover.prove_eq_proveH, Rpm.queryCostAtMost_permutationCallCost_iff,
     LeanPcs.Prover.proveH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
       (fun x f ↦ Rpm.toOracleComp_bind x f)]

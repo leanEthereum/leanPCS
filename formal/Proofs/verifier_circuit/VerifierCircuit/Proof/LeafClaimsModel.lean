@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.LeafClaims
 public import VerifierCircuit.Proof.SizesUBase
 
-open LeanPCS
-
 /-!
 # What one opening adds to the value model
 
@@ -21,8 +19,12 @@ openings add in turn.
 
 namespace VerifierCircuit.Proof.LeafClaims
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit HashPool
-open LeanPcs.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit HashPool
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
 
 private theorem eOfNat_lane {n : ℕ} (hn : n < 2 ^ 64) : (eOfNat n).c0.lane.toNat = n := by
   simp only [eOfNat, ofK, K.ofBits, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]

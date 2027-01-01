@@ -11,13 +11,12 @@ table `tTable` of the data and of masks read at their positions (`tTab`), the po
 shuffled point (`tShuffleN`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.T
 
-open LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir
+open LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Whir LeanVM.Protocol
+  LeanVM.Protocol.Whir
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 open LeanPcs.Zk (evalWords)
 open OracleComp OracleSpec
@@ -47,10 +46,10 @@ def tPt {n : ℕ} (p : Vector E n) : Vector E (n + 2) :=
 /-- **`T`'s pruned layout as a masked layout.** -/
 @[instance_reducible]
 noncomputable def tZkLayout : ZkLayout where
-  Valid n logInvRate := n = tDataVars ∧ logInvRate = Spec.Frame.logInvRate
-  decValid _ _ := inferInstance
+  Valid n := n = tDataVars
+  decValid _ := inferInstance
   valid_zk h := by
-    obtain ⟨rfl, rfl⟩ := h
+    obtain rfl := h
     decide
   dataLen _ := tDataLen
   table data masks := tTab data masks
@@ -59,7 +58,7 @@ noncomputable def tZkLayout : ZkLayout where
   hides := wHides
   value {n} data p := evalWords (tTab (n := n) data (Vector.replicate _ 0)) (tPt p).toList
   rowBlock := tBlock
-  good n logInvRate p c := LeanPcs.Zk.good n logInvRate (tShuffleN p) c ∧ wHides p = true
+  good n p c := LeanPcs.Zk.good n (tShuffleN p) c ∧ wHides p = true
   goodError := 15 / 2 ^ 192
   goodError_nonneg := by positivity
 

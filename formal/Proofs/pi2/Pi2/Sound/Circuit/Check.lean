@@ -24,14 +24,12 @@ circuit `adapt L`, each an evaluable check whose meaning the lemmas below state:
   (`placeOf`: its producer, or a free value's anchor).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec.Field Spec.Pi2 Pi2.Circuit LeanPcs.Field
-open LeanPCS.Spec.Pi2.Compile (noneV Trace)
+open LeanVM.Parameters Spec.Pi2 Pi2.Circuit LeanPcs.Field
+open Spec.Pi2.Compile (noneV Trace)
 
 /-- A block holds row `y` (`Lay.regionAt`'s test). -/
 def holdsRow (y : Nat) (b : Layout.Block) : Bool := decide (b.row ≤ y ∧ y < b.row + 2 ^ b.logRows)

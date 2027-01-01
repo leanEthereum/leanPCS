@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.ComposePinsFrontBus
 import LeanPcs.Field
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {ok : Builder → Prop} {G : Builder → Ext → Prop} {s s₀ t : Builder} {tr : Transcript}

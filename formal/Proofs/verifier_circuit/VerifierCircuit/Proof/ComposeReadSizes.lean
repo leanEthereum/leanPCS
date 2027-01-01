@@ -5,13 +5,12 @@ public import VerifierCircuit.Proof.ComposePrefix
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WalkRoundAllocation
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field Spec.Verifier.Compile Spec.Verifier
+open Spec.VerifierCircuit LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakHash (digestHalves)
 
 theorem size_fields {α : Type} {vs : List α} (n : Nat) (len : vs.length = 2+n) :
     ∃ mem rows rate, vs = mem :: (rows ++ [rate]) ∧ rows.length = n := by

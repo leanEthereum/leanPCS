@@ -22,17 +22,18 @@ equal with probability at most `m2Error` over the masks.
 * **The union bound** over the pairs of leaves (`plantedCollide_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk.M2
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.ZkAlg
-open LeanPCS.Spec.Prover (stackWordFast)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol LeanVM.Protocol.Whir
+  LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.ZkAlg
+open LeanVM.Prover (stackWordFast)
 open OracleComp
 open scoped ENNReal
 
@@ -162,12 +163,12 @@ theorem normVanishingAt_zero_injective : Function.Injective (normVanishingAt 0) 
 /-- **Rows with the same bytes have the same lanes.** -/
 theorem laneAt_eq_of_bytes_eq (he : e + 7 ≤ 64) (R : ℕ) (t t' : Vector K (2 ^ (e + 7)))
     {π π' : ℕ} (hπ : π < 2 ^ (e + 1 + R)) (hπ' : π' < 2 ^ (e + 1 + R))
-    (h : (stackWordFast (e + 7) R t.toArray π).flatMap K.toBytes =
-      (stackWordFast (e + 7) R t'.toArray π').flatMap K.toBytes) (u : Fin 6 → Bool) :
+    (h : (stackWordFast (e + 7) R 64 t.toArray π).flatMap K.toBytes =
+      (stackWordFast (e + 7) R 64 t'.toArray π').flatMap K.toBytes) (u : Fin 6 → Bool) :
     laneAt t u (K.ofBits π) = laneAt t' u (K.ofBits π') := by
   rw [stackWordFast_eq_laneAt he, stackWordFast_eq_laneAt he] at h
   simp only [hπ, hπ', ↓reduceIte] at h
-  have h' := List.reverse_injective (Rom.flatMap_kBytes_inj (by simp) h)
+  have h' := Rom.flatMap_kBytes_inj (by simp) h
   have hs : bitsToNat u < 64 := bitsToNat_lt u
   have hu := List.map_inj_left.1 h' (bitsToNat u) (List.mem_range.2 hs)
   simpa [testBit_bitsToNat] using hu
@@ -175,7 +176,7 @@ theorem laneAt_eq_of_bytes_eq (he : e + 7 ≤ 64) (R : ℕ) (t t' : Vector K (2 
 /-- The bytes of the row of the table of data and masks at a position. -/
 def leafAt (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 ^ (e + 5 + 2))) (π : ℕ) :
     Bytes :=
-  (stackWordFast (e + 5 + 2) R (table δ ρ).toArray π).flatMap K.toBytes
+  (stackWordFast (e + 5 + 2) R 64 (table δ ρ).toArray π).flatMap K.toBytes
 
 /-- **The leaves `π` and `π'` of the masks are equal.** -/
 def Collide (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (π π' : ℕ) (masks : Vector K (2 ^ (e + 5 + 2))) :
@@ -210,18 +211,18 @@ theorem collide_pair_le (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e + 1 
 def pairs (N : ℕ) : List (ℕ × ℕ) := List.range N ×ˢ List.range N
 
 /-- The planted leaves are the leaves at the positions. -/
-theorem plantedLeaves_eq (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 ^ (e + 5 + 2))) :
-    plantedLeaves (e + 5) R δ ρ = (List.range (2 ^ (e + 5 - 4 + R))).map (leafAt R δ ρ) :=
+theorem plantedLeaves_eq (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 ^ (e + 5 + 2))) :
+    plantedLeaves (e + 5) δ ρ = (List.range (2 ^ (e + 5 - 4 + logInvRate))).map (leafAt logInvRate δ ρ) :=
   rfl
 
 /-- **Two equal planted leaves are a pair of distinct positions whose leaves are equal.** -/
-theorem exists_collide (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (masks : Vector K (2 ^ (e + 5 + 2)))
-    (h : PlantedCollide (e + 5) R δ masks) :
-    ∃ g ∈ pairs (2 ^ (e + 5 - 4 + R)), g.1 ≠ g.2 ∧ Collide R δ g.1 g.2 masks := by
+theorem exists_collide (δ : Vector K (2 ^ (e + 5))) (masks : Vector K (2 ^ (e + 5 + 2)))
+    (h : PlantedCollide (e + 5) δ masks) :
+    ∃ g ∈ pairs (2 ^ (e + 5 - 4 + logInvRate)), g.1 ≠ g.2 ∧ Collide logInvRate δ g.1 g.2 masks := by
   unfold PlantedCollide at h
-  obtain ⟨π, hπ, π', hπ', hh, hne⟩ : ∃ π ∈ List.range (2 ^ (e + 5 - 4 + R)),
-      ∃ π' ∈ List.range (2 ^ (e + 5 - 4 + R)),
-        leafAt R δ masks π = leafAt R δ masks π' ∧ π ≠ π' := by
+  obtain ⟨π, hπ, π', hπ', hh, hne⟩ : ∃ π ∈ List.range (2 ^ (e + 5 - 4 + logInvRate)),
+      ∃ π' ∈ List.range (2 ^ (e + 5 - 4 + logInvRate)),
+        leafAt logInvRate δ masks π = leafAt logInvRate δ masks π' ∧ π ≠ π' := by
     by_contra hc
     push Not at hc
     rw [plantedLeaves_eq] at h
@@ -234,24 +235,26 @@ end LeanPcs.Zk.M2
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open LeanVM.Protocol.KeccakHash (digestHalves)
 open OracleComp
 open scoped ENNReal
 
 /-- **Two planted leaves are equal rarely.** -/
-theorem plantedCollide_le {n logInvRate : Nat} (hv : ZkValid n logInvRate)
+theorem plantedCollide_le {n : Nat} (hv : ZkValid n)
     (data : Vector K (2 ^ n)) :
-    Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n logInvRate data masks] ≤
+    Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n data masks] ≤
       ENNReal.ofReal m2Error := by
-  obtain ⟨⟨h1, h2, h3, h4⟩, h5⟩ := hv
-  dsimp only at h1 h2 h3 h4
+  obtain ⟨⟨h1, h2⟩, h5⟩ := hv
+  dsimp only at h1 h2
+  have hr : logInvRate = 1 := rfl
   unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by omega⟩
   have hN : e + 5 - 4 + logInvRate = e + 1 + logInvRate := by omega
   refine (prEvent_mono _ _ (fun masks ↦
     ∃ g ∈ M2.pairs (2 ^ (e + 5 - 4 + logInvRate)), g.1 ≠ g.2 ∧ M2.Collide logInvRate data g.1 g.2 masks)
-    fun masks hc ↦ M2.exists_collide logInvRate data masks hc).trans ?_
+    fun masks hc ↦ M2.exists_collide data masks hc).trans ?_
   refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _
     (ε := ((Fintype.card ((Fin 6 → Bool) → K) : ℝ≥0∞))⁻¹) fun g hg ↦ ?_).trans ?_
   · by_cases hne : g.1 = g.2

@@ -18,43 +18,45 @@ of each entry after entry 0 of the row one-hot of each opening of the closed poo
 covered class, so it keeps a compact address (`recordedU_rowAddresses`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
-open LeanPCS.Security.Pi1 (Input)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
+open Security.Pi1 (Input)
 attribute [local instance] growthInvariant
 
 /-- The first level of a stock ladder opens at least 56 query slots. -/
-private theorem ladder_head_queries {n r : Nat} {levels : List Spec.Verifier.Whir.Level}
-    (h : Spec.Verifier.Whir.ladder n r = some levels) : ∀ l ∈ levels.head?, 56 ≤ l.queries := by
-  have table : ∀ q ∈ ((Spec.Verifier.Whir.queryTable.getD (r - 1) []).getD
-      (n - Spec.Verifier.Whir.minLogStack) []).head?, 56 ≤ q := by
+private theorem ladder_head_queries {n r : Nat} {levels : List LeanVM.Parameters.Whir.Level} (h :
+                                                                                               LeanVM.Parameters.Whir.ladder n r = some levels) : ∀ l ∈ levels.head?, 56 ≤ l.queries := by
+  have table : ∀ q ∈ ((LeanVM.Parameters.Whir.queryTable.getD (r - 1) []).getD (n - LeanVM.Parameters.Whir.minLogStack)
+                       []).head?, 56 ≤ q := by
     intro q hq
     simp only [List.getD_eq_getElem?_getD] at hq
-    cases ht : Spec.Verifier.Whir.queryTable[r - 1]? with
+    cases ht : LeanVM.Parameters.Whir.queryTable[r - 1]? with
     | none => simp [ht] at hq
     | some rates =>
-      cases hrow : rates[n - Spec.Verifier.Whir.minLogStack]? with
+      cases hrow : rates[n - LeanVM.Parameters.Whir.minLogStack]? with
       | none => simp [ht, hrow] at hq
       | some counts =>
         simp only [ht, hrow, Option.getD_some] at hq
         exact queryTable_levelZero rates (List.mem_of_getElem? ht) counts (List.mem_of_getElem? hrow) q hq
-  simp only [Spec.Verifier.Whir.ladder] at h
+  simp only [LeanVM.Parameters.Whir.ladder] at h
   split_ifs at h
   obtain rfl := Option.some.inj h
   revert table
-  generalize (Spec.Verifier.Whir.queryTable.getD (r - 1) []).getD (n - Spec.Verifier.Whir.minLogStack) [] = qs
+  generalize (LeanVM.Parameters.Whir.queryTable.getD (r - 1) []).getD (n - LeanVM.Parameters.Whir.minLogStack) [] = qs
   intro table l hl
   cases qs with
   | nil => simp at hl
   | cons q qs =>
-    cases hg : Spec.Verifier.Whir.ladderShape n r with
+    cases hg : LeanVM.Parameters.Whir.ladderShape n r with
     | nil => simp [hg] at hl
     | cons g gs =>
       simp only [hg, List.zipWith_cons_cons, List.head?_cons, Option.mem_def, Option.some.injEq] at hl
@@ -82,7 +84,7 @@ private theorem levelZero_queries {ladder : Ladder} (shape : LadderShape ladder)
 
 /-- Each cell word of each entry after entry 0 of the row one-hot of each opening of the closed pool of a complete
 recording is allocated and keeps a compact address (the field `rowAddresses` of `PendingRecords`). -/
-theorem recordedU_rowAddresses {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout}
+theorem recordedU_rowAddresses {code : List K} {cap : Nat} {r : Range} {l : LeanVM.Protocol.Verifier.Layout}
     (_hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
     ∀ x ∈ o.pool.openings, ∀ v ∈ x.rowWords.entries.drop 1, ∀ c ∈ v.cells, ∀ j ∈ c.toList,

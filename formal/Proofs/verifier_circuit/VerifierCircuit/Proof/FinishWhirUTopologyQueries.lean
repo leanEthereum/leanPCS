@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishUTopology
 public import VerifierCircuit.Proof.FinishUTopologyErase
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 import Batteries.Control.Lemmas
 
 /-! # Topology of the query slots of a range
@@ -12,13 +12,13 @@ levels that agree up to the value of that one-hot give one program (`queries_era
 switched steps, and the program records one topology for any hints (`queriesU_topology`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The query slots do not read the value of the height one-hot. -/
 theorem queries_erase (first : Val) (level : Level) : queries first (Erase.level level) = queries first level := rfl

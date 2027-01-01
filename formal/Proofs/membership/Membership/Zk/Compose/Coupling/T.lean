@@ -18,13 +18,11 @@ chunks uniform on the lists of their lengths and the table's words at the chunks
 `2^16`, likewise.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open Spec.Field LeanPcs Security.LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanVM.Parameters LeanPcs Security.LeanPcs LeanPcs.Zk.Masked Spec.Membership
 
 /-- **The honest prover's draws of `T`'s masks** (`proveCellsWith`, word for word): each chunk of `tDraws mv` drawn
 and stored at `lane · chunks + c`. -/
@@ -236,7 +234,7 @@ fresh uniform words for the prover's draws (`draws count uniformWord`), the tabl
 of the data and of its chunks, has the law of `IsTLayout`'s table, `tTable` of the data and of the masks read from a
 uniform table (`tMaskWords`), for any data. -/
 theorem tTable_sameLaw (dt : TData) :
-    Security.Rpm.Coins.ZSameLaw
+    Rpm.Coins.ZSameLaw
       ((fun a : Array (Array K) ↦
           tTable tKernel dt fun lane c ↦ a.getD (lane * (2 ^ kernelBits tKernel / maskChunk tKernel) + c) #[]) <$>
         tMasksWith (fun _ count ↦ draws count uniformWord) tKernel)

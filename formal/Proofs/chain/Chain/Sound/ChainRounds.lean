@@ -10,14 +10,14 @@ This file generalizes `badHit_instOf` of `Pi2.Sound.ChainRounds` to a target. Th
 commitment.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Target
 
-open Spec Spec.Field Spec.Pi2 Pi2.Sound
-open LeanPCS.Security.Recursion (Setup)
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Sound
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup)
 
 variable {T : Target}
 

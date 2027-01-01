@@ -4,7 +4,7 @@ module
 public import PcsUse.FrameRpm
 public import PcsUse.Rate
 public import PcsUse.TranscriptChain
-public import LeanPCS.Spec.Membership.Relation
+public import Spec.Membership.Relation
 
 /-!
 # The membership statement's hashes bind, in the random-permutation model
@@ -36,22 +36,20 @@ These theorems are over `π` and are not part of `EipFormal.theorems_hold`; the 
 Keccak-f[1600] are SHAKE256's collision resistance, which no theorem bounds.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Tree
 
-open PcsUse LeanPcs LeanPcs.Protocol Spec.Membership
-open LeanPCS.Security.Frame (recorded)
+open PcsUse LeanPcs LeanPcs.Protocol Spec.Membership LeanVM.Protocol
+open Security.Frame (recorded)
 
 /-! ## The statement over a permutation -/
 
 section With
 
-variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)
+variable {m : Type → Type} [Monad m] (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
 
 /-- The path from `node` at level `i` up the siblings `ss`, over `π` (`Witness.root`'s fold). -/
 def pathWith (dirs : Nat) : Nat → List Spec.Bytes → Spec.Bytes → m Spec.Bytes
@@ -96,11 +94,11 @@ theorem msgWith_keccakPerm (w : Witness) (piop : Spec.Bytes) :
 
 /-- **`x`'s hash by a run of the transcript**: the sponge run of `tag32("membership-x") ‖ x`'s padding with
 SHAKE256's suffix byte `0x1F`, `xh` the first 80 bytes of its end's rate block. -/
-def XhRun (T : PermutationTranscript) (x xh : Spec.Bytes) : Prop :=
+def XhRun (T : LeanVM.PermutationTranscript) (x xh : Spec.Bytes) : Prop :=
   ∃ t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (Spec.Frame.tag32 xTag ++ x ++ [shakeTag])) t ∧
     xh = (Rate.rateOf t.1).take 80
 
-theorem XhRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x xh : Spec.Bytes} (hr : XhRun T x xh) :
+theorem XhRun.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x xh : Spec.Bytes} (hr : XhRun T x xh) :
     XhRun T' x xh :=
   let ⟨t, ht, he⟩ := hr
   ⟨t, ht.mono fun _ hp ↦ FwdIn.mono h hp, he⟩
@@ -123,30 +121,30 @@ theorem drop_xh {t : SpSt} : ((Rate.rateOf t.1).take 80).drop 40 = yPart t.1 := 
   rw [take_rateOf]
   exact List.drop_left' (by simp)
 
-theorem length_xhRun {T : PermutationTranscript} {x xh : Spec.Bytes} (hr : XhRun T x xh) : xh.length = 80 := by
+theorem length_xhRun {T : LeanVM.PermutationTranscript} {x xh : Spec.Bytes} (hr : XhRun T x xh) : xh.length = 80 := by
   obtain ⟨t, -, rfl⟩ := hr
   rw [take_rateOf]
   simp
 
 /-- The path by runs of the transcript `T`. -/
-def PathRun (T : PermutationTranscript) (dirs : Nat) : Nat → List Spec.Bytes → Spec.Bytes → Spec.Bytes → Prop
+def PathRun (T : LeanVM.PermutationTranscript) (dirs : Nat) : Nat → List Spec.Bytes → Spec.Bytes → Spec.Bytes → Prop
   | _, [], node, root => root = node
   | i, s :: ss, node, root => ∃ up, H40Run T nodeTag (if dirs.testBit i then s ++ node else node ++ s) up ∧
       PathRun T dirs (i + 1) ss up root
 
 /-- **The witness's message by runs of the transcript**: `x`'s hash, the path from its leaf to `root`, the message of
 its `y` and `root`. -/
-def MsgRun (T : PermutationTranscript) (w : Witness) (root msg : Spec.Bytes) : Prop :=
+def MsgRun (T : LeanVM.PermutationTranscript) (w : Witness) (root msg : Spec.Bytes) : Prop :=
   ∃ xh, XhRun T w.x xh ∧ PathRun T w.directions 0 w.siblings (xh.take 40) root ∧
     H40Run T msgTag (xh.drop 40 ++ root) msg
 
-theorem PathRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {dirs : Nat} :
+theorem PathRun.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {dirs : Nat} :
     ∀ {i : Nat} {ss : List Spec.Bytes} {node root : Spec.Bytes}, PathRun T dirs i ss node root →
       PathRun T' dirs i ss node root
   | _, [], _, _, hr => hr
   | _, _ :: _, _, _, ⟨up, hu, hr⟩ => ⟨up, hu.mono h, PathRun.mono h hr⟩
 
-theorem PathRun.length {T : PermutationTranscript} {dirs : Nat} :
+theorem PathRun.length {T : LeanVM.PermutationTranscript} {dirs : Nat} :
     ∀ {i : Nat} {ss : List Spec.Bytes} {node root : Spec.Bytes}, node.length = 40 → PathRun T dirs i ss node root →
       root.length = 40
   | _, [], _, _, hn, hr => by rw [hr]; exact hn
@@ -194,28 +192,28 @@ theorem always_recorded_msgWith (w : Witness) :
 /-! ## Binding -/
 
 /-- **Two inputs of one leaf**, by runs of the transcript. -/
-def LeafCollision (T : PermutationTranscript) : Prop :=
+def LeafCollision (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ x x' xh xh', x ≠ x' ∧ XhRun T x xh ∧ XhRun T x' xh' ∧ xh.take 40 = xh'.take 40
 
 /-- **Two inputs of one `y`**, by runs of the transcript. -/
-def YCollision (T : PermutationTranscript) : Prop :=
+def YCollision (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ x x' xh xh', x ≠ x' ∧ XhRun T x xh ∧ XhRun T x' xh' ∧ xh.drop 40 = xh'.drop 40
 
 /-- **The message binds `(y, root)`**: two pairs of a 40-byte `y` and a root, different, of one message. -/
-def MsgCollision (T : PermutationTranscript) : Prop :=
+def MsgCollision (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ y y' r r' msg, y.length = 40 ∧ y'.length = 40 ∧ (y, r) ≠ (y', r') ∧ H40Run T msgTag (y ++ r) msg ∧
     H40Run T msgTag (y' ++ r') msg
 
 /-- **The tree binds the leaf at a given position**: two paths of one length and one direction bits, of 40-byte
 siblings, from different 40-byte leaves to one root. -/
-def TreeCollision (T : PermutationTranscript) : Prop :=
+def TreeCollision (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ dirs i ss ss' leaf leaf' root, ss.length = ss'.length ∧ (∀ s ∈ ss, s.length = 40) ∧
     (∀ s ∈ ss', s.length = 40) ∧ leaf.length = 40 ∧ leaf'.length = 40 ∧ leaf ≠ leaf' ∧
     PathRun T dirs i ss leaf root ∧ PathRun T dirs i ss' leaf' root
 
 section Binding
 
-variable {T : PermutationTranscript} (hcap : ¬ CapBad T) (hk : ¬ FreshBad shakeBad T)
+variable {T : LeanVM.PermutationTranscript} (hcap : ¬ CapBad T) (hk : ¬ FreshBad shakeBad T)
 include hcap hk
 
 /-- **Two paths of one length and one direction bits to one root start at one node**, for 40-byte nodes and
@@ -261,14 +259,15 @@ theorem xhRun_leaf_inj {x x' xh xh' : Spec.Bytes} (h : XhRun T x xh) (h' : XhRun
 end Binding
 
 /-- A collision of leaves is a capacity collision or a SHAKE256-320 collision. -/
-theorem leafCollision_imp {T : PermutationTranscript} (h : LeafCollision T) : CapBad T ∨ FreshBad shakeBad T := by
+theorem leafCollision_imp {T : LeanVM.PermutationTranscript} (h : LeafCollision T) :
+    CapBad T ∨ FreshBad shakeBad T := by
   by_contra hno
   push Not at hno
   obtain ⟨x, x', xh, xh', hne, hx, hx', he⟩ := h
   exact hne (xhRun_leaf_inj hno.1 hno.2 hx hx' he)
 
 /-- A collision of messages is a capacity collision or a SHAKE256-320 collision. -/
-theorem msgCollision_imp {T : PermutationTranscript} (h : MsgCollision T) : CapBad T ∨ FreshBad shakeBad T := by
+theorem msgCollision_imp {T : LeanVM.PermutationTranscript} (h : MsgCollision T) : CapBad T ∨ FreshBad shakeBad T := by
   by_contra hno
   push Not at hno
   obtain ⟨y, y', r, r', msg, hy, hy', hne, hm, hm'⟩ := h
@@ -276,7 +275,8 @@ theorem msgCollision_imp {T : PermutationTranscript} (h : MsgCollision T) : CapB
   exact hne rfl
 
 /-- A collision of the tree is a capacity collision or a SHAKE256-320 collision. -/
-theorem treeCollision_imp {T : PermutationTranscript} (h : TreeCollision T) : CapBad T ∨ FreshBad shakeBad T := by
+theorem treeCollision_imp {T : LeanVM.PermutationTranscript} (h : TreeCollision T) :
+    CapBad T ∨ FreshBad shakeBad T := by
   by_contra hno
   push Not at hno
   obtain ⟨dirs, i, ss, ss', leaf, leaf', root, hl, hs, hs', hn, hn', hne, hr, hr'⟩ := h
@@ -317,12 +317,12 @@ another message. -/
 def yBad : Rate.RateBadSet := fun H m a ↦ ∃ p ∈ H, p.1 ≠ m ∧ yPart p.2 = yPart a
 
 /-- A message has a rate answer exactly when it has a digest answer. -/
-theorem rateAnswersOf_eq_none_iff (T : PermutationTranscript) (m : Spec.Bytes) :
+theorem rateAnswersOf_eq_none_iff (T : LeanVM.PermutationTranscript) (m : Spec.Bytes) :
     Rate.rateAnswersOf T m = none ↔ answersOf T m = none := by
   rw [Rate.answersOf_eq_map, Option.map_eq_none_iff]
 
 /-- **A message's rate answer is born at one step**: no answer before it, its answer from it on. -/
-theorem exists_rate_birth {T : PermutationTranscript} {m : Spec.Bytes} {a : Rate.RateAns}
+theorem exists_rate_birth {T : LeanVM.PermutationTranscript} {m : Spec.Bytes} {a : Rate.RateAns}
     (h : Rate.rateAnswersOf T m = some a) :
     ∃ k < T.length, Rate.rateAnswersOf (T.take k) m = none ∧ Rate.rateAnswersOf (T.take (k + 1)) m = some a := by
   obtain ⟨k, hk, h0, h1⟩ := exists_birth_nil (T := T) (m := m) (by rw [Rate.answersOf_eq_map, h]; simp)
@@ -331,7 +331,7 @@ theorem exists_rate_birth {T : PermutationTranscript} {m : Spec.Bytes} {a : Rate
   rw [he, Option.some.inj ((Rate.rateAnswersOf_take_le he).symm.trans h)]
 
 /-- **Without a new rate answer in `yBad`, two rate answers of a transcript with one `y` are of one message.** -/
-theorem yPart_inj {T : PermutationTranscript} (hT : ¬ Rate.FreshRateBad yBad T) {m m' : Spec.Bytes}
+theorem yPart_inj {T : LeanVM.PermutationTranscript} (hT : ¬ Rate.FreshRateBad yBad T) {m m' : Spec.Bytes}
     {a a' : Rate.RateAns} (hm : Rate.rateAnswersOf T m = some a) (hm' : Rate.rateAnswersOf T m' = some a')
     (he : yPart a = yPart a') : m = m' := by
   by_contra hne
@@ -353,7 +353,7 @@ theorem yPart_inj {T : PermutationTranscript} (hT : ¬ Rate.FreshRateBad yBad T)
 
 /-- **Two runs of `x`'s hash with one `y` are runs of one `x`**, unless the transcript has a capacity-bad step or a
 new rate answer in `yBad`. -/
-theorem xhRun_y_inj {T : PermutationTranscript} (hcap : ¬ CapBad T) (hT : ¬ Rate.FreshRateBad yBad T)
+theorem xhRun_y_inj {T : LeanVM.PermutationTranscript} (hcap : ¬ CapBad T) (hT : ¬ Rate.FreshRateBad yBad T)
     {x x' xh xh' : Spec.Bytes} (h : XhRun T x xh) (h' : XhRun T x' xh') (he : xh.drop 40 = xh'.drop 40) : x = x' := by
   obtain ⟨t, ht, rfl⟩ := h
   obtain ⟨t', ht', rfl⟩ := h'
@@ -362,7 +362,7 @@ theorem xhRun_y_inj {T : PermutationTranscript} (hcap : ¬ CapBad T) (hT : ¬ Ra
     (yPart_inj hT (Rate.rateAnswersOf_of_run hcap ht) (Rate.rateAnswersOf_of_run hcap ht') he))
 
 /-- A collision of `y` is a capacity collision or a new rate answer in `yBad`. -/
-theorem yCollision_imp {T : PermutationTranscript} (h : YCollision T) : CapBad T ∨ Rate.FreshRateBad yBad T := by
+theorem yCollision_imp {T : LeanVM.PermutationTranscript} (h : YCollision T) : CapBad T ∨ Rate.FreshRateBad yBad T := by
   by_contra hno
   push Not at hno
   obtain ⟨x, x', xh, xh', hne, hx, hx', he⟩ := h

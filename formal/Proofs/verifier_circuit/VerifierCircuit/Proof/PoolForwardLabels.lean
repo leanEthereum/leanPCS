@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.PoolHonest
 public import VerifierCircuit.Proof.PoolOpens
 
-open LeanPCS
-
 /-! # The honest units of an opening
 
 The stock walk of an opening that the stock reader accepts hashes one pair for each parent of its paths
@@ -17,8 +15,12 @@ stock bytes (`prunedBytes_read`).
 
 namespace VerifierCircuit.Proof.HashPool
 
-open Spec.Field Spec.Keccak Spec.Verifier.Compile LeanPcs.Protocol.Compile
-open LeanPCS.Spec.Prover (sibling)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Prover (sibling)
 
 /-- The honest units of the opening `t` with the labelling `node`, one for each parent of the stock walk. -/
 def treeNodes (t : Tree) (node : ℕ → ℕ → Digest256) : List (Node K K) :=
@@ -79,9 +81,9 @@ theorem prunedBytes_read {pre post : List (Node K K)} {trees : List Tree} {node 
     (units : pre.Perm (trees.flatMap fun t ↦ treeNodes t (node t.number)))
     (numbers : (trees.map Tree.number).Nodup) (fewTrees : ∀ t ∈ trees, t.number < 2 ^ 31)
     (heights : ∀ t ∈ trees, t.height ≤ 64 ∧ ∀ q ∈ t.positions, q < 2 ^ t.height)
-    {t : Tree} (ht : t ∈ trees) (row : ℕ) :
-    prunedBytes (labels .field (pre ++ post) t) t.leafAt t.height row t.positions =
-      prunedBytes (node t.number) t.leafAt t.height row t.positions := by
+    {t : Tree} (ht : t ∈ trees) :
+    prunedBytes (labels .field (pre ++ post) t) t.leafAt t.height t.positions =
+      prunedBytes (node t.number) t.leafAt t.height t.positions := by
   have he := Encoding.field_exact
   rw [prunedBytes, prunedTokens, prunedBytes, prunedTokens, prunedSiblings_congr t.height 0 _ fun k hk q hq ↦ ?_]
   rw [Nat.zero_add]

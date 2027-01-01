@@ -23,16 +23,15 @@ a guess of the bytes of a leaf. This module states what the bound on `M1` is mad
 * `leafProb` and `m1Bound`: the terms of the bound.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -42,13 +41,13 @@ variable (L) in
 /-- **A history of the game along which some leaf that is not opened is not hidden**: a bad
 history (`GBad`), or an `announce` with no good challenges completing the history for some leaf
 that is not opened. -/
-def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) (τ : GHistory n) : Prop :=
-  GBad L logInvRate data τ ∨
+def LeafBad {n : Nat} (data : Vector K (L.dataLen n)) (τ : GHistory n) : Prop :=
+  GBad L data τ ∨
   ∃ (p : Vector E n) (v : E),
     (⟨.announce, some (p, v)⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
       ∃ leaf < 2 ^ (n - 4 + logInvRate), ¬OpenedAt (iopPart τ) leaf ∧
         ¬∃ coins : Level0Coins,
-          L.good n logInvRate p { coins with queries := leaf :: coins.queries } ∧
+          L.good n p { coins with queries := leaf :: coins.queries } ∧
             Within coins (iopPart τ) ∧
               ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf
 
@@ -56,10 +55,10 @@ def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) (τ : G
 the environment's choice and the state it leaves: on an admitted layout the masks are drawn and
 the honest table's strategy runs in the environment, with its trace; never on another layout. -/
 noncomputable def turnsLeafBad (c : EnvChoice L × (RomSim × QState)) : ProbComp Prop :=
-  if L.Valid c.1.n c.1.logInvRate then
+  if L.Valid c.1.n then
     masksLaw (c.1.n + 2) >>= fun masks ↦
-      (fun y ↦ Security.Rpm.Free.EverBad (LeafBad L c.1.logInvRate c.1.data) y.1.transcript) <$>
-        (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks).runTrace
+      (fun y ↦ Rpm.Free.EverBad (LeafBad L c.1.data) y.1.transcript) <$>
+        (gameStrategy L (realPick L c.1.n c.1.data) masks).runTrace
           (gameEnv quietBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 

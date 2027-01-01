@@ -20,8 +20,6 @@ coordinates); the capped frame check at most `checkCalls` (`acceptsC_cost`: 64 o
 `pcs_statement`s' calls besides); the capped experiment at most `gameCalls Q` (`experimentC_cost`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -30,11 +28,12 @@ namespace Plain.Soundness
 
 open PcsUse.Chain (cost_bind cost_bind_always cost_mono cost_pure cost_map cost_mapM)
 
-open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol Spec.Plain
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol Spec.Plain LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open Membership.Soundness (chalsBody chainState_cost_le chainRate_cost_le always_chainState length_halvesRoot
   length_iv pcsStatement_cost pcsStatement_cost_max)
 open Plain.Model (gameCalls)
-open LeanPCS.Security.Membership (checkCalls)
+open Security.Membership (checkCalls)
 
 /-! ## The four hashes -/
 
@@ -180,7 +179,7 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
           refine cost_bind (pcsStatement_cost claims (by omega) hl3) fun returned ↦ ?_
           split
           · refine cost_bind ?_ fun _ ↦ ?_
-            · refine cost_mono (cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
+            · refine cost_mono (cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _) ?_
               have h64 : attempt.openings.length ≤ 64 := by
                 simpa [Spec.Frame.maxPcsClaimsPerStatement] using hk
               exact Nat.mul_le_mul_right _ h64

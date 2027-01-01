@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.BusTableAllocation
 import Std.Data.TreeMap.Lemmas
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem FormBound.grow {s b : Builder} {f : SymForm} (h : FormBound f s) (le : s.values.size ≤ b.values.size) :
     FormBound f b := fun p hm => valBound_grow (h p hm) le
@@ -54,10 +54,10 @@ theorem addTerms_replay {s : Builder} (hs : Allocated s) (f : SymForm) (hf : For
     Replay s (f.addTerms terms k) FormBound :=
   allocationRules.addTerms hs f hf terms ht k hk
 
-theorem blockForm_replay {s : Builder} (hs : Allocated s) (block : Spec.Verifier.BusBlock) (ws : List Val)
+theorem blockForm_replay {s : Builder} (hs : Allocated s) (block : LeanVM.Protocol.Verifier.BusBlock) (ws : List Val)
     (shift : Val) (hw : ListBound ws s) (hb : ValBound shift s) : Replay s
     (blockFormCells block ws shift) FormBound := by
-  let step := fun (f : SymForm) (p : Spec.Verifier.Form × Nat) =>
+  let step := fun (f : SymForm) (p : LeanVM.Protocol.Verifier.Form × Nat) =>
     f.addTerms ((p.1.terms.mergeSort (fun a b => compare a.1 b.1 != .gt)).map fun (m,c) => (m,Val.constant c)) ws[p.2]!
   let init : SymForm := ({} : SymForm).insert [] shift
   have loop := forIn_fold (m := Build) step block.coordinates.zipIdx init
@@ -98,7 +98,7 @@ theorem defaultFormBound {s : Builder} {row : Array SymForm} (hf : FormRowBound 
 def SideBound (p : FormGrid × Val) (s : Builder) := GridBound p.1 s ∧ ValBound p.2 s
 
 theorem sideBlock_replay {s : Builder} (hs : Allocated s) (ws pads : List Val) (shift : Val) (side : Nat)
-    (p : FormGrid × Val) (selector : Val) (block : Spec.Verifier.BusBlock) (hw : ListBound ws s)
+    (p : FormGrid × Val) (selector : Val) (block : LeanVM.Protocol.Verifier.BusBlock) (hw : ListBound ws s)
     (hpad : ListBound pads s) (hb : ValBound shift s) (hsel : ValBound selector s) (hp : SideBound p s) :
     Replay s (sideBlock ws pads shift side p (selector,block)) SideBound := by
   let i := block.owner
@@ -112,7 +112,7 @@ theorem sideBlock_replay {s : Builder} (hs : Allocated s) (ws pads : List Val) (
   have grid : GridBound fs d := update_grid_bound (hp.1.grow (sb.size.trans bd.size)) i side v hv
   apply (mul_replay hd selector pads[i]! ((hsel.lift sb).lift bd) (((listBound_index hpad i).lift sb).lift bd)).bind
   intro sel e he de hse
-  let row := Spec.Verifier.tables[i]!.padding.map Val.constant
+  let row := LeanVM.Protocol.Verifier.tables[i]!.padding.map Val.constant
   apply (form_evaluate_replay he f (hf.grow (bd.size.trans de.size)) row (by
     intro x hm; obtain ⟨k,_,rfl⟩ := List.mem_map.mp hm; intro _ h; cases h)).bind
   intro value q hq eq hval
@@ -125,7 +125,7 @@ theorem sideBlock_replay {s : Builder} (hs : Allocated s) (ws pads : List Val) (
   intro pad k hk jk hpa
   exact Replay.pure (P := SideBound) (x := (fs,pad)) hk ⟨grid.grow (dj.trans jk.size),hpa⟩
 
-theorem sideTerms_replay {s : Builder} (hs : Allocated s) (blocks : List Spec.Verifier.BusBlock)
+theorem sideTerms_replay {s : Builder} (hs : Allocated s) (blocks : List LeanVM.Protocol.Verifier.BusBlock)
     (ts ws pads : List Val) (shift : Val) (side : Nat) (fs : FormGrid) (hg : GridBound fs s)
     (ht : ListBound ts s) (hw : ListBound ws s) (hp : ListBound pads s) (hb : ValBound shift s) :
     Replay s (sideTerms blocks ts ws pads shift side fs) SideBound := by

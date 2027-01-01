@@ -17,15 +17,13 @@ K`. **`claimsAt_lengths`**: the three points have `26`, `24`, `28` coordinates.
 points are the data's points with coordinates inserted (`Cut`), at the coordinates `w_k(s) / (1 + w_k(s))`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
 
 namespace Membership.Claims
 
-open Spec.Field Spec.Membership QuotientSecurity LeanPcs.Field
+open LeanVM.Parameters Spec.Membership QuotientSecurity LeanPcs.Field
 open Membership.F0 (R' rowE rowIdx idx)
 open Base.Ntt (cB one_add_ey_ne_zero one_add_ey_sq_ne_zero)
 open Membership.F1 (Wiring Cell pinCount)

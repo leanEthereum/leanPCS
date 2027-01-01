@@ -13,13 +13,16 @@ calls' lanes in the raw lanes, zero past the tables' calls. So the calls of the 
 (`input_honest`, `output_honest`), and the weighted sum is zero at every `(u, v)` (**`polyV_honest`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Pi1.Statement Finset Polynomial LeanPcs.Field Base.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Pi1.Statement Finset Polynomial LeanPcs.Field
+open Base.Keccak
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-! ## The honest words -/
 
@@ -97,7 +100,9 @@ past the tables. -/
 def laneAt (row : ℕ) : K :=
   let (l, c) := (row / packs.calls, row % packs.calls)
   if c < packs.tableCalls then
-    K.ofLane (if l < 25 then F1600.lane (inputs c) l else F1600.lane (keccakF1600 (inputs c)) (l - 25))
+    K.ofLane (if l < 25 then LeanVM.Semantics.Keccak.lane (inputs c) l else LeanVM.Semantics.Keccak.lane (keccakF1600
+                                                                                                           (inputs c))
+                                                                                                               (l - 25))
   else 0
 
 /-- **The honest trace** of the calls `inputs`. -/
@@ -161,7 +166,8 @@ theorem input_honest (hv : packs.overflow → 3 ≤ packs.log) {c : ℕ} (hc : c
   apply Vector.ext
   intro l hl
   obtain ⟨h1, h2⟩ := laneAt_eq packs (l := l) hc'
-  simp [input, rawLane_honest packs inputs (show l < 50 by omega) hc', laneAt, h1, h2, hl, hc, F1600.lane]
+  simp [input, rawLane_honest packs inputs (show l < 50 by omega) hc', laneAt, h1, h2, hl, hc,
+                                                            LeanVM.Semantics.Keccak.lane]
 
 theorem output_honest (hv : packs.overflow → 3 ≤ packs.log) {c : ℕ} (hc : c < packs.tableCalls) :
     output packs (honestTrace packs inputs) c = keccakF1600 (inputs c) := by
@@ -169,7 +175,8 @@ theorem output_honest (hv : packs.overflow → 3 ≤ packs.log) {c : ℕ} (hc : 
   apply Vector.ext
   intro l hl
   obtain ⟨h1, h2⟩ := laneAt_eq packs (l := 25 + l) hc'
-  simp [output, rawLane_honest packs inputs (show 25 + l < 50 by omega) hc', laneAt, h1, h2, hl, hc, F1600.lane]
+  simp [output, rawLane_honest packs inputs (show 25 + l < 50 by omega) hc', laneAt, h1, h2, hl, hc,
+                                                                  LeanVM.Semantics.Keccak.lane]
 
 /-- The raw lanes of a call past the tables are zero. -/
 theorem rawLane_past {l c : ℕ} (hl : l < 50) (h1 : packs.tableCalls ≤ c) (h2 : c < packs.calls) :
@@ -178,7 +185,8 @@ theorem rawLane_past {l c : ℕ} (hl : l < 50) (h1 : packs.tableCalls ≤ c) (h2
   rw [rawLane_honest packs inputs hl h2, laneAt]
   simp only [e2, show ¬ c < packs.tableCalls by omega, ↓reduceIte]
 
-theorem laneWord_zero {states : ℕ → KeccakState} (h : ∀ i < 16, ∀ l < 25, F1600.lane (states i) l = 0) {l : ℕ}
+theorem laneWord_zero {states : ℕ → KeccakState} (h : ∀ i < 16, ∀ l < 25, LeanVM.Semantics.Keccak.lane (states i) l =
+                                                   0) {l : ℕ}
     (hl : l < 25) (z : ℕ) : laneWord states l z = 0 :=
   (embed_congr (b := fun _ ↦ false) fun i hi ↦ by simp [h i hi l hl]).trans embed_false
 
@@ -205,16 +213,18 @@ theorem res_honest (hv : packs.overflow → 3 ≤ packs.log) {p j l z : ℕ} (hp
     have hpast := tablePacks_le_of_find?_none packs hf
     have h1 : packs.tableCalls ≤ 16 * p := by rw [tableCalls_eq, pack]; omega
     have h2 : 16 * p + 16 ≤ packs.calls := by rw [Packs.count] at hp; rw [Packs.calls, pack]; omega
-    have hin : ∀ i < 16, ∀ l < 25, F1600.lane (input packs (honestTrace packs inputs) (16 * p + i)) l = 0 :=
+    have hin : ∀ i < 16, ∀ l < 25, LeanVM.Semantics.Keccak.lane (input packs (honestTrace packs inputs) (16 * p + i)) l
+        = 0 :=
       fun i hi l hl ↦ by
         have := rawLane_past packs inputs (show l < 50 by omega) (show packs.tableCalls ≤ 16 * p + i by omega)
           (show 16 * p + i < packs.calls by omega)
-        simp_all [input, F1600.lane]
-    have hout : ∀ i < 16, ∀ l < 25, F1600.lane (output packs (honestTrace packs inputs) (16 * p + i)) l = 0 :=
+        simp_all [input, LeanVM.Semantics.Keccak.lane]
+    have hout : ∀ i < 16, ∀ l < 25, LeanVM.Semantics.Keccak.lane (output packs (honestTrace packs inputs) (16 * p + i))
+        l = 0 :=
       fun i hi l hl ↦ by
         have := rawLane_past packs inputs (show 25 + l < 50 by omega) (show packs.tableCalls ≤ 16 * p + i by omega)
           (show 16 * p + i < packs.calls by omega)
-        simp_all [output, F1600.lane]
+        simp_all [output, LeanVM.Semantics.Keccak.lane]
     dsimp only
     simp only [rawResidual]
     split_ifs

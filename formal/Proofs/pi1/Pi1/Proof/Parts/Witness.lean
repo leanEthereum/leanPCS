@@ -1,8 +1,8 @@
 module
 
 public import Pi1.Proof.Parts.Copy
-public import LeanPCS.Spec.Pi1.Setup
-public import LeanPCS.Spec.VerifierCircuit.Builder
+public import Spec.Pi1.Setup
+public import Spec.VerifierCircuit.Builder
 
 /-!
 # The cells' witness
@@ -16,14 +16,16 @@ relations are the copy constraints and the shuffle (`CopyHolds`), the gate and t
   than `2^64`, with one public value for each port.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Keccak Spec.Pi1 Finset
-open LeanPCS.Spec.VerifierCircuit (Circuit words)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Finset
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit (Circuit words)
 
 variable (layout : Layout) (S : ℕ → ℕ → E)
 

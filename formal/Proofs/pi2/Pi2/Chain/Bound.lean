@@ -13,8 +13,6 @@ public import PcsUse.Rate.Fresh
 digest, fixes 320 of its 1088 bits; `rootBad`: so does a root its digest must be).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -25,7 +23,7 @@ attribute [local irreducible] instFintypeVector
 namespace Pi2.Chain
 
 open Spec LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 open PcsUse.Chain (ncard_mono ncard_or_le ncard_exists_mem_le)
 

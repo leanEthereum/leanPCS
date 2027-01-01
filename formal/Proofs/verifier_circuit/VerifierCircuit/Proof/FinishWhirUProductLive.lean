@@ -8,8 +8,6 @@ public import VerifierCircuit.Proof.FinishLive
 slot or a pin needs keeps each of its copies in the circuit (`live_count_of_needed`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

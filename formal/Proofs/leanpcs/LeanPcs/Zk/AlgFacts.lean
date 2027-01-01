@@ -15,22 +15,21 @@ One fact on the layout is not in the algebra yet and stays a hypothesis of `algF
 takes any value at a point that hides the data.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open LeanPCS.Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (prodFold wire)
 
 /-- **The good challenges** of an opening of data of `2^n` words at the point `p`: `p` hides the
 data, the fold challenges of level `0` are six, none in `K`, the opened positions are at most
 `2^lowBits - 2`, and the challenges are not `Bad`. -/
-def good (n _logInvRate : Nat) (p : Vector E n) (coins : Level0Coins) : Prop :=
+def good (n : Nat) (p : Vector E n) (coins : Level0Coins) : Prop :=
   Zk.hides p = true ∧ coins.alphas.length = 6 ∧ (∀ x ∈ coins.alphas, inK x = false) ∧
     coins.queries.length + 2 ≤ 2 ^ lowBits ∧
     ∀ (e : Nat) (h : n = e + 5), ¬ Bad (h ▸ p) coins.alphas
@@ -43,10 +42,10 @@ theorem foldl_prodFold (alphas : List E) (w p : Array E) :
   | cons α rest ih => exact ih _ _
 
 /-- **A table whose view of level `0` vanishes is invisible.** -/
-theorem invisible_of_viewVanishes {m logInvRate : Nat} {point : List E}
+theorem invisible_of_viewVanishes {m : Nat} {point : List E}
     {coins : Level0Coins} {table : Vector K (2 ^ m)} (hα : coins.alphas.length = 6)
     (h : ViewVanishes m logInvRate point coins.alphas coins.queries table) :
-    Invisible m logInvRate point coins table where
+    Invisible m point coins table where
   rounds i hi x hx := by
     have hr := h.rounds i (by rw [hα]; exact hi)
     rw [level0Fold, level0Weight, foldl_prodFold, hr] at hx
@@ -68,30 +67,30 @@ theorem algFacts
     (hdata : ∀ (n : Nat) (p : Vector E n), Zk.hides p = true → ∀ value : E,
       ∃ data : Vector K (2 ^ n), evalWords data p.toList = value) :
     AlgFacts good where
-  layoutEval n logInvRate hvalid data masks p := by
+  layoutEval n hvalid data masks p := by
     obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by
       have := hvalid.2; simp only [Zk.minVariables] at this; omega⟩
     exact multilinearEval_table_point data masks p
   existsData := hdata
-  cancel n logInvRate hvalid p coins hgood data hdata := by
+  cancel n hvalid p coins hgood data hdata := by
     obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by
       have := hvalid.2; simp only [Zk.minVariables] at this; omega⟩
     obtain ⟨hp, hα, hαK, hQ, hbad⟩ := hgood
     have he : 11 ≤ e := by have := hvalid.2; simp only [Zk.minVariables] at this; omega
     have he' : e + 7 ≤ 64 := by
-      have := hvalid.1.2.1; simp only [maxVariables] at this; omega
+      have := hvalid.1.2; simp only [maxVariables] at this; omega
     obtain ⟨masks, -, hv⟩ := exists_cancelling_masks (R := logInvRate) he he' p hp coins.alphas
       hα hαK coins.queries hQ (hbad e rfl) data hdata
     exact ⟨masks, invisible_of_viewVanishes hα hv⟩
-  moveBlock n logInvRate hvalid p coins leaf hgood hleaf hqueries block hblock := by
+  moveBlock n hvalid p coins leaf hgood hleaf hqueries block hblock := by
     obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by
       have := hvalid.2; simp only [Zk.minVariables] at this; omega⟩
     obtain ⟨hp, hα, hαK, hQ, hbad⟩ := hgood
     have he : 11 ≤ e := by have := hvalid.2; simp only [Zk.minVariables] at this; omega
     have he' : e + 7 ≤ 64 := by
-      have := hvalid.1.2.1; simp only [maxVariables] at this; omega
+      have := hvalid.1.2; simp only [maxVariables] at this; omega
     have hR : e + 1 + logInvRate ≤ 64 := by
-      have h4 : logInvRate ≤ 4 := hvalid.1.2.2.2
+      have h4 : logInvRate ≤ 4 := by decide
       omega
     have hexp : e + 5 - 4 + logInvRate = e + 1 + logInvRate := by omega
     rw [hexp] at hleaf hqueries

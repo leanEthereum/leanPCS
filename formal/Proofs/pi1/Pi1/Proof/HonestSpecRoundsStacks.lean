@@ -12,14 +12,16 @@ Spec prover's words of `C1` are the model's at every index (**`c1Words_getD_eq`*
 model's `C1` (`secondStack_getD_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Keccak Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit (Circuit)
 
 variable {c : Circuit} {bytecode : List UInt64} {shape root : Spec.Bytes} {s : Setup}
   (hnew : Setup.new c bytecode shape root = some s)

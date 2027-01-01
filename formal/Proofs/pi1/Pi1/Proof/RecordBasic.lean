@@ -2,7 +2,7 @@
 -- `Pi1/Graph/Sim.lean` of `formal/Proofs/pi1` at `9c933c59a`.
 module
 
-public import LeanPCS.Spec.Inner
+public import Spec.Inner
 public import Std.Data.HashMap.Lemmas
 public import Mathlib.Data.List.Forall2
 
@@ -34,12 +34,16 @@ The recorder runs the verifier's code on nodes (`RecordM`, scalars `Nat`); the v
   grows, so a run past the stream's end stays past it.
 -/
 
-open LeanPCS
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.Keccak Spec.Record
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Record
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
 
 /-- An `if` on a true condition is its first branch. -/
 theorem ite_pos {α : Sort _} {c : Prop} [Decidable c] (h : c) {a b : α} : (if c then a else b) = a := by

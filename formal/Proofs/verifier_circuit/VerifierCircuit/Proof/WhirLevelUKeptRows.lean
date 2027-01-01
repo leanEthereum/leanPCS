@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelUKept
 
-open LeanPCS
-
 /-! # The switched Merkle opening of a level
 
 `Whir.rows` opens the level's tree where its activity bit reads one and gives zeros where it reads zero. Its pool
@@ -14,8 +12,12 @@ after the step is the pool of the opening on both branches, and it reads no fron
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- The pool selects nothing, so it reads as nothing. -/
 theorem poolMux : MuxChecked Universal.Merkle.openings.Pool (fun _ _ => True) (fun _ _ => ()) :=
@@ -75,7 +77,7 @@ theorem rows_kept (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : Alloc
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w)))
     (hpool : PoolBoundU pool s) :
-    Checked s ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold).run t)
+    Checked s ((Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold).run t)
       (fun r b => Ready r.2 b ∧ (r.1.1.length = positions.length ∧ ListBound r.1.1 b) ∧ PoolBoundU r.1.2 b ∧
         pool.openings.toList <+: r.1.2.openings.toList ∧ r.1.2.openings.size ≤ pool.openings.size + 1 ∧
         (tree.active = .constant 0 → r.1.2 = pool) ∧
@@ -89,7 +91,7 @@ theorem rows_kept (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : Alloc
           LeafClaims.Opens w pool r.1.2 r.1.1 active height row leafWords (fun l => F w (l.map K.lane)))) := by
   have opened := fun (t₀ : Transcript) => merkle.kept hs t₀ pool tree positions rowWords leafWords fold F hpos hroot
     hact hheight hrow fits hfold
-  have keeps := merkle.units pool tree positions rowWords leafWords fold
+  have keeps := merkle.units pool tree positions rowWords fold
   have zeros : ∀ w, (positions.map fun _ => Val.constant 0).map (eval w) = List.replicate positions.length 0 := by
     intro w; simp
   have zeroBound : ∀ x ∈ positions.map (fun _ => Val.constant 0), ValBound x s := by

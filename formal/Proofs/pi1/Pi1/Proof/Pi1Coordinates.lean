@@ -14,13 +14,13 @@ right half `A` ends with `A M = I` and thus `M A = I` (`moore_mul_inverse`). Eac
 `y_l(ω_i) = i_l` on `V_r` (`coordinatesAt_tag`), and a column of values reads its word `i` at `ω_i` (`valuesAt_tag`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement LeanPcs.Field Finset Polynomial
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement LeanPcs.Field Finset Polynomial
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## Arrays -/
 

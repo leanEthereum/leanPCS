@@ -51,7 +51,7 @@ theorem size_of_layout (p : LeanIsaProgram) (e : Execution p) (l : Layout)
     (hpos : 0 < e.logMemorySize)
     (hl : buildLayout (bytecodeWords p) e.logMemorySize
       (List.ofFn fun j ↦ e.opcodeCount (tableOpcode j)) = some l)
-    (hcap : l.stackLog ≤ 30) : e.committedSize ≤ 2 ^ 30 := by
+    (hcap : l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack) : e.committedSize ≤ LeanVM.Prover.maxCommitted := by
   let s : Sizes := ⟨e.logMemorySize, hpos, fun j ↦ e.opcodeCount (tableOpcode j)⟩
   change buildLayout (bytecodeWords p) s.logMem (tableRows s) = some l at hl
   rw [buildLayout_eq] at hl

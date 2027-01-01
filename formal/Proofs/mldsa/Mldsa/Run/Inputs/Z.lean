@@ -17,13 +17,11 @@ asserted zero, and the exponent integer `int_from_bits(v, 2^k, q − ZMAX)`.
   `z : Vector Poly 7` with `|z[j][n]| < γ1 − β`, the form of `Mldsa.Fips.verifyMu_of_circuit`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- One coefficient of `z`: `20` free bits, `gt_const(bits, 2 ZMAX)` asserted zero, the exponent integer. -/
 def zCoeff : GbM ExpInt := do

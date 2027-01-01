@@ -2,9 +2,7 @@ module
 
 public import VerifierCircuit.Proof.SwitchOneHot
 public import VerifierCircuit.Proof.WalkOffsetRounds
-public import LeanPCS.Spec.VerifierCircuit.Universal.Keccak
-
-open LeanPCS
+public import Spec.VerifierCircuit.Universal.Keccak
 
 /-! # The mask of a height that is data
 
@@ -16,7 +14,9 @@ reduction (`activeRounds`) read as that mask past the first `start` coordinates,
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Under `w` the one-hot `o` reads as the indicator of the value `k`. -/
 def OneHotAt (w : Word → UInt64) (o : OneHot) (k : Nat) : Prop :=
@@ -87,7 +87,7 @@ theorem mask_replay {s : Builder} (hs : Allocated s) (o : OneHot) (ho : ∀ x �
       exact constant_bound 1 t
     · exact hp.1 x h
 
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
 
 /-- The selectors of the rounds read as the mask past `start`, then `tail` ones. -/
 theorem activeRounds_reads (w : Word → UInt64) (base : BaseWords w) (o : OneHot) (k start tail : Nat) :

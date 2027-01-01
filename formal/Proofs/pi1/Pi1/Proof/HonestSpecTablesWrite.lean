@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi1.Prover.Tables
+public import Spec.Pi1.Prover.Tables
 public import Pi1.Proof.Honest
 public import Pi1.Proof.HonestSpecTablesTrace
 
@@ -14,13 +14,13 @@ The Spec prover writes a column into an array (`Prover.write`, `Array.set!`), an
 at an index of `n` or more.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1
+open LeanVM.Parameters Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-! ## Arrays -/
 

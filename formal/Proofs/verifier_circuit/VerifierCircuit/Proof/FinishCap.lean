@@ -3,13 +3,15 @@ module
 public import VerifierCircuit.Proof.FinishMerkle
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field Spec.Keccak
+open Spec.VerifierCircuit LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 theorem related_indices {α β : Type} {R : α → β → Prop} {xs : List α} {ys : List β}
     (rel : List.Forall₂ R xs ys) (start : Nat := 0) :

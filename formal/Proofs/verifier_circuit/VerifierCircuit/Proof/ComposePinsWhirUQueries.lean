@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.ComposePinsWhirUSwitch
-public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
+public import Spec.VerifierCircuit.Universal.Whir
 import Batteries.Control.Lemmas
 
 /-! # The WHIR frame of the universal query slots
@@ -11,13 +11,13 @@ sample and of the switched samples, which are new. The prefix packs, the windows
 one-hot and the selection of the slots past the class count take no cell of a selector.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Parameters Spec.VerifierCircuit VerifierCircuit.Proof.Pins.Whir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Each new window value `W` of the query samples is a query value, so each list of windows stays one. -/
 theorem windows_frame {β : Type} {s₁ q : Builder} {u : Transcript} {items : List (β × List Val)}

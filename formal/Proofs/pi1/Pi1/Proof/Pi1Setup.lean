@@ -12,13 +12,13 @@ the gate table and of the lanes outside `C2`, and copy blocks with the heights o
 (**`setupShape`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The facts of a layout that π1's checks before the tail read. -/
 structure SetupShape (L : Layout) : Prop where

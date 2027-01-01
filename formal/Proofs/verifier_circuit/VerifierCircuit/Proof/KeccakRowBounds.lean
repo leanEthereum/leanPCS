@@ -5,12 +5,12 @@ public import VerifierCircuit.Proof.KeccakRows
 public import VerifierCircuit.Proof.WalkStraight
 public import VerifierCircuit.Proof.WalkRoundAllocation
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def WeightBound (qs : Weights) (s : Builder) : Prop := match qs with
   | .dense ws => ListBound ws s
@@ -35,8 +35,8 @@ private theorem ReplayFor.shiftStepBound {I : Builder → Prop} [KeccakSteps I]
     {s : Builder} (hs : I s) (ls sc cols : List Val)
     (a : Array (Val × Nat)) (l : Nat) (hl : ListBound ls s) (hc : ListBound sc s) (hcol : ListBound cols s)
     (ha : ShiftBound a.toList s) : ReplayFor I s (shiftStep ls sc cols a l) (fun b t => ShiftBound b.toList t) := by
-  let lane := ls[Spec.Keccak.keccakPi l]!
-  have hLane := listBound_index hl (Spec.Keccak.keccakPi l)
+  let lane := ls[LeanVM.Parameters.keccakPi l]!
+  have hLane := listBound_index hl (LeanVM.Parameters.keccakPi l)
   apply (KeccakSteps.add hs sc[l]! cols[(l+4)%5]! (listBound_index hc _) (listBound_index hcol _)).bind
   intro x b hb sb hx
   apply (KeccakSteps.mul hb lane x (hLane.lift sb) hx).bind

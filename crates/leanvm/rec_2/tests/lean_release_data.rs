@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The release of π2 on π1 for the Lean runner `pi2-release-check` (`formal/tools`), for the prepared guest at `LEANVM_GUEST`. In D8t's rows of 8 and S32's rows of 32 it sets the pipeline up and writes π2's setup commitment (the root of `σ`) and its contract's graph (`contract::record_verifier`, its claims `contract::calls`) as the Lean module `LeanPCS.Spec.Inner.Release.<Program>` (`<Program>.lean`, `support::module_name`), which is the same for each guest of the program, the nodes as `LeanPCS.Spec.Evm.Node`s with absolute calldata offsets.
+//! The release of π2 on π1 for the Lean runner `pi2-release-check` (`formal/tools`), for the prepared guest at `LEANVM_GUEST`. In D8t's rows of 8 and S32's rows of 32 it sets the pipeline up and writes π2's setup commitment (the root of `σ`) and its contract's graph (`contract::record_verifier`, its claims `contract::calls`) as the Lean module `Spec.Inner.Release.<Program>` (`<Program>.lean`, `support::module_name`), which is the same for each guest of the program, the nodes as `Spec.Evm.Node`s with absolute calldata offsets.
 //!
 //! For the runners `evm-graph-diff` and `pi2-differential` (`formal/Proofs/all`) it also proves the guest in each fold and writes `d8t.evm` and `s32.evm`: the contract graph and the contract's return on revm for the input of the real proof and for changed inputs.
 //!
@@ -250,12 +250,12 @@ fn release_data() {
             "-- Written by `crates/leanvm/rec_2/tests/lean_release_data.rs` (`LEAN_RELEASE_OUT`) on any guest of the program.
 module
 
-public import LeanPCS.Spec.Evm.Graph
-public import LeanPCS.Spec.Pi2.Verifier
+public import Spec.Evm.Graph
+public import Spec.Pi2.Verifier
 
 @[expose] public section
 
-namespace LeanPCS.Spec.Inner.Release.{module}
+namespace Spec.Inner.Release.{module}
 
 open Spec.Field Spec.Evm
 
@@ -272,7 +272,7 @@ def contract : Spec.Pi2.Fold → Graph
   | .values => d8tGraph
   | .block => s32Graph
 
-end LeanPCS.Spec.Inner.Release.{module}
+end Spec.Inner.Release.{module}
 
 end
 "

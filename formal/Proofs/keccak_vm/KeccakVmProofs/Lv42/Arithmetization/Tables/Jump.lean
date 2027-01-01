@@ -17,8 +17,6 @@ public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 public import Mathlib.Algebra.CharP.Two
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -76,7 +74,8 @@ guarantee unused, the tuple `main` emits being `JUMP o_c o_d o_f`'s entry by con
 
 namespace Lv42.Arithmetization
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters hiding Opcode
+open LeanPcs.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The row -/

@@ -14,12 +14,12 @@ records its permutation and renews them with fresh words (`keccak_fresh`), and s
 gate (`gate_fresh`). `unitsInvariant` is the recording growth where no old word becomes a cached constant.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- No cached constant is the word. -/
 abbrev Uncached (b : Builder) (w : Word) : Prop := ∀ v : UInt64, b.constants[v]? ≠ some w
@@ -253,7 +253,7 @@ theorem gate_fresh {s t : Builder} {a b c d : Ext} (run : (gate a b c).run s = s
 theorem keccak_fresh {s t : Builder} {a o : Lanes} (run : (keccak_f a).run s = some (o, t))
     (forest : AllocationForest s) {i : Word} (hi : i ∈ a.toList) (un : Uncached s i) :
     ∀ j ∈ o.toList, s.values.size ≤ j ∧ j < t.values.size ∧ Uncached t j := by
-  let v := Spec.Keccak.keccakF1600 (a.map (fun i => s.values[i]!))
+  let v := LeanVM.Semantics.keccakF1600 (a.map (fun i => s.values[i]!))
   let push (out : Lanes) (u : Builder) : Builder :=
     {u with circuit.permutations := u.circuit.permutations.push ⟨a, out⟩}
   have form : (keccak_f a).run s = if a.toList.all (fun i => s.constants[s.values[i]!]? == some i) then

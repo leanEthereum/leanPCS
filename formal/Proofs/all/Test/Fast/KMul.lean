@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Fast.Field
+public import Fast.Field
 
 /-!
 # `K`'s product by integer products of words with holes
@@ -18,11 +18,9 @@ digits that never carry (at most eight pairs of bits meet in one): `clN`'s bits 
 `clmul32` is `clN` (`toNat_clmul32`), and Karatsuba's three products are its four (`wide_clmul64`).
 -/
 
-open LeanPCS
-
 namespace Test.Fast
 
-open Spec.Field
+open LeanVM.Parameters
 
 @[expose] public section
 
@@ -95,7 +93,7 @@ theorem ite_mul_pow (c : Bool) (b s : Nat) :
 
 /-! ## The carry-less product on naturals -/
 
-open Fast.Field
+open LeanVM.Fast.Field
 
 /-- `a`'s low `n` bits times `b`, carry-less: bit `0` of `a` adds `b`, then `a` moves right and `b` left. -/
 def clN : Nat → Nat → Nat → Nat

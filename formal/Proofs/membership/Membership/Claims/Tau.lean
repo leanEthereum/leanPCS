@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Membership.Half
+public import Spec.Membership.Half
 public import Base.Field.KernelMul
 
 /-!
@@ -14,13 +14,11 @@ arguments (`eliminateWith`, `rowsVanishingWith`), equal to the statement's at `(
 Also the pinned points' count (`pinPoints_length`) and the copy slot's offset in `E` (`gammaE`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Claims
 
-open Spec.Field Spec.Membership Base.KernelMul
+open LeanVM.Parameters Spec.Membership Base.KernelMul
 
 /-- `eliminate` over `mul` and `inv`. -/
 def eliminateWith (mul : K → K → K) (inv : K → K) (n : Nat) (rows : Array (Array K)) (col : Nat) :

@@ -3,24 +3,24 @@ module
 public import VerifierCircuit.Proof.KeccakCorrelation
 public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
 public import Mathlib.Data.Finset.Range
-import LeanPcs.Protocol.Whir.Complete.Tables
-import LeanPcs.Protocol.EndToEnd.Front.LayoutStack
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.ToMathlib.Finset
 import Mathlib.Tactic.Ring
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Whir.Complete
 open Finset
 
 def bitFactors (a b : E) : List E := [(1+a)*(1+b),(1+a)*b,a*(1+b),a*b]
 
-private def bitWeight (xs : List E) (j : Nat) := Spec.Verifier.eqEval (boolPoint xs.length j) xs
+private def bitWeight (xs : List E) (j : Nat) := LeanVM.Protocol.Verifier.eqEval (boolPoint xs.length j) xs
 
 private theorem weight_even (a : E) (xs : List E) (j : Nat) :
     bitWeight (a::xs) (2*j) = (1+a)*bitWeight xs j := by
@@ -62,13 +62,13 @@ private theorem enumerate (a b : List E) (same : a.length = b.length) (s : Nat) 
 point length, including zero, and every shift. -/
 theorem shiftedProducts_eqKernel (a b : List E) (same : a.length = b.length) (s : Nat) :
     shiftedProducts (a.zipWith bitFactors b) s =
-      ∑ j ∈ range (2^a.length), (Spec.Verifier.eqKernel a).getD j 0 *
-        (Spec.Verifier.eqKernel b).getD ((j+s) % 2^b.length) 0 := by
+      ∑ j ∈ range (2^a.length), (LeanVM.Protocol.Verifier.eqKernel a).getD j 0 *
+        (LeanVM.Protocol.Verifier.eqKernel b).getD ((j+s) % 2^b.length) 0 := by
   rw [enumerate a b same s]
   apply Finset.sum_congr rfl
   intro j hj
   rw [getD_eqKernel _ _ (mem_range.mp hj), getD_eqKernel _ _ (Nat.mod_lt _ (Nat.two_pow_pos _)),
-    LeanPcs.Protocol.EndToEnd.Front.boolPoint_mod]
+    LeanVM.Protocol.EndToEnd.Front.boolPoint_mod]
   rfl
 
 end VerifierCircuit.Proof

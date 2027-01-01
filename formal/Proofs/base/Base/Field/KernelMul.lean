@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Field
+public import Spec.Field
 
 /-!
 # `K`'s product, for the kernel
@@ -14,13 +14,11 @@ literals (GMP), and `mulNat` the product with it: about fifteen times faster in 
 definition, then at `mulNat` by `mul_eq_mulNat`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Base.KernelMul
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- `2^64`. -/
 abbrev word : Nat := 18446744073709551616

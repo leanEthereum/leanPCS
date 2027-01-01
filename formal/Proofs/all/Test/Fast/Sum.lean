@@ -2,7 +2,7 @@ module
 
 public import Test.Fast.Field
 public import Test.Fast.Par
-public import LeanPCS.Spec.Prover.Mle
+public import Spec.Prover.Mle
 
 /-!
 # Sums by tasks, proved equal to the loops
@@ -13,11 +13,9 @@ over a range is the sum of the sums over its two halves: `sumTree` and `sumTreeE
 range by tasks, recursively, and add them (`sumTree_eq`, `sumTreeE_eq`).
 -/
 
-open LeanPCS
-
 namespace Test.Fast
 
-open Spec.Field Spec.Prover
+open LeanVM.Parameters LeanVM.Prover
 
 @[expose] public section
 

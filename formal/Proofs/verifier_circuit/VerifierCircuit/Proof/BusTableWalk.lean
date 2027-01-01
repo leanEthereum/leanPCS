@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.BusTableAllocation
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.BusGkrStep
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem lift_forIn {α β : Type} (xs : List α) (b : β) (f : α → β → Build (ForInStep β)) :
     (liftM (forIn xs b f) : Walk β) = forIn xs b (fun x a => liftM (f x a)) := by
@@ -24,14 +24,14 @@ theorem lift_forIn {α β : Type} (xs : List α) (b : β) (f : α → β → Bui
     | done => simp
     | yield v => exact ih v
 
-open Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (tables Table)
+open LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (tables Table)
 
 def RowsBound (rs : List TableEvaluations) (s : Builder) := ∀ r ∈ rs, ListBound r.1 s ∧ ListBound r.2 s
 
 private theorem stockWeights_len (hs : List Nat) (bp pt : List E) :
-    (Spec.Verifier.tableWeights hs bp pt).length = hs.length := by
-  unfold Spec.Verifier.tableWeights
+    (LeanVM.Protocol.Verifier.tableWeights hs bp pt).length = hs.length := by
+  unfold LeanVM.Protocol.Verifier.tableWeights
   generalize pt.zipIdx = xs
   generalize hd : hs.map (fun _ => (1 : E)) = init
   have n : init.length = hs.length := by simpa using congrArg List.length hd.symm
@@ -47,20 +47,20 @@ private theorem term_tables (hs : List Nat) (gs : StockGrid) (weights : List E)
   intro i hi _
   simp
 
-private def stockAfterTable (hs : List Nat) (gs : StockGrid) (cp fp pt weights : List E) (claim : E) :
+private def stockAfterTable (hs : List Nat) (gs : StockGrid) (fp pt weights : List E) (claim : E) :
     VerifierProgram StockRows := do
   let rows ← stockTableRows pt (tables.zip hs)
-  let final := stockTerminal cp fp (tables.zip (hs.zip (gs.zip weights))) rows (0,0)
-  VerifierProgram.require (final.2 = claim)
+  let final := stockTerminal fp (tables.zip (hs.zip (gs.zip weights))) rows 0
+  VerifierProgram.require (final = claim)
   return rows
 
-private theorem stock_table_grouped (hs : List Nat) (gs : StockGrid) (cp fp bp : List E) (target : E)
+private theorem stock_table_grouped (hs : List Nat) (gs : StockGrid) (fp bp : List E) (target : E)
     (hh : hs.length = tables.length) (hg : gs.length = tables.length) :
-    Spec.Verifier.tableSumcheck hs gs cp fp bp target = (do
-      let (cs,v) ← Spec.Verifier.sumcheck target 4 (List.replicate (hs.foldl max 0) none)
+    LeanVM.Protocol.Verifier.tableSumcheck hs gs fp bp target = (do
+      let (cs,v) ← LeanVM.Protocol.Verifier.sumcheck target 4 (List.replicate (hs.foldl max 0) none)
       let pt := cs.reverse
-      stockAfterTable hs gs cp fp pt (Spec.Verifier.tableWeights hs bp pt) v) := by
-  unfold Spec.Verifier.tableSumcheck
+      stockAfterTable hs gs fp pt (LeanVM.Protocol.Verifier.tableWeights hs bp pt) v) := by
+  unfold LeanVM.Protocol.Verifier.tableSumcheck
   dsimp only []
   congr 1
   funext p
@@ -69,15 +69,15 @@ private theorem stock_table_grouped (hs : List Nat) (gs : StockGrid) (cp fp bp :
     VerifierCircuit.Proof.stock_bind_assoc,stockAfterTable]
   rfl
 
-theorem stock_table_rows (hs : List Nat) (gs : StockGrid) (cp fp bp : List E) (target : E)
+theorem stock_table_rows (hs : List Nat) (gs : StockGrid) (fp bp : List E) (target : E)
     (hh : hs.length=tables.length) (hg : gs.length=tables.length) :
-    Spec.Verifier.tableSumcheck hs gs cp fp bp target = (do
-      let (cs,claim) ← Spec.Verifier.sumcheck target 4 (List.replicate (hs.foldl max 0) none)
+    LeanVM.Protocol.Verifier.tableSumcheck hs gs fp bp target = (do
+      let (cs,claim) ← LeanVM.Protocol.Verifier.sumcheck target 4 (List.replicate (hs.foldl max 0) none)
       let pt := cs.reverse
-      let weights := Spec.Verifier.tableWeights hs bp pt
+      let weights := LeanVM.Protocol.Verifier.tableWeights hs bp pt
       let rows ← stockTableRows pt (tables.zip hs)
-      let final := stockTerminal cp fp (tables.zip (hs.zip (gs.zip weights))) rows (0,0)
-      VerifierProgram.require (final.2=claim)
-      pure rows) := stock_table_grouped hs gs cp fp bp target hh hg
+      let final := stockTerminal fp (tables.zip (hs.zip (gs.zip weights))) rows 0
+      VerifierProgram.require (final=claim)
+      pure rows) := stock_table_grouped hs gs fp bp target hh hg
 
 end VerifierCircuit.Proof

@@ -14,13 +14,13 @@ step that holds from any two transcripts with the same sponge and front then hol
 switched step and for the guarded grind, in each walk form (`FixedWalk`, `WalkPair`, `WalkRuns`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The mux records a topology that the hints do not change. -/
 theorem mux_topology (sel on off : Val) : Mirrors (mux sel on off) (mux sel on off) Eq := by

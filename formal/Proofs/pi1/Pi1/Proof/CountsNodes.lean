@@ -9,14 +9,12 @@ Registration adds at most one triple per operand (`packedOf_length_le`). A fully
 so at most two limbs of each packed element contribute to `constantsOf_length_le`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
 open Spec.Pi1 Pi1.Statement
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate)
+open Spec.VerifierCircuit (Circuit Ext Record Gate)
 
 private theorem foldl_cost {α β : Type} (size : β → ℕ) (cost : α → ℕ) {step : β → α → β}
     (h : ∀ b x, size (step b x) ≤ size b + cost x) (xs : List α) (b : β) :

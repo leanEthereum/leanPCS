@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Plain.Verifier
+public import Spec.Plain.Verifier
 public import Test.Reduction
 public import Test.Common
 
@@ -16,9 +16,7 @@ interest among them) and on an honest plain proof's stream on a `2^14`-row circu
 count and fails if any line disagrees, or if there is none.
 -/
 
-open LeanPCS
-
-open Spec Spec.Membership Spec.Field Spec.Plain
+open Spec Spec.Membership LeanVM.Parameters Spec.Plain
 
 namespace PlainDifferential
 

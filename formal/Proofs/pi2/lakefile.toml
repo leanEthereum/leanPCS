@@ -21,14 +21,14 @@ linter.extra.unnecessarySeqFocus = true
 # Mathlib's flexible linter: `simp` without `only` (and other flexible tactics) only where it closes the goal.
 weak.linter.flexible = true
 
-# The statement (`LeanPCS/Spec/`, `LeanPCS/Security/`) and leanPCS's proofs (`leanpcs`).
+# The statement (`Spec/`, `Security/`) and leanPCS's proofs (`leanpcs`).
 [[require]]
-name = "eip-spec"
-path = "../../LeanPCS/Spec"
+name = "leanpcs-spec"
+path = "../../Spec"
 
 [[require]]
-name = "eip-security"
-path = "../../LeanPCS/Security"
+name = "leanpcs-security"
+path = "../../Security"
 
 [[require]]
 name = "leanpcs"

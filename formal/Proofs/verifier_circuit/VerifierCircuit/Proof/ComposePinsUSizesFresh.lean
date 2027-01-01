@@ -10,8 +10,6 @@ single-block run is a constant or alone, and that no run checked before it share
 entries of each one-hot of the sizes are separate (`OneHot.Separate`) and the stack is shorter than the order of `x`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
@@ -25,7 +23,8 @@ entry that shares the cells of another a comparison can be any constant. In both
 stack log below 64 keeps the exponent sums of the constant spans below the order `2^64 - 1` of `x`, and each least value
 of a one-hot below its value carries this bound from the values to the least values. -/
 structure StackingFresh : Prop where
-  fresh : ∀ {memory : OneHot} {heights : List OneHot} {l : Spec.Verifier.Layout} {s t : Builder} {st : Stacking},
+  fresh : ∀ {memory : OneHot} {heights : List OneHot} {l : LeanVM.Protocol.Verifier.Layout} {s t : Builder} {st :
+                                                                                                              Stacking},
     (Stacking.new memory heights l).run s = some (st,t) → PinState s →
     memory.low ≤ memory.value ∧ OneHot.Separate s memory → (∀ o ∈ heights, o.low ≤ o.value ∧ OneHot.Separate s o) →
     l.stackLog < 64 →

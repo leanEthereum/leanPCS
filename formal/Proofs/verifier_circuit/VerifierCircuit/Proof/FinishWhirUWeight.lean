@@ -14,12 +14,12 @@ give the constant 0, cells older than the basis or cells past it (`Split`). So t
 constant 0 (`terminalWeight_nonzero`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Whir (Config FoldState Ladder)
 attribute [local instance] unitsInvariant
 

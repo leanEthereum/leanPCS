@@ -9,14 +9,14 @@ The switched sumcheck records from a sponge with no pending value and keeps the 
 structure `SwitchedFinishRecords`. The Keccak reduction then keeps the finisher readiness with no open hypothesis.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (keccakBits keccakInputWords)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (keccakBits keccakInputWords)
 
 /-- From a sponge with no pending value, the switched sumcheck records, keeps the builder ready and bounds its point
 and its claim, with one coordinate for each round. -/

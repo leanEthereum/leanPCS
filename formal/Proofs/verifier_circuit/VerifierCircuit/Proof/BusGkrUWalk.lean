@@ -1,9 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.BusGkrURead
-public import LeanPCS.Spec.VerifierCircuit.Universal.Bus
-
-open LeanPCS
+public import Spec.VerifierCircuit.Universal.Bus
 
 /-! # The bus GKR of a range as a root and a loop of slots
 
@@ -14,8 +12,10 @@ to the largest depth of the range (`gkrU_grouped`). -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (GkrSlots)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (GkrSlots)
 
 /-- A GKR state of `n` values and `m` point coordinates, each bounded. -/
 abbrev GkrStateBound (n m : Nat) (p : List Val × List Val) (b : Builder) : Prop :=

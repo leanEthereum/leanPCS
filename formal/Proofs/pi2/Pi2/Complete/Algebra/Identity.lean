@@ -11,13 +11,11 @@ claim on `Q` with the true values (`qClaim_of_iPoly`, `Pi2.Piop.d8t_slots_iff`: 
 steps).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop
 
 /-- **The identity's polynomial is zero** for `H = x h + c Z`, `Z A = D h + w (α + σ) + P (α + x)`, `G = 0`. -/
 theorem iPoly_honest {Z σP wP pP hP H A : E[X]} {α c : E} (hZ : X * (Z /ₘ X) = Z) (hH : H = X * hP + C c * Z)

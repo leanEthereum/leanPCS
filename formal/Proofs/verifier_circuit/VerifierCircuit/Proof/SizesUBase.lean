@@ -1,11 +1,9 @@
 module
 
 public import VerifierCircuit.Proof.SwitchOneHot
-public import LeanPCS.Spec.VerifierCircuit.Universal.Multilinear
+public import Spec.VerifierCircuit.Universal.Multilinear
 import Mathlib.Tactic.Ring
 import Batteries.Control.Lemmas
-
-open LeanPCS
 
 /-! # The reading of a one-hot as a value
 
@@ -18,7 +16,11 @@ entry of `v` (`oneHot_select_reads`) and `mask` as `[j < v]` (`oneHot_mask_reads
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The entries of `o` read as the indicator of `v` under `w`. -/
 def OneHotReads (w : Word → UInt64) (o : OneHot) (v : Nat) : Prop :=
@@ -39,11 +41,12 @@ def kappaValue (m : Nat) (hs : List Nat) (source : Universal.Source) : Nat :=
 def stackTotal (logBytecode m : Nat) (hs : List Nat) : Nat :=
   ((Universal.columnKappaSources logBytecode).reduceOption.map fun source => 2 ^ kappaValue m hs source).sum
 
-/-- The words of the push side of the bus of a class, which are the three framework blocks and a block for each push
+/-- The words of the push side of the bus of a class, which are the four framework blocks and a block for each push
 flush of each table. -/
 def pushTotal (logBytecode m : Nat) (hs : List Nat) : Nat :=
   (((Universal.blockKappaSources logBytecode).take
-    (3 + (Spec.Verifier.tables.map (·.flushes.push.length)).sum)).map fun source => 2 ^ kappaValue m hs source).sum
+    (4 + (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum)).map fun source => 2 ^ kappaValue m hs
+                                                                                                source).sum
 
 theorem OneHotBound.grow {o : OneHot} {s t : Builder} (h : OneHotBound o s) (g : s.values.size ≤ t.values.size) :
     OneHotBound o t := fun x hx => valBound_grow (h x hx) g

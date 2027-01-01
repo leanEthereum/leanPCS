@@ -6,8 +6,6 @@ import LeanPcs.Field
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WhirForward
 
-open LeanPCS
-
 /-! # The guarded grind from an accepting stock run
 
 Where the hint of its selector is one, `grindCheckIf` replays the stock grind (`grindCheckIf_forward`,
@@ -19,7 +17,11 @@ each guarded equality has the selector zero (`grindCheckIf_zero_forward`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- The grind and its guarded form keep the units and the reads flag, and append front words. -/
 private theorem KeepsUnits.grindCheckIf (sel : Val) (n : Nat) : KeepsUnits (Transcript.grindCheckIf sel n) := by
@@ -164,7 +166,7 @@ private theorem grindCheckIf_core {s : Builder} {t : Transcript} {sel : Val} {n 
       simpa [Nat.testBit_mod_two_pow, hj.1] using h
     rw [bit, tb]
     simp only [bitWord, Bool.false_eq_true, ↓reduceIte, mul_eq_zero]
-    exact Or.inr LeanPcs.Field.ofK_zero
+    exact Or.inr LeanVM.Parameters.ofK_zero
   obtain ⟨f, loop, hf, honF, sf, af⟩ := assertEqIfs_honest { x with sponge := p } ((ids.map Val.ofWord).take n)
     laws.allocated honE (valBound_grow hsel (sc.size.trans (cd.size.trans laws.size)))
     (fun y hy => by
@@ -194,14 +196,14 @@ private theorem grindCheckIf_forward {s : Builder} {t : Transcript} {q q' : Veri
     rw [sync.sponge (hints s) (fun _ _ => rfl)]
     simp [readSponge, sync.ready.2]
   cases cut : takeScalar q.proof with
-  | none => simp [stockRun, VerifierProgram.grindProofOfWork, zero, Spec.Verifier.Compile.run, cut] at run
+  | none => simp [stockRun, VerifierProgram.grindProofOfWork, zero, LeanVM.Protocol.Compile.run, cut] at run
   | some pair =>
     obtain ⟨nonce, rest⟩ := pair
     let result := Id.run (absorbNonce (m := Id) keccakF1600 q.sponge nonce)
     have form : (if powOk n result.1 then some
         ((), { q with sponge := result.2, proof := rest, read.scalars := q.read.scalars ++ [nonce] }) else none) =
         some ((), q') := by
-      simp only [stockRun, VerifierProgram.grindProofOfWork, zero, ite_false, Spec.Verifier.Compile.run, cut, ground,
+      simp only [stockRun, VerifierProgram.grindProofOfWork, zero, ite_false, LeanVM.Protocol.Compile.run, cut, ground,
         bind] at run
       split at run
       rename_i pow sponge eq

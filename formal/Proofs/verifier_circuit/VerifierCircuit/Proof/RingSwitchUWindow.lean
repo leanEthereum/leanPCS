@@ -1,12 +1,10 @@
 module
 
 public import VerifierCircuit.Proof.KeccakUMask
-public import LeanPCS.Spec.VerifierCircuit.Universal.RingSwitch
+public import Spec.VerifierCircuit.Universal.RingSwitch
 import VerifierCircuit.Proof.SwitchOneHot
 import Mathlib.Tactic.Ring
 import Batteries.Control.Lemmas
-
-open LeanPCS
 
 /-! # The q_keccak window of a height that is data
 
@@ -18,8 +16,10 @@ one-hot reads as its weighted sum (`select_reads`), since its sums and products 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (window)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (window)
 
 private theorem addTo_reads (w : Word → UInt64) (base : BaseWords w) (d : List (Val × Val)) (entry value : Val) :
     Reads w (OneHot.addTo d entry value) (fun d' => pairSum w d' = pairSum w d + eval w entry * eval w value) := by

@@ -5,7 +5,7 @@ public import Mldsa.Ball.Fips
 public import Mldsa.Fips.Lists
 public import Mldsa.Fips.Shake
 public import Mldsa.Fips.NttZq
-public import LeanPCS.Spec.Mldsa.Fips204.Sample
+public import Spec.Mldsa.Fips204.Sample
 
 /-!
 # The circuit's SampleInBall is FIPS 204's
@@ -25,8 +25,6 @@ public import LeanPCS.Spec.Mldsa.Fips204.Sample
   `H(c̃)`) is `some` of the same `c`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Fips
@@ -35,7 +33,8 @@ open Spec.Mldsa.Fips204
 
 section Prefix
 
-open Spec Spec.Keccak
+open Spec LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-! ## The XOF's stream -/
 

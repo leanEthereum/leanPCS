@@ -14,13 +14,11 @@ gadget), so after the bytes (`spec_selectBytes`) the selected words read `(selPh
 asserted register bit 8 gives `Mldsa.Ball`'s first constraint, `(selPhase (S val)).i 8 = 1`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- **The stream's wires read the bits `S val`**: `1088` wires, wire `n` reading `S val n` under every valuation
 satisfying `g`. -/

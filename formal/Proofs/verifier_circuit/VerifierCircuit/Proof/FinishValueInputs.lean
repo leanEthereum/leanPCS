@@ -5,12 +5,12 @@ public import VerifierCircuit.Proof.MerkleSteps
 import Batteries.Control.Lemmas
 import VerifierCircuit.Proof.FinishGadgets
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A loop body can either terminate or continue with the maintained bound. -/
 theorem StateStep.forList {I : Builder → Prop} {α β : Type} (items : List α) (v : β) {s : Builder}

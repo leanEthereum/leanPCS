@@ -10,14 +10,12 @@ public import Pi1.Statement.Setup
 each root of `F` and fits π1's argument and its error bound (`Pi1.Proof.setup_fits`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
 open Spec.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 /-- **The sizes of a circuit that π1's setup takes**, with `L` the variables of the bytecode. The circuit has the public
 cells of the input and of the bytecode's point and value, the two sides of each shuffle have one length, and the circuit

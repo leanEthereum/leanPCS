@@ -19,13 +19,12 @@ last that of `Spec.keccakStateWith`, `Spec.LeanPcs.shakeStateWith` or `Spec.Chai
 is read through its input and output positions (`InstIO`), D8t's and S32's alike (`runInsts`, `runInsts_sound`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Keccak Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-! ## Keccak-f instances by their inputs and outputs -/
 

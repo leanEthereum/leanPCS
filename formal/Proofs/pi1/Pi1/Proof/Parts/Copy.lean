@@ -16,13 +16,13 @@ at `ω_r`. Its first half pulls at the shuffle tags `ω_(o_sh + i)`, its second 
   every `t` and `I_glob = 0`. `N` counts the positions and the record table's rows.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Pi1 Finset
+open LeanVM.Parameters Spec.Pi1 Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable (layout : Layout) (S : ℕ → ℕ → E)
 

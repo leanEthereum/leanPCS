@@ -19,14 +19,13 @@ cache; it cannot change either, for a structural reason that holds on every repl
   (`rateAnswersOf_take_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace PcsUse.Rate
 
-open LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol
+  LeanVM.Protocol.Compile
 open PcsUse (SimSt SpSt SpQuery SimLog)
 
 /-- **The chains' invariant**: one chain a block list, and each chain but the initial one extends a chain by an
@@ -163,7 +162,7 @@ theorem mem_of_simRates {σ : SimSt} {m : Bytes} {a : RateAns} (h : simRates σ 
   exact List.mem_of_find?_eq_some hp
 
 /-- **A transcript's evaluation of a message is its rate answer.** -/
-theorem rateAnswersOf_of_mem {T : PermutationTranscript} {m : Bytes} {a : RateAns}
+theorem rateAnswersOf_of_mem {T : LeanVM.PermutationTranscript} {m : Bytes} {a : RateAns}
     (h : (m, a) ∈ rateEvals T) : rateAnswersOf T m = some a :=
   simRates_of_mem (chainInv_replay _) h
 
@@ -208,7 +207,7 @@ theorem simRateEvals_replay_append (L L' : SimLog) :
     exact simRateEvals_replayStep _ e p (ih p hp)
 
 /-- **A prefix's rate evaluations are the transcript's.** -/
-theorem rateEvals_take_le (T : PermutationTranscript) (k : Nat) :
+theorem rateEvals_take_le (T : LeanVM.PermutationTranscript) (k : Nat) :
     ∀ p ∈ rateEvals (T.take k), p ∈ rateEvals T := by
   intro p hp
   unfold rateEvals at hp ⊢
@@ -216,7 +215,7 @@ theorem rateEvals_take_le (T : PermutationTranscript) (k : Nat) :
   rwa [← List.map_append, List.take_append_drop] at h
 
 /-- **A rate answer is kept**: a prefix's answer of a message is the transcript's. -/
-theorem rateAnswersOf_take_le {T : PermutationTranscript} {k : Nat} {m : Bytes} {a : RateAns}
+theorem rateAnswersOf_take_le {T : LeanVM.PermutationTranscript} {k : Nat} {m : Bytes} {a : RateAns}
     (h : rateAnswersOf (T.take k) m = some a) : rateAnswersOf T m = some a :=
   rateAnswersOf_of_mem (rateEvals_take_le T k _ (mem_of_simRates h))
 

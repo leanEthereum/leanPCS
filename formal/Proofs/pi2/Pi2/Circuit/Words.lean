@@ -11,13 +11,11 @@ bytes (`packBytes_val`); the stream's hashed bytes are their free bits' (`stream
 graph reads back: `Spec.Chain.beWord` of `Spec.Chain.wordBe`, of `Spec.beBytes`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 
 variable {c : Layout.Circuit} {F : Flow} {w : Nat → K}
 
@@ -120,7 +118,7 @@ theorem wordBe_getD (x : UInt64) {q : Nat} (hq : q < 8) :
 theorem shift_byte_bit (x : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
     ((x >>> (8 * k).toUInt64).toUInt8).toNat.testBit t = x.toBitVec.getLsbD (8 * k + t) := by
   have := Base.Keccak.wordBytes_bit x hk ht
-  rwa [LeanPcs.Protocol.Rpm.wordBytes_getD x k hk] at this
+  rwa [LeanVM.RpmVcv.wordBytes_getD x k hk] at this
 
 /-- `Spec.beBytes 8` is `wordBe` of its number's word. -/
 theorem beBytes_eq_wordBe (n : Nat) : Spec.beBytes 8 n = Spec.Chain.wordBe (UInt64.ofNat n) := by

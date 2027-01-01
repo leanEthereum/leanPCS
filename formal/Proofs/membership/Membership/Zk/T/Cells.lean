@@ -22,13 +22,12 @@ the claim's slot constants (`Kernel.lean`); its rows by `c2 y = Σ_f κ_f X_f(y)
 * `fold_tCells`: the lanes weighed by `eq(α, ·)`, cell by cell.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field LeanVM.Protocol
+  LeanVM.Protocol.Whir
 open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
 
 variable {d : ℕ}

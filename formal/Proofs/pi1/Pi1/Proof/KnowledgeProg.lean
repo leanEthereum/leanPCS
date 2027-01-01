@@ -12,13 +12,13 @@ the tail model's verifier (`Tail.verify` of `tailOf`) on the transcript, and its
 `C2` and `F`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Rounds (RoundSpec)
 
 /-- **π1's layout in the stream.** It has no integer and no scalar before a root, a wide draw of five in round `0`, of

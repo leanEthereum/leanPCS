@@ -10,8 +10,6 @@ The definitions of `Pi2.Circuit.S32Check` that `pi1-witness-check` evaluates, wi
 (which stay in `Pi2.Circuit.S32Check`), so that the runner compiles no proof module.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit

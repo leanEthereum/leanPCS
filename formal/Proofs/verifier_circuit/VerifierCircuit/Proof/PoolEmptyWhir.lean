@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.PoolEmptyLevel
 public import VerifierCircuit.Proof.AsmUTraceBounds
 import VerifierCircuit.Proof.FinishFrontCoverage
 
-open LeanPCS
-
 /-! # The close of the pool at the hints of the empty proof
 
 The universal circuit is recorded with the proof `[]`, so each read of the transcript gives zero bytes. Each level of
@@ -18,10 +16,14 @@ the class opens a tree whose paths are labelled by the pruned reader, and each o
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder FoldState)
-open LeanPCS.Security.Pi1 (Input)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder FoldState)
+open Security.Pi1 (Input)
 
 /-- The ladder reads as the class `c` of the range at the hints of `b`, and the height hint of each level of `c` is the
 height of the level. -/
@@ -78,7 +80,7 @@ theorem levelsAndLast_close {s : Builder} {t : Transcript} (ready : FinishReady 
     (cursor : EmptyCursor s t) {opening : Universal.Opening} (root : Bounded opening.root s)
     (target : ValBound opening.target s) (cells : LadderBound opening.ladder s) (shape : LadderShape opening.ladder)
     (nonzero : ∀ slot ∈ opening.ladder.levels, slot.active ≠ .constant 0)
-    (lanes : opening.ladder.lanes.value ≤ 2 ^ Spec.Verifier.Whir.initialFold)
+    (lanes : opening.ladder.lanes.value ≤ 2 ^ LeanVM.Parameters.Whir.initialFold)
     (basis : ∀ (pt : List Val) (b : Builder), s.values.size ≤ b.values.size → ListBound pt b →
       ReadyStep b (opening.basis pt) ValBound)
     (basisKept : ∀ pt, @KeepsPorts allocatedKept _ (opening.basis pt))
@@ -119,11 +121,11 @@ theorem seed_emptyCursor {iv : Digest256} {ws : Digest} {b a : Builder} {t : Tra
 
 /-- At the front recording of the empty proof the pool after the levels has its sizes and its close runs, where the
 ladder reads as a class of the range at the recorded hints. -/
-theorem poolClose_empty {code : List K} {r : Range} {l : Spec.Verifier.Layout} (hr : r.layout code = some l)
+theorem poolClose_empty {code : List K} {r : Range} {l : LeanVM.Protocol.Verifier.Layout} (hr : r.layout code = some l)
     {f : FrontTraceU} (front : recordedFrontU l r code (Vector.replicate 32 0) [] f)
     (shape : LadderShape f.result.opening.ladder)
     (nonzero : ∀ slot ∈ f.result.opening.ladder.levels, slot.active ≠ .constant 0)
-    (lanes : f.result.opening.ladder.lanes.value ≤ 2 ^ Spec.Verifier.Whir.initialFold)
+    (lanes : f.result.opening.ladder.lanes.value ≤ 2 ^ LeanVM.Parameters.Whir.initialFold)
     {c : Config} (read : HintsRead f.result.opening.ladder f.builder c)
     {fold : FoldState} {pool : Universal.Merkle.Pool} {v : Transcript} {b : Builder}
     (run : ((levelsAndLast f.result.opening).run f.transcript).run f.builder = some (((fold, pool), v), b)) :

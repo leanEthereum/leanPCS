@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.StackUPlace
 public import VerifierCircuit.Proof.SizesUStack
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # Steps and list facts for the placements of the universal circuit
 
 The readings of the windows above (`above_checked`), the build-level steps of `Placements.new` (a pure state change, a
@@ -16,8 +14,10 @@ guard, a lifted option) and the list facts of the columns that the stack places 
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement Layout gpow)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement Layout gpow)
 
 attribute [local instance] lexOrd
 
@@ -216,9 +216,9 @@ theorem nodup_getElem?_inj {α : Type} {l : List α} (nodup : l.Nodup) {i j : Na
 
 /-- The framework and the table placements of a stock bus layout have one entry for each framework size and each
 block. -/
-theorem busLayout_lengths (framework : List Nat) (blocks : List Spec.Verifier.BusBlock) :
-    (Spec.Verifier.busLayout framework blocks).framework.length = framework.length ∧
-      (Spec.Verifier.busLayout framework blocks).tables.length = blocks.length := by
+theorem busLayout_lengths (framework : List Nat) (blocks : List LeanVM.Protocol.Verifier.BusBlock) :
+    (LeanVM.Protocol.Verifier.busLayout framework blocks).framework.length = framework.length ∧
+        (LeanVM.Protocol.Verifier.busLayout framework blocks).tables.length = blocks.length := by
   obtain ⟨fw, whole, -⟩ := busLayout_closed framework blocks
   have := congrArg List.length whole
   simp only [List.length_append, List.length_map, List.length_range] at this

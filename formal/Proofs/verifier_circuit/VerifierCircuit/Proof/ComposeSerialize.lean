@@ -4,13 +4,14 @@ public import VerifierCircuit.Proof.ComposePublic
 public import VerifierCircuit.Proof.ComposeTopology
 public import VerifierCircuit.Proof.FinishCorrect
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field Spec.Verifier.Compile
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.Compile hiding Word
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The raw words the opening serializer may read, including siblings selected in the cap. -/
 def OpeningWords (o : Merkle.OpeningCells) (P : Word → Prop) : Prop :=
@@ -71,7 +72,7 @@ theorem pathsAt_congr (o : Merkle.OpeningCells) {f g : Word → Option UInt64}
     rw [vec_reads d (eq.2 l hl d (Array.mem_of_getElem? hd))]
   · intros; rfl
 
-def rawClaim (e : Encoding) (w : Word → UInt64) : Spec.Verifier.BytecodeClaim :=
+def rawClaim (e : Encoding) (w : Word → UInt64) : LeanVM.Protocol.Verifier.BytecodeClaim :=
   ⟨e.bytecodePoint.map (readExt w),readExt w e.bytecodeValue⟩
 
 

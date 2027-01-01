@@ -16,12 +16,12 @@ the claim, a gate output (`finalRound_reach`). The selection of the sponge is no
 reader where the round is the last step of the recording that renews the sponge.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 variable {W : Word → Prop}
 
@@ -64,7 +64,7 @@ private theorem free_list_words : ∀ (vs : List UInt64) {s t : Builder} {ws : L
 differ. -/
 private theorem keccak_distinct {s t : Builder} {a o : Lanes} (run : (keccak_f a).run s = some (o, t))
     {i : Word} (hi : i ∈ a.toList) (un : Uncached s i) : o[0] ≠ o[3] := by
-  let v := Spec.Keccak.keccakF1600 (a.map (fun i => s.values[i]!))
+  let v := LeanVM.Semantics.keccakF1600 (a.map (fun i => s.values[i]!))
   let push (out : Lanes) (u : Builder) : Builder :=
     {u with circuit.permutations := u.circuit.permutations.push ⟨a, out⟩}
   have form : (keccak_f a).run s = if a.toList.all (fun i => s.constants[s.values[i]!]? == some i) then

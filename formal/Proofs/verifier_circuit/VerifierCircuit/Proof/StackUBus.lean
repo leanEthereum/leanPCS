@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.StackUWeight
 public import VerifierCircuit.Proof.BusOffsetsRange
 import Mathlib.Data.List.Forall2
 
-open LeanPCS
-
 /-! # The bus selectors of the placements
 
 The selectors of the framework blocks and of the table blocks of a bus side read as the selectors of the stock side
@@ -17,8 +15,10 @@ equals the stock push side, since each table has as many pull as push flushes (`
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement Layout BusLayout busLayout buildLayout tables)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement Layout BusLayout busLayout buildLayout tables)
 
 private theorem flushes_balanced : ∀ t ∈ tables, t.flushes.push.length = t.flushes.pull.length := by
   decide +kernel
@@ -102,7 +102,7 @@ private theorem part_values {w : Word → UInt64} {value : Source → Nat} {grou
 /-- The selectors of a side whose places are the places of its cube read as the selectors of the stock side. -/
 private theorem side_values {w : Word → UInt64} {value : Source → Nat} {groups : List Group} {shared : At}
     {xs : List E} {parts : Vector (List Place) 2} {out : Vector (List Val) 2} {framework : List Nat}
-    {blocks : List Spec.Verifier.BusBlock}
+    {blocks : List LeanVM.Protocol.Verifier.BusBlock}
     (sharedReads : AtReads w value groups parts.toList.flatten shared xs)
     (weights : List.Forall₂ (List.Forall₂ (fun place v => AtReads w value groups parts.toList.flatten shared xs →
       ∀ p : Placement, PlaceReads w value groups place p → place ∈ parts.toList.flatten →

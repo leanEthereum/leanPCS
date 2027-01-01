@@ -10,18 +10,19 @@ directions of the assembly give the fields of `ComposeU.WalkFacts` for the range
 entry relation `OpeningInputU` (`walkFacts_of_pending`). The open facts are the fields of `PendingRecords`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.LeanIsa (bytecodeWords)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (bytecodeWords)
 
 /-- WHIR on the pool records after the front recording of the empty proof (the twin of `OpeningPhases.empty`). -/
 theorem recordedOpeningU_empty {code : List K} {cap : Nat} {r : Universal.Range}
-    {l : Spec.Verifier.Layout} (hc : Universal.Range.ofCapacity code cap = some r) (hr : r.layout code = some l)
+    {l : LeanVM.Protocol.Verifier.Layout} (hc : Universal.Range.ofCapacity code cap = some r) (hr : r.layout code =
+                                                                                                some l)
     {f : FrontTraceU} (front : recordedFrontU l r code (Vector.replicate 32 0) [] f) : ∃ o, recordedOpeningU f o := by
   obtain ⟨hs,ht,empty,zero,htarget,hroot,cells,shape,nonempty,lanes,active,inK,stackHint,rateHint,basis⟩ :=
     recordedFrontU_state hc hr front

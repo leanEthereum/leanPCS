@@ -16,14 +16,14 @@ checks are the tail's (`Tail.accepts`), on the bus that `Spec.Pi1.bus` builds on
   `d = 2^(h_max + 2)` and `n` identities, and the tail.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit)
 open scoped ENNReal
 
 /-- A computation of the verifier on `E` that reads and draws nothing, run to its value, `none` on an error. -/

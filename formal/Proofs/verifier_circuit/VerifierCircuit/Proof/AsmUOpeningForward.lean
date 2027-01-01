@@ -15,15 +15,17 @@ units. Its raw tokens serialize to the proof, and it consumes the proof (`record
 `opening_replay_finished`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Security.Pi1 (Input)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout)
+open Security.Pi1 (Input)
 
 /-- The honest WHIR on the pool after an honest front, the twin of `opening_replay`. An accepting stock opening from
 the stock state at the entry gives a recording of WHIR that is honest, whose hints agree with the front, and whose raw
@@ -48,11 +50,11 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
   -- The class that the hints read: the config of `OpeningInputU`.
   obtain ⟨c, lanes, logN, ladder, ladderReads, lanesReads, lanesFit, roots⟩ := input.config
   -- The stock opening is the WHIR levels of the class.
-  have levelsRun : stockRun (Spec.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
+  have levelsRun : stockRun (LeanVM.Protocol.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
       ⟨eval (hints f.builder) f.result.opening.target, [], []⟩) mid = some ((), last) := by
-    have stockOpening : cut.opening = Spec.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
+    have stockOpening : cut.opening = LeanVM.Protocol.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
         ⟨eval (hints f.builder) f.result.opening.target, [], []⟩ := by
-      rw [StockBoundary.opening, Spec.Verifier.verifyWhir, ladder, input.target, ← logN, ← headFold_eq]
+      rw [StockBoundary.opening, LeanVM.Protocol.Verifier.verifyWhir, ladder, input.target, ← logN, ← headFold_eq]
       rfl
     exact stockOpening ▸ opening
   -- The readings at each assignment that agrees with the front: its config is `c` with `lanes`, since the ladder

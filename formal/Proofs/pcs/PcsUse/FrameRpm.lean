@@ -6,7 +6,7 @@ public import PcsUse.Sponge
 /-!
 # The frame's binding in the random-permutation model
 
-`pcs_statement` computed over the model's `π` (`Spec.Frame.pcsStatementWith Security.Rpm.queryPermutation`, as
+`pcs_statement` computed over the model's `π` (`Spec.Frame.pcsStatementWith Rpm.queryPermutation`, as
 `Security.Frame.idealPcsStatement` and membership's PIOP contract compute it) is a function of the
 SHAKE256-320 runs of the transcript (`always_recorded_pcsStatementWith`: each `h40` a run, `H40Run`, the statement
 `StatementRun`). Two statements computed in one game, of different claims, are equal only if the transcript has a
@@ -15,40 +15,38 @@ capacity collision (`PcsUse.CapBad`) or a SHAKE256-320 collision among its evalu
 `Q · 2Q / 2^512 + Q · Q / 2^320 + 2 Q² / 2^508` (`statementCollision_le`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace PcsUse
 
-open LeanPcs LeanPcs.Protocol LeanPcs.Field
+open LeanPcs LeanPcs.Protocol LeanPcs.Field LeanVM.Parameters LeanVM.Protocol
 open LeanPcs.Protocol.Compile
-open LeanPCS.Security.Frame (recorded)
+open Security.Frame (recorded)
 
 /-! ## `h40` runs and `pcs_statement` of their outputs -/
 
 /-- **`h40` by a run of the transcript**: the sponge run of `tag32 ‖ x`'s padding with the suffix byte `0x1F`
 (SHAKE256), `h` the 40 bytes of its end's digest part. -/
-def H40Run (T : PermutationTranscript) (tag x h : Spec.Bytes) : Prop :=
+def H40Run (T : LeanVM.PermutationTranscript) (tag x h : Spec.Bytes) : Prop :=
   ∃ t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (Spec.Frame.tag32 tag ++ x ++ [shakeTag])) t ∧
     h = Spec.LeanPcs.digestBytes (pcsKit.digest.symm t.1.1)
 
 /-- **`pcs_statement` by runs of the transcript**: each claim's hash, then the statement of the
 hashes and their count (`Spec.Frame.statementInput`). -/
-def StatementRun (T : PermutationTranscript) (claims : List Spec.Bytes) (statement : Spec.Bytes) :
+def StatementRun (T : LeanVM.PermutationTranscript) (claims : List Spec.Bytes) (statement : Spec.Bytes) :
     Prop :=
   ∃ hashes, List.Forall₂ (H40Run T Spec.Frame.claimTag) claims hashes ∧
     H40Run T Spec.Frame.statementTag (Spec.Frame.statementInput hashes) statement
 
 /-- A run of a transcript is one of every transcript holding its entries. -/
-theorem H40Run.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {tag x r : Spec.Bytes}
+theorem H40Run.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {tag x r : Spec.Bytes}
     (hr : H40Run T tag x r) : H40Run T' tag x r :=
   let ⟨t, ht, he⟩ := hr
   ⟨t, ht.mono fun _ hp ↦ FwdIn.mono h hp, he⟩
 
-theorem StatementRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T')
+theorem StatementRun.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T')
     {claims : List Spec.Bytes} {s : Spec.Bytes} (hs : StatementRun T claims s) :
     StatementRun T' claims s :=
   let ⟨hashes, hh, hst⟩ := hs
@@ -107,7 +105,7 @@ theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
 
 section Binding
 
-variable {T : PermutationTranscript} (hcap : ¬ CapBad T) (hk : ¬ FreshBad shakeBad T)
+variable {T : LeanVM.PermutationTranscript} (hcap : ¬ CapBad T) (hk : ¬ FreshBad shakeBad T)
 include hcap hk
 
 omit hcap hk in
@@ -149,11 +147,11 @@ theorem statementRun_inj {L L' : List Spec.Bytes} {s : Spec.Bytes} (h : Statemen
 end Binding
 
 /-- **Two lists of claims of one `pcs_statement` by runs of the transcript.** -/
-def CollidingStatements (T : PermutationTranscript) : Prop :=
+def CollidingStatements (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ L L' s, L ≠ L' ∧ StatementRun T L s ∧ StatementRun T L' s
 
 /-- A collision of statements is a capacity collision or a SHAKE256-320 collision. -/
-theorem collidingStatements_imp {T : PermutationTranscript} (h : CollidingStatements T) :
+theorem collidingStatements_imp {T : LeanVM.PermutationTranscript} (h : CollidingStatements T) :
     CapBad T ∨ FreshBad shakeBad T := by
   by_contra hno
   push Not at hno
@@ -169,7 +167,7 @@ def collisionBound (Q : ℕ) : ℚ :=
 /-- An event implying a capacity or SHAKE256-320 collision of the transcript has probability at most
 `collisionBound Q` in a recorded game of at most `Q` calls. -/
 theorem collision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostAtMost Rpm.permutationCallCost Q)
-    (E : PermutationTranscript → Prop) (hE : ∀ T, E T → CapBad T ∨ FreshBad shakeBad T) :
+    (E : LeanVM.PermutationTranscript → Prop) (hE : ∀ T, E T → CapBad T ∨ FreshBad shakeBad T) :
     Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ E (commitQueries p.2)) ≤ collisionBound Q :=
   (Pr_run_mono _ fun _ h ↦ hE _ h).trans
     ((Pr_run_or_le _ _ _).trans (add_le_add (capBad_le G hG) (shakeCollision_le G hG)))

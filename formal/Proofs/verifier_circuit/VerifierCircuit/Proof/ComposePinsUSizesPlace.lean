@@ -13,13 +13,13 @@ of another run joins only the powers of its blocks with new words, so the power 
 later stays alone, since it shares no word with the runs checked before it.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The words of the cells of the powers of blocks. -/
 def powerWords (blocks : List Block) : List Word :=
@@ -225,14 +225,14 @@ private theorem placeSlots_steps {slots : List (Nat × Block)} {qk : Block} {wid
     (le : s₀.parent.size ≤ s.parent.size) (hq : Keep st q)
     (lowValue : ∀ (a : Source) (k : Kappa), st.kappas[a]? = some k → k.oneHot.low ≤ k.oneHot.value)
     (hslots : ∀ x ∈ slots, st.columns[x.1]? = some (some x.2))
-    (hqk : st.columns[Spec.Verifier.qkeccak]?.join = some qk) :
+    (hqk : st.columns[LeanVM.Protocol.Verifier.qkeccak]?.join = some qk) :
     SSteps old s₀ s q (Placements.placeSlots slots qk width top) fun _ _ q' => Keep st q' := by
   unfold Placements.placeSlots
   refine SSteps.bind (allConstant_steps slots (·.2.power) hq) fun u c q1 su ⟨hq1,_,hc⟩ => ?_
   have grouped (g : Nat) {u : Builder} {q' : Placements} (hq' : Keep st q') :
       SSteps old s₀ u q' (do
         forIn slots PUnit.unit fun x _ => do
-          let slot ← liftM (Spec.Verifier.keccakSlot x.1)
+          let slot ← liftM (LeanVM.Protocol.Verifier.keccakSlot x.1)
           modify fun placements => { placements with columns := (placements.columns.set x.1
             (some (Place.grouped g x.2.kappa ((List.range width).map fun m =>
               Val.constant (if slot.testBit m = true then 1 else 0)) (.constant 0)))) }
@@ -274,7 +274,7 @@ private theorem column_of_mem {st : Stacking} {p : Nat × Block → Bool} {x : N
   exact List.mem_zipIdx_iff_getElem?.mp mc
 
 /-- The placements keep the reach. -/
-theorem placementsU_steps {s₀ s : Builder} {st : Stacking} (l : Spec.Verifier.Layout)
+theorem placementsU_steps {s₀ s : Builder} {st : Stacking} (l : LeanVM.Protocol.Verifier.Layout)
     (h : PlacementsInput (Late s₀.parent.size) s st) : BSteps [] s₀ s (Placements.new st l) fun _ _ => True := by
   refine BSteps.of_size fun le => ?_
   have lowValue (q' : Placements) (hq' : Keep st q') (a : Source) (k : Kappa) (e : q'.kappas[a]? = some k) :

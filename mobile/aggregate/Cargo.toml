@@ -11,11 +11,11 @@ description = "Aggregates the leanPCS openings of this repository's benchmarks i
 workspace = true
 
 [dependencies]
-# leanVM's aggregation and what its API (`lean_vm`, not vendored) re-exports of it, vendored in `crates/upstream`.
+# leanVM's aggregation and what its API (`lean_vm`, not a dependency) re-exports of it.
 aggregation.workspace = true
 dispatch.workspace = true
 keccak256.workspace = true
-lean_pcs_verifier.workspace = true
+lean_pcs.workspace = true
 verifier.workspace = true
 prover_alloc.workspace = true
 # `BENCH_TRACING`: the trace tree of the last proof.

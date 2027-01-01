@@ -1,6 +1,6 @@
 module
 
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.Abel
 public import Mathlib.Tactic.Ring
@@ -16,13 +16,11 @@ and `a + c + b·c` is χ's `a ⊕ (¬b ∧ c)` (`ofBool_xor`, `ofBool_chi`); a w
 (`crates/leanvm/rec_2/src/circuit/units.rs`, `Bools`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field
+open LeanVM.Parameters
 
 @[simp] theorem ofBool_true : ofBool true = 1 := rfl
 /-- `ofBool false` is `0`. -/

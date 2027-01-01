@@ -7,8 +7,6 @@ public import VerifierCircuit.Proof.FinishUReadyLadder
 public import VerifierCircuit.Proof.WhirLevelUKeptOpen
 import VerifierCircuit.Proof.FinishFrontCoverage
 
-open LeanPCS
-
 /-! # A level at the hints of the empty proof
 
 A level keeps the values, ends allocated and keeps the transcript of the empty proof, and the pool after it holds the
@@ -23,8 +21,10 @@ not the constant zero.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- Each class of the ladder has a positive query count at each of its levels. -/
 theorem LadderShape.queries_pos {ladder : Ladder} (shape : LadderShape ladder) {c : Config}

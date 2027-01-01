@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.RingSwitchUWindow
 public import VerifierCircuit.Proof.KeccakUPad
 public import VerifierCircuit.Proof.WalkMaskBus
 
-open LeanPCS
-
 /-! # The ring switch at a height that is data
 
 `Universal.ringSwitch` is the present walk whose weight reads the stack point through the q_keccak window
@@ -16,8 +14,10 @@ least as many coordinates is the stock weight at the stock point (`ringSwitchU_s
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (window)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (window)
 
 /-- The present walk, with the weight read through the window. -/
 theorem ringSwitchU_eq (pt s : List Val) (height : OneHot) :
@@ -38,8 +38,8 @@ private theorem zip_take {α β : Type} (r : List α) (xs : List β) : r.zip (xs
 
 /-- The ring weight reads only the first `r.length` coordinates of the point. -/
 theorem ringWeight_take (r x cs : List E) :
-    Spec.Verifier.ringWeight r (x.take r.length) cs = Spec.Verifier.ringWeight r x cs := by
-  unfold Spec.Verifier.ringWeight
+    LeanVM.Protocol.Verifier.ringWeight r (x.take r.length) cs = LeanVM.Protocol.Verifier.ringWeight r x cs := by
+  unfold LeanVM.Protocol.Verifier.ringWeight
   suffices ∀ (acc : E × List E), acc.2.length = r.length → (cs.foldl (fun (acc : E × List E) c ↦
       (acc.1 + ((acc.2.zip (x.take r.length)).foldl (fun product (value, challenge) ↦ product * (1 + value + challenge))
         c), acc.2.map fun value ↦ value * value)) acc) = (cs.foldl (fun (acc : E × List E) c ↦
@@ -55,8 +55,9 @@ theorem ringWeight_take (r x cs : List E) :
 
 /-- The stock weight at the stock point `p` is the weight at `p` with zeros from `k`, read through the window. -/
 theorem ringWeight_window (p x cs : List E) (k d : Nat) (fit : k ≤ p.length) (fits : k ≤ x.length) :
-    Spec.Verifier.ringWeight (insertZeros k d p) (x.take k ++ List.replicate d 0 ++ (x.drop k).take (p.length - k))
-      cs = Spec.Verifier.ringWeight p x cs := by
+    LeanVM.Protocol.Verifier.ringWeight (insertZeros k d p) (x.take k ++ List.replicate d 0 ++ (x.drop k).take
+                                                              (p.length - k))
+      cs = LeanVM.Protocol.Verifier.ringWeight p x cs := by
   have len : (p.take k).length = k := by simp [fit]
   have rearranged := ringWeight_rearranged (p.take k) (p.drop k) x cs d (p.length - k) (by rw [len]; exact fits)
   rw [len, List.take_append_drop, Nat.add_sub_cancel' fit] at rearranged
@@ -68,7 +69,7 @@ weight. -/
 theorem ringSwitchU_stock (w : Word → UInt64) (h : BaseWords w) (pt s : List Val) (height : OneHot) (p : List E)
     (k : Nat) (onehot : OneHotAt w height k) (point : pt.map (eval w) = insertZeros k (height.high - k) p)
     (fit : k ≤ p.length) :
-    WalkRel w (Universal.ringSwitch pt s height) (Spec.Verifier.ringSwitch p (s.map (eval w)))
+    WalkRel w (Universal.ringSwitch pt s height) (LeanVM.Protocol.Verifier.ringSwitch p (s.map (eval w)))
       (RingReadsFrom w pt.length) := by
   have len : pt.length = p.length + (height.high - k) := by
     rw [← List.length_map (f := eval w), point, insertZeros_length _ _ _ fit]
@@ -79,13 +80,14 @@ theorem ringSwitchU_stock (w : Word → UInt64) (h : BaseWords w) (pt s : List V
   intro xs xlen
   let f := xs.take 8
   let g := xs.drop 8
-  have hf : f.length = Spec.Verifier.ringMapWidth := by simp [f, xlen, Spec.Verifier.ringMapWidth]
-  let target := Spec.Verifier.ringTarget (s.map (eval w)) (f.map (eval w)) (g.map (eval w))
-  let weight := Spec.Verifier.ringWeight p
-  simp only [List.splitAt_eq, ← List.map_take, ← List.map_drop, Spec.Verifier.ringMapWidth]
+  have hf : f.length = LeanVM.Protocol.Verifier.ringMapWidth := by simp [f, xlen, LeanVM.Protocol.Verifier.ringMapWidth]
+  let target := LeanVM.Protocol.Verifier.ringTarget (s.map (eval w)) (f.map (eval w)) (g.map (eval w))
+  let weight := LeanVM.Protocol.Verifier.ringWeight p
+  simp only [List.splitAt_eq, ← List.map_take, ← List.map_drop, LeanVM.Protocol.Verifier.ringMapWidth]
   change WalkRel w (do let cs ← liftM (ringCoefficients f g); let v ← liftM (ringTarget s f g)
                        pure (v, fun x => do ringWeight pt (← window x height (pt.length - height.high)) cs))
-    (Pure.pure (target, fun x => weight x (Spec.Verifier.ringCoefficients (f.map (eval w)) (g.map (eval w))))) _
+    (Pure.pure (target, fun x => weight x (LeanVM.Protocol.Verifier.ringCoefficients (f.map (eval w)) (g.map (eval
+                                                                                                               w))))) _
   apply (WalkReads.lift (ringCoefficients_reads w h f g)).bindRel (k := fun cs => pure (target, fun x => weight x cs))
   intro cs
   apply (WalkReads.lift (ringTarget_reads w h s f g hf)).bindRel

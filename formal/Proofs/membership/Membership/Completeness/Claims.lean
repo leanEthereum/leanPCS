@@ -14,15 +14,13 @@ import Base.Ntt.Novel
   (`accepts_of_claims` the other way: every step there is an equation between nonzero multiples).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
 
 namespace Membership.Completeness
 
-open Spec.Field Spec.Membership QuotientSecurity
+open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Membership.Claims ( Holds iw)
 open Base.Ntt (cubeIdx cubeIdx_lt)
 

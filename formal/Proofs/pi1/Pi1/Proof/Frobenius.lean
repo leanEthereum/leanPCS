@@ -13,13 +13,15 @@ raw lanes carry `rawWeight` and the products carry `productWeight`. `Dec` and th
 the twists through the dual basis (`sum_psi_dualDecode`, `sum_psi_mu`), so **`frobeniusForm`** holds.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Pi1.Statement Finset LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Pi1.Statement Finset LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-! ## Lanes as rows and columns -/
 
@@ -452,12 +454,12 @@ theorem claim_product (ht : t.pageLog ≤ t.log) :
   rw [← mul_sum, sum_psi_dualDecode]
 
 theorem lane_input (c : ℕ) {l : ℕ} (hl : l < 25) :
-    F1600.lane (input packs c1 c) l = (rawLane packs c1 l c).lane := by
-  simp [F1600.lane, input, hl]
+    LeanVM.Semantics.Keccak.lane (input packs c1 c) l = (rawLane packs c1 l c).lane := by
+  simp [LeanVM.Semantics.Keccak.lane, input, hl]
 
 theorem lane_output (c : ℕ) {l : ℕ} (hl : l < 25) :
-    F1600.lane (output packs c1 c) l = (rawLane packs c1 (25 + l) c).lane := by
-  simp [F1600.lane, output, hl]
+    LeanVM.Semantics.Keccak.lane (output packs c1 c) l = (rawLane packs c1 (25 + l) c).lane := by
+  simp [LeanVM.Semantics.Keccak.lane, output, hl]
 
 theorem rawWord_eq (p i l : ℕ) :
     rawWord packs c1 (l * packs.calls + 16 * p + i) = ofK (rawLane packs c1 l (16 * p + i)) := by

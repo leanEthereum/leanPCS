@@ -1,18 +1,18 @@
 module
 
 public import VerifierCircuit.Proof.WalkAlgebra
-public import LeanPCS.Spec.VerifierCircuit.Bus
+public import Spec.VerifierCircuit.Bus
 import Std.Data.TreeMap.Lemmas
 import LeanVM.ToMathlib.List
 import Mathlib.Tactic.Ring
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem Reads.calc {α β γ δ : Type} {w : Word → UInt64} {f : Build α} {g : α → Build β}
     {v : α → γ} {out : β → δ} {b : γ} (k : γ → δ) (hf : Reads w f (fun a => v a = b))
@@ -65,28 +65,28 @@ private theorem insert_add (w : Word → UInt64) (col : Nat → E) (f : SymForm)
     rw [hv]
     ring
 
-theorem form_evaluate_terms (f : Spec.Verifier.Form) (col : Nat → E) :
+theorem form_evaluate_terms (f : LeanVM.Protocol.Verifier.Form) (col : Nat → E) :
     f.evaluate col = (f.terms.map (fun t => t.2 * (t.1.map col).prod)).sum := by
-  simp only [Spec.Verifier.Form.evaluate,Spec.Verifier.sumE,← List.sum_eq_foldl]
+  simp only [LeanVM.Protocol.Verifier.Form.evaluate,LeanVM.Protocol.Verifier.sumE,← List.sum_eq_foldl]
   congr 1
   apply List.map_congr_left
   intro t _
   rw [← List.foldl_mul_eq_mul_prod, List.foldl_map]
 
 private theorem add_term (ts : List (List Nat × E)) (m : List Nat) (c : E) (col : Nat → E) :
-    ((Spec.Verifier.addTerm ts m c).map (fun t => t.2 * (t.1.map col).prod)).sum =
+    ((LeanVM.Protocol.Verifier.addTerm ts m c).map (fun t => t.2 * (t.1.map col).prod)).sum =
     (ts.map (fun t => t.2 * (t.1.map col).prod)).sum + c * (m.map col).prod := by
   induction ts with
-  | nil => simp [Spec.Verifier.addTerm]
+  | nil => simp [LeanVM.Protocol.Verifier.addTerm]
   | cons t ts ih =>
     obtain ⟨k,v⟩ := t
     by_cases h : k = m
-    · subst k; simp [Spec.Verifier.addTerm,add_mul,add_right_comm]
-    · simp [Spec.Verifier.addTerm,h,ih,add_assoc]
+    · subst k; simp [LeanVM.Protocol.Verifier.addTerm,add_mul,add_right_comm]
+    · simp [LeanVM.Protocol.Verifier.addTerm,h,ih,add_assoc]
 
-theorem form_addScaled_value (f g : Spec.Verifier.Form) (k : E) (col : Nat → E) :
+theorem form_addScaled_value (f g : LeanVM.Protocol.Verifier.Form) (k : E) (col : Nat → E) :
     (f.addScaled g k).evaluate col = f.evaluate col + k * g.evaluate col := by
-  simp only [form_evaluate_terms,Spec.Verifier.Form.addScaled]
+  simp only [form_evaluate_terms,LeanVM.Protocol.Verifier.Form.addScaled]
   generalize f.terms = init
   induction g.terms generalizing init with
   | nil => simp
@@ -121,8 +121,8 @@ theorem addForm_values (w : Word → UInt64) (h : BaseWords w) (f g : SymForm) (
   add_terms w h _ _ k col
 
 /-- Independent of term order, including repeated monomials in the input form. -/
-theorem addTerms_stock (w : Word → UInt64) (h : BaseWords w) (f : SymForm) (stock : Spec.Verifier.Form)
-    (g : Spec.Verifier.Form) (k : Val) (col : Nat → E) (hf : formValue w f col = stock.evaluate col) :
+theorem addTerms_stock (w : Word → UInt64) (h : BaseWords w) (f : SymForm) (stock : LeanVM.Protocol.Verifier.Form) (g :
+                                                                                                                     LeanVM.Protocol.Verifier.Form) (k : Val) (col : Nat → E) (hf : formValue w f col = stock.evaluate col) :
     Reads w (f.addTerms ((g.terms.mergeSort (fun a b => compare a.1 b.1 != .gt)).map fun (m,c) => (m,Val.constant c)) k)
       (fun out => formValue w out col = (stock.addScaled g (eval w k)).evaluate col) := by
   apply (add_terms w h _ _ k col).imp

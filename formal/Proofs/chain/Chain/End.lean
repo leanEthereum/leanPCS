@@ -13,8 +13,6 @@ root (assumed). From them follows the outer reduction at leanPCS's extractor. Th
 facts of π1's honest prover (`Complete.Pi1Honest`), with π2's honest prover.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain

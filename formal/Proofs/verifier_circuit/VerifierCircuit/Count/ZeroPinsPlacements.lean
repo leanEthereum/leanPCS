@@ -15,13 +15,16 @@ Candidate checks join hint words and new products to word 0. Block checks pair a
 a base-field power, or the constant 1 with a constant or an alone power.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins
+open Proof.Pins.Front
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- A block power in the base field, with a nonzero first word whenever it has cells. -/
 def PlacementPower (v : Val) : Prop :=
@@ -743,7 +746,7 @@ private theorem side_zero (cube top count : Nat) (bs : List Block) (low : Low q)
 
 private theorem slots_zero {slots : List (Nat × Block)} {qk : Block} {width top : Nat}
     (low : Low q) (h : Pending s rest)
-    (fixed : ∀ bits k, q.columns[Spec.Verifier.qkeccak]?.join = some (.fixed bits k) →
+    (fixed : ∀ bits k, q.columns[LeanVM.Protocol.Verifier.qkeccak]?.join = some (.fixed bits k) →
       PlacementPower qk.power ∧ qk.power.cells = none) :
     SSteps (List.range s₀.parent.size) s₀ s q (Placements.placeSlots slots qk width top)
       fun t _ q' => Low q' ∧ Pending t rest := by
@@ -761,7 +764,7 @@ private theorem slots_zero {slots : List (Nat × Block)} {qk : Block} {width top
   · have grouped (g : Nat) {u : Builder} {p : Placements} (hp : Low p ∧ Pending u rest) :
         SSteps (List.range s₀.parent.size) s₀ u p (do
           for (column, block) in slots do
-            let slot ← liftM (Spec.Verifier.keccakSlot column)
+            let slot ← liftM (LeanVM.Protocol.Verifier.keccakSlot column)
             let window := (List.range width).map fun m => Val.constant (if slot.testBit m then 1 else 0)
             modify fun placements => { placements with
               columns := placements.columns.set column (some (.grouped g block.kappa window (.constant 0))) }
@@ -772,7 +775,7 @@ private theorem slots_zero {slots : List (Nat × Block)} {qk : Block} {width top
           fun _ _ _ _ ⟨l,h⟩ => SSteps.bind (SSteps.modify (Q := fun t _ q' => Low q' ∧ Pending t rest) ⟨l,h⟩)
             fun _ _ _ _ h => SSteps.pure h
     refine SSteps.get (SSteps.bind (SSteps.option (R := fun t place q' =>
-      t = s ∧ q' = q ∧ q.columns[Spec.Verifier.qkeccak]?.join = some place)
+      t = s ∧ q' = q ∧ q.columns[LeanVM.Protocol.Verifier.qkeccak]?.join = some place)
       fun _ e => ⟨rfl,rfl,e⟩) fun t place q' _ ⟨e,e',hp⟩ => ?_)
     subst t q'
     split
@@ -821,7 +824,7 @@ private theorem stackColumn {st : Stacking} {p : Nat × Block → Bool} {x : Nat
 
 /-- Placements preserve the class of word 0 when each checked power is a base-field value
 with a nonzero first word if it has cells. -/
-theorem placementsU_zero_of_base {s₀ s : Builder} {st : Stacking} (l : Spec.Verifier.Layout)
+theorem placementsU_zero_of_base {s₀ s : Builder} {st : Stacking} (l : LeanVM.Protocol.Verifier.Layout)
     (h : PlacementsInput (Late s₀.parent.size) s st)
     (base : ∀ r ∈ checkedRuns st, ∀ b ∈ r, PlacementPower b.power) :
     ZBKeeps [] s₀ s (Placements.new st l) := by
@@ -856,7 +859,7 @@ theorem placementsU_zero_of_base {s₀ s : Builder} {st : Stacking} (l : Spec.Ve
     exact SSteps.bind (SSteps.modify (Q := fun t _ q => Ready (FixedColumns st) q ∧ Pending t rest)
       ⟨⟨hq.1,placed⟩,h⟩) fun _ _ _ _ h => SSteps.pure h
   refine SSteps.bind (SSteps.option (R := fun t b q => Ready (FixedColumns st) q ∧ Pending t rest ∧
-    st.columns[Spec.Verifier.qkeccak]?.join = some b) fun _ hit => ⟨hq2,h2,hit⟩)
+    st.columns[LeanVM.Protocol.Verifier.qkeccak]?.join = some b) fun _ hit => ⟨hq2,h2,hit⟩)
     fun _ qk _ _ ⟨hq3,h3,hit⟩ => ?_
   refine SSteps.bind (slots_zero hq3.1 h3 (fun bits k e => ?_)) fun _ _ _ _ ⟨l4,h4⟩ => ?_
   · obtain ⟨b,hb,hp⟩ := hq3.2 _ bits k (Option.join_eq_some_iff.mp e)

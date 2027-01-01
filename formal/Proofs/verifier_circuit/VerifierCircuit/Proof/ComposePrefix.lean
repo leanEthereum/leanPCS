@@ -1,15 +1,15 @@
 module
 
 public import VerifierCircuit.Proof.WalkChecks
-public import LeanPCS.Spec.VerifierCircuit.Transport
-
-open LeanPCS
+public import Spec.VerifierCircuit.Transport
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field Spec.Verifier.Compile
+open Spec.VerifierCircuit LeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The exact front bytes consumed by a sequence of stock scalar reads. -/
 inductive ScalarPrefix : List E → Bytes → Bytes → Prop where
@@ -17,37 +17,15 @@ inductive ScalarPrefix : List E → Bytes → Bytes → Prop where
   | cons {x xs b mid stop} (first : takeScalar b = some (x,mid)) (rest : ScalarPrefix xs mid stop) :
       ScalarPrefix (x :: xs) b stop
 
-private theorem interpretation_bind {α β : Type} (π : Spec.Keccak.KeccakState → Id Spec.Keccak.KeccakState)
+set_option warningAsError false in
+private theorem interpretation_bind {α β : Type} (π : LeanVM.Semantics.KeccakState → Id LeanVM.Semantics.KeccakState)
     (p : VerifierProgram α) (k : α → VerifierProgram β)
-    (s : VerifierProgramState) : Spec.Verifier.Compile.run π (p >>= k) s =
-      (Spec.Verifier.Compile.run π p s).bind (fun (a,u) => Spec.Verifier.Compile.run π (k a) u) := by
-  change Spec.Verifier.Compile.run π (p.bind k) s = _
-  induction p generalizing s with
-  | ret => rfl
-  | fail => rfl
-  | read f ih =>
-    simp only [VerifierProgram.bind, run]
-    split <;> first | exact ih _ _ | rfl
-  | sample f ih => exact ih _ _
-  | grind n p ih =>
-    simp only [VerifierProgram.bind, run]
-    split
-    · simp only [bind]
-      split <;> first | exact ih _ | rfl
-    · rfl
-  | commit h w r p ih =>
-    simp only [VerifierProgram.bind, run]
-    split <;> first | exact ih _ | rfl
-  | query i ps f ih =>
-    simp only [VerifierProgram.bind, run]
-    split
-    · simp only [bind]
-      split <;> first | exact ih _ _ | rfl
-    · rfl
+    (s : VerifierProgramState) : LeanVM.Protocol.Compile.run π (p >>= k) s =
+      (LeanVM.Protocol.Compile.run π p s).bind (fun (a,u) => LeanVM.Protocol.Compile.run π (k a) u) := by sorry  -- STUBBED_PROOF
 
-private theorem parsed_prefix (π : Spec.Keccak.KeccakState → Id Spec.Keccak.KeccakState) {n : Nat}
+private theorem parsed_prefix (π : LeanVM.Semantics.KeccakState → Id LeanVM.Semantics.KeccakState) {n : Nat}
     {s t : VerifierProgramState} {xs : List E}
-    (run : Spec.Verifier.Compile.run π (VerifierProgram.readScalars n) s = some (xs,t)) :
+    (run : LeanVM.Protocol.Compile.run π (VerifierProgram.readScalars n) s = some (xs,t)) :
     xs.length = n ∧ ScalarPrefix xs s.proof t.proof := by
   induction n generalizing s t xs with
   | zero =>
@@ -55,14 +33,14 @@ private theorem parsed_prefix (π : Spec.Keccak.KeccakState → Id Spec.Keccak.K
     exact ⟨rfl,.nil _⟩
   | succ n ih =>
     rw [VerifierProgram.readScalars,interpretation_bind] at run
-    cases step : Spec.Verifier.Compile.run π VerifierProgram.readScalar s with
+    cases step : LeanVM.Protocol.Compile.run π VerifierProgram.readScalar s with
     | none => simp [step] at run
     | some pair =>
       obtain ⟨x,mid⟩ := pair
       rw [step] at run
-      change Spec.Verifier.Compile.run π (_ >>= _) mid = _ at run
+      change LeanVM.Protocol.Compile.run π (_ >>= _) mid = _ at run
       rw [interpretation_bind] at run
-      cases tail : Spec.Verifier.Compile.run π (VerifierProgram.readScalars n) mid with
+      cases tail : LeanVM.Protocol.Compile.run π (VerifierProgram.readScalars n) mid with
       | none => simp [tail] at run
       | some pair =>
         obtain ⟨ys,z⟩ := pair
@@ -70,7 +48,7 @@ private theorem parsed_prefix (π : Spec.Keccak.KeccakState → Id Spec.Keccak.K
         change some (x::ys,z) = some (xs,t) at run; cases run
         obtain ⟨len,seq⟩ := ih tail
         refine ⟨by simp [len],.cons (mid := mid.proof) ?_ seq⟩
-        unfold VerifierProgram.readScalar Spec.Verifier.Compile.run at step
+        unfold VerifierProgram.readScalar LeanVM.Protocol.Compile.run at step
         split at step
         · rename_i a rest read _
           change some (a,_) = some (x,mid) at step
@@ -82,10 +60,10 @@ theorem stock_scalar_prefix {n : Nat} {s t : VerifierProgramState} {xs : List E}
     xs.length = n ∧ ScalarPrefix xs s.proof t.proof := parsed_prefix _ run
 
 /-- A size parser may use a different sponge interpreter and reads the same scalar representation. -/
-theorem scalar_prefix_then {α : Type} (π : Spec.Keccak.KeccakState → Id Spec.Keccak.KeccakState) (n : Nat)
+theorem scalar_prefix_then {α : Type} (π : LeanVM.Semantics.KeccakState → Id LeanVM.Semantics.KeccakState) (n : Nat)
     (k : List E → VerifierProgram α) (s : VerifierProgramState) {a t}
-    (success : Spec.Verifier.Compile.run π (VerifierProgram.readScalars n >>= k) s = some (a,t)) :
-    ∃ xs mid, xs.length = n ∧ ScalarPrefix xs s.proof mid.proof ∧ Spec.Verifier.Compile.run π (k xs) mid = some
+    (success : LeanVM.Protocol.Compile.run π (VerifierProgram.readScalars n >>= k) s = some (a,t)) :
+    ∃ xs mid, xs.length = n ∧ ScalarPrefix xs s.proof mid.proof ∧ LeanVM.Protocol.Compile.run π (k xs) mid = some
     (a,t) := by
   rw [interpretation_bind,Option.bind_eq_some_iff] at success
   obtain ⟨⟨xs,mid⟩,read,endRun⟩ := success

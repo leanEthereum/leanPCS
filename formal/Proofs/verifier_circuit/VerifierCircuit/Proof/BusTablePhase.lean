@@ -1,17 +1,17 @@
 module
 
-public import LeanPCS.Spec.Verifier.Lib
+public import Spec.Verifier.Lib
 public import VerifierCircuit.Proof.BusBalanceBounds
 public import VerifierCircuit.Proof.BusTableWalk
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables)
 
 theorem powers_sized_replay {s : Builder} (hs : Allocated s) (r : Val) (hr : ValBound r s) (n : Nat) :
     Replay s (powers r n) (fun xs b => ListBound xs b ∧ xs.length=n) := by

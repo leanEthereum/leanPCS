@@ -18,13 +18,13 @@ bits of a word in a successful run read as bits at the recorded values (`bits_ke
 `select_kept`, `mux_value`), so also at the recorded values.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A replay ends allocated at each successful run. -/
 theorem Replay.allocated {α : Type} {s t : Builder} {f : Build α} {P : α → Builder → Prop} {a : α}

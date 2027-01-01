@@ -2,7 +2,7 @@ module
 
 public import Test.Fast.Pi2
 public import Pi2.Eval.Complete.Witness.Check
-import LeanPCS.Fast.Copy
+import Fast.Copy
 
 /-!
 # π2's evaluated checks compiled with the fast forms

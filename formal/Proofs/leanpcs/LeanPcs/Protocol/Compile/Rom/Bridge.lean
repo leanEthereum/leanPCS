@@ -27,19 +27,19 @@ The hash is a random oracle `Bytes →ₒ Digest dw` and the permutation a rando
   (`lookImpl`), or any longer log: the run only appends, and an answered query keeps its answer.
 -/
 
-open LeanPCS
-
-
-open Spec.Verifier.Compile
+open LeanVM.Protocol.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
-open _root_.LeanPCS.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Rom
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol.Rom
+  LeanVM.Protocol.Rom
 open OracleComp OracleSpec
 
 @[expose] public section
 
-export LeanPcs (KeccakCalls callKeccak256 callKeccakF1600 HashCalls callPermutation)
+export LeanPcs (HashCalls callPermutation)
 
 variable {dw : ℕ} {kit : HashKit dw}
 
@@ -67,12 +67,12 @@ end Commute
 
 section CommuteStock
 
-variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakCalls r)
+variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl LeanVM.KeccakCalls r)
 
 /-- The Keccak-256 kit has no suffix: its call to the hash is Keccak-256's. -/
-@[simp] theorem callHash_keccak : HashKit.keccak.callHash = callKeccak256 :=
+@[simp] theorem callHash_keccak : HashKit.keccak.callHash = LeanVM.callKeccak256 :=
   funext fun x ↦ by
-    unfold HashKit.callHash callKeccak256
+    unfold HashKit.callHash LeanVM.callKeccak256
     rw [HashKit.keccak_tag, List.append_nil]
 
 omit [Monad r] [LawfulMonad r] in
@@ -83,7 +83,7 @@ answers. -/
     unfold HashKit.implHash implH
     rw [HashKit.keccak_tag, List.append_nil]
 
-theorem simulateQ_queryF (s : KeccakState) : simulateQ impl (callKeccakF1600 s) = implF impl s :=
+theorem simulateQ_queryF (s : KeccakState) : simulateQ impl (LeanVM.callKeccakF1600 s) = implF impl s :=
   simulateQ_callPermutation impl s
 
 end CommuteStock

@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Record
+public import Spec.Record
 public import Mathlib.Data.List.GetD
 public import Pi2.Eval.Circuit.XSem
 
@@ -13,13 +13,14 @@ the whole array (`valuesOf_get`). π2's compiler expands the graph (`Spec.Pi2.Co
 values are the same function of its nodes (with no ring-weight node, it reads no kernel).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Record
+open LeanVM.Parameters Spec.Pi1 Spec.Record
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Parameters Spec.Pi1
 
 /-- **A node reads only its operands.** -/
 theorem evalWith_congr (g : Graph) (iv pub stream : Spec.Bytes) (n : Node) {V V' : Array Value}

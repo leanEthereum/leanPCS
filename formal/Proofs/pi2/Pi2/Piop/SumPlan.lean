@@ -16,13 +16,11 @@ greedy pairing). On the diagonal `p = q = v` **the atoms of every planned group 
 (characteristic 2) and leaves them distinct, a pair `(a, b)` replaced by the fresh atom `a + b` keeps every sum.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2
+open LeanVM.Parameters Spec.Pi2
 
 /-! ## `cancelPairs` -/
 

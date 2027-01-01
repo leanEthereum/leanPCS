@@ -12,13 +12,13 @@ an inactive step the children of each tree are its value, then ones, so their pr
 against a claim that combines the values holds (`children_padding`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Scalar reads with padding replay `readScalars` where the transcript reads proof bytes. -/
 private theorem scalarsOr_forward (pads : List E) :
@@ -61,7 +61,7 @@ private theorem rows_products {s : Builder} (hs : Allocated s) (rows : List (Lis
 
 private theorem rows_products_reads (w : Word → UInt64) (base : BaseWords w) (rows : List (List Val)) :
     Reads w (rows.mapM product) (fun ps => ps.map (eval w) = rows.map fun row =>
-      Spec.Verifier.prodE (row.map (eval w))) :=
+      LeanVM.Protocol.Verifier.prodE (row.map (eval w))) :=
   Reads.mapList _ _ (product_reads w base) rows
 
 private theorem rows_mles {s : Builder} (hs : Allocated s) (rows : List (List Val)) (y : List Val) (hy : ListBound y s)
@@ -72,7 +72,7 @@ private theorem rows_mles {s : Builder} (hs : Allocated s) (rows : List (List Va
 
 private theorem rows_mles_reads (w : Word → UInt64) (base : BaseWords w) (rows : List (List Val)) (y : List Val) :
     Reads w (rows.mapM (multilinearEval · y)) (fun vs => vs.map (eval w) =
-      rows.map fun row => Spec.Verifier.multilinearEval (row.map (eval w)) (y.map (eval w))) :=
+      rows.map fun row => LeanVM.Protocol.Verifier.multilinearEval (row.map (eval w)) (y.map (eval w))) :=
   Reads.mapList _ _ (fun row => multilinearEval_reads w base.oneExt base.zeroExt row y) rows
 
 /-- The state after the children has three values and the challenges padded to two coordinates. -/
@@ -107,7 +107,7 @@ theorem childrenU_forward {s : Builder} {t : Transcript} (reads : t.reads = true
   have named (w : Word → UInt64) (hw : Agrees w b₂) : [x₀, x₁, x₂].map (List.map (eval w)) = [z₀, z₁, z₂] := by
     simp [e₀ w (pre₁.agrees w (pre₂.agrees w hw)), e₁ w (pre₂.agrees w hw), e₂ w hw]
   refine ForwardU.recordValue (value := fun w ps => ps.map (eval w)) (ForwardU.lift _ ([z₀, z₁, z₂].map
-    Spec.Verifier.prodE) (fun hb => rows_products hb _ fun row mem => (rows row mem).1) fun w base hw =>
+    LeanVM.Protocol.Verifier.prodE) (fun hb => rows_products hb _ fun row mem => (rows row mem).1) fun w base hw =>
       (rows_products_reads w base _).imp fun ps h => by rw [h, ← named w hw]; simp)
     fun ps u₃ b₃ pre₃ hps eps => ?_
   refine ForwardU.recordValue ((polyEval_forward u₃ hps (valBound_grow hr (pre.size.trans pre₃.size)) eps
@@ -118,7 +118,7 @@ theorem childrenU_forward {s : Builder} {t : Transcript} (reads : t.reads = true
   refine ((challengeList_forward b₅ u₅ step).toU (KeepsUnits.samples step)).bind fun y u₆ b₆ ys pre₆ hy ey => ?_
   have later := pre₃.size.trans (pre₄.size.trans (pre₅.size.trans pre₆.size))
   refine ForwardU.recordValue (value := fun w vs => vs.map (eval w)) (ForwardU.lift _ ([z₀, z₁, z₂].map
-    (Spec.Verifier.multilinearEval · ys)) (fun hb => rows_mles hb _ y hy.1 fun row mem =>
+    (LeanVM.Protocol.Verifier.multilinearEval · ys)) (fun hb => rows_mles hb _ y hy.1 fun row mem =>
       ⟨listBound_grow (rows row mem).1 later, by rw [(rows row mem).2, hy.2]⟩) fun w base hw =>
       (rows_mles_reads w base _ y).imp fun vs h => by
         rw [h, ← named w (pre₃.agrees w (pre₄.agrees w (pre₅.agrees w (pre₆.agrees w hw)))), ← ey w hw]
@@ -129,13 +129,14 @@ theorem childrenU_forward {s : Builder} {t : Transcript} (reads : t.reads = true
   simp [readGkrState, evs w hw, ey w (pre₇.agrees w hw)]
 
 private theorem prodE_padded (x : E) (n : Nat) (pos : 1 ≤ n) :
-    Spec.Verifier.prodE ((List.range n).map fun k => if k = 0 then x else 1) = x := by
+    LeanVM.Protocol.Verifier.prodE ((List.range n).map fun k => if k = 0 then x else 1) = x := by
   induction n with
   | zero => omega
   | succ n ih =>
     rcases Nat.eq_zero_or_pos n with rfl | pos
-    · simp [Spec.Verifier.prodE]
-    · rw [List.range_succ, List.map_append, Spec.Verifier.prodE, List.foldl_append, ← Spec.Verifier.prodE, ih pos]
+    · simp [LeanVM.Protocol.Verifier.prodE]
+    · rw [List.range_succ, List.map_append, LeanVM.Protocol.Verifier.prodE, List.foldl_append, ←
+           LeanVM.Protocol.Verifier.prodE, ih pos]
       simp [show n ≠ 0 by omega]
 
 /-- Inside an inactive step the children of a step check against a claim that combines the values, so they run
@@ -143,7 +144,8 @@ honestly. -/
 theorem children_padding {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (honest : Honest s)
     (reads : t.reads = false) {values : List Val} (hv : values.length = 3 ∧ ∀ x ∈ values, ValBound x s)
     {claim combiner : Val} (hc : ValBound claim s) (hr : ValBound combiner s)
-    (named : eval (hints s) claim = Spec.Verifier.polyEval (values.map (eval (hints s))) (eval (hints s) combiner))
+    (named : eval (hints s) claim = LeanVM.Protocol.Verifier.polyEval (values.map (eval (hints s))) (eval (hints s)
+                                                                                                      combiner))
     {step : Nat} (two : step ≤ 2) :
     HonestRun s t (Universal.children values claim combiner step) (fun r b => Ready r.2 b
       ∧ GkrStateBound 3 2 r.1 b) := by
@@ -183,8 +185,8 @@ theorem children_padding {s : Builder} {t : Transcript} (hs : Allocated s) (ht :
   have back (w : Word → UInt64) (hw : Agrees w b₄) : Agrees w s := a₀ w (a₁ w (a₂ w (a₃ w (a₄ w hw))))
   have check : eval (hints b₄) claim = eval (hints b₄) p := by
     have hw : Agrees (hints b₄) b₄ := fun _ _ => rfl
-    have rowsMap : [x₀, x₁, x₂].map (fun row => Spec.Verifier.prodE (row.map (eval (hints b₄)))) =
-        ([x₀, x₁, x₂].map (List.map (eval (hints b₄)))).map Spec.Verifier.prodE := by simp
+    have rowsMap : [x₀, x₁, x₂].map (fun row => LeanVM.Protocol.Verifier.prodE (row.map (eval (hints b₄)))) = ([x₀, x₁,
+                                                                                                                 x₂].map (List.map (eval (hints b₄)))).map LeanVM.Protocol.Verifier.prodE := by simp
     rw [ep _ hw, eps _ (a₄ _ hw), rowsMap, padded _ (a₃ _ (a₄ _ hw)), eval_agrees hr (back _ hw),
       eval_agrees hc (back _ hw), named]
     simp [prodE_padded _ _ Nat.one_le_two_pow]

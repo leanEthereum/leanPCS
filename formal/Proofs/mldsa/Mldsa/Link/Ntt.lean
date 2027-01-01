@@ -4,7 +4,7 @@ module
 public import Mldsa.Link.Exp
 public import Mldsa.Ntt.Bounds
 public import Mldsa.Ntt.Pointwise
-public import LeanPCS.Spec.Mldsa.Circuit.Verify
+public import Spec.Mldsa.Circuit.Verify
 import Base.Facts
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -27,13 +27,11 @@ check evaluates):
   `NTT(x0 mod q)`), and the outputs holding `x 8`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Link
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 open Mldsa.Ntt (zIdx len)
 open Base (getD_set!_ne getD_set!_eq)
 

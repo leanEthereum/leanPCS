@@ -19,13 +19,15 @@ at every `t` (`pr_good_copy`, `pr_good_gate`, `pr_good_call`). Otherwise some id
 and few `t, η` make the bus claim true (`pr_start_le`). **`pi1Sound_of_witness`** adds the five bounds.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Rounds
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Rounds
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open scoped ENNReal
 
 /-! ## Polynomials in `t` -/

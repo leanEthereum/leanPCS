@@ -1,24 +1,28 @@
 module
 
-public import LeanPCS.Spec.Pi1.Prover.Tables
+public import Spec.Pi1.Prover.Tables
 public import Pi1.Proof.CompleteTrace
 
 /-!
 # The Spec prover's Keccak words are the model's
 
-The Spec prover keeps `θρπ` of each round's state on lanes (`Prover.rounds`, `F1600.linear`). Bit `z` of lane `l` of
-`F1600.linear a` is the bit-level `ρπθ` of `a` (`linear_bits`), and the lanes after `j` rounds have the bits of
+The Spec prover keeps `θρπ` of each round's state on lanes (`Prover.rounds`, `LeanVM.Semantics.Keccak.linear`). Bit `z`
+    of lane `l` of
+`LeanVM.Semantics.Keccak.linear a` is the bit-level `ρπθ` of `a` (`linear_bits`), and the lanes after `j` rounds have
+    the bits of
 `stAfter` (`laneBits_foldl_round`). So each word of `B(j)` is the model's `honestB` (`rounds_bits`), and the last state
 is `keccakF1600` (`rounds_snd`), and the Spec prover's trace is `honestTrace` (**`trace_getD`**).
 -/
-
-open LeanPCS
 
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Keccak Spec.Pi1 Spec.Pi1.Keccak Base.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Spec.Pi1.Keccak Base.Keccak
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- `Fast.Keccak`'s private `getElem_foldl_setIfInBounds`. -/
 private theorem getElem_foldl_setIfInBounds {α : Type} {n : Nat} (π : Nat → Nat) (g : Nat → α) :
@@ -38,7 +42,8 @@ private theorem find_keccakPi : ∀ p < 25, (List.range 25).reverse.find? (kecca
 
 /-- **The linear part of a round**, bit by bit, is `ρπθ`. -/
 theorem linear_bits (a : KeccakState) {l z : ℕ} (hl : l < 25) (hz : z < 64) :
-    (F1600.lane (F1600.linear a) l).toNat.testBit z = KeccakBits.rhoPi (KeccakBits.theta (laneBits a)) l z := by
+    (LeanVM.Semantics.Keccak.lane (LeanVM.Semantics.Keccak.linear a) l).toNat.testBit z = KeccakBits.rhoPi
+        (KeccakBits.theta (laneBits a)) l z := by
   have hp := piInv_lt l hl
   have hr : rho (piInv l) < 64 := by
     have : ∀ j < 25, rho j < 64 := by decide
@@ -49,34 +54,39 @@ theorem linear_bits (a : KeccakState) {l z : ℕ} (hl : l < 25) (hz : z < 64) :
   have e1 : (piInv l % 5 + 1) % 5 = (piInv l + 1) % 5 := by omega
   have ez : ∀ y : ℕ, (y % 64 + 64 - 1) % 64 = (y % 64 + 63) % 64 := fun _ ↦ rfl
   rw [testBit_toNat64]
-  simp only [F1600.linear, F1600.lane, Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, hl, getElem?_pos,
+  simp only [LeanVM.Semantics.Keccak.linear, LeanVM.Semantics.Keccak.lane, Array.getD_eq_getD_getElem?,
+              Vector.getElem?_toArray, hl, getElem?_pos,
     Option.getD_some, getElem_foldl_setIfInBounds _ _ _ _ _ hl, find_keccakPi l hl, Option.map_some]
   rw [rho_eq _ hp, getLsbD_rot _ _ _ hr]
   simp only [hp, h4, h1, getElem?_pos, Option.getD_some, Vector.getElem_ofFn, UInt64.toBitVec_xor,
     BitVec.getLsbD_xor]
   rw [getLsbD_rot _ 1 _ (by norm_num)]
-  simp only [KeccakBits.rhoPi, KeccakBits.theta, KeccakBits.thetaD, thetaC_eq, laneBits, F1600.lane,
+  simp only [KeccakBits.rhoPi, KeccakBits.theta, KeccakBits.thetaD, thetaC_eq, laneBits, LeanVM.Semantics.Keccak.lane,
     Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, hp, getElem?_pos, Option.getD_some, e4, e1, ez, hz,
     mod64_lt, decide_true, Bool.true_and, UInt64.toBitVec_xor, BitVec.getLsbD_xor]
   exact Bool.xor_assoc _ _ _
 
 /-- The fold of `Prover.rounds` from any start. -/
 theorem foldl_rounds {step : Array KeccakState × KeccakState → UInt64 → Array KeccakState × KeccakState}
-    (hstep : ∀ lin a rc, step (lin, a) rc = (lin.push (F1600.linear a), F1600.round a rc)) :
+    (hstep : ∀ lin a rc, step (lin, a) rc = (lin.push (LeanVM.Semantics.Keccak.linear a), LeanVM.Semantics.Keccak.round
+                                              a rc)) :
     ∀ (rcs : List UInt64) (lin : Array KeccakState) (a : KeccakState), rcs.foldl step (lin, a) =
-      (lin ++ ((List.range rcs.length).map fun k ↦ F1600.linear ((rcs.take k).foldl F1600.round a)).toArray,
-        rcs.foldl F1600.round a)
+      (lin ++ ((List.range rcs.length).map fun k ↦ LeanVM.Semantics.Keccak.linear ((rcs.take k).foldl
+                                                                                    LeanVM.Semantics.Keccak.round
+                                                                                        a)).toArray,
+        rcs.foldl LeanVM.Semantics.Keccak.round a)
   | [], lin, a => by simp
   | rc :: rcs, lin, a => by
     rw [List.foldl_cons, hstep, foldl_rounds hstep rcs, List.length_cons, List.range_succ_eq_map]
     simp [Function.comp_def]
 
 theorem laneBits_foldl_round : ∀ (rcs : List UInt64) (a : KeccakState),
-    BitsEq (laneBits (rcs.foldl F1600.round a)) (rcs.foldl KeccakBits.round (laneBits a))
+    BitsEq (laneBits (rcs.foldl LeanVM.Semantics.Keccak.round a)) (rcs.foldl KeccakBits.round (laneBits a))
   | [], _ => BitsEq.refl _
   | rc :: rcs, a => by
     rw [List.foldl_cons, List.foldl_cons]
-    exact (laneBits_foldl_round rcs (F1600.round a rc)).trans (foldl_round_congr rcs (round_bits a rc))
+    exact (laneBits_foldl_round rcs (LeanVM.Semantics.Keccak.round a rc)).trans (foldl_round_congr rcs (round_bits a
+                                                                                                         rc))
 
 /-- `ρπθ` reads only the state's `25 × 64` bits. -/
 theorem rhoPi_theta_congr {s s' : Bits} (h : BitsEq s s') {l z : ℕ} (hl : l < 25) :
@@ -90,7 +100,7 @@ theorem rhoPi_theta_congr {s s' : Bits} (h : BitsEq s s') {l z : ℕ} (hl : l < 
 
 /-- **The word of round `j`** at lane `l`, bit `z` is `ρπθ` of the bits after `j` rounds. -/
 theorem rounds_bits (input : KeccakState) {j l z : ℕ} (hj : j < 24) (hl : l < 25) (hz : z < 64) :
-    (F1600.lane ((Prover.rounds input).1.getD j default) l).toNat.testBit z =
+    (LeanVM.Semantics.Keccak.lane ((Prover.rounds input).1.getD j default) l).toNat.testBit z =
       KeccakBits.rhoPi (KeccakBits.theta (stAfter (laneBits input) j)) l z := by
   rw [Prover.rounds, foldl_rounds (fun _ _ _ ↦ rfl), Array.empty_append, Array.getD_eq_getD_getElem?,
     List.getElem?_toArray, List.getElem?_map, List.getElem?_range (keccakRC_length ▸ hj), Option.map_some,

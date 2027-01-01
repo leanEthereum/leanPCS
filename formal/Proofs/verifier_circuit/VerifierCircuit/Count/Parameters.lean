@@ -16,21 +16,24 @@ The layout of each admitted program of at most `2^27` instructions, and the WHIR
 rates, have bounded sizes. Each bound is a small closed table, checked by `decide`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 open Proof
 
 /-- The bounds of the layout `l` of the range `r` that the counts read. -/
-structure LayoutBounds (r : Range) (l : Verifier.Layout) : Prop where
+structure LayoutBounds (r : Range) (l : LeanVM.Protocol.Verifier.Layout) : Prop where
   logBytecode : l.logBytecode ≤ 27
   stackLog : l.stackLog ≤ 30
-  heightsLength : l.tableLogHeights.length = Verifier.tables.length
+  heightsLength : l.tableLogHeights.length = LeanVM.Protocol.Verifier.tables.length
   heights : ∀ h ∈ l.tableLogHeights, h ≤ 30
   range : RangeBounded r
   stacking : stackingCost l ≤ ⟨48696, 0, 0⟩
@@ -44,26 +47,26 @@ structure LayoutBounds (r : Range) (l : Verifier.Layout) : Prop where
   sideLength : max (sideSources l).1.length (sideSources l).2.length ≤ 60
   bus : ∀ k ≤ 30, busCost l k ≤ ⟨40000, 0, 0⟩
   blocks : BlocksWithin l 2
-  balance : busBalanceCost l 30 32 Verifier.tables.length ⟨40000, 0, 0⟩ 60 2 ≤ ⟨157932, 1754, 0⟩
-  table : tableCost Verifier.tables Verifier.tables.length 30 32 (formsBound l) 2 3 ≤ ⟨17245, 384, 0⟩
+  balance : busBalanceCost l 30 32 LeanVM.Protocol.Verifier.tables.length ⟨40000, 0, 0⟩ 60 2 ≤ ⟨157932, 1754, 0⟩
+  table : tableCost LeanVM.Protocol.Verifier.tables LeanVM.Protocol.Verifier.tables.length 30 32 (formsBound l) 2 3 ≤
+      ⟨17245, 384, 0⟩
 
-/-- The 6 tables have 2 constraints in all and at most 137 columns each. -/
-theorem tables_bounds : (Verifier.tables.map (·.nConstraints)).sum = 2 ∧ Verifier.tables.length = 6 ∧
-    ∀ t ∈ Verifier.tables, t.width ≤ 137 := by
+/-- The 6 tables have at most 137 columns each. -/
+theorem tables_bounds : LeanVM.Protocol.Verifier.tables.length = 6 ∧ ∀ t ∈ LeanVM.Protocol.Verifier.tables, t.width ≤ 137 := by
   decide +kernel
 
-private theorem logBytecode_eq {p : LeanIsaProgram} {r : Range} {l : Verifier.Layout}
+private theorem logBytecode_eq {p : LeanIsaProgram} {r : Range} {l : LeanVM.Protocol.Verifier.Layout}
     (hr : r.layout (bytecodeWords p) = some l) : l.logBytecode = p.logSize := by
   obtain ⟨-, -, -, -, top, built, rfl⟩ := range_layout_facts hr
   obtain ⟨n, hn, -, -, -, -, -, -, -, -, -, eq, -⟩ := buildLayout_parts built
   have length : (bytecodeWords p).length = 2 ^ (p.logSize + 4) := by
     simp [bytecodeWords, List.length_flatMap, pow_add]
     omega
-  rw [Verifier.log2Strict, length] at hn
+  rw [LeanVM.Protocol.Verifier.log2Strict, length] at hn
   split at hn
   · cases hn
     change top.logBytecode = _
-    simp [eq, bitLength, Verifier.busBits]
+    simp [eq, bitLength, LeanVM.Protocol.Verifier.busBits]
   · contradiction
 
 private theorem largest_le {start stop v : Nat} {p : Nat → Bool}
@@ -89,45 +92,50 @@ private theorem ofCapacity_bounded {code : List K} {cap : Nat} {r : Range} (hr :
 
 /-- Each bus block of the tables holds the tuple of a flush of its table. -/
 private theorem busBlocks_mem (hs rows : List Nat) :
-    ∀ b ∈ (Verifier.busBlocks hs rows).1 ++ (Verifier.busBlocks hs rows).2.1 ++ (Verifier.busBlocks hs rows).2.2,
-      ∃ t ∈ Verifier.tables, b.coordinates ∈ t.flushes.push ++ t.flushes.pull ++
-        t.countColumns.map fun c ↦ [Verifier.Form.col c] := by
+    ∀ b ∈ (LeanVM.Protocol.Verifier.busBlocks hs rows).1 ++ (LeanVM.Protocol.Verifier.busBlocks hs rows).2.1 ++
+        (LeanVM.Protocol.Verifier.busBlocks hs rows).2.2,
+      ∃ t ∈ LeanVM.Protocol.Verifier.tables, b.coordinates ∈ t.flushes.push ++ t.flushes.pull ++
+        t.countColumns.map fun c ↦ [LeanVM.Protocol.Verifier.Form.col c] := by
   intro b hb
-  simp only [Verifier.busBlocks, List.mem_append, List.mem_flatMap, List.mem_map] at hb
+  simp only [LeanVM.Protocol.Verifier.busBlocks, List.mem_append, List.mem_flatMap, List.mem_map] at hb
   rcases hb with (⟨⟨t, h, n⟩, hx, c, hc, rfl⟩ | ⟨⟨t, h, n⟩, hx, c, hc, rfl⟩) | ⟨⟨t, h, n⟩, hx, c, hc, rfl⟩
   all_goals refine ⟨t, (List.of_mem_zip hx).1, ?_⟩
   · simp [hc]
   · simp [hc]
   · exact List.mem_append_right _ (List.mem_map_of_mem hc)
 
-private theorem keccak_sizes : Verifier.keccakOutputWords = 36 ∧ Verifier.keccakInputWords = 27 ∧
-    Verifier.keccakCounts = 30 := by decide +kernel
+private theorem keccak_sizes : LeanVM.Protocol.Verifier.keccakOutputWords = 36 ∧
+    LeanVM.Protocol.Verifier.keccakInputWords = 27 ∧ LeanVM.Protocol.Verifier.keccakCounts = 30 := by decide +kernel
 
-private theorem countColumns_lengths : Verifier.tables.map (·.countColumns.length) = [4, 4, 2, 4, 4, 31] := by
-  simp [Verifier.tables, Verifier.Table.countColumns, Verifier.arithColumns, Verifier.setColumns,
-    Verifier.derefColumns, Verifier.jumpColumns, Verifier.keccakColumns, Verifier.keccakHead, Verifier.laneNames,
-    Verifier.decimalNumeral, keccak_sizes, List.range_succ]
+private theorem countColumns_lengths : LeanVM.Protocol.Verifier.tables.map (·.countColumns.length) = [4, 4, 2, 4, 4,
+                                                                                                       31] := by
+  simp [LeanVM.Protocol.Verifier.tables, LeanVM.Protocol.Verifier.Table.countColumns,
+         LeanVM.Protocol.Verifier.arithColumns, LeanVM.Protocol.Verifier.setColumns,
+    LeanVM.Protocol.Verifier.derefColumns, LeanVM.Protocol.Verifier.jumpColumns,
+        LeanVM.Protocol.Verifier.keccakColumns, LeanVM.Protocol.Verifier.keccakHead, LeanVM.Protocol.Verifier.laneNames,
+    LeanVM.Protocol.Verifier.decimalNumeral, keccak_sizes, List.range_succ]
 
-private theorem countSources : (Verifier.tables.flatMap fun t =>
+private theorem countSources : (LeanVM.Protocol.Verifier.tables.flatMap fun t =>
     List.replicate t.countColumns.length ((2 + t.opcode, 0) : Source)) =
     List.replicate 4 (2, 0) ++ List.replicate 4 (3, 0) ++ List.replicate 2 (4, 0) ++ List.replicate 4 (5, 0) ++
       List.replicate 4 (6, 0) ++ List.replicate 31 (7, 0) := by
-  simp [Verifier.tables, Verifier.Table.countColumns, Verifier.arithColumns, Verifier.setColumns,
-    Verifier.derefColumns, Verifier.jumpColumns, Verifier.keccakColumns, Verifier.keccakHead, Verifier.laneNames,
-    Verifier.decimalNumeral, keccak_sizes, List.range_succ, Verifier.opXor, Verifier.opMul, Verifier.opSet,
-    Verifier.opDeref, Verifier.opJump, Verifier.opKeccak]
+  simp [LeanVM.Protocol.Verifier.tables, LeanVM.Protocol.Verifier.Table.countColumns,
+         LeanVM.Protocol.Verifier.arithColumns, LeanVM.Protocol.Verifier.setColumns,
+    LeanVM.Protocol.Verifier.derefColumns, LeanVM.Protocol.Verifier.jumpColumns,
+        LeanVM.Protocol.Verifier.keccakColumns, LeanVM.Protocol.Verifier.keccakHead, LeanVM.Protocol.Verifier.laneNames,
+    LeanVM.Protocol.Verifier.decimalNumeral, keccak_sizes, List.range_succ, LeanVM.Protocol.Verifier.opXor,
+        LeanVM.Protocol.Verifier.opMul, LeanVM.Protocol.Verifier.opSet,
+    LeanVM.Protocol.Verifier.opDeref, LeanVM.Protocol.Verifier.opJump, LeanVM.Protocol.Verifier.opKeccak]
 
-private theorem busBlocks_lengths (hs rows : List Nat) (hh : hs.length = Verifier.tables.length)
-    (hr : rows.length = Verifier.tables.length) :
-    (Verifier.busBlocks hs rows).1.length = 55 ∧ (Verifier.busBlocks hs rows).2.1.length = 55 ∧
-      (Verifier.busBlocks hs rows).2.2.length = 49 := by
-  have z : (Verifier.tables.zip (hs.zip rows)).map Prod.fst = Verifier.tables :=
+private theorem busBlocks_lengths (hs rows : List Nat) (hh : hs.length = LeanVM.Protocol.Verifier.tables.length) (hr :
+                                                                                                                   rows.length = LeanVM.Protocol.Verifier.tables.length) : (LeanVM.Protocol.Verifier.busBlocks hs rows).1.length = 55 ∧ (LeanVM.Protocol.Verifier.busBlocks hs rows).2.1.length = 55 ∧ (LeanVM.Protocol.Verifier.busBlocks hs rows).2.2.length = 49 := by
+  have z : (LeanVM.Protocol.Verifier.tables.zip (hs.zip rows)).map Prod.fst = LeanVM.Protocol.Verifier.tables :=
     List.map_fst_zip (by simp; omega)
-  have sums : (Verifier.tables.map (·.flushes.push.length)).sum = 55 ∧
-      (Verifier.tables.map (·.flushes.pull.length)).sum = 55 ∧
-      (Verifier.tables.map (·.countColumns.length)).sum = 49 := by
+  have sums : (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum = 55 ∧
+      (LeanVM.Protocol.Verifier.tables.map (·.flushes.pull.length)).sum = 55 ∧ (LeanVM.Protocol.Verifier.tables.map
+                                                                                 (·.countColumns.length)).sum = 49 := by
     rw [countColumns_lengths]; decide +kernel
-  simp only [Verifier.busBlocks, List.length_flatMap, List.length_map]
+  simp only [LeanVM.Protocol.Verifier.busBlocks, List.length_flatMap, List.length_map]
   refine ⟨?_, ?_, ?_⟩
   · rw [← sums.1]; conv_rhs => rw [← z]
     simp [List.map_map, Function.comp_def]
@@ -137,23 +145,27 @@ private theorem busBlocks_lengths (hs rows : List Nat) (hh : hs.length = Verifie
     simp [List.map_map, Function.comp_def]
 
 /-- The coordinates of the push and pull bus blocks of the tables. -/
-def flushCoordinates : List (List Verifier.Form) :=
-  Verifier.tables.flatMap (·.flushes.push) ++ Verifier.tables.flatMap (·.flushes.pull)
+def flushCoordinates : List (List LeanVM.Protocol.Verifier.Form) :=
+  LeanVM.Protocol.Verifier.tables.flatMap (·.flushes.push) ++ LeanVM.Protocol.Verifier.tables.flatMap (·.flushes.pull)
 
 /-- The push and pull bus blocks of each layout have the coordinates `flushCoordinates`, and each count block holds
 one column. -/
-private theorem busBlocks_coordinates (hs rows : List Nat) (hh : hs.length = Verifier.tables.length)
-    (hr : rows.length = Verifier.tables.length) :
-    ((Verifier.busBlocks hs rows).1 ++ (Verifier.busBlocks hs rows).2.1).map (·.coordinates) = flushCoordinates ∧
-      ∀ b ∈ (Verifier.busBlocks hs rows).2.2, ∃ c, b.coordinates = [Verifier.Form.col c] := by
-  have z : (Verifier.tables.zip (hs.zip rows)).map Prod.fst = Verifier.tables :=
+private theorem busBlocks_coordinates (hs rows : List Nat) (hh : hs.length = LeanVM.Protocol.Verifier.tables.length)
+    (hr : rows.length = LeanVM.Protocol.Verifier.tables.length) : ((LeanVM.Protocol.Verifier.busBlocks hs rows).1 ++
+                                                                    (LeanVM.Protocol.Verifier.busBlocks hs
+                                                                        rows).2.1).map (·.coordinates) =
+                                                                            flushCoordinates ∧ ∀ b ∈
+                                                                                (LeanVM.Protocol.Verifier.busBlocks hs
+                                                                                    rows).2.2, ∃ c, b.coordinates =
+                                                                                        [LeanVM.Protocol.Verifier.Form.col c] := by
+  have z : (LeanVM.Protocol.Verifier.tables.zip (hs.zip rows)).map Prod.fst = LeanVM.Protocol.Verifier.tables :=
     List.map_fst_zip (by simp; omega)
   refine ⟨?_, fun b hb ↦ ?_⟩
-  · simp only [flushCoordinates, Verifier.busBlocks, List.map_append, List.map_flatMap, List.map_map,
+  · simp only [flushCoordinates, LeanVM.Protocol.Verifier.busBlocks, List.map_append, List.map_flatMap, List.map_map,
       Function.comp_def]
     conv_rhs => rw [← z]
     simp [List.flatMap_map]
-  · simp only [Verifier.busBlocks, List.mem_flatMap, List.mem_map] at hb
+  · simp only [LeanVM.Protocol.Verifier.busBlocks, List.mem_flatMap, List.mem_map] at hb
     obtain ⟨⟨t, h, n⟩, -, c, -, rfl⟩ := hb
     exact ⟨c, rfl⟩
 
@@ -163,24 +175,26 @@ private theorem flush_sums :
   decide +kernel
 
 /-- The layout of each admitted program of at most `2^27` instructions has the bounds of `LayoutBounds`. -/
-theorem layout_bounds {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {r : Range} {l : Verifier.Layout}
+theorem layout_bounds {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {r : Range} {l :
+                                                                                          LeanVM.Protocol.Verifier.Layout}
     (hlog : p.logSize ≤ 27) (hr : Range.ofCapacity (bytecodeWords p) cap = some r)
     (hl : r.layout (bytecodeWords p) = some l) : LayoutBounds r l := by
   have hb : l.logBytecode ≤ 27 := logBytecode_eq hl ▸ hlog
   have window := range_layout_window hl
   obtain ⟨-, -, -, -, top, built, eq⟩ := range_layout_facts hl
   obtain ⟨_, _, -, -, -, -, rowsBounded, rowsLength, heights, -, -, -, blocks⟩ := buildLayout_parts built
-  have floors : Verifier.tableLogFloors.length = Verifier.tables.length := by decide
-  have heightsLength : l.tableLogHeights.length = Verifier.tables.length := by
+  have floors : LeanVM.Protocol.Verifier.tableLogFloors.length = LeanVM.Protocol.Verifier.tables.length := by decide
+  have heightsLength : l.tableLogHeights.length = LeanVM.Protocol.Verifier.tables.length := by
     rw [eq, heights, List.length_zipWith, rowsLength, floors, Nat.min_self]
-  have lblocks : (l.push, l.pull, l.count) = Verifier.busBlocks l.tableLogHeights
+  have lblocks : (l.push, l.pull, l.count) = LeanVM.Protocol.Verifier.busBlocks l.tableLogHeights
       (r.high.tableLogHeights.map (2 ^ ·)) := by rw [eq]; exact blocks
   obtain ⟨hpush, hpull, hcount⟩ := busBlocks_lengths _ _ heightsLength rowsLength
   obtain ⟨coordinates, columns⟩ := busBlocks_coordinates _ _ heightsLength rowsLength
   simp only [← lblocks] at hpush hpull hcount coordinates columns
-  have hcol : ∀ c, (Verifier.Form.col c).terms.length = 1 := fun c ↦ by simp [Verifier.Form.col]
-  have countSum : ∀ f : Verifier.BusBlock → Nat, (∀ b ∈ l.count, f b = f ⟨0, 0, [Verifier.Form.col 0], 0⟩) →
-      (l.count.map f).sum = 49 * f ⟨0, 0, [Verifier.Form.col 0], 0⟩ := fun f hf ↦ by
+  have hcol : ∀ c, (LeanVM.Protocol.Verifier.Form.col c).terms.length = 1 := fun c ↦ by simp
+                                                                                         [LeanVM.Protocol.Verifier.Form.col]
+  have countSum : ∀ f : LeanVM.Protocol.Verifier.BusBlock → Nat, (∀ b ∈ l.count, f b = f ⟨0, 0,
+                                                                                           [LeanVM.Protocol.Verifier.Form.col 0], 0⟩) → (l.count.map f).sum = 49 * f ⟨0, 0, [LeanVM.Protocol.Verifier.Form.col 0], 0⟩ := fun f hf ↦ by
     rw [List.map_congr_left hf, List.map_const', List.sum_replicate, hcount, smul_eq_mul]
   have hgates : ((l.push ++ l.pull ++ l.count).map (blockGates 2)).sum = 12240 := by
     rw [List.map_append, List.sum_append, countSum _ fun b hb ↦ by
@@ -207,15 +221,15 @@ theorem layout_bounds {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {r : Ra
     revert b; decide +kernel
   obtain ⟨hcolumns, hstacked, hside1, hside2, hruns0, hruns1, hruns2, hkappas⟩ := src
   have hslots : slotColumns l = 39 := by rw [slotColumns, hcolumns]; decide +kernel
-  have flushed : ∀ t ∈ Verifier.tables, ∀ cs ∈ t.flushes.push ++ t.flushes.pull,
+  have flushed : ∀ t ∈ LeanVM.Protocol.Verifier.tables, ∀ cs ∈ t.flushes.push ++ t.flushes.pull,
       ∀ c ∈ cs, ∀ x ∈ c.terms, x.1.length ≤ 2 := by decide +kernel
-  have flushes : ∀ t ∈ Verifier.tables, ∀ cs ∈ t.flushes.push ++ t.flushes.pull ++
-      t.countColumns.map (fun c ↦ [Verifier.Form.col c]), ∀ c ∈ cs, ∀ x ∈ c.terms, x.1.length ≤ 2 := by
+  have flushes : ∀ t ∈ LeanVM.Protocol.Verifier.tables, ∀ cs ∈ t.flushes.push ++ t.flushes.pull ++ t.countColumns.map
+      (fun c ↦ [LeanVM.Protocol.Verifier.Form.col c]), ∀ c ∈ cs, ∀ x ∈ c.terms, x.1.length ≤ 2 := by
     intro t ht cs hcs
     rcases List.mem_append.mp hcs with hcs | hcs
     · exact flushed t ht cs hcs
     · obtain ⟨c, -, rfl⟩ := List.mem_map.mp hcs
-      simp [Verifier.Form.col]
+      simp [LeanVM.Protocol.Verifier.Form.col]
   have max1 : max 58 49 = 58 := rfl
   have max2 : max 9 6 = 9 := rfl
   refine ⟨hb, window.1.2, heightsLength, fun h hh ↦ ?_, ofCapacity_bounded hr, ?_, ?_, by omega, by omega, by omega,
@@ -227,7 +241,7 @@ theorem layout_bounds {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {r : Ra
     have hrow := List.all_eq_true.mp rowsBounded _
       (List.getElem_mem (l := r.high.tableLogHeights.map (2 ^ ·)) (n := i)
         (by simp only [List.length_zipWith, List.length_map] at hi ⊢; omega))
-    have low : ∀ x ∈ Verifier.tableLogFloors, x ≤ 30 := by decide
+    have low : ∀ x ∈ LeanVM.Protocol.Verifier.tableLogFloors, x ≤ 30 := by decide
     exact max_le ((Proof.log2Ceil_le _ _).mpr (by simpa using hrow)) (low _ (List.getElem_mem _))
   · simp only [stackingCost, layOutCost, hstacked, hside1, hside2, hruns0, hruns1, hruns2, hslots]
     sizes_le
@@ -246,7 +260,7 @@ theorem layout_bounds {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {r : Ra
 /-- The configurations of the stack logs `low..=high` at the rates `1..=4`, as `Counts.new` makes them. -/
 def grid (low high : Nat) : Option (List (List Whir.Config)) :=
   (List.range' low (high + 1 - low)).mapM fun k => (List.range' 1 4).mapM fun r => do
-    return (⟨k, ← Verifier.Whir.ladder k r⟩ : Whir.Config)
+    return (⟨k, ← LeanVM.Parameters.Whir.ladder k r⟩ : Whir.Config)
 
 /-- The hash units of the pool of a ladder with these configurations (the `units` of `Ladder.pool`). -/
 def poolNodes (c : Whir.Config) : Nat :=
@@ -281,7 +295,7 @@ private theorem ladderCheck_true : ∀ high < 31, ∀ low < 31, ladderCheck low 
   interval_cases high <;> decide +kernel
 
 private theorem poolNodes_le : ∀ k < 31, ∀ r < 5,
-    (Verifier.Whir.ladder k r).all (fun ls => poolNodes ⟨k, ls⟩ ≤ 7000) = true := by
+    (LeanVM.Parameters.Whir.ladder k r).all (fun ls => poolNodes ⟨k, ls⟩ ≤ 7000) = true := by
   decide +kernel
 
 private theorem mem_of_mapM {α β : Type} {f : α → Option β} :
@@ -311,7 +325,7 @@ theorem ladder_bounds {low high : Nat} {configs : List (List Whir.Config)} (hhig
   · obtain ⟨row, hrow, hc⟩ := List.mem_flatten.mp hc
     obtain ⟨k, hk, hrow⟩ := mem_of_mapM hg row hrow
     obtain ⟨r, hr, hc⟩ := mem_of_mapM hrow c hc
-    obtain ⟨ls, hls, rfl⟩ : ∃ ls, Verifier.Whir.ladder k r = some ls ∧ ⟨k, ls⟩ = c := by
+    obtain ⟨ls, hls, rfl⟩ : ∃ ls, LeanVM.Parameters.Whir.ladder k r = some ls ∧ ⟨k, ls⟩ = c := by
       simpa [Option.bind_eq_some_iff] using hc
     have := poolNodes_le k (by simp at hk; omega) r (by simp at hr; omega)
     simpa [hls] using this

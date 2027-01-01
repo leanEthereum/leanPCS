@@ -13,13 +13,13 @@ of the GKR are switched steps whose selections keep a fenced state. The bus bala
 does and reads the bus selectors with no join, so it returns a fenced point.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 section
 variable {ok : Builder → Prop} {G : Builder → Ext → Prop} {s : Builder} {tr : Transcript}
@@ -237,52 +237,38 @@ theorem gkrU_steps {slots : GkrSlots} (he : Marked (Fenced old s₀.parent.size)
     Steps.pure h9
 
 /-- The bus balance of a range keeps the reach from `s₀` and gives a fenced point. -/
-theorem busU_steps (l : Spec.Verifier.Layout) (counts : Counts) (placements : Placements) (rows : List (List Val))
-    (hd : Marks (Fenced old s₀.parent.size) s counts.stacking.depth.entries) :
-    Steps old s₀ s tr (Universal.verifyBusBalance l counts placements rows) fun t bus =>
+theorem busU_steps (l : LeanVM.Protocol.Verifier.Layout) (counts : Counts) (placements : Placements) (rows : List (List
+                                                                                                                    Val))
+    (input : Digest) (hd : Marks (Fenced old s₀.parent.size) s counts.stacking.depth.entries) :
+    Steps old s₀ s tr (Universal.verifyBusBalance l counts placements rows input) fun t bus =>
       Marks (Fenced old s₀.parent.size) t bus.point := by
   unfold Universal.verifyBusBalance
   have M := fenced_mark old s₀.parent.size
   dsimp only
-  refine Steps.bind (Steps.fence (Transcript.samples_quiet _) (samples_scaler M _)) fun u1 tr1 weights le1 hw => ?_
-  refine Steps.bind (Steps.calm Calm.sample) fun u2 tr2 beta le2 _ => ?_
+  refine Steps.bind (Steps.calm (Calm.list fun _ => Calm.sample)) fun u1 tr1 slotPoint le1 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.calm (eqKernel_quiet _))) fun u2 tr2 weights le2 _ => ?_
+  refine Steps.bind (Steps.calm Calm.sample) fun u3 tr3 beta le3 _ => ?_
   refine Steps.bind (Steps.lift (BSteps.fence (GkrSlots.new_quiet _)
-    (GkrSlots.new_marked M (hd.fenced_grow (Nat.le_trans le1 le2))))) fun u3 tr3 slots le3 hs => ?_
-  refine Steps.bind (gkrU_steps hs.1 hs.2) fun u4 tr4 ⟨count,point,trees⟩ le4 hpt => ?_
+    (GkrSlots.new_marked M (hd.fenced_grow (by omega))))) fun u4 tr4 slots le4 hs => ?_
+  refine Steps.bind (gkrU_steps hs.1 hs.2) fun u5 tr5 ⟨count,point,trees⟩ le5 hpt => ?_
   dsimp only
-  refine Steps.bind (Steps.lift (BSteps.guarded (assertNonzero_guarded count))) fun u5 tr5 _ le5 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (OneHot.mask_quiet _))) fun u6 tr6 mask le6 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (Bus.masked_quiet _ _))) fun u7 tr7 m le7 _ => ?_
-  refine Steps.bind (Steps.calm (Calm.nextScalars _)) fun u8 tr8 memory le8 _ => ?_
-  refine Steps.bind (Steps.calm Calm.nextScalar) fun u9 tr9 mf le9 _ => ?_
-  refine Steps.bind (Steps.calm Calm.nextScalar) fun u10 tr10 bf le10 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (indexMle_quiet _))) fun u11 tr11 mi le11 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (indexMle_quiet _))) fun u12 tr12 bi le12 _ => ?_
-  refine Steps.bind (Steps.fence Transcript.nextScalar_quiet (nextScalar_marked M)) fun u13 tr13 share le13 hsh => ?_
-  refine Steps.bind ((Steps.markQ (sumcheck_quiet _ _ _) (fencedOk old) (sumcheck_marked M hsh fun e m r hr => ?_)).with
-      fun x tr' t run st g => sumcheck_fresh run st g (by decide) fun z hz => (hsh z hz).2)
-    fun u14 tr14 ⟨slots',target⟩ le14 ⟨⟨q14,hst⟩,htf⟩ => ?_
-  · simp only [List.mem_replicate] at m; rw [m.2] at hr; cases hr
-  dsimp only at hst htf ⊢
-  refine Steps.bind (Steps.markQ Transcript.nextScalar_quiet (fencedOk old) (nextScalar_marked M))
-    fun u15 tr15 value le15 ⟨q15,hv⟩ => ?_
-  refine Steps.bind (Steps.lift (BSteps.markQ (eqKernel_quiet _) (fencedOk old)
-    (eqKernel_marked M (hst.1.quiet M q15)))) fun u16 tr16 ek le16 ⟨q16,hek⟩ => ?_
-  have hw16 : Marks (Fenced old s₀.parent.size) u16 weights := fun v m => (hw v m).2.fenced_grow (by omega)
-  refine Steps.bind (Steps.lift (BSteps.markQ (dot_quiet _ _) (fencedOk old) (dot_marked M hek hw16)))
-    fun u17 tr17 d le17 ⟨q17,hd⟩ => ?_
-  refine Steps.bind (Steps.lift (BSteps.markQ (Val.mul_quiet _ _) (fencedOk old)
-    (Ends.mul M hd ((hv.quiet M q16).quiet M q17)))) fun u18 tr18 rhs le18 ⟨q18,hrhs⟩ => ?_
-  have q := ((q15.trans q16).trans q17).trans q18
-  refine Steps.bind (Steps.lift (assert_fenced (.inl (htf.1.quiet q)) (hst.2.quiet M q) hrhs))
-    fun u19 tr19 _ le19 _ => ?_
-  have hp19 : Marks (Fenced old s₀.parent.size) u19 point := hpt.fenced_grow (by omega)
-  refine Steps.bind (Steps.lift (BSteps.calm (by repeat quiet_step))) fun u20 tr20 pads le20 _ => ?_
-  refine Steps.bind (Steps.calm (by repeat calm_step)) fun u21 tr21 p le21 _ => ?_
-  refine Steps.bind (Steps.calm (by repeat calm_step)) fun u22 tr22 q le22 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.guarded (assertNonzero_guarded count))) fun u6 tr6 _ le6 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.calm (OneHot.mask_quiet _))) fun u7 tr7 mask le7 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.calm (Bus.masked_quiet _ _))) fun u8 tr8 m le8 _ => ?_
+  refine Steps.bind (Steps.calm (Calm.nextScalars _)) fun u9 tr9 memory le9 _ => ?_
+  refine Steps.bind (Steps.calm Calm.nextScalar) fun u10 tr10 mf le10 _ => ?_
+  refine Steps.bind (Steps.calm Calm.nextScalar) fun u11 tr11 bf le11 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.calm (indexMle_quiet _))) fun u12 tr12 mi le12 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.calm (indexMle_quiet _))) fun u13 tr13 bi le13 _ => ?_
+  refine Steps.bind (Steps.calm Calm.nextScalar) fun u14 tr14 value le14 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.calm (by repeat quiet_step))) fun u15 tr15 inputs le15 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.calm (indexMle_quiet _))) fun u16 tr16 ii le16 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.calm (by repeat quiet_step))) fun u17 tr17 pads le17 _ => ?_
+  refine Steps.bind (Steps.calm (by repeat calm_step)) fun u18 tr18 p le18 _ => ?_
+  refine Steps.bind (Steps.calm (by repeat calm_step)) fun u19 tr19 q le19 _ => ?_
   refine Steps.bind (Steps.calm (by repeat (first | exact Placements.busSelectors_quiet _ _ _ | calm_step)))
-    fun u23 tr23 sides le23 _ => ?_
-  exact Steps.pure (hp19.fenced_grow (by omega))
+    fun u20 tr20 sides le20 _ => ?_
+  exact Steps.pure (hpt.fenced_grow (by omega))
 
 end
 

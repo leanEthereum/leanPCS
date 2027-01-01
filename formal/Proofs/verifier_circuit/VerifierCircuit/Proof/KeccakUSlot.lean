@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.KeccakULayer
 
-open LeanPCS
-
 /-! # The opening of the Keccak reduction at a height that is data, against the stock opening of the class
 
 The last part of the circuit is the present challenge and combination (`slotHeadU`), the switched sumcheck over the
@@ -14,10 +12,12 @@ step coordinates at the largest height and the slot coordinates, and the present
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
-open LeanPCS.Spec.Verifier (qkeccakSlotBits KeccakClaim)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanVM.Protocol.Verifier (qkeccakSlotBits KeccakClaim)
 
 /-- The challenge of the last sumcheck, its claim and its selectors. -/
 def slotHeadU (height : OneHot) (c : Claim) (committed iv : Val) : Walk (Val × Val × List Val) := do
@@ -50,7 +50,7 @@ def stockSlotTail (k : Nat) (c first : KeccakClaim) (inst ins : List E) (g : E) 
 theorem stockSlot_split (k : Nat) (c first : KeccakClaim) (inst ins : List E) (committed iv : E) :
     stockSlot k c first inst ins committed iv = (do
       let (g,value) ← (do let g ← VerifierProgram.sampleChallenge; pure (g,c.value + g * (committed + g * iv)))
-      let (pt,target) ← Spec.Verifier.sumcheck value 3 (List.replicate (k + qkeccakSlotBits) none)
+      let (pt,target) ← LeanVM.Protocol.Verifier.sumcheck value 3 (List.replicate (k + qkeccakSlotBits) none)
       stockSlotTail k c first inst ins g pt target) := by
   simp only [stockSlot,stockSlotRound,stockSlotTail,stock_bind_assoc]
   rfl
@@ -108,7 +108,7 @@ theorem slotTailU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Rea
     (xs : List E) (hc : ClaimBound c s) (hf : ClaimBound first s) (hi : ListBound inst s) (hw : ListBound ins s)
     (hg : ValBound g s) (hp : ListBound pt s) (hy : ValBound target s) (four : 4 ≤ k)
     (nc : c.point.length = k + d - 3) (nf : first.point.length = k + d - 3) (nt : inst.length = k + d)
-    (ni : ins.length = Spec.Verifier.keccakInputWords) (np : pt.length = k + d + qkeccakSlotBits) :
+    (ni : ins.length = LeanVM.Protocol.Verifier.keccakInputWords) (np : pt.length = k + d + qkeccakSlotBits) :
     CheckedAt w s t (slotTailU (k + d) c first inst ins g pt target)
       (stockSlotTail k (stockClaim w (k - 4) d c) (stockClaim w (k - 4) d first) xs (ins.map (eval w)) (eval w g)
         (removeZeros k d (pt.map (eval w))) (eval w target))

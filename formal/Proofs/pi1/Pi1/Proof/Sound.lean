@@ -19,14 +19,17 @@ at the start, each challenge makes it true at `bound` values at most, and an acc
 so **`keccakSound`** follows from `prob_won_le`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Pi1.Statement Finset Polynomial LeanPcs.Field Pi1.Rounds
-open LeanPCS.Spec.Pi1 (slotVars)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Pi1.Statement Finset Polynomial LeanPcs.Field
+open Pi1.Rounds
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (slotVars)
 open scoped ENNReal
 
 /-! ## Extensions -/

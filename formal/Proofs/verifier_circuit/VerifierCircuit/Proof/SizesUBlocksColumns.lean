@@ -6,8 +6,6 @@ import Batteries.Control.Lemmas
 import Mathlib.Data.List.ReduceOption
 import VerifierCircuit.Proof.SizesUOrderStep
 
-open LeanPCS
-
 /-! # The blocks of the columns read as the stock column placements
 
 A run of blocks laid out by `Order.layOut` reads as the closed-form placements of its sizes (`blocks_read`). The
@@ -20,8 +18,10 @@ placements of `placementsOf` (`columns_read`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement columnKappas gpow keccakSlot keccakVirtualColumns opKeccak placementsOf qkeccak
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement columnKappas gpow keccakSlot keccakVirtualColumns opKeccak placementsOf qkeccak
   stackOffsets)
 
 /-- The run of `next` over the column sources of `Stacking.new`, which hands out the stacked blocks in order. -/
@@ -130,8 +130,8 @@ private theorem filter_range_at (p : Nat → Prop) [DecidablePred p] {c n : Nat}
 
 /-- The column sources of `Stacking.new` before the mask of the slot and the virtual columns. -/
 private def columnSources (b : Nat) : List Source :=
-  [(1, 0), (1, 0), (1, 0), (1, 0), (0, b), (2 + opKeccak, Spec.Verifier.qkeccakSlotBits)] ++
-    Spec.Verifier.tables.zipIdx.flatMap fun (t, table) => List.replicate t.width (2 + table, 0)
+  [(1, 0), (1, 0), (1, 0), (1, 0), (0, b), (2 + opKeccak, LeanVM.Protocol.Verifier.qkeccakSlotBits)] ++
+    LeanVM.Protocol.Verifier.tables.zipIdx.flatMap fun (t, table) => List.replicate t.width (2 + table, 0)
 
 private theorem columnKappaSources_masked (b : Nat) :
     columnKappaSources b = (columnSources b).zipIdx.map fun x =>
@@ -140,9 +140,9 @@ private theorem columnKappaSources_masked (b : Nat) :
 /-- The kappa values of the column sources are the stock column sizes. -/
 private theorem columnSources_values (b m : Nat) (hs : List Nat) :
     (columnSources b).map (kappaValue m hs) = columnKappas m b hs := by
-  have opcodes : (Spec.Verifier.tables.zipIdx.flatMap fun (t, table) =>
+  have opcodes : (LeanVM.Protocol.Verifier.tables.zipIdx.flatMap fun (t, table) =>
       List.replicate t.width ((2 + table, 0) : Source)) =
-      Spec.Verifier.tables.flatMap fun t => List.replicate t.width (2 + t.opcode, 0) := by
+      LeanVM.Protocol.Verifier.tables.flatMap fun t => List.replicate t.width (2 + t.opcode, 0) := by
     decide +kernel
   simp only [columnSources, opcodes, columnKappas, List.map_append, List.map_flatMap, List.map_replicate]
   have two : ∀ x : Nat, ¬ 2 + x = 1 := fun x => by omega

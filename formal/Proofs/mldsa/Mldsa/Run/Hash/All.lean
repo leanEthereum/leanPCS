@@ -24,13 +24,11 @@ The modules: `Shake` (the three SHAKE256 calls, `Spell`, the public words), `Gad
 (`selectBytes`), `Steps` (`oneHot`, `ballSteps`), `Ball` (`sampleInBall`, `cInts`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- **What the hash section forces** on `c`'s exponent integers `ci`, `μ`'s wires spelling `Mu val` and `w1`'s `W val`:
 under every valuation satisfying `g`, FIPS 204's SampleInBall on the first block of `SHAKE256(c̃)`,

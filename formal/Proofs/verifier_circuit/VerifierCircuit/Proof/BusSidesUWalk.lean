@@ -6,8 +6,6 @@ public import VerifierCircuit.Proof.BusSides
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.BusTableWalk
 
-open LeanPCS
-
 /-! # The bus balance of a range as a front and a body
 
 The universal bus balance reads its front (the fingerprint, the GKR at the slots of the bus depth, the masked memory
@@ -19,9 +17,11 @@ placements (`sideU`), and the rest of a side is the present `sideTerms`. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Spec.VerifierCircuit.Universal (Counts Placements GkrSlots)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout)
+open Spec.VerifierCircuit.Universal (Counts Placements GkrSlots)
 
 /-- The front of the bus balance after the GKR, and the masked memory point. -/
 def busFrontTail (l : Layout) (counts : Counts) (ws : List Val) (beta count : Val) (point trees : List Val) :
@@ -40,14 +40,15 @@ def busFrontTail (l : Layout) (counts : Counts) (ws : List Val) (beta count : Va
 
 /-- The front of the bus balance, and the masked memory point. -/
 def busFrontU (l : Layout) (counts : Counts) : Walk (BusFront Val × List Val) := do
-  let ws ← Transcript.samples (2 ^ Spec.Verifier.busBits)
+  let ws ← Transcript.samples (2 ^ LeanVM.Protocol.Verifier.busBits)
   let beta ← Transcript.sample
   let slots ← liftM (GkrSlots.new counts.stacking.depth)
   let (count, point, trees) ← Universal.verifyGkrGrandProducts slots
   busFrontTail l counts ws beta count point trees
 
 /-- A side with its selectors given adds the framework fingerprints, the table blocks, the ones and the tree value. -/
-def accumulateWith (fs : FormGrid) (side : Nat) (blocks : List Spec.Verifier.BusBlock) (selectors ts : List Val)
+def accumulateWith (fs : FormGrid) (side : Nat) (blocks : List LeanVM.Protocol.Verifier.BusBlock) (selectors ts : List
+                                                                                                    Val)
     (knownForms ws : List Val) (shift : Val) (pads : List Val) (tree : Val) : Build (FormGrid × Val) := do
   let known ← dot selectors (← knownForms.mapM shift.add)
   let (grid, pad) ← sideTerms blocks ts ws pads shift side fs
@@ -55,7 +56,7 @@ def accumulateWith (fs : FormGrid) (side : Nat) (blocks : List Spec.Verifier.Bus
   return (grid, ← (← (← tree.add known).add ones).add pad)
 
 /-- A side whose selectors the placements give. -/
-def sideU (fs : FormGrid) (side : Nat) (blocks : List Spec.Verifier.BusBlock) (knownForms ws : List Val)
+def sideU (fs : FormGrid) (side : Nat) (blocks : List LeanVM.Protocol.Verifier.BusBlock) (knownForms ws : List Val)
     (shift : Val) (point pads : List Val) (tree : Val) (placements : Placements) :
     Build ((FormGrid × Val) × Placements) := do
   let (selectors, next) ← (Placements.busSelectors side point).run placements
@@ -76,7 +77,7 @@ def busBodyU (l : Layout) (counts : Counts) (placements : Placements) (rows : Li
     paddingWeight (← Universal.Bus.masked v.point (← h.mask)) bs
   let fp := fingerprints v.weights v.memory v.mi v.bi v.share
   let p ← fp (.constant 1) (.constant 1) (.constant 1)
-  let q ← fp (.constant (Spec.Verifier.gpow (2 ^ l.logBytecode - 1))) v.mf v.bf
+  let q ← fp (.constant (LeanVM.Protocol.Verifier.gpow (2 ^ l.logBytecode - 1))) v.mf v.bf
   let (forms, totals) ← sidesU l placements v.point pads v.weights v.beta v.trees p q
   return ⟨frameworkClaims m (v.point.take l.logBytecode) v.memory v.mf v.bf, v.bytecodePoint, v.bytecodeValue,
     v.point, forms, totals⟩

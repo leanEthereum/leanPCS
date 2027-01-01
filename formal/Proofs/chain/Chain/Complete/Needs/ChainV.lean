@@ -14,18 +14,16 @@ rates refused. Off capacity collisions and fresh answers in `rBad`, the prover's
 degenerate `α` or `t` (`hitV_hit`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain.Complete
 
 section
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Field
 open PcsUse (FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open Pi2.Complete.Alg (comBytes comBytes_length)
 
@@ -40,7 +38,7 @@ def honestStream (c : Circuit) (reads : Bytes) (wc qc : Spec.LeanPcs.Commitment)
   reads ++ comBytes wc ++ comBytes qc ++ Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf c w t)
 
 /-- **The prover's verifier refusing its own stream, in a transcript.** -/
-def HitV (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
+def HitV (T : LeanVM.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (lab publicInput reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (w : Array K) (d0 : Digest320) (r1 : Bytes)
     (d3 d0' : Digest320) (sts : List Bytes), reads.length = 120 ∧
     ChainRun T lab d0 ∧ RChain T (stateOf d0 ++ (reads ++ comBytes wc)) r1 ∧
@@ -58,16 +56,18 @@ theorem tailBytes_length {c : Circuit} (hl3 : c.logRow = 3) (w : Array K) (t : E
 
 end
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
-open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanVM (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open Pi2.Complete.Alg (comBytes comBytes_length)
 
 /-- Off collisions and fresh bad answers, the prover's verifier refuses its stream only at a degenerate `α` or
 `t`. -/
-theorem hitV_hit {T : Target} {R : LeanPcs.PermutationTranscript}
+theorem hitV_hit {T : Target} {R : LeanVM.PermutationTranscript}
     {c : Circuit} (S : Pi2.Piop.Shape c) (h16 : minLogStack ≤ c.logN) (h24 : c.logN ≤ 24) (hl3 : c.logRow = 3)
     (hc : ¬ PcsUse.CapBad R) (hf : ¬ FreshBad (rBad T) R) (h : HitV R c) : HitA R c ∨ HitT R c := by
   obtain ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0, h1, h3, h0', hch, hv⟩ := h

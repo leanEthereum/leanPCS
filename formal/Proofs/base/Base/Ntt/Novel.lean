@@ -3,15 +3,15 @@ module
 public import LeanPcs.WhirProver.Ntt
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
-public import LeanPCS.Spec.Membership.Prover
-public import LeanPCS.Spec.Membership.Half
-public import LeanPcs.Common.FieldLaws
+public import Spec.Membership.Prover
+public import Spec.Membership.Half
+public import Common.FieldLaws
 public import Base.Chi.Cantor
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanPcs.Field
 public import LeanPcs.Zk.Alg.Layout
-public import LeanPCS.Spec.Membership.Verifier
+public import Spec.Membership.Verifier
 
 /-!
 # The novel basis
@@ -24,8 +24,6 @@ The novel basis at level `s` over `k` digits: `X_j = Π_{bit i of j} w_{s+i}` (`
 (`nov_coefficients_K`, `_E`). An array's novel-basis polynomial over `E`, its entries in `E` or `K`: `novE`, `novK`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Base.Novel
@@ -34,14 +32,14 @@ namespace Base.Novel
 
 section
 open Finset Polynomial QuotientSecurity
-open LeanPCS.Spec.Membership (lowBit mulX divX)
+open Spec.Membership (lowBit mulX divX)
 open Base.Ntt (cubeIdx)
 theorem and_odd (y : ℕ) : (2 * y + 1) &&& (2 * y) = 2 * y := by
   apply Nat.eq_of_testBit_eq
   intro i
   rw [Nat.testBit_and]
   rcases i with _ | i
-  · rw [LeanPcs.WhirProver.Enc.testBit_two_mul_zero, Bool.and_false]
+  · rw [LeanVM.Prover.Enc.testBit_two_mul_zero, Bool.and_false]
   · rw [Nat.testBit_succ, Nat.testBit_succ, show (2 * y + 1) / 2 = 2 * y / 2 by omega, Bool.and_self]
 
 /-- `low (2y + 1) = 1`. -/
@@ -55,7 +53,7 @@ theorem and_even (x : ℕ) : (2 * (x + 1)) &&& (2 * x + 1) = 2 * ((x + 1) &&& x)
   intro i
   rw [Nat.testBit_and]
   rcases i with _ | i
-  · rw [LeanPcs.WhirProver.Enc.testBit_two_mul_zero, LeanPcs.WhirProver.Enc.testBit_two_mul_zero, Bool.false_and]
+  · rw [LeanVM.Prover.Enc.testBit_two_mul_zero, LeanVM.Prover.Enc.testBit_two_mul_zero, Bool.false_and]
   · rw [Nat.testBit_succ, Nat.testBit_succ, Nat.testBit_succ, show 2 * (x + 1) / 2 = x + 1 by omega,
       show (2 * x + 1) / 2 = x by omega, show 2 * ((x + 1) &&& x) / 2 = (x + 1) &&& x by omega, Nat.testBit_and]
 
@@ -110,14 +108,14 @@ theorem nov_single (k : ℕ) (f : ℕ → F) (h : ∀ j, 0 < j → j < 2 ^ k →
 
 theorem basisAt_even (s k j : ℕ) : basisAt (F := F) s (k + 1) (2 * j) = basisAt (s + 1) k j := by
   unfold basisAt
-  rw [Finset.prod_range_succ', LeanPcs.WhirProver.Enc.testBit_two_mul_zero, ite_eq_right Bool.false_ne_true, mul_one]
+  rw [Finset.prod_range_succ', LeanVM.Prover.Enc.testBit_two_mul_zero, ite_eq_right Bool.false_ne_true, mul_one]
   refine Finset.prod_congr rfl fun i _ => ?_
   rw [Nat.testBit_succ, show 2 * j / 2 = j by omega, show s + (i + 1) = s + 1 + i by ring]
 
 theorem basisAt_odd (s k j : ℕ) :
     basisAt (F := F) s (k + 1) (2 * j + 1) = digitPoly s * basisAt (s + 1) k j := by
   unfold basisAt
-  rw [Finset.prod_range_succ', LeanPcs.WhirProver.Enc.testBit_two_mul_add_one_zero, ite_eq_left rfl, add_zero, mul_comm]
+  rw [Finset.prod_range_succ', LeanVM.Prover.Enc.testBit_two_mul_add_one_zero, ite_eq_left rfl, add_zero, mul_comm]
   congr 1
   refine Finset.prod_congr rfl fun i _ => ?_
   rw [Nat.testBit_succ, show (2 * j + 1) / 2 = j by omega, show s + (i + 1) = s + 1 + i by ring]
@@ -293,7 +291,7 @@ end
 
 section
 open Finset Polynomial QuotientSecurity
-open Spec.Field Spec.Membership LeanPcs.Field
+open LeanVM.Parameters Spec.Membership LeanPcs.Field
 open Base.Ntt (cubeIdx)
 /-- `ofK` commutes with `sq`. -/
 theorem ofK_sq (x : K) : ofK (QuotientSecurity.sq x) = QuotientSecurity.sq (ofK x) := by

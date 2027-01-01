@@ -1,8 +1,6 @@
 module
 
-public import LeanPCS.Spec.Verifier.Bus
-
-open LeanPCS
+public import Spec.Verifier.Bus
 
 /-! # The table sumcheck at a padded equality point
 
@@ -13,7 +11,8 @@ run of `tableSumcheck`. -/
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakHash (digestHalves)
 
 theorem tableWeights_padded (heights : List Nat) (ep point : List E) (n : Nat) :
     tableWeights heights (ep ++ List.replicate n 0) point = tableWeights heights ep point := by
@@ -26,10 +25,10 @@ theorem tableWeights_padded (heights : List Nat) (ep point : List E) (n : Nat) :
       split <;> simp_all
   simp only [tableWeights, getD]
 
-theorem tableSumcheck_padded (heights : List Nat) (forms : List (List Form)) (cp fp ep : List E) (n : Nat)
+theorem tableSumcheck_padded (heights : List Nat) (forms : List (List Form)) (fp ep : List E) (n : Nat)
     (target : E) :
-    tableSumcheck heights forms cp fp (ep ++ List.replicate n 0) target =
-      tableSumcheck heights forms cp fp ep target := by
+    tableSumcheck heights forms fp (ep ++ List.replicate n 0) target =
+      tableSumcheck heights forms fp ep target := by
   simp only [tableSumcheck, tableWeights_padded]
 
 end VerifierCircuit.Proof

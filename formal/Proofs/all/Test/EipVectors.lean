@@ -1,8 +1,8 @@
 module
 
-public import LeanPCS.Spec.Evm.Run
+public import Spec.Evm.Run
 public import Test.Fast.Base
-public import LeanPCS.Spec.Chacha
+public import Spec.Chacha
 public import Test.EipVectors.Data
 public import Test.Chacha.Data
 public import Test.Hex
@@ -19,13 +19,11 @@ also checks that the EVM's word of an element (`Evm.ofE`) is its 24 bytes as a n
 `FIELD_MUL` compute `E`'s on those words. It prints each failure and exits with `1` if there is one.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Test.EipVectors
 
-open Spec Spec.Field
+open Spec LeanVM.Parameters
 
 /-- An element of `E` from its limbs. -/
 def element (c0 c1 c2 : UInt64) : E := ⟨K.ofLane c0, K.ofLane c1, K.ofLane c2⟩

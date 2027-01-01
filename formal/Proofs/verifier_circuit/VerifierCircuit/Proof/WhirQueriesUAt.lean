@@ -14,17 +14,17 @@ the later ones as zero, and the windows of the class's height as `stockIndices` 
 proof word (`queriesU_at_off`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open Spec.Verifier (eToNat)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (eToNat)
 
 theorem eToNat_eOfNat {x : Nat} (hx : x < 2 ^ 64) : eToNat (eOfNat x) = x := by
-  simp [eToNat, eOfNat, ofK, E.limb, Spec.Verifier.kToNat, K.ofBits]
+  simp [eToNat, eOfNat, ofK, E.limb, LeanVM.Protocol.Verifier.kToNat, K.ofBits]
   omega
 
 theorem stockIndices_lt {depth count : Nat} {samples : List Nat} : ∀ x ∈ stockIndices depth count samples,

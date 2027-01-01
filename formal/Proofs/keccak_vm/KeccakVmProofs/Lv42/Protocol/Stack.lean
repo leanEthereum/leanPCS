@@ -39,12 +39,10 @@ equal sizes come, is the instance's to say, not this module's.
   extractor reads the blocks off whatever the prover committed.
 -/
 
-open LeanPCS
-
 namespace Lv42.Protocol
-open LeanPcs.Protocol
+open LeanVM.Protocol
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 open Lv42.Parameters CompPoly CMlPolynomialEval
 
 @[expose] public section

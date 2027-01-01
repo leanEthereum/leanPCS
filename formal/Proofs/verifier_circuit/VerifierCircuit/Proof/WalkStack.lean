@@ -3,18 +3,20 @@ module
 public import VerifierCircuit.Proof.RingSwitchWalk
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
-def stockBatch (bs : List Spec.Verifier.StackClaim) : VerifierProgram (E × (List E → E)) := do
-  VerifierProgram.require (bs.length ≤ Spec.Verifier.maxStackedClaims)
-  let scales := Spec.Verifier.powers (← VerifierProgram.sampleChallenge) bs.length
-  return (Spec.Verifier.dot scales (bs.map Prod.snd), fun x => Spec.Verifier.dot scales (bs.map (fun b => b.1 x)))
+def stockBatch (bs : List LeanVM.Protocol.Verifier.StackClaim) : VerifierProgram (E × (List E → E)) := do
+  VerifierProgram.require (bs.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims)
+  let scales := LeanVM.Protocol.Verifier.powers (← VerifierProgram.sampleChallenge) bs.length
+  return (LeanVM.Protocol.Verifier.dot scales (bs.map Prod.snd), fun x => LeanVM.Protocol.Verifier.dot scales (bs.map
+                                                                                                                (fun b
+                                                                                                                      => b.1 x)))
 
 def bytecodeExpose (v : Val) : Build Ext := do
   let limbs ← v.limbs
@@ -41,10 +43,10 @@ theorem bytecodeExpose_reads (w : Word → UInt64) (h : BaseWords w) (v : Val) :
     exact go _
   · rintro e _ he rfl; exact he
 
-theorem stockBatch_whir (n rate : Nat) (cs : List Spec.Verifier.StackClaim) :
-    (do let (target,basis) ← stockBatch cs; Spec.Verifier.verifyWhir n rate target basis) =
-      Spec.Verifier.verifyStackedOpening n rate cs := by
-  unfold stockBatch Spec.Verifier.verifyStackedOpening VerifierProgram.require
+theorem stockBatch_whir (n rate : Nat) (cs : List LeanVM.Protocol.Verifier.StackClaim) : (do let (target,basis) ←
+                                                                                              stockBatch cs;
+                                                                                                  LeanVM.Protocol.Verifier.verifyWhir n rate target basis) = LeanVM.Protocol.Verifier.verifyStackedOpening n rate cs := by
+  unfold stockBatch LeanVM.Protocol.Verifier.verifyStackedOpening VerifierProgram.require
   split <;> rfl
 
 end VerifierCircuit.Proof

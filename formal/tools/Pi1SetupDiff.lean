@@ -1,8 +1,8 @@
-import LeanPCS.Spec.Pi1.Setup
-import LeanPCS.Spec.VerifierCircuit.Universal.Walk
-import LeanPCS.Spec.Inner.Deployment
-import LeanPCS.Spec.Inner.Program
-import LeanPCS.Spec.Inner.Release
+import Spec.Pi1.Setup
+import Spec.VerifierCircuit.Universal.Walk
+import Spec.Inner.Deployment
+import Spec.Inner.Program
+import Spec.Inner.Release
 import Pi1.Statement.Setup
 import Pi1SetupFast
 import Test.Capacity
@@ -16,7 +16,8 @@ import Test.Fast.Contracts
 capacity (`Test.Capacity`, `Universal.Range.ofCapacity`, `Universal.circuit`) from the bytecode and checks that the
 capacity is admitted, that the class of each directory's guest is in the range, that the range's bytes are the
 deployment's, that the circuit is well formed (`Pi1.Statement.WellFormed`), that the program's IV
-(`Verifier.fiatShamirIv`) is the release's, that the Keccak-256 digest of `Spec.Pi1.serialized` is the deployment's
+(`LeanVM.Protocol.Verifier.fiatShamirIv`) is the release's, that the Keccak-256 digest of `Spec.Pi1.serialized` is
+    the deployment's
 `circuitDigest`, and that `Spec.Pi1.Setup.new` at the deployment's root gives its layout and IV and the words of `F`
 whose leanPCS commitment with Keccak-f[1600] is that root. A serialized circuit with one changed bit must fail the
 digest, words of `F` with one changed bit must fail the root, and π1's IV at a range with one changed bit must not be the
@@ -28,9 +29,9 @@ fail.
 layout, the IV and F's root.
 -/
 
-open LeanPCS
-
-open Spec Spec.Field Spec.Pi1
+open Spec LeanVM.Parameters Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 deriving instance DecidableEq for Keccak.Packs, Block, Records, Layout
 
@@ -98,7 +99,7 @@ def check (ok : IO.Ref Bool) (what : String) (b : Bool) : IO Unit := do
 /-- F's root is leanPCS's commitment with Keccak-f[1600] of the setup's words of `F` at its stack's shape
 (`Pi1.Statement.stackShape`). -/
 def fixedRootHolds (st : Setup) (root : Bytes) : Bool :=
-  decide (Security.Contracts.keccakCommitment ⟨st.layout.stacks.getD f 0, Frame.logInvRate⟩
+  decide (Security.Contracts.keccakCommitment ⟨st.layout.stacks.getD f 0⟩
     (Vector.ofFn fun x => st.fixed.getD x 0) = some ⟨LeanPcs.digestOfBytes root⟩)
 
 /-- `Setup.new` and its time. -/
@@ -115,8 +116,8 @@ def setupCheck (ok : IO.Ref Bool) (lanes : List UInt64) (code : List K) (c : Ver
   let bytes := serialized c
   check ok "the digest of the serialized circuit is the class's" (keccak256 bytes == cls.circuitDigest)
   check ok "a serialized circuit with one changed bit fails" (keccak256 (bytes.modify 0 (· ^^^ 1)) != cls.circuitDigest)
-  check ok "the program's IV is the release's" (Verifier.fiatShamirIv code == release.programIv)
-  let isProgram (words : List K) : Bool := (Inner.programOf words).map LeanIsa.bytecodeWords == some words
+  check ok "the program's IV is the release's" (LeanVM.Protocol.Verifier.fiatShamirIv code == release.programIv)
+  let isProgram (words : List K) : Bool := (Inner.programOf words).map LeanVM.bytecodeWords == some words
   let decodeStart ← IO.monoMsNow
   let decoded := isProgram code
   check ok s!"the bytecode is the words of a program (programOf, bytecodeWords), {(← IO.monoMsNow) - decodeStart} ms"
@@ -138,8 +139,9 @@ def rangeBytes (r : VerifierCircuit.Universal.Range) : Bytes :=
 
 /-- The capacity is at most upstream's largest stack, and the smallest class of the program is within it. -/
 def capacityAdmitted (code : List K) (capacity : Nat) : Bool :=
-  capacity ≤ Verifier.Whir.maxLogStack &&
-    (Verifier.buildLayout code LeanIsa.minLogMem (Verifier.tableLogFloors.map (2 ^ ·))).any (·.stackLog ≤ capacity)
+  capacity ≤ LeanVM.Parameters.Whir.maxLogStack &&
+    (LeanVM.Protocol.Verifier.buildLayout code LeanVM.Parameters.minLogMem (LeanVM.Protocol.Verifier.tableLogFloors.map
+        (2 ^ ·))).any (·.stackLog ≤ capacity)
 
 /-- The deployment at the capacity against `Test.Capacity`: the circuit of the range of the capacity of the program in
 the first directory and its setup, and the class of each directory's guest of that program in the range. -/

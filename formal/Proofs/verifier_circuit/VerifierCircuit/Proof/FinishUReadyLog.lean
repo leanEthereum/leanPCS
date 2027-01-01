@@ -9,14 +9,14 @@ the builder ready for the finisher and bound their outputs, for any hints. A ste
 (`StateReady`) carries the readiness through the order and the placements.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal (Total)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (Total)
 
 /-- A lifted option keeps the builder and returns its value. -/
 theorem readyOption {α : Type} {P : α → Builder → Prop} (o : Option α) (s : Builder) (h : ∀ x, o = some x → P x s) :

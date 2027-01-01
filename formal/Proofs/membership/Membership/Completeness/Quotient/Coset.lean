@@ -2,7 +2,7 @@
 module
 
 public import Membership.Completeness.Quotient.Novel
-public import LeanPCS.Spec.Membership.Prover
+public import Spec.Membership.Prover
 public import Base.Ntt.Novel
 import Base.Facts
 
@@ -19,8 +19,6 @@ import Base.Facts
   `sum_T'_eq_cube`: `T'`'s points are the cube's.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity
@@ -29,7 +27,7 @@ namespace Membership.Completeness.Honest
 
 open Base.Novel
 
-open Spec.Field Spec.Membership LeanPcs.Field
+open LeanVM.Parameters Spec.Membership LeanPcs.Field
 open Membership.Completeness.Novel
 open Base.Ntt (cubeIdx)
 

@@ -2,13 +2,13 @@ module
 
 public import VerifierCircuit.Proof.Values
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 abbrev valPair (w : Word → UInt64) := Prod.map (eval w) (eval w)
 abbrev readPair (w : Word → UInt64) := Prod.map (readExt w) (readExt w)

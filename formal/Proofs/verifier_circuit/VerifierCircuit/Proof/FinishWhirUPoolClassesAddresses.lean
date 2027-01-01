@@ -10,8 +10,6 @@ finished circuit when each `W` word and each entry after entry 0 of the row one-
 word has one at a builder that is ready for the finisher.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

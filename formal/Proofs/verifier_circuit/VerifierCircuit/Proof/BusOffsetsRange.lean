@@ -1,10 +1,8 @@
 module
 
 public import VerifierCircuit.Proof.BusOffsetsStack
-public import LeanPCS.Spec.VerifierCircuit.Shape
+public import Spec.VerifierCircuit.Shape
 public import Mathlib.Data.List.Forall2
-
-open LeanPCS
 
 /-! # The stock layout is monotone in each size
 
@@ -17,8 +15,12 @@ smaller stack log is the hypothesis `LadderInWindow` (`WhirLadderU.ladder_isSome
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout buildLayout busBits busBlocks busLayout columnKappas log2Strict placementsOf
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout buildLayout busBits busBlocks busLayout columnKappas log2Strict placementsOf
   tableLogFloors tables)
 
 private theorem bitLength_mono {a b : Nat} (h : a ≤ b) : bitLength a ≤ bitLength b := by
@@ -65,7 +67,7 @@ theorem stackLog_mono (m m' b : Nat) (hs hs' : List Nat) (memory : m ≤ m') (he
 theorem buildLayout_parts {code : List K} {m : Nat} {rows : List Nat} {l : Layout}
     (built : buildLayout code m rows = some l) :
     ∃ logLength, log2Strict code.length = some logLength ∧ busBits ≤ logLength ∧ logLength - busBits ≤ 30 ∧
-      Spec.LeanIsa.minLogMem ≤ m ∧ m ≤ Spec.LeanIsa.maxLogMem ∧ rows.all (· ≤ 2 ^ 30) ∧
+      LeanVM.Parameters.minLogMem ≤ m ∧ m ≤ LeanVM.Parameters.maxLogMem ∧ rows.all (· ≤ 2 ^ 30) ∧
       rows.length = tables.length ∧
       l.tableLogHeights = List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows tableLogFloors ∧
       l.stackLog = (placementsOf (columnKappas m (logLength - busBits) l.tableLogHeights)).2.1 ∧

@@ -1,9 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPCS.Spec.Membership.Relation
-
-open LeanPCS
+public import Spec.Membership.Relation
 
 @[expose] public section
 
@@ -75,9 +73,6 @@ def byteOfBits (f : Nat → Bool) : UInt8 := (bitsToNat ((List.range 8).map f)).
 /-- The `n` bytes whose bits are `f 0, f 1, …, f (8n − 1)`, byte order, low bit first. -/
 def bytesOfBits (n : Nat) (f : Nat → Bool) : List UInt8 :=
   (List.range n).map fun p => byteOfBits fun t => f (8 * p + t)
-
-/-- The bits a level takes: the sibling's `320`, then the direction. -/
-def levelBits : Nat := 321
 
 /-- The secret whose input bits are `bits`: `x`'s `256`, then each level's `320` sibling bits and its direction
 bit. -/

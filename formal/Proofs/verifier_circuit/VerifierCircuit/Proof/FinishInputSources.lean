@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.FinishRecorderResult
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Recorder
+open LeanVM.Parameters Spec.VerifierCircuit Recorder
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] growthInvariant
 

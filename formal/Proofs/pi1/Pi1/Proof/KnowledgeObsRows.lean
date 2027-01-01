@@ -13,14 +13,14 @@ table that ends at it), the loop is all its reads and then the fold of the Spec'
 (**`foldlM_rows`**). The reads' challenges and messages are those from challenge `8` on.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Pi1.Proof.FiatShamir
-open LeanPCS.Spec.Transcript (ChannelM)
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.Pi1 (ChannelM)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

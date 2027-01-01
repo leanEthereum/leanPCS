@@ -2,12 +2,12 @@ module
 
 public import VerifierCircuit.Proof.WalkForwardQuiet
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Given an existing recording, an accepting stock run makes that recording honest. Fixed topology supplies such
 recordings across changes to the hints. -/

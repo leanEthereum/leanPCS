@@ -9,13 +9,13 @@ public import VerifierCircuit.Proof.ComposePinsWhirRead
 `grindCheck`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 open Whir in
 /-- The WHIR frame of `grindCheckIf`, as `grindCheck_frame` gives it for `grindCheck`. Each alone word stays alone and

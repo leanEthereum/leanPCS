@@ -1,23 +1,25 @@
 module
 
 public import VerifierCircuit.Proof.WalkReplay
-import LeanPcs.Protocol.OpenPruned
+import LeanVM.Protocol.OpenPruned
 public import VerifierCircuit.Proof.FinishWindow
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
 public import VerifierCircuit.Proof.WalkAlgebra
 public import VerifierCircuit.Proof.WalkTranscript
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem grind_window {s b : Builder} {i n : Nat} {xs : List Val} (hs : Allocated s) (hi : i < s.values.size)
-    (he : (bits i n).run s = some (xs,b)) {w : Word → UInt64} (base : BaseWords w)
+    (he : (bits i n).run s = some (xs,b)) {w : Spec.VerifierCircuit.Word → UInt64} (base : BaseWords w)
     (hb : Holds w b) : Holds w s ∧ powOk n (w i) = true := by
   by_cases hn : n ≤ 64
   · obtain ⟨ids,t,run,_,laws⟩ := bits_spec hs i hi n hn
@@ -66,7 +68,7 @@ theorem grindCheck_stock {s b : Builder} {t u : Transcript} (n : Nat)
     change (w i, readSponge w p) = absorbNonce (m := Id) keccakF1600 (readSponge w q.sponge) (eval w v) at hnonce
     rw [hq] at hnonce
     simp only [stockRun,VerifierProgram.grindProofOfWork,hn,ite_false,stockState,run,hbytes,
-      LeanPcs.Protocol.Compile.takeScalar_toBytes_append,ground,bind,← hnonce,pow,ite_true]
+      LeanVM.Protocol.Compile.takeScalar_toBytes_append,ground,bind,← hnonce,pow,ite_true]
     rfl
 
 end VerifierCircuit.Proof

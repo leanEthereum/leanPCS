@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelUBack
 
-open LeanPCS
-
 /-! # The stock openings of a level and the shape of the ladder
 
 The stock reader opens the positions of a level from the bytes that open the positions of its query slots, which
@@ -15,16 +13,19 @@ and two variables after its folds.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- The stock reader opens `xs` from the bytes that open `xs` followed by copies of a position of `xs`, and gives the
 first openings. -/
 theorem openWith_pad {root : Digest256} {height width row : Nat} {xs : List Nat} {a : Nat} (ha : a ∈ xs) (n : Nat)
     {bytes rest : Bytes} {openings : List Compile.Opening}
-    (h : Id.run (openWith (m := Id) keccakF1600 root height width row (xs ++ List.replicate n a) bytes) =
+    (h : Id.run (openWith (m := Id) keccakF1600 root height width (xs ++ List.replicate n a) bytes) =
       some (openings, rest)) :
-    Id.run (openWith (m := Id) keccakF1600 root height width row xs bytes) = some (openings.take xs.length, rest) := by
+    Id.run (openWith (m := Id) keccakF1600 root height width xs bytes) = some (openings.take xs.length, rest) := by
   have distinct : (xs ++ List.replicate n a).eraseDups = xs.eraseDups := by
     simp [List.eraseDups_append, List.removeAll, ha]
   unfold openWith at h ⊢
@@ -47,7 +48,7 @@ positions are `xs` followed by copies of the first position. -/
 theorem BackRunU.queryPad {w : Word → UInt64} (v : Transcript) {roots : Roots} {i : Nat} {tree : HashPool.Tree}
     {width row : Nat} {back : Bytes} {xs : List Nat} (n : Nat) (positive : 0 < xs.length)
     (positions : tree.positions = xs ++ List.replicate n xs[0]!)
-    (hr : roots[i]? = some (tree.root, tree.height, width, row)) (opens : OpensAt tree width row back) :
+    (hr : roots[i]? = some (tree.root, tree.height, width)) (opens : OpensAt tree width row back) :
     BackRunU w v v roots [] back (VerifierProgram.queryOpenings i xs) (xs.map tree.leafAt) := by
   have first : xs[0]! ∈ xs := by
     cases xs with
@@ -74,7 +75,7 @@ private theorem queries_pos (i j : Nat) : ∀ q ∈ (Whir.queryTable.getD i []).
       exact table t (List.mem_of_getElem? ht) row (List.mem_of_getElem? hrow) q hq
 
 /-- A stock ladder has a level, and each level has a positive query count. -/
-theorem ladder_levels {n r : Nat} {levels : List Spec.Verifier.Whir.Level} (h : Whir.ladder n r = some levels) :
+theorem ladder_levels {n r : Nat} {levels : List LeanVM.Parameters.Whir.Level} (h : Whir.ladder n r = some levels) :
     levels ≠ [] ∧ ∀ l ∈ levels, 0 < l.queries := by
   simp only [Whir.ladder] at h
   split_ifs at h with _ lengths

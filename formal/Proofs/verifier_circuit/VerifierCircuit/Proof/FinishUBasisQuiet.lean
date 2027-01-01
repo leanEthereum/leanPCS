@@ -10,13 +10,13 @@ Each call of the basis that a run of the walk of a range returns performs no joi
 `recorded_basis_quiet`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The weight of the out-of-domain claim performs no join at any point. -/
 theorem readOodU_quietWeight (stack : OneHot) :
@@ -26,7 +26,7 @@ theorem readOodU_quietWeight (stack : OneHot) :
     WalkReturns.pure fun x => Pins.eqEval_quiet z x
 
 /-- The basis that the walk of a range returns performs no join at any point. -/
-theorem walkU_quietBasis (l : Spec.Verifier.Layout) (r : Range) (input : Digest) :
+theorem walkU_quietBasis (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (input : Digest) :
     WalkReturns (Universal.walk l r input) (fun res => ∀ x, Pins.Quietly (res.opening.basis x)) := by
   unfold Universal.walk
   repeat first

@@ -1,18 +1,20 @@
 -- https://github.com/leanEthereum/leanVM/blob/6a633f64/formal/Proofs/lean_vm/LeanVM/Protocol/OpenPruned.lean
 module
 
-public import LeanPcs.Protocol.OpenPruned
+public import LeanVM.Protocol.OpenPruned
 import Mathlib.Tactic.Ring
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.Verifier.Compile LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.KeccakHash (digestBytes_length)
-open LeanPCS.Spec.Prover (sibling)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.KeccakHash (digestBytes_length)
+open LeanVM.Prover (sibling)
 
 /-! ## Bytes read back -/
 
@@ -34,17 +36,17 @@ def prunedSiblings (node : ℕ → ℕ → Digest256) : ℕ → ℕ → List ℕ
   | _, 0, _ => []
   | l, h + 1, is => levelSiblings (node l) is ++ prunedSiblings node (l + 1) h (parentsOf is)
 
-/-- **The pruned opening of a labelled tree** at `positions`, in the order it is read: the last
-`row` words of the leaf at each distinct position, ascending, then the siblings. -/
-def prunedTokens (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height row : ℕ)
+/-- **The pruned opening of a labelled tree** at `positions`, in the order it is read: the leaf at
+each distinct position, ascending, then the siblings. -/
+def prunedTokens (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height : ℕ)
     (positions : List ℕ) : List Bytes :=
-  leafRows leafAt row (distinctPositions positions) ++
+  leafRows leafAt (distinctPositions positions) ++
     prunedSiblings node 0 height (distinctPositions positions)
 
 /-- The pruned opening's bytes: its tokens, the last read first. -/
-def prunedBytes (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height row : ℕ)
+def prunedBytes (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height : ℕ)
     (positions : List ℕ) : Bytes :=
-  (prunedTokens node leafAt height row positions).reverse.flatten
+  (prunedTokens node leafAt height positions).reverse.flatten
 
 /-- The path of position `q` in a labelled tree: its nodes' siblings, from the leaf up. -/
 def pathAt (node : ℕ → ℕ → Digest256) (height q : ℕ) : List Digest256 :=
@@ -298,10 +300,10 @@ theorem siblingsOf_prunedLevels (node : ℕ → ℕ → Digest256) : ∀ (h l : 
 
 /-! ## The opening -/
 
-theorem openWith_id_eq (root : Digest256) (height width row : ℕ) (ps : List ℕ)
+theorem openWith_id_eq (root : Digest256) (height width : ℕ) (ps : List ℕ)
     (bytes : Bytes) :
-    openWith (m := Id) keccakF1600 root height width row ps bytes =
-      match readLeaves width row (distinctPositions ps) [] bytes with
+    openWith (m := Id) keccakF1600 root height width ps bytes =
+      match readLeaves width (distinctPositions ps) [] bytes with
       | none => none
       | some (leaves, bytes) =>
         match climbLevels (m := Id) keccakF1600 height
@@ -316,11 +318,11 @@ theorem openWith_id_eq (root : Digest256) (height width row : ℕ) (ps : List �
   dsimp only
   split
   · next h =>
-    have h' : readLeaves width row (distinctPositions ps) [] bytes = none := h
+    have h' : readLeaves width (distinctPositions ps) [] bytes = none := h
     rw [h']
     rfl
   · next leaves b h =>
-    have h' : readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b) := h
+    have h' : readLeaves width (distinctPositions ps) [] bytes = some (leaves, b) := h
     rw [h']
     dsimp only
     rw [mapM_id]
@@ -328,24 +330,23 @@ theorem openWith_id_eq (root : Digest256) (height width row : ℕ) (ps : List �
 
 /-- **The pruned opening of a labelled tree is accepted**: for a labelling consistent along the
 paths of the positions (the leaves' nodes the hashes of the leaves, each parent the hash of its
-children, the `height`-th nodes the root) and leaves of `width - row` zeros then `row` words,
+children, the `height`-th nodes the root) and leaves of `width` words,
 `openWith` reads `prunedBytes` and returns, at each position, the leaf and the labelling's
 path, with the bytes before them. -/
 theorem openWith_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (root : Digest256)
-    (height width row : ℕ) (ps : List ℕ) (rest : Bytes)
-    (hleaf : ∀ q ∈ ps, ∃ words : List K, words.length = row ∧
-      leafAt q = List.replicate (width - row) 0 ++ words)
+    (height width : ℕ) (ps : List ℕ) (rest : Bytes)
+    (hleaf : ∀ q ∈ ps, (leafAt q).length = width)
     (h0 : ∀ q ∈ ps, node 0 q = keccak256 ((leafAt q).flatMap K.toBytes))
     (hnode : ∀ k < height, ∀ q ∈ ps, node (k + 1) (q / 2 ^ (k + 1)) =
       keccak256 (digestBytes (node k (2 * (q / 2 ^ (k + 1)))) ++
         digestBytes (node k (2 * (q / 2 ^ (k + 1)) + 1))))
     (hroot : ∀ q ∈ ps, node height (q / 2 ^ height) = root) :
-    Id.run (openWith (m := Id) keccakF1600 root height width row ps
-        (rest ++ prunedBytes node leafAt height row ps)) =
+    Id.run (openWith (m := Id) keccakF1600 root height width ps
+        (rest ++ prunedBytes node leafAt height ps)) =
       some (ps.map fun q ↦ ⟨q, leafAt q, pathAt node height q⟩, rest) := by
   have hasc := distinctPositions_pairwise ps
   have hmem {q : ℕ} : q ∈ distinctPositions ps ↔ q ∈ ps := mem_distinctPositions
-  have hleaves := readLeaves_pruned (width := width) (row := row) leafAt (distinctPositions ps) []
+  have hleaves := readLeaves_pruned (width := width) leafAt (distinctPositions ps) []
     (rest ++ (prunedSiblings node 0 height (distinctPositions ps)).reverse.flatten)
     fun q hq ↦ hleaf q (hmem.mp hq)
   have hnodes : ((distinctPositions ps).map fun q ↦ (q, leafAt q)).map

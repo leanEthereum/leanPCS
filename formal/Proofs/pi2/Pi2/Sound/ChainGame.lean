@@ -12,18 +12,21 @@ rates (`VerRuns`, `ChainRuns`, `always_recorded_reduceF`). An event decided befo
 an event of the part before it (`Pr_runFrom_prefix_le`), which cuts the experiment after the chain (`OutcomeV`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 LeanPcs.Protocol LeanPcs.Field
+open Spec LeanVM.Parameters Spec.Pi2 LeanPcs.Protocol LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
-open LeanPCS.Security.Recursion (Setup Adversary)
-open LeanPCS.Security.Frame (recorded)
+open Security.Recursion (Setup Adversary)
+open Spec LeanVM.Parameters Spec.Pi2 LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open Pi1.Sound.Chain PcsUse.Rate
+open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
+open Security.Frame (recorded)
 open PcsUse (Always RunIn FwdIn)
 
 /-- The state chain message `k` starts with: the start `st` for `k = 0`, else rate `k − 1`'s first `40` bytes. -/
@@ -32,12 +35,12 @@ def stateAt (st : Bytes) (rs : List Bytes) (k : ℕ) : Bytes :=
 
 /-- **A chain's runs**: its rates as many as its segments, each the run end of the state before (`stateAt`) and its
 segment. -/
-def ChainRuns (T : LeanPcs.PermutationTranscript) (st : Bytes) (segs sts : List Bytes) : Prop :=
+def ChainRuns (T : LeanVM.PermutationTranscript) (st : Bytes) (segs sts : List Bytes) : Prop :=
   sts.length = segs.length ∧ ∀ k (hk : k < segs.length), ∃ t,
     RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (stateAt st sts k ++ segs[k] ++ [LeanPcs.chainTag]))
       t ∧ sts.getD k [] = rateOf t.1
 
-theorem ChainRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {st : Bytes}
+theorem ChainRuns.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {st : Bytes}
     {segs sts : List Bytes} (hc : ChainRuns T st segs sts) : ChainRuns T' st segs sts :=
   ⟨hc.1, fun k hk ↦ by
     obtain ⟨t, ht, he⟩ := hc.2 k hk
@@ -69,7 +72,7 @@ theorem always_recorded_chainWith :
       exact List.mem_append_right _ he''
 
 /-- **The verifier's runs**: where it read a chain, its label's run gives the seed, and its chain's runs. -/
-def VerRuns (T : LeanPcs.PermutationTranscript) (x : Option (Option ChainView × Option Reduced)) : Prop :=
+def VerRuns (T : LeanVM.PermutationTranscript) (x : Option (Option ChainView × Option Reduced)) : Prop :=
   ∀ c r, x = some (some c, r) →
     (∃ t, RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (c.seedMsg ++ [LeanPcs.chainTag])) t ∧
       c.seed = stateOfA t.1) ∧ ChainRuns T c.seed c.segs c.rates

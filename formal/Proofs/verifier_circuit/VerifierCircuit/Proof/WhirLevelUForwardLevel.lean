@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.WhirQueriesUStage
 public import VerifierCircuit.Proof.WalkSwitchSumcheckForward
 public import VerifierCircuit.Proof.FinishWhirUPorts
 
-open LeanPCS
-
 /-! # One level of the loop from an accepting stock run
 
 `levelWalk` is `FoldState.level` with its branches as `residualStep`, `nextStep` and `levelEnd` (`level_eq`).
@@ -16,8 +14,10 @@ open LeanPCS
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- The fold of a row of a level at the equality table `eq`: the lanes of a level-0 row, or the triples of words of a
 later row. -/
@@ -47,7 +47,7 @@ def levelWalk (state : FoldState) (pool : Universal.Merkle.Pool) (ladder : Ladde
   let eq ← liftM (Spec.VerifierCircuit.eqKernel (List.drop state.folds.length rounds.2))
   let lambda ← Transcript.switched slot.next (Val.constant 0) Transcript.sample
   let opened ← Universal.Whir.rows Universal.Merkle.openings pool ⟨k, state.root, slot.height, slot.active⟩ positions
-    (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩) leafWords (rowFold k eq)
+    (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩) (rowFold k eq)
   levelEnd state slot top.logN rounds.1 rounds.2 last.1 next.1.1 next.1.2 next.2.1 lambda positions opened.1
     opened.2
 
@@ -62,9 +62,9 @@ theorem level_eq {state : FoldState} {pool : Universal.Merkle.Pool} {ladder : La
   rfl
 
 private theorem grindSample_then {β : Type} (sel : Val) {k : Val → Walk β} (h : ∀ x, SpongeRuns (k x) Clear Clear) :
-    SpongeRuns (do Transcript.grindCheckIf sel Spec.Verifier.Whir.queryGrindingBits; let x ← Transcript.sample; k x)
+    SpongeRuns (do Transcript.grindCheckIf sel LeanVM.Parameters.Whir.queryGrindingBits; let x ← Transcript.sample; k x)
       (·.ground = none) Clear := by
-  have chain := (grindSample_clear sel Spec.Verifier.Whir.queryGrindingBits).bind h
+  have chain := (grindSample_clear sel LeanVM.Parameters.Whir.queryGrindingBits).bind h
   simpa only [bind_assoc] using chain
 
 /-- The residual step clears a sponge that retains no challenge. -/
@@ -177,7 +177,7 @@ theorem levelRounds_forward {s : Builder} (t : Transcript) (clear : Clear t.spon
     ForwardU s t (do
         let r ← Universal.switchedSumcheck state.claim 3 (List.replicate count (slot.active, none))
         pure (r.2, state.folds ++ r.1))
-      (Spec.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y => Pure.pure y)
+      (LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y => Pure.pure y)
       (fun r b => ValBound r.1 b ∧ ListBound r.2 b ∧ r.2.length = state.folds.length + count)
       (fun _ _ _ => True) := by
   refine ((switchedSumcheck_forward t clear.1 3 hclaim named _ (fun r hr => ?_) (fun r hr => ?_)).ofStockEq
@@ -215,7 +215,7 @@ theorem levelHead_step (queries : QueriesForward) {s : Builder} {t : Transcript}
     (positive : 0 < c.queries[k]!) (deep : 0 < classHeight c k ∧ classHeight c k ≤ 64) (height width row : Nat) :
     ForwardU s t (levelHead state slot count)
       (do
-        let r ← Spec.Verifier.sumcheck x 3 (List.replicate count none)
+        let r ← LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none)
         let n ← stockNext height width row (classMu c k)
         let xs ← sampleQueriesFrom (classHeight c k) c.queries[k]! n.2.2
         let lam ← VerifierProgram.sampleChallenge
@@ -229,7 +229,9 @@ theorem levelHead_step (queries : QueriesForward) {s : Builder} {t : Transcript}
   have act1 : eval (hints s) slot.active = 1 := by rw [at_s.active, ite_eq_left (by omega)]
   unfold levelHead
   have rounds := levelRounds_forward t clear count hclaim named hfolds hact act1
-  refine ForwardU.ofStockEq (p := (Spec.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y => Pure.pure y)
+  refine ForwardU.ofStockEq (p := (LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y =>
+                                                                                                              Pure.pure
+                                                                                                                  y)
       >>= fun r => Pure.pure (List.replicate (4 * slot.blocks.length) (0 : E), (0 : E)) >>= fun _ =>
       stockNext height width row (classMu c k) >>= fun n =>
       sampleQueriesFrom (classHeight c k) c.queries[k]! n.2.2 >>= fun xs => Pure.pure () >>= fun _ =>
@@ -336,7 +338,7 @@ theorem level_zero (state : FoldState) (pool : Universal.Merkle.Pool) (ladder : 
 /-- A level keeps the constant zero before its opening. -/
 theorem levelHead_zero (state : FoldState) (slot : Level) (count : Nat) : ZeroWalk (levelHead state slot count) := by
   have rules : TranscriptRulesU zeroCached (instPortActionsWalk (inv := zeroCached)) := inferInstance
-  have pos : 0 < Spec.Verifier.Whir.queryGrindingBits := by decide
+  have pos : 0 < LeanVM.Parameters.Whir.queryGrindingBits := by decide
   have any {P : Spec.VerifierCircuit.Sponge → Prop} {α : Type} (f : Walk α) : SpongePost P (fun _ => True) f :=
     ⟨fun _ _ => trivial⟩
   have val (sel : Val) : ∀ a b : Val, PortsKept (Mux.mux a sel b) := fun a b => Mux.val_ports a sel b

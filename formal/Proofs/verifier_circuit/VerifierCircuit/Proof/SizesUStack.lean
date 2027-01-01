@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.SizesULog
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
 
-open LeanPCS
-
 /-! # The sizes that the stacking derives from the one-hots of a class
 
 A satisfying assignment of `Stacking.new` at one-hots that read as the memory log `m` and the table heights `hs` reads
@@ -19,8 +17,12 @@ a total capped at the stack log of the circuit, which bounds the stack log of th
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout)
 
 /-- Each value of a stacking is bounded. -/
 def StackingBound (st : Universal.Stacking) (t : Builder) : Prop :=
@@ -87,17 +89,17 @@ the stack log, the lanes and the bus depth of its totals. Its stack fits `2^k` f
 at `2^l.stackLog`. `l` is the layout of the range (`Range.layout`), with a stack log in the window and the push blocks
 of the tables. -/
 theorem stacking_checked {s : Builder} (hs : Allocated s) {memory : OneHot} {heights : List OneHot} {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack)
-    (push : l.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (push : l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum)
     (hm : OneHotBound memory s) (hh : ∀ o ∈ heights, OneHotBound o s) :
     Checked s (Universal.Stacking.new memory heights l) StackingBound
       (fun w st => ∀ m hs, OneHotReads w memory m → List.Forall₂ (OneHotReads w) heights hs →
         stackTotal l.logBytecode m hs < 2 ^ 64 → pushTotal l.logBytecode m hs < 2 ^ 64 →
         (∃ high, stackTotal l.logBytecode m hs ≤
-          2 ^ max Spec.Verifier.Whir.minLogStack (log2Ceil (min high (2 ^ l.stackLog)))) ∧
-        OneHotReads w st.stack (max Spec.Verifier.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs))) ∧
-        OneHotReads w st.lanes (Spec.Verifier.committedLanes (stackTotal l.logBytecode m hs)
-          (max Spec.Verifier.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs)))) ∧
+          2 ^ max LeanVM.Parameters.Whir.minLogStack (log2Ceil (min high (2 ^ l.stackLog)))) ∧
+        OneHotReads w st.stack (max LeanVM.Parameters.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs))) ∧
+        OneHotReads w st.lanes (LeanVM.Protocol.Verifier.committedLanes (stackTotal l.logBytecode m hs)
+          (max LeanVM.Parameters.Whir.minLogStack (log2Ceil (stackTotal l.logBytecode m hs)))) ∧
         OneHotReads w st.depth (log2Ceil (pushTotal l.logBytecode m hs))) := by
   unfold Universal.Stacking.new
   dsimp only
@@ -116,8 +118,8 @@ theorem stacking_checked {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
   let layOutReads := fun (w : Word → UInt64) (value : Universal.Source → Nat) (r : List Universal.Block ×
       Universal.Total × List Universal.Block × Universal.Total × List Universal.Block) =>
     (r.2.1.low ≤ total stacked value ∧ (total stacked value ≤ 2 ^ l.stackLog → total stacked value ≤ r.2.1.high) ∧
-      eval w r.2.1.power = Spec.Verifier.gpow (total stacked value)) ∧
-    (r.2.2.2.1.low ≤ total pushed value ∧ eval w r.2.2.2.1.power = Spec.Verifier.gpow (total pushed value))
+      eval w r.2.1.power = LeanVM.Protocol.Verifier.gpow (total stacked value)) ∧
+    (r.2.2.2.1.low ≤ total pushed value ∧ eval w r.2.2.2.1.power = LeanVM.Protocol.Verifier.gpow (total pushed value))
   refine Checked.seq (B := fun r t => r.2.kappas = order.kappas ∧ OrderBound r.2 t ∧ layOutBound r.1 t)
     (P := fun w r => ∀ value, OrderReads w value order → OrderReads w value r.2 ∧ layOutReads w value r.1) ?_
     fun x u hu tu ⟨_, hob', hx⟩ => ?_
@@ -131,13 +133,13 @@ theorem stacking_checked {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
         ⟨⟨lowA, fun cap => le_min highA cap, powerA⟩, lowB, powerB⟩
   obtain ⟨stackedBound, stackPower, pushedBound, pushPower, countBound, ⟨stackHigh, capStack⟩,
     ⟨pushHigh, capPush⟩⟩ := hx
-  have smallStack : max Spec.Verifier.Whir.minLogStack (log2Ceil x.1.2.1.high) ≤ 63 := by
+  have smallStack : max LeanVM.Parameters.Whir.minLogStack (log2Ceil x.1.2.1.high) ≤ 63 := by
     rw [capStack]
     exact (log_capped_le window.1 _).trans (window.2.trans (by decide))
   refine Checked.seq (logSize_checked hu stackPower _ smallStack) fun sb v hv uv hsb => ?_
   obtain ⟨stack, bits⟩ := sb
   obtain ⟨hstack, hbits, _, hlen⟩ := hsb
-  have cap : x.1.2.1.high ≤ 2 ^ Spec.Verifier.Whir.maxLogStack := by
+  have cap : x.1.2.1.high ≤ 2 ^ LeanVM.Parameters.Whir.maxLogStack := by
     rw [capStack]
     exact (Nat.min_le_right _ _).trans (Nat.pow_le_pow_right (by omega) window.2)
   refine Checked.seq (lanes_checked hv x.1.2.1 hstack hbits cap) fun lanes v2 hv2 uv2 hlanes => ?_
@@ -152,7 +154,7 @@ theorem stacking_checked {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
     exact (mapM_next _ _ _ _ run).1
   refine Checked.seq (Checked.option hv4 _) fun qkeccak v5 hv5 v45 hqk => ?_
   have qkeccakBound : ValBound qkeccak.power v5 := by
-    cases found : byColumn[Spec.Verifier.qkeccak]? with
+    cases found : byColumn[LeanVM.Protocol.Verifier.qkeccak]? with
     | none => simp [found] at hqk
     | some column =>
       have e : column = some qkeccak := by simpa [found] using hqk
@@ -169,7 +171,7 @@ theorem stacking_checked {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
       exact Checked.pure ht (fun b hb => by
         cases Option.mem_def.mp hb
         exact valBound_grow (stackedBound _ (fromStack _ mem _ rfl)) (by omega)) fun _ _ => trivial
-    · cases Spec.Verifier.keccakSlot y.2 with
+    · cases LeanVM.Protocol.Verifier.keccakSlot y.2 with
       | none => exact Checked.pure ht (fun b hb => by cases hb) fun _ _ => trivial
       | some slot =>
         simp only [Option.mapM, map_eq_pure_bind, bind_assoc, pure_bind]

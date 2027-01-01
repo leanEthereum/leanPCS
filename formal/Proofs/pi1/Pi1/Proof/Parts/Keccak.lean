@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi1.Verifier
+public import Spec.Pi1.Verifier
 public import Pi1.Proof.Parts.Setup
 public import Pi1.Rounds.Prob
 
@@ -22,14 +22,16 @@ degree `P − 1` in `u` and `39999` in `v`), `1` for each fold's `λ`, `3` for e
 table, and `2` for each slot round. At `P = 1024` packs in two tables (`10240` calls) it is `41,106`, so `2^-176.7`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Finset
-open LeanPCS.Spec.Pi1 (slotVars)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Pi1 (slotVars)
 open scoped ENNReal
 
 /-- **The trace commitment's words.** The columns `B(x)` of each table (`Table.row`), then the raw lanes from word

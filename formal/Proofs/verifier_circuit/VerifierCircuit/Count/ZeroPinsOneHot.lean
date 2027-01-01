@@ -12,13 +12,13 @@ import Batteries.Control.Lemmas
 these entries are new alone gate outputs of `eqKernel` with pairwise different words.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Proof Proof.Pins Proof.Pins.Front
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The nonzero limbs of the cells of a value. -/
 def nzWords (e : Val) : List Word := match e.cells with
@@ -287,7 +287,7 @@ theorem oneHot_zero {old : List Word} {s₀ s : Builder} (low high value : Nat) 
   have z3 := booleans_zero hb st hs
   obtain ⟨r3,info⟩ := booleans_reach (old := []) hb st
   have st3 := r3.state
-  have len : bits.length = Spec.Keccak.log2Ceil (high - low + 1) := by rw [booleans_words hb]; simp
+  have len : bits.length = LeanVM.log2Ceil (high - low + 1) := by rw [booleans_words hb]; simp
   obtain ⟨es,u4,he,run4⟩ := build_bind run3
   have q4 := eqKernel_quiet _ he st3.size
   obtain ⟨_,u5,hl,ret⟩ := build_bind run4

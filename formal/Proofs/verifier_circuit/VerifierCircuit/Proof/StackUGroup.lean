@@ -6,8 +6,6 @@ import LeanPcs.Field
 import Batteries.Control.Lemmas
 import Mathlib.Data.List.GetD
 
-open LeanPCS
-
 /-! # The group of a run of blocks in the extract direction
 
 Steps of `StateT Placements Build` that keep the placements read as their `Build` runs (`Checked.stateSeq`,
@@ -21,8 +19,10 @@ one block in the stack.
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Placement gpow prodE)
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Placement gpow prodE)
 
 attribute [local instance] lexOrd
 
@@ -156,11 +156,13 @@ private theorem dvd_of_bits {U n m : Nat} (fits : U < 2 ^ n) (zero : ∀ k, k < 
 private theorem candidate_value {w : Word → UInt64} {bits : List Val} {power : Val} {m : Nat}
     (boolean : ∀ b ∈ bits, eval w b = 0 ∨ eval w b = 1) (zero : ∀ k b, k < m → bits[k]? = some b → eval w b = 0)
     (product : eval w power = prodE (((bits.map (eval w)).zipIdx).map fun (b, k) => 1 + b * (gpow (2 ^ k) + 1))) :
-    ∃ U, U < 2 ^ bits.length ∧ bits.map (eval w) = Spec.Verifier.selectorPoint U bits.length ∧ 2 ^ m ∣ U ∧
+    ∃ U, U < 2 ^ bits.length ∧ bits.map (eval w) = LeanVM.Protocol.Verifier.selectorPoint U bits.length ∧ 2 ^ m ∣ U ∧
       eval w power = gpow U := by
   obtain ⟨U, fits, e⟩ := bits_number (bits.map (eval w)) (by simpa using boolean)
   rw [List.length_map] at fits e
-  have point : bits.map (eval w) = Spec.Verifier.selectorPoint U bits.length := by rw [selectorPoint_natBits]; exact e
+  have point : bits.map (eval w) = LeanVM.Protocol.Verifier.selectorPoint U bits.length := by rw
+                                                                                               [selectorPoint_natBits];
+                                                                                                   exact e
   refine ⟨U, fits, point, dvd_of_bits fits fun k hk hn => ?_, ?_⟩
   · have at_k := congrArg (·[k]?) e
     simp only [List.getElem?_map, List.getElem?_eq_getElem hn, natBits, List.getElem?_range hn, Option.map_some,
@@ -191,11 +193,11 @@ product reads as `x^(W 2^v)`. -/
 private theorem window_value {w : Word → UInt64} {window steps : List Val} {v : Nat}
     (boolean : ∀ b ∈ window, eval w b = 0 ∨ eval w b = 1)
     (hsteps : steps.map (eval w) = (List.range window.length).map fun m => gpow (2 ^ v) ^ 2 ^ m) :
-    ∃ W, W < 2 ^ window.length ∧ window.map (eval w) = Spec.Verifier.selectorPoint W window.length ∧
+    ∃ W, W < 2 ^ window.length ∧ window.map (eval w) = LeanVM.Protocol.Verifier.selectorPoint W window.length ∧
       prodE ((window.zip steps).map fun p => 1 + eval w p.1 * (eval w p.2 + 1)) = gpow (W * 2 ^ v) := by
   obtain ⟨W, fits, e⟩ := bits_number (window.map (eval w)) (by simpa using boolean)
   rw [List.length_map] at fits e
-  have point : window.map (eval w) = Spec.Verifier.selectorPoint W window.length := by
+  have point : window.map (eval w) = LeanVM.Protocol.Verifier.selectorPoint W window.length := by
     rw [selectorPoint_natBits]; exact e
   refine ⟨W, fits, point, ?_⟩
   have power := power_of_bits v window.length (W * 2 ^ v) (Nat.mul_mod_left _ _) (by
@@ -212,9 +214,10 @@ private theorem grouped_reads {w : Word → UInt64} {value : Source → Nat} {gr
     {group : Group} (hg : groups[g]? = some group) {window : List Val} {carry : Val} {p : Placement} (c : Fin 2)
     (U W : Nat) (size : value group.kappa = p.variableCount) (width : group.width = window.length)
     (nonempty : group.high[c] ≠ []) (carryRead : eval w carry = if c = 1 then 1 else 0)
-    (highRead : group.high[c].map (eval w) = Spec.Verifier.selectorPoint U group.high[c].length)
+    (highRead : group.high[c].map (eval w) = LeanVM.Protocol.Verifier.selectorPoint U group.high[c].length)
     (dvd : 2 ^ (p.variableCount + window.length) ∣ U) (fitsU : U < 2 ^ 62)
-    (windowRead : window.map (eval w) = Spec.Verifier.selectorPoint W window.length) (fitsW : W < 2 ^ window.length)
+    (windowRead : window.map (eval w) = LeanVM.Protocol.Verifier.selectorPoint W window.length) (fitsW : W < 2 ^
+                                                                                                  window.length)
     (fitsV : p.variableCount + window.length ≤ 62) (small : p.index < 2 ^ 32)
     (power : gpow U * gpow (W * 2 ^ p.variableCount) = gpow p.index) :
     PlaceReads w value groups (.grouped g group.kappa window carry) p := by

@@ -11,13 +11,13 @@ predicate of the builder and the front words (`switched_front`, `switched_alloca
 backed when it starts with an empty duplex queue (`switched_backed`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 -- An implicit invariant keeps each lemma for each instance without an instance assumption.
 variable {inv : BuilderInvariant}

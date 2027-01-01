@@ -8,8 +8,6 @@ import VerifierCircuit.Proof.WalkOffsetRounds
 import VerifierCircuit.Proof.SizesUStacking
 import VerifierCircuit.Proof.WhirLevelULadderLevel
 
-open LeanPCS
-
 /-! # The tree height hints of the ladder
 
 The tree height hint of each level of `Ladder.new` is the tree height of the level in the ladder of the largest stack
@@ -22,8 +20,10 @@ hints is its stock tree height (`ladderOf_heights`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 
 /-- A run of a lifted optional value returns the value. -/
 theorem liftM_returns {α : Type} (o : Option α) : BuildReturns (liftM o : Build α) (fun a => o = some a) :=
@@ -74,12 +74,12 @@ theorem ladderOf_heights (stack rate lanes : OneHot) :
     BuildReturns (ladderOf stack rate lanes) (fun ladder =>
       ladder.stack = stack ∧ ladder.rate = rate ∧ ladder.lanes = lanes ∧
       (stack.low ≤ stack.value → stack.value ≤ stack.high → rate.low ≤ rate.value → rate.value ≤ rate.high →
-        ∀ levels, Spec.Verifier.Whir.ladder stack.value rate.value = some levels →
+        ∀ levels, LeanVM.Parameters.Whir.ladder stack.value rate.value = some levels →
         ∀ i slot, ladder.levels[i]? = some slot → i < levels.length →
           slot.height.value = classHeight ⟨stack.value, levels⟩ i)) := by
   unfold ladderOf
   refine (mapM_returns₂ _ fun k => mapM_returns₂ (R := fun r (c : Config) =>
-      c.logN = k ∧ Spec.Verifier.Whir.ladder k r = some c.levels) _ fun r =>
+      c.logN = k ∧ LeanVM.Parameters.Whir.ladder k r = some c.levels) _ fun r =>
     (liftM_returns _).bind fun levels h => BuildReturns.pure ⟨rfl, h⟩).bind fun configs grid => ?_
   refine (Ladder.new_heights stack rate lanes configs).imp fun ladder ⟨hstack, hrate, hlanes, hconfigs, hvalue⟩ =>
     ⟨hstack, hrate, hlanes, ?_⟩
@@ -116,7 +116,7 @@ theorem ladderOf_heights (stack rate lanes : OneHot) :
   have rate₀ : (Config.logInvRates ⟨stack.high, topLevels⟩)[0]! = rate.high := getElem!_zero_of_head? head
   have value := hvalue i slot hslot _ topAt
   rw [rate₀] at value
-  unfold Spec.Verifier.Whir.Admissible Spec.Verifier.Whir.minLogStack at lows
+  unfold LeanVM.Parameters.Whir.Admissible LeanVM.Parameters.Whir.minLogStack at lows
   change slot.height.value = stack.value - ((levels.map (·.fold)).take (i + 1)).sum +
     (levels.map (·.logInvRate))[i]!
   change slot.height.value = stack.high - ((topLevels.map (·.fold)).take (i + 1)).sum +

@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.KeccakFirst
 public import VerifierCircuit.Proof.KeccakUMask
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The Keccak reduction of a range in the groups of the present proof
 
 The reduction at a height that is data has the text of the present reduction at the largest height, except the
@@ -15,10 +13,12 @@ sumchecks over the step coordinates: each is `switchedSumcheck` with the selecto
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
-open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
-open LeanPCS.Spec.Verifier (productBits keccakLocalBits keccakSegmentBits keccakDepth qkeccakSlotBits keccakBits
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal (switchedSumcheck)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanVM.Protocol.Verifier (productBits keccakLocalBits keccakSegmentBits keccakDepth qkeccakSlotBits keccakBits
   keccakInputWords)
 
 /-- The first sumcheck of a layer over the step coordinates at the largest height, then the rest of the layer. -/

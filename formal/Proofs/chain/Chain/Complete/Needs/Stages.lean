@@ -8,15 +8,16 @@ public import Chain.Complete.Needs.Staged
 `after0` is a chain of named stages (`after0_eq`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Chain.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (bytecodeWords)
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open PcsUse (Always always_bind)

@@ -12,19 +12,17 @@ claims and the openings are the model's by their definitions (**`honestProve_eq`
 generator's replays are the witness function's (**`witnessReplays_of`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
 open Spec Spec.Pi1 Pi1.Statement Security Security.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 /-- The generator's witness at the capacity `cap`. -/
-def generated (p : Spec.LeanIsa.LeanIsaProgram) (cap : Capacity) (i : Input) (u : Bytes) :
+def generated (p : LeanVM.Semantics.LeanIsaProgram) (cap : Capacity) (i : Input) (u : Bytes) :
     Option (Array UInt64) :=
-  (buildAt (Spec.LeanIsa.bytecodeWords p) cap i u).map Prod.snd
+  (buildAt (LeanVM.bytecodeWords p) cap i u).map Prod.snd
 
 /-- **The generator's replays** are those of its witness function. -/
 theorem witnessReplays_of {m : Protocol} {cap : Capacity} {c : Circuit} (h : Replays m cap c) :
@@ -33,16 +31,17 @@ theorem witnessReplays_of {m : Protocol} {cap : Capacity} {c : Circuit} (h : Rep
   exact ⟨w, by simp [generated, hb], hw⟩
 
 /-- **The Spec prover is the model prover** at the generator's witness, at each setup of `Setup.new`. -/
-theorem honestProve_eq {M : Type → Type} [Monad M] [LawfulMonad M] {p : Spec.LeanIsa.LeanIsaProgram}
+theorem honestProve_eq {M : Type → Type} [Monad M] [LawfulMonad M] {p : LeanVM.Semantics.LeanIsaProgram}
     {cap : Capacity} {c : Circuit} {bytecode : List UInt64} {shape : Bytes}
     (hfits : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → SetupFits s)
-    (fs π : Spec.Keccak.KeccakState → M Spec.Keccak.KeccakState) (iv : Bytes) (root : Root) (i : Input) (u : Bytes) :
+    (fs π : LeanVM.Semantics.KeccakState → M LeanVM.Semantics.KeccakState) (iv : Bytes) (root : Root) (i : Input) (u :
+                                                                                                                    Bytes) :
     honestProve p cap c bytecode shape fs π iv root i u =
       proveWith c bytecode shape (generated p cap) fs π iv root i u := by
   rw [honestProve, proveWith]
   rcases hs : Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) with _ | s
   · rfl
-  rcases hb : buildAt (Spec.LeanIsa.bytecodeWords p) cap i u with _ | ⟨c', w⟩
+  rcases hb : buildAt (LeanVM.bytecodeWords p) cap i u with _ | ⟨c', w⟩
   · simp [generated, hb]
   simp only [generated, hb, Option.map_some, Prover.prove, bind_assoc]
   rw [streamWith_eq fs π hs (hfits root s hs)]

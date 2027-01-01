@@ -18,13 +18,11 @@ and `Z'(s) = s Π_{k < 23} (1 + w_k(s))`).
 `claims I`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Membership.Contract
 
-open Spec Spec.Membership Spec.Field Base.Evm Program
+open Spec Spec.Membership LeanVM.Parameters Base.Evm Program
 open Membership.Claims (pinPoints_length gammaE)
 open QuotientSecurity (sq)
 

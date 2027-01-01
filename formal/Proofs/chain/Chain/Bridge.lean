@@ -10,8 +10,6 @@ When π1's deployment compiles its recorded graph (`Graphed`), the chain's trace
 (`experimentT_eq_target`), and π2's soundness on the target gives π2's soundness on π1 (`outerSound_of_target`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Chain
@@ -41,7 +39,8 @@ theorem experimentT_eq_target (h : Graphed d fold graph) (a : FrameAdversary) :
   simp only [chainSetup_target h, instanceAt_target h]
   rfl
 
-theorem extractStream_target (h : Graphed d fold graph) (pcs : LeanPcs.CommitmentExtractor) (s : Recursion.Setup)
+theorem extractStream_target (h : Graphed d fold graph) (pcs : Security.LeanPcs.CommitmentExtractor) (s :
+                                                                                                       Recursion.Setup)
     (data : Bytes) (log : Rpm.Log) :
     extractStream d fold s pcs data log = (targetOf d fold graph).streamOf pcs s data log := by
   unfold extractStream Target.streamOf
@@ -63,7 +62,7 @@ theorem publicInputOf_of_inputOf {data : Bytes} {i : Input} (h : inputOf d data 
     · simp [hk] at h
 
 /-- π2's soundness on π1 follows from π2's soundness on π1's deployment as a target. -/
-theorem outerSound_of_target (h : Graphed d fold graph) {pcs : LeanPcs.CommitmentExtractor}
+theorem outerSound_of_target (h : Graphed d fold graph) {pcs : Security.LeanPcs.CommitmentExtractor}
     (hs : (targetOf d fold graph).Pi2Sound pcs) : OuterSound d fold pcs := by
   intro a q budget
   rw [experimentT_eq_target h]

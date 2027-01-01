@@ -9,13 +9,13 @@ From a sponge with no pending value, `Universal.switchedSumcheck` replays the st
 selector has the hint one, with the challenge zero at each other round (`switchedSumcheck_forward`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A round replays a round of the stock sumcheck. -/
 theorem sumcheckRound_forward {s : Builder} (t : Transcript) (count : Nat) {claim : Val} {x : E}
@@ -28,7 +28,7 @@ theorem sumcheckRound_forward {s : Builder} (t : Transcript) (count : Nat) {clai
   intro cs u b ys sb bc vc
   apply (sample_forward b u).bind
   intro r v d r' bd br vr
-  have value : Forward d v (liftM (polyEval cs r)) (pure (Spec.Verifier.polyEval ys r')) ValBound
+  have value : Forward d v (liftM (polyEval cs r)) (pure (LeanVM.Protocol.Verifier.polyEval ys r')) ValBound
       (fun w a z => eval w a = z) :=
     Forward.lift _ _ (fun hs => polyEval_replay hs cs (listBound_grow bc bd.size) r br)
       (fun w base hw => (polyEval_reads w base cs r).imp fun _ h =>

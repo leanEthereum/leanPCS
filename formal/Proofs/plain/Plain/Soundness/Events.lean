@@ -6,7 +6,7 @@ public import Plain.Soundness.Trace
 public import Membership.Soundness.Events
 public import Membership.F1.Cantor
 public import Membership.Statement
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 
 /-!
 # Knowledge soundness: the extractor, the events, what the PCS layer must bound
@@ -26,16 +26,14 @@ Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves):
   after the revealed values), of at most `badAlpha`, `badS`, `badT` and `badR` elements.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Plain.Soundness
 
-open Spec Spec.Membership Spec.Field Spec.Plain
-open LeanPCS.Security.Membership (badT badR)
+open Spec Spec.Membership LeanVM.Parameters Spec.Plain
+open Security.Membership (badT badR)
 open Membership.Claims (Holds)
 open Plain.Model (gameCalls badAlpha badS chainTerm stateTerm frameTerm openingsTerm indexTerm)
 
@@ -43,11 +41,11 @@ variable (sigma : Array Nat)
 
 /-! ## Shapes -/
 
-/-- Plain `W`'s shape: `2^24` words at leanPCS's rate. -/
-def shapeW : Spec.LeanPcs.Shape := ⟨plainLogRows + 2, Spec.Frame.logInvRate⟩
+/-- Plain `W`'s shape: `2^24` words. -/
+def shapeW : Spec.LeanPcs.Shape := ⟨plainLogRows + 2⟩
 
-/-- Plain `T`'s shape: `2^27` words at leanPCS's rate. -/
-def shapeT : Spec.LeanPcs.Shape := ⟨plainLogRows + 5, Spec.Frame.logInvRate⟩
+/-- Plain `T`'s shape: `2^27` words. -/
+def shapeT : Spec.LeanPcs.Shape := ⟨plainLogRows + 5⟩
 
 /-! ## The view of a traced outcome -/
 

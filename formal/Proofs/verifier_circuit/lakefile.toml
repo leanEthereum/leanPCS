@@ -24,8 +24,8 @@ roots = ["VerifierCircuit", "VerifierCircuit.Axioms"]
 [[lean_lib]]
 name = "VerifierCircuitSpec"
 srcDir = "../.."
-roots = ["LeanPCS.Spec.VerifierCircuit"]
-globs = ["LeanPCS.Spec.VerifierCircuit.+"]
+roots = ["Spec.VerifierCircuit"]
+globs = ["Spec.VerifierCircuit.+"]
 
 [[lean_exe]]
 name = "verifier-circuit-counts"

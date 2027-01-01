@@ -13,8 +13,6 @@ order to the columns with a source, and no such column has a slot of q_keccak. T
 (`count_runs`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
@@ -131,12 +129,12 @@ private theorem checked_pops {next : StateT (List Block) Option Block}
     (spec : ∀ bs, next.run bs = match bs with | b :: rest => some (b, rest) | [] => none) :
     ∀ (sources : List (Option Source)) (n : Nat) (bs : List Block) (byColumn : List (Option Block))
       (rest : List Block) (columns : List (Option Block)),
-      (∀ x ∈ sources.zipIdx n, x.1.isSome → Spec.Verifier.keccakSlot x.2 = none) →
+      (∀ x ∈ sources.zipIdx n, x.1.isSome → LeanVM.Protocol.Verifier.keccakSlot x.2 = none) →
       (sources.mapM fun (source : Option Source) => source.mapM fun _ => next).run bs = some (byColumn, rest) →
-      List.Forall₂ (fun x column => column = x.1 ∨ (Spec.Verifier.keccakSlot x.2).isSome) (byColumn.zipIdx n)
+      List.Forall₂ (fun x column => column = x.1 ∨ (LeanVM.Protocol.Verifier.keccakSlot x.2).isSome) (byColumn.zipIdx n)
         columns →
       (((columns.zipIdx n).filterMap fun (block, column) => block.map (column, ·)).partition
-        fun (column, _) => (Spec.Verifier.keccakSlot column).isSome).2.map Prod.snd ++ rest = bs ∧
+        fun (column, _) => (LeanVM.Protocol.Verifier.keccakSlot column).isSome).2.map Prod.snd ++ rest = bs ∧
       rest.length + sources.reduceOption.length = bs.length
   | [], n, bs, byColumn, rest, columns, _, pops, hcolumns => by
     simp at pops
@@ -169,13 +167,13 @@ private theorem checked_pops {next : StateT (List Block) Option Block}
         cases hcolumns with
         | @cons _ c _ cs hc hcolumns =>
           have ih := checked_pops spec sources (n + 1) bs popped rest' cs tail run hcolumns
-          have hk : Spec.Verifier.keccakSlot n = none := hsources _ List.mem_cons_self rfl
+          have hk : LeanVM.Protocol.Verifier.keccakSlot n = none := hsources _ List.mem_cons_self rfl
           obtain rfl : c = some b := by simpa [hk] using hc
           simpa [hk, List.reduceOption_cons_of_some, ← Nat.add_assoc] using ih
 
 /-- A column with a source has no slot of q_keccak. -/
 theorem columnKappaSources_slot (L : Nat) :
-    ∀ x ∈ (columnKappaSources L).zipIdx, x.1.isSome → Spec.Verifier.keccakSlot x.2 = none := by
+    ∀ x ∈ (columnKappaSources L).zipIdx, x.1.isSome → LeanVM.Protocol.Verifier.keccakSlot x.2 = none := by
   rintro ⟨source, column⟩ hx hs
   obtain ⟨_, e⟩ := List.mem_zipIdx' hx
   simp only [e, columnKappaSources, List.getElem_map, List.getElem_zipIdx] at hs
@@ -194,7 +192,8 @@ theorem checkedStack_eq_stacked {next : StateT (List Block) Option Block}
     (pops : ((columnKappaSources L).mapM fun (source : Option Source) => source.mapM fun _ => next).run' stacked =
       some byColumn)
     {st : Stacking}
-    (columns : List.Forall₂ (fun x column => column = x.1 ∨ (Spec.Verifier.keccakSlot x.2).isSome) byColumn.zipIdx
+    (columns : List.Forall₂ (fun x column => column = x.1 ∨ (LeanVM.Protocol.Verifier.keccakSlot x.2).isSome)
+                                              byColumn.zipIdx
       st.columns) :
     checkedStack st = stacked := by
   simp only [StateT.run'_eq, Option.map_eq_map] at pops
@@ -207,37 +206,39 @@ theorem checkedStack_eq_stacked {next : StateT (List Block) Option Block}
 /-- Where the push side and the pull side of `Stacking.new` have the same sources, the runs of one source of the count
 side have at least two blocks each. -/
 theorem count_runs (L a b : Nat)
-    (h : ((blockKappaSources L).splitAt (3 + a)).1 = ((((blockKappaSources L).splitAt (3 + a)).2).splitAt (3 + b)).1) :
-    ∀ r ∈ ((((blockKappaSources L).splitAt (3 + a)).2).splitAt (3 + b)).2.splitBy (· == ·), 2 ≤ r.length := by
-  have pulled : (Spec.Verifier.tables.flatMap fun t =>
+    (h : ((blockKappaSources L).splitAt (4 + a)).1 = ((((blockKappaSources L).splitAt (4 + a)).2).splitAt (4 + b)).1) :
+    ∀ r ∈ ((((blockKappaSources L).splitAt (4 + a)).2).splitAt (4 + b)).2.splitBy (· == ·), 2 ≤ r.length := by
+  have pulled : (LeanVM.Protocol.Verifier.tables.flatMap fun t =>
       List.replicate t.flushes.pull.length ((2 + t.opcode, 0) : Source)) =
-      Spec.Verifier.tables.flatMap fun t => List.replicate t.flushes.push.length (2 + t.opcode, 0) := by
+      LeanVM.Protocol.Verifier.tables.flatMap fun t => List.replicate t.flushes.push.length (2 + t.opcode, 0) := by
     decide +kernel
-  have pushed : (Spec.Verifier.tables.flatMap fun t =>
+  have pushed : (LeanVM.Protocol.Verifier.tables.flatMap fun t =>
       List.replicate t.flushes.push.length ((2 + t.opcode, 0) : Source)) =
       List.replicate 5 (2, 0) ++ List.replicate 5 (3, 0) ++ List.replicate 3 (4, 0) ++ List.replicate 5 (5, 0) ++
-        List.replicate 5 (6, 0) ++ List.replicate 32 (7, 0) := by
+        List.replicate 6 (6, 0) ++ List.replicate 32 (7, 0) := by
     decide +kernel
-  have counted : (Spec.Verifier.tables.flatMap fun t =>
+  have counted : (LeanVM.Protocol.Verifier.tables.flatMap fun t =>
       List.replicate t.countColumns.length ((2 + t.opcode, 0) : Source)) =
       List.replicate 4 (2, 0) ++ List.replicate 4 (3, 0) ++ List.replicate 2 (4, 0) ++ List.replicate 4 (5, 0) ++
         List.replicate 4 (6, 0) ++ List.replicate 31 (7, 0) := by
-    have sizes : Spec.Verifier.keccakOutputWords = 36 ∧ Spec.Verifier.keccakInputWords = 27 ∧
-        Spec.Verifier.keccakCounts = 30 := by decide +kernel
-    simp [Spec.Verifier.tables, Spec.Verifier.Table.countColumns, Spec.Verifier.arithColumns,
-      Spec.Verifier.setColumns, Spec.Verifier.derefColumns, Spec.Verifier.jumpColumns, Spec.Verifier.keccakColumns,
-      Spec.Verifier.keccakHead, Spec.Verifier.laneNames, Spec.Verifier.decimalNumeral, sizes, List.range_succ,
-      Spec.Verifier.opXor, Spec.Verifier.opMul, Spec.Verifier.opSet, Spec.Verifier.opDeref, Spec.Verifier.opJump,
-      Spec.Verifier.opKeccak]
+    have sizes : LeanVM.Protocol.Verifier.keccakOutputWords = 36 ∧ LeanVM.Protocol.Verifier.keccakInputWords = 27 ∧
+        LeanVM.Protocol.Verifier.keccakCounts = 30 := by decide +kernel
+    simp [LeanVM.Protocol.Verifier.tables, LeanVM.Protocol.Verifier.Table.countColumns,
+      LeanVM.Protocol.Verifier.arithColumns, LeanVM.Protocol.Verifier.setColumns,
+      LeanVM.Protocol.Verifier.derefColumns, LeanVM.Protocol.Verifier.jumpColumns,
+      LeanVM.Protocol.Verifier.keccakColumns, LeanVM.Protocol.Verifier.keccakHead, LeanVM.Protocol.Verifier.laneNames,
+      LeanVM.Protocol.Verifier.decimalNumeral, sizes, List.range_succ, LeanVM.Protocol.Verifier.opXor,
+      LeanVM.Protocol.Verifier.opMul, LeanVM.Protocol.Verifier.opSet, LeanVM.Protocol.Verifier.opDeref,
+      LeanVM.Protocol.Verifier.opJump, LeanVM.Protocol.Verifier.opKeccak]
   simp only [blockKappaSources, pulled, pushed, counted, List.splitAt_eq] at h ⊢
   have lengths := congrArg List.length h
   simp only [List.length_take, List.length_drop, List.length_append, List.length_cons, List.length_nil,
     List.length_replicate] at lengths
-  obtain ⟨rfl, small⟩ : a = b ∧ b < 80 := by omega
-  -- Source 1 lies only at positions 1 and 59, so the pull side starts at 58.
+  obtain ⟨rfl, small⟩ : a = b ∧ b < 81 := by omega
+  -- Source 1 lies only at positions 2 and 62, so the pull side starts at 60.
   have firsts := congrArg (List.map Prod.fst) h
   simp only [List.map_take, List.map_drop, List.map_append, List.map_cons, List.map_nil, List.map_replicate] at firsts
-  obtain rfl : a = 55 := by
+  obtain rfl : a = 56 := by
     clear h lengths
     revert a
     decide +kernel

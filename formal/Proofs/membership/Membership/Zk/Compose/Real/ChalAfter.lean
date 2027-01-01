@@ -8,7 +8,7 @@ public import LeanPcs.Zk.Masked.Step.RomCloseLazy
 /-!
 # A chain challenge right after an honest commitment
 
-`chalEnv r₀ pre Bad`: an environment whose first phase `pre` gives the data and a 40-byte chain state; at the
+`chalEnv pre Bad`: an environment whose first phase `pre` gives the data and a 40-byte chain state; at the
 commitment it absorbs the root, draws the challenge, and decides `Bad` of it whatever the opening. **`romChal_le`**:
 with the honest tree (`romWorldE`) it says `true` with probability at most `commitBoundF` at the first phase's calls,
 a capacity collision of the challenge's call (`2^-512` a call), a uniform challenge's `δ`, and the Merkle-lazy step's
@@ -17,15 +17,14 @@ Merkle-lazy commitment (`commit_chal_le`, the challenge a chain answer, `shakeCo
 opening.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
 open LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted Pick RomCache RomSim Sized callCost runS runS_bind runS_pure sized_init
   sized_of_mem_support_runS)
@@ -36,23 +35,23 @@ variable {L : ZkLayout}
 /-- **The environment that tells whether the chain challenge drawn right after the commitment lies in `Bad`**:
 its first phase `pre` gives the data and a 40-byte chain state; at the commitment it absorbs the root, draws the
 challenge, and decides `Bad` of it whatever the opening. -/
-def chalEnv {n₀ : Nat} (r₀ : Nat) (pre : OracleComp ESpec (Vector K (L.dataLen n₀) × Spec.Bytes)) (Bad : E → Bool) :
+def chalEnv {n₀ : Nat} (pre : OracleComp ESpec (Vector K (L.dataLen n₀) × Spec.Bytes)) (Bad : E → Bool) :
     Environment L := do
   let (data, st) ← pre
-  return ⟨n₀, r₀, data, fun com ↦ do
+  return ⟨n₀, data, fun com ↦ do
     let (x, _) ← ((⟨st, []⟩ : Chain).absorb (digestBytes com.root)).sampleWith
       envOps.perm
     return (default, fun _ ↦ pure (Bad x))⟩
 
 /-- **In the Merkle-lazy world on the honest table, such a challenge lies in `Bad` rarely**: `commitBoundF` at the
 first phase's calls, a capacity collision, and a uniform challenge's `δ`. -/
-theorem lazyChal_le {n₀ r₀ : Nat} (hv : L.Valid n₀ r₀)
+theorem lazyChal_le {n₀ : Nat} (hv : L.Valid n₀)
     {pre : OracleComp ESpec (Vector K (L.dataLen n₀) × Spec.Bytes)} {Q : Nat}
     (hpre : Common.QueryCostAtMost pre envCost Q) (hst : ∀ o ∈ support pre, o.2.length = 40)
     (Bad : E → Bool) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y)) = true] ≤ δ) :
-    Pr{let b ← lazyWorld (realPick L) (chalEnv r₀ pre Bad)}[b = true] ≤
-      commitBoundF (n₀ - 4 + r₀) Q + (((Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
+    Pr{let b ← lazyWorld (realPick L) (chalEnv pre Bad)}[b = true] ≤
+      commitBoundF (n₀ - 4 + logInvRate) Q + (((Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
   unfold lazyWorld lazyGame
   rw [pr_runRom]
   simp only [lazyWorldWith, lazyOps_env, chalEnv, embedE_bind, embedE_pure, bind_assoc, pure_bind]
@@ -85,16 +84,16 @@ theorem lazyChal_le {n₀ r₀ : Nat} (hv : L.Valid n₀ r₀)
 /-- **Such a challenge lies in `Bad` rarely, with the honest tree** (`romWorldE`): `commitBoundF` at the first phase's
 calls `Q`, a capacity collision, a uniform challenge's `δ`, and the Merkle-lazy step's error at the environment's calls
 `Q'`. -/
-theorem romChal_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {n₀ r₀ : Nat} (hv : L.Valid n₀ r₀)
+theorem romChal_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {n₀ : Nat} (hv : L.Valid n₀)
     {pre : OracleComp ESpec (Vector K (L.dataLen n₀) × Spec.Bytes)} {Q Q' : Nat}
     (hpre : Common.QueryCostAtMost pre envCost Q) (hst : ∀ o ∈ support pre, o.2.length = 40)
     (Bad : E → Bool) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y)) = true] ≤ δ)
-    (hD : (chalEnv r₀ pre Bad).CallsAtMost Q') :
-    Pr{let b ← romWorldE (chalEnv r₀ pre Bad)}[b = true] ≤
-      commitBoundF (n₀ - 4 + r₀) Q + (((Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) +
+    (hD : (chalEnv pre Bad).CallsAtMost Q') :
+    Pr{let b ← romWorldE (chalEnv pre Bad)}[b = true] ≤
+      commitBoundF (n₀ - 4 + logInvRate) Q + (((Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) +
         ENNReal.ofReal (lazyError L Q') :=
-  (rom_close_lazy (chalEnv r₀ pre Bad) Q' hD).1.trans
+  (rom_close_lazy (chalEnv pre Bad) Q' hD).1.trans
     (add_le_add_left (lazyChal_le hv hpre hst Bad hB) _)
 
 end Membership.Zk.Compose

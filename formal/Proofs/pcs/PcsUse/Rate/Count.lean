@@ -16,8 +16,6 @@ a rate block is its challenges and its other `136 − 24 count` bytes, and **`ca
 at most `Q · c · 2^(1088 − 192 count) / 2^1088 + Q²/2^508`, `Q · c / 2^(192 count)` up to the collision term.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 /- The enumerations of the byte vectors must never be unfolded by unification. -/
@@ -25,8 +23,8 @@ attribute [local irreducible] instFintypeVector
 
 namespace PcsUse.Rate
 
-open LeanPcs Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
+open LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Rpm
+  LeanVM.Protocol
 
 /-- The challenges of a wide draw of `count`, read off a rate block. -/
 def chalsOf (count : ℕ) (a : RateAns) : List E := (List.range count).map (chalAtRate a)

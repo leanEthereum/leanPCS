@@ -14,13 +14,13 @@ positions and of the record table (`sum_terms_eq_zero`). If every residue is zer
 gives `CopyHolds` (`copyHolds_of_residues`). Otherwise `coverSound` and `poleSound` count the pairs (**`copySound`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Polynomial
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Polynomial
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable (layout : Layout) (S : ℕ → ℕ → E) (ports : List E) (σ : ℕ → ℕ)
 

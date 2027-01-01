@@ -17,8 +17,6 @@ the random oracles (`callCost`), of the calls of the Merkle-lazy game:
   `2^height`, the commitment at most `2^30` on an admitted layout.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -27,8 +25,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Rpm
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 
@@ -77,15 +76,16 @@ theorem plantLevels_callCost (height : Nat) :
 
 /-- **The commitment costs at most `2^30` entries** on an admitted layout: the hashes of a planted
 tree of at most `2^30` leaves. -/
-theorem lazyCommit_callCost {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
+theorem lazyCommit_callCost {n : Nat} (hv : L.Valid n) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate m) callCost (2 ^ 30) := by
+    Common.QueryCostAtMost (lazyCommit lazyOps pick m) callCost (2 ^ 30) := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
   have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   have hh := levelHeight_first hv.zk hl
-  obtain ⟨⟨-, h2, -, h4⟩, h5⟩ := hv.zk
-  dsimp only at h2 h4
+  obtain ⟨⟨-, h2⟩, -⟩ := hv.zk
+  dsimp only at h2
   unfold Spec.LeanPcs.maxVariables at h2
+  have hr : logInvRate = 1 := rfl
   have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 30 := by
     rw [hh]
     exact Nat.pow_le_pow_right (by norm_num) (by omega)

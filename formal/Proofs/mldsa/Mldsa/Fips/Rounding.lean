@@ -4,7 +4,7 @@ module
 public import Mldsa.Bits.Decompose
 public import Mldsa.Bits.Range
 public import Mldsa.Ntt.Bounds
-public import LeanPCS.Spec.Mldsa.Fips204.Rounding
+public import Spec.Mldsa.Fips204.Rounding
 
 /-!
 # The circuit's range is FIPS 204's norm bound
@@ -12,8 +12,6 @@ public import LeanPCS.Spec.Mldsa.Fips204.Rounding
 `normInf_of_abs_lt`: a coefficient of absolute value below `q/2` has FIPS's `‖·‖∞` its absolute value, so the
 circuit's `|z| < γ1 − β` (`Mldsa.Bits.z_sound`) is FIPS's `‖z‖∞ < γ1 − β` (`normInf_lt_of_abs_lt`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 

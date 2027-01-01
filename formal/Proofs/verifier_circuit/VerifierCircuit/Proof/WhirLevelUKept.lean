@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirLevelUBack
 public import VerifierCircuit.Proof.WhirRun
 
-open LeanPCS
-
 /-! # The state of the level loop against the stock opening of a class
 
 `FoldShapeBound` holds the bounds of the circuit's `FoldState`. Before the last level of the class `c`, the state reads
@@ -18,8 +16,11 @@ the first coordinates of its point. The glued claims match by their values at th
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- The bounds of the state of the level loop, with `logN` the stack log of the top config, `rounds` the final rounds
 and `slots` the query slots of the last levels. -/
@@ -57,7 +58,7 @@ structure LevelMatchU (w : Word → UInt64) (c : Config) (lanes k : Nat) (st : F
   alphas : ss.alphas = st.folds.map (eval w)
   glued : GluedReadsU w c.logN st.glued ss.glued
   count : roots.length = k + 1
-  root : roots[k]? = some (st.root.map w, classHeight c k, classLeaf c k, classRow c lanes k)
+  root : roots[k]? = some (st.root.map w, classHeight c k, classLeaf c k)
   residual : ∀ x ∈ st.residual, eval w x = 0
   values : ∀ x ∈ st.values, eval w x = 0
   normalized : ∀ cs ∈ st.normalized, ∀ x ∈ cs, eval w x = 0

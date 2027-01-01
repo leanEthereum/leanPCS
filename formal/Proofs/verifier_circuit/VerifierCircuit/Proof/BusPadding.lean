@@ -4,13 +4,13 @@ public import VerifierCircuit.Proof.WalkFolds
 import Batteries.Control.Lemmas
 import Mathlib.Data.Option.Basic
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 def rowBit (rows i : Nat) := eOfNat ((rows >>> i) % 2)
 
@@ -65,7 +65,7 @@ theorem paddingWeight_back (w : Word → UInt64) (h : BaseWords w) (pt bs : List
 
 theorem paddingWeight_stock (w : Word → UInt64) (h : BaseWords w) (pt bs : List Val) (n : Nat)
     (hb : bs.map (eval w) = (List.range (pt.length+1)).map (rowBit n)) :
-    Reads w (paddingWeight pt bs) (fun v => eval w v = Spec.Verifier.paddingWeight (pt.map (eval w)) n) := by
+    Reads w (paddingWeight pt bs) (fun v => eval w v = LeanVM.Protocol.Verifier.paddingWeight (pt.map (eval w)) n) := by
   have len : bs.length = pt.length+1 := by simpa using congrArg List.length hb
   have top : eval w bs.getLast! = rowBit n pt.length := by
     rw [List.getLast!_eq_getElem!,len,Nat.add_sub_cancel,eval_getElem!,hb]
@@ -84,39 +84,6 @@ theorem paddingWeight_stock (w : Word → UInt64) (h : BaseWords w) (pt bs : Lis
     simpa [hv] using hout
   · intro p out hp ho
     rw [ho,top,hp,eval_constant,zip_values w pt bs n 0 (by simpa [← List.range_eq_range'] using hb)]
-    simp [Spec.Verifier.paddingWeight,rowBit]
-
-theorem constraints_stock (w : Word → UInt64) (h : BaseWords w) (t : Spec.Verifier.Table)
-    (ht : t ∈ Spec.Verifier.tables) (xs : List Val) :
-    Reads w (constraints t xs) (fun cs => cs.map (eval w) = t.constraints (xs.map (eval w)) ∧
-      cs.length = t.nConstraints) := by
-  have jump (a b v : Val) : Reads w (do pure [← b.add (← a.mul v),← a.mul (← b.add (.constant 1))])
-      (fun cs => cs.map (eval w) = [eval w b + eval w a * eval w v,eval w a * (eval w b+1)] ∧ cs.length = 2) := by
-    apply (mul_reads w h.oneExt h.zeroExt a v).bind (Q := fun av cs =>
-      cs.map (eval w) = [eval w b + eval w av,eval w a*(eval w b+1)] ∧ cs.length = 2)
-    · intro av
-      apply (Emits.reads (add_emits w h.oneExt b av)).bind (Q := fun x cs =>
-        cs.map (eval w) = [eval w x,eval w a*(eval w b+1)] ∧ cs.length = 2)
-      · intro x
-        apply (Emits.reads (add_emits w h.oneExt b (.constant 1))).bind (Q := fun y cs =>
-          cs.map (eval w) = [eval w x,eval w a*eval w y] ∧ cs.length = 2)
-        · intro y
-          apply (mul_reads w h.oneExt h.zeroExt a y).bind (fun z => Reads.pure w _ (P := (· = [x,z])) rfl)
-          rintro z _ hz rfl
-          simp [hz]
-        · intro y cs hy hi
-          simpa [hy] using hi
-      · intro x cs hx hi; simpa [hx] using hi
-    · intro av cs hav hi; simpa [hav] using hi
-  simp only [Spec.Verifier.tables,List.mem_cons,List.not_mem_nil,or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> try exact Reads.pure w [] ⟨rfl,rfl⟩
-  let i := Spec.Verifier.columnIndexByName Spec.Verifier.jumpColumns
-  change Reads w (do pure [← xs[i "b"]!.add (← xs[i "v_cond"]!.mul xs[i "w"]!),
-    ← xs[i "v_cond"]!.mul (← xs[i "b"]!.add (.constant 1))])
-    (fun cs => cs.map (eval w) = Spec.Verifier.jumpConstraints (xs.map (eval w)) ∧ cs.length = 2)
-  simpa only [Spec.Verifier.jumpConstraints,eval_getElem!,i] using
-    jump xs[Spec.Verifier.columnIndexByName Spec.Verifier.jumpColumns "v_cond"]!
-      xs[Spec.Verifier.columnIndexByName Spec.Verifier.jumpColumns "b"]!
-      xs[Spec.Verifier.columnIndexByName Spec.Verifier.jumpColumns "w"]!
+    simp [LeanVM.Protocol.Verifier.paddingWeight,rowBit]
 
 end VerifierCircuit.Proof

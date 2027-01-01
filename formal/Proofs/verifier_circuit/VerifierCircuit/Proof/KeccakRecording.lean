@@ -9,13 +9,13 @@ public import VerifierCircuit.Proof.KeccakReplay
 A recording keeps the chosen builder invariant, including across copy constraints. The switched sumcheck
 is supplied separately at the point where layers are composed. -/
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
 
 private theorem firstWord {s b : Builder} {t u : Transcript} {a : Word}
     (raw : (Transcript.word.run t).run s=some ((a,u),b)) : a=s.values.size := by

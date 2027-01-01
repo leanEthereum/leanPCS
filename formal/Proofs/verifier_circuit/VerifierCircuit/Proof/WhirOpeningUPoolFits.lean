@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirLevelU
 public import VerifierCircuit.Proof.PoolFits
 
-open LeanPCS
-
 /-! # The pool sizes of a range against the trees of each class
 
 The units of the pool of a range are the largest union bound of the trees of a class (`Ladder.pool`). The trees of a
@@ -16,8 +14,9 @@ class are the trees of its stock ladder (`ladderTrees`), so the union bound of a
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 
 /-- The union bound of the trees of the class `c`. -/
 def classUnits (c : Config) : Nat :=

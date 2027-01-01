@@ -1,7 +1,7 @@
 import Test.Pi2Release
 import Test.Fast.Contracts
 import Test.Common
-import LeanPCS.Spec.Inner.View
+import Spec.Inner.View
 
 /-!
 # `pi2-release-check`: π2's release on π1, evaluated
@@ -12,12 +12,12 @@ replay of the contract takes. A root of `σ` with one changed bit must fail the 
 what the Rust writes.
 
 `lake exe pi2-release-check` decides the facts at the deployment `xmss`, and `lake exe pi2-release-check print xmss`
-writes the module of its views, `LeanPCS/Spec/Inner/View/Xmss.lean`, to the standard output.
+writes the module of its views, `Spec/Inner/View/Xmss.lean`, to the standard output.
 -/
 
-open LeanPCS
-
-open Spec Spec.Field Spec.Pi2 Std
+open Spec LeanVM.Parameters Spec.Pi2 Std
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 open Test.Pi2Release (deployed)
 
@@ -115,9 +115,9 @@ def viewDef (name label : String) (spec : VerifierSpec) : String :=
 
 /-- The module `Spec.Inner.View.<Class>` of the class `name`. -/
 def viewModule (name : String) (d8t s32 : VerifierSpec) : String :=
-  let ns := s!"LeanPCS.Spec.Inner.View.{name.capitalize}"
+  let ns := s!"Spec.Inner.View.{name.capitalize}"
   s!"-- Written by `formal/tools/Pi2ReleaseCheck.lean` (`lake exe pi2-release-check print {name}`).\nmodule\n\n" ++
-  s!"public import LeanPCS.Spec.Pi2.VerifierSpec\n\n@[expose] public section\n\nnamespace {ns}\n\n" ++
+  s!"public import Spec.Pi2.VerifierSpec\n\n@[expose] public section\n\nnamespace {ns}\n\n" ++
   "open Spec.Field Spec.Pi2\n\n" ++ viewDef "d8t" "D8t" d8t ++ "\n" ++ viewDef "s32" "S32" s32 ++
   "\n/-- The verifier view of π2's circuit on π1 in a fold (`VerifierSpec.of`). -/\ndef view : Fold → VerifierSpec\n" ++
   s!"  | .values => d8t\n  | .block => s32\n\nend {ns}\n\nend\n"

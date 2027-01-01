@@ -21,15 +21,18 @@ public import Pi2.Sound.ChainDefs
   `2^29 + 2^14` bad challenges a call.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open Pi1.Sound.Chain
+open Security.Recursion (Setup instanceAt)
 
 /-! ## The challenges off the rates -/
 

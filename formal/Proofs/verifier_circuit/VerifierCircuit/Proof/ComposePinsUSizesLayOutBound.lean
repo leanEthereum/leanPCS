@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Universal.Multilinear
+public import Spec.VerifierCircuit.Universal.Multilinear
 import VerifierCircuit.Proof.ComposePinsUSizesOneHot
 import VerifierCircuit.Proof.FinishHeight
 
@@ -11,13 +11,15 @@ the stack log below 64, that log is at most 63, so the total is at most `2^63`. 
 bus are shorter than the order `2^64 - 1` of `x`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 private theorem exponentBits_lt {power : Val} {exponent start stop : Nat} {s t : Builder} {bits : List Val}
     (run : (exponentBits power exponent start stop).run s = some (bits,t)) : exponent < 2 ^ stop := by
@@ -55,20 +57,20 @@ theorem columnKappaSources_length (L : Nat) : (columnKappaSources L).length < 2 
 
 /-- The bus blocks are fewer than the order of `x`. A table has at most one count block for each column. -/
 theorem blockKappaSources_length (L : Nat) : (blockKappaSources L).length < 2 ^ 64 - 1 := by
-  have le : ∀ ts : List Spec.Verifier.Table,
-      (ts.map fun t => t.countColumns.length).sum ≤ (ts.map Spec.Verifier.Table.width).sum := by
+  have le : ∀ ts : List LeanVM.Protocol.Verifier.Table, (ts.map fun t => t.countColumns.length).sum ≤ (ts.map
+                                                                                                        LeanVM.Protocol.Verifier.Table.width).sum := by
     intro ts
     induction ts with
     | nil => simp
     | cons t ts ih =>
       simp only [List.map_cons,List.sum_cons]
       refine Nat.add_le_add ?_ ih
-      simp only [Spec.Verifier.Table.countColumns,Spec.Verifier.Table.width,List.length_map]
+      simp only [LeanVM.Protocol.Verifier.Table.countColumns,LeanVM.Protocol.Verifier.Table.width,List.length_map]
       exact Nat.le_trans (List.length_filter_le _ _) (by simp)
-  have sums : (Spec.Verifier.tables.map fun t => t.flushes.push.length).sum +
-      (Spec.Verifier.tables.map fun t => t.flushes.pull.length).sum +
-      (Spec.Verifier.tables.map Spec.Verifier.Table.width).sum < 2 ^ 63 := by decide +kernel
-  have := le Spec.Verifier.tables
+  have sums : (LeanVM.Protocol.Verifier.tables.map fun t => t.flushes.push.length).sum +
+                                                             (LeanVM.Protocol.Verifier.tables.map fun t =>
+                                                                                                       t.flushes.pull.length).sum + (LeanVM.Protocol.Verifier.tables.map LeanVM.Protocol.Verifier.Table.width).sum < 2 ^ 63 := by decide +kernel
+  have := le LeanVM.Protocol.Verifier.tables
   simp only [blockKappaSources,List.length_append,List.length_cons,List.length_nil,List.length_flatMap,
     List.length_replicate]
   omega

@@ -12,12 +12,12 @@ first value of each pair, and another coordinate gives new gate outputs. So the 
 last coordinate is not the constant 0 its result is a new gate output (`multilinearEval_new`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 attribute [local instance] unitsInvariant
 
 /-- Each value has cells whose first limb is below `n`, and the first limbs are pairwise different. -/

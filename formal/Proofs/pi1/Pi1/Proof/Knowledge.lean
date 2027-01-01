@@ -22,15 +22,15 @@ reading accepts only with the verifier reading's claims (`RecordRefines`), which
 **`recordedKnowledgeSoundness`** (`recorded_of_refines`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Knowledge
 
-open Spec Spec.Field Spec.Pi1 Pi1.Statement Finset Security Security.Pi1 Pi1.Proof.FiatShamir
+open Spec LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Security Security.Pi1 Pi1.Proof.FiatShamir
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Rounds (RoundSpec)
-open LeanPCS.Spec.VerifierCircuit (Circuit)
+open Spec.VerifierCircuit (Circuit)
 
 theorem placed_aligned (stack start : ℕ) (sizes : List ℕ) (k : ℕ) :
     2 ^ (place stack start sizes).1[k]!.vars ∣ (place stack start sizes).1[k]!.offset := by
@@ -65,7 +65,7 @@ theorem allColumns_aligned (c : Circuit) (bytecode : List UInt64) (root : Bytes)
   · exact hfrom (limbs_c1_columnFrom c bytecode h)
 
 variable {m : Protocol} {c : Circuit} {bytecode : List UInt64} {shape : Bytes}
-  {serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)}
+  {serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)}
 
 /-- π1's verifier is its chain program, in every lawful monad. -/
 theorem obsEq_prog {root : Bytes} {s : Setup} (hnew : Setup.new c bytecode shape root = some s)
@@ -123,7 +123,7 @@ theorem knowledgeSoundness (h : IsPi1 m c bytecode shape)
     (hsz : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s →
       SizesFit s shape)
     (hcommit : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 30)
-    (hopen : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries m.fixedShape ≤ 2 ^ 32) :
+    (hopen : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ 2 ^ 32) :
     KnowledgeSoundness m .verifier (extractor LeanPcs.pcsExtractor c bytecode shape serialize (witnessOf c)) := by
   obtain ⟨s₀, hnew₀, hfits₀, hshape₀, -⟩ := h.setup refRoot
   obtain rfl := setupAt_eq c bytecode shape hnew₀
@@ -158,7 +158,7 @@ theorem recordedKnowledgeSoundness (h : IsPi1 m c bytecode shape)
     (hsz : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s →
       SizesFit s shape)
     (hcommit : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 30)
-    (hopen : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries m.fixedShape ≤ 2 ^ 32) :
+    (hopen : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ 2 ^ 32) :
     KnowledgeSoundness m .recorded (extractor LeanPcs.pcsExtractor c bytecode shape serialize (witnessOf c)) := by
   refine recorded_of_refines
     (fun σ root i stream ↦ Id.run (claimsWith (idPerm σ) (setupAt c bytecode shape root).layout

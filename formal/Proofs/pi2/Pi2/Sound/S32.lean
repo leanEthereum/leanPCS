@@ -15,13 +15,11 @@ public import Pi2.Piop.SumPlan
 (`Pi2.Piop.block_theta`, `block_cells`); so `I(t) = 0` (`Pi2.Piop.block_identity`), and as for D8t the relation.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop Spec.Verifier LeanPcs.Field
+open Finset Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Piop LeanVM.Protocol.Verifier LeanPcs.Field
 
 variable (inst : Instance)
 

@@ -8,7 +8,7 @@ public import Mldsa.Run.Hash.All
 public import Mldsa.Link.Ntt
 public import Mldsa.Wire.Sound
 public import Mldsa.Fips.Verify
-public import LeanPCS.Spec.Mldsa.Circuit.Signature
+public import Spec.Mldsa.Circuit.Signature
 
 /-!
 # What the composition along `run` reads of the input and hash sections
@@ -24,13 +24,11 @@ modulo `q`. Here:
   spelling wires read; `zCoeffOf_eq`, the integer `v` an exponent integer of `z` holds as `g^(v + q)`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-! ## Integers modulo `q` -/
 

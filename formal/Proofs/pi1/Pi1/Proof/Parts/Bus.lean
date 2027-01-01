@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Pi1.Verifier
+public import Spec.Pi1.Verifier
 public import Pi1.Proof.Parts.Tail
 
 /-!
@@ -17,13 +17,13 @@ extended by zero.
   and the bytecode's read (`formValue`), at any words of the stacks.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The weight that a point puts on word `i` of its column. -/
 def pointWeight : Point E → ℕ → E

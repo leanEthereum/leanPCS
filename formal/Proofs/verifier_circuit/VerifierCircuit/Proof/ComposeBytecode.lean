@@ -3,14 +3,16 @@ module
 public import VerifierCircuit.Proof.ComposeStock
 public import VerifierCircuit.Proof.FinishHeight
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.Verifier Spec.Verifier.Compile
-open LeanPCS.Spec.LeanIsa (bytecodeWords LeanIsaProgram)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM (bytecodeWords)
+open LeanVM.Semantics (LeanIsaProgram)
 
 private structure Ret {α : Type} (f : VerifierProgram α) (P : α → Prop) : Prop where
   run {s t a} : stockRun f s = some (a,t) → P a
@@ -81,16 +83,8 @@ private theorem tree_count (n : Nat) : Ret (verifyGkrGrandProducts n) (fun x => 
   apply (layer_count n ⟨[a,a,b],[]⟩).bind; intro s h
   apply Ret.pure; simpa using h
 
-private theorem slot_count (ws low : List E) :
-    Ret (bytecodeShare ws low) (fun x => x.2.1.length = low.length + busBits) := by
-  apply Ret.skip; intro a
-  apply (sumcheck_count ..).bind; rintro ⟨xs,v⟩ h
-  apply Ret.skip; intro value
-  apply Ret.skip; intro _
-  apply Ret.pure; simpa using congrArg (low.length + ·) h
-
-private theorem depth_ge (m n : Nat) (push : List BusBlock) : n ≤ (busLayout [0,m,n] push).depth := by
-  let sizes := [0,m,n] ++ push.map (·.logRows)
+private theorem depth_ge (m n : Nat) (push : List BusBlock) : n ≤ (busLayout [0,1,m,n] push).depth := by
+  let sizes := [0,1,m,n] ++ push.map (·.logRows)
   let weight := fun i => 2 ^ sizes.getD i 0
   let step := fun (acc : List Nat × Nat) (i : Nat) => (acc.1.set i acc.2, acc.2 + weight i)
   let order := (List.range sizes.length).mergeSort fun i j =>
@@ -99,8 +93,8 @@ private theorem depth_ge (m n : Nat) (push : List BusBlock) : n ≤ (busLayout [
     induction xs generalizing a with
     | nil => simp
     | cons x xs ih => simp [ih,step,Nat.add_assoc]
-  have mem : 2 ∈ order := by simp [order,sizes]
-  have term : 2^n ∈ order.map weight := List.mem_map.mpr ⟨2,mem,rfl⟩
+  have mem : 3 ∈ order := by simp [order,sizes]
+  have term : 2^n ∈ order.map weight := List.mem_map.mpr ⟨3,mem,rfl⟩
   have member_le (xs : List Nat) (a : Nat) (mem : a ∈ xs) : a ≤ xs.sum := by
     induction xs with
     | nil => cases mem
@@ -112,21 +106,21 @@ private theorem depth_ge (m n : Nat) (push : List BusBlock) : n ≤ (busLayout [
   apply (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp
   exact bound.trans ((log2Ceil_le _ _).mp le_rfl)
 
-private theorem bus_point (l : Layout) : Ret (verifyBusBalance l)
+private theorem bus_point (l : Layout) (input : Digest256) : Ret (verifyBusBalance l input)
     (fun b => b.bytecodePoint.length = l.logBytecode + busBits) := by
   unfold verifyBusBalance
-  apply Ret.skip; intro weights
+  apply (sample_count busBits).bind; intro slots hs
   apply Ret.skip; intro beta
   apply (tree_count _).bind; rintro ⟨count,pt,trees⟩ h
   apply Ret.skip; intro _
   apply Ret.skip; intro mem
   apply Ret.skip; intro mf
   apply Ret.skip; intro bf
-  apply (slot_count weights (pt.take l.logBytecode)).bind; rintro ⟨share,point,val⟩ hp
+  apply Ret.skip; intro value
+  dsimp only
   apply Ret.pure
-  change point.length = _ at hp ⊢
   change pt.length = _ at h
-  simpa only [List.length_take,h,Nat.min_eq_left (depth_ge ..)] using hp
+  simp only [List.length_append, List.length_take, h, hs, Nat.min_eq_left (depth_ge ..)]
 
 private theorem code_length (p : LeanIsaProgram) : (bytecodeWords p).length = 2 ^ (p.logSize + busBits) := by
   simp [bytecodeWords,List.length_flatMap,busBits,pow_add]; omega
@@ -167,9 +161,8 @@ theorem stockFront_bytecode (p : LeanIsaProgram) (input : Digest256) {s t : Veri
   apply (announced_code p).bind; rintro ⟨l,rate⟩ ⟨same,dim⟩
   apply Ret.skip; intro _
   apply Ret.skip; intro ood
-  apply (bus_point l).bind; intro bus hb
+  apply (bus_point l input).bind; intro bus hb
   apply Ret.skip; intro ev
-  apply Ret.skip; intro pub
   apply Ret.skip; rintro ⟨o,vals⟩
   apply Ret.skip; rintro ⟨target,weight⟩
   apply Ret.skip; rintro ⟨target,basis⟩

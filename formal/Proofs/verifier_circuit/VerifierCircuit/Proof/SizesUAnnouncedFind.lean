@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.SizesUAnnounced
 public import VerifierCircuit.Proof.SizesUBaseReplay
 
-open LeanPCS
-
 /-! # The class that honest announced sizes give
 
 Where the announced scalars hold the memory log, the row counts and the rate of an admitted class `c` of the range
@@ -17,9 +15,13 @@ stack of `c` fits the stack of the circuit (`class_stack`), and the one-hot of a
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout busBits tables tableLogFloors)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout busBits tables tableLogFloors)
+open Spec.VerifierCircuit.Universal (Range)
 
 private theorem words_of_small :
     ∀ ns : List Nat, (∀ n ∈ ns, n < 2 ^ 64) →
@@ -95,7 +97,7 @@ private theorem le_log2Ceil_pow (h : Nat) : h ≤ log2Ceil (2 ^ h) := by
 stack fits the stack of the circuit. -/
 theorem class_stack {r : Range} {code : List K} {l : Layout} (hr : r.layout code = some l) {c : Shape} {lc : Layout}
     (has : r.has c = true) (fixed : c.layout code = some lc) (fits : lc.stackLog ≤ r.capacity) :
-    lc.stackLog = max Spec.Verifier.Whir.minLogStack
+    lc.stackLog = max LeanVM.Parameters.Whir.minLogStack
         (log2Ceil (stackTotal l.logBytecode c.logMemory c.tableLogHeights)) ∧
       stackTotal l.logBytecode c.logMemory c.tableLogHeights ≤ 2 ^ l.stackLog := by
   obtain ⟨_, _, _, _, highLayout, highBuilt, rfl⟩ := range_layout_facts hr
@@ -107,7 +109,7 @@ theorem class_stack {r : Range} {code : List K} {l : Layout} (hr : r.layout code
   cases hlog'
   have cLength : c.tableLogHeights.length = tables.length := (fixed_rows_valid fixed).2.1
   obtain ⟨_, highLength, -, -, memoryBelow, -, -, -, -, -, window⟩ := class_window hr has cLength
-  have stackLog : lc.stackLog = max Spec.Verifier.Whir.minLogStack
+  have stackLog : lc.stackLog = max LeanVM.Parameters.Whir.minLogStack
       (log2Ceil (stackTotal (logLength - busBits) c.logMemory c.tableLogHeights)) := by
     rw [stack, sameHeights, (placementsOf_stack _ _ _).1, stackTotal_groups]
     rfl
@@ -125,7 +127,7 @@ theorem class_stack {r : Range} {code : List K} {l : Layout} (hr : r.layout code
   refine ⟨by rw [stackLog, highBytecode], ?_⟩
   change stackTotal highLayout.logBytecode c.logMemory c.tableLogHeights ≤ 2 ^ min highLayout.stackLog r.capacity
   rw [highBytecode]
-  exact ((log2Ceil_le _ _).mp (Nat.le_max_right Spec.Verifier.Whir.minLogStack _)).trans
+  exact ((log2Ceil_le _ _).mp (Nat.le_max_right LeanVM.Parameters.Whir.minLogStack _)).trans
     (Nat.pow_le_pow_right (by decide) (stackLog ▸ Nat.le_min.mpr ⟨below, fits⟩))
 
 /-- `mapM` of honest runs, with a bound of each output that depends on its input and keeps where an assignment agrees

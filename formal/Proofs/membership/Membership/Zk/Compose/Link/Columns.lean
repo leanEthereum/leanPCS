@@ -22,15 +22,13 @@ import Base.Ntt.Novel
   words `3i`, `3i + 1`, `3i + 2` (`padWord`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Finset Polynomial
 
 namespace Membership.Zk.Compose
 
-open Spec.Field Spec.Membership QuotientSecurity LeanPcs.Field
+open LeanVM.Parameters Spec.Membership QuotientSecurity LeanPcs.Field
 open Base.Ntt (cubeIdx cubeIdx_lt)
 
 /-! ## The half domain -/

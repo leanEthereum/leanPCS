@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.BusOffsets
 
-open LeanPCS
-
 /-! # The placements of the stack in closed form
 
 `placementsOf` stacks the committed columns by `stackOffsets` and puts each column of a `q_keccak` slot at
@@ -17,8 +15,12 @@ offset plus its slot (`placementsOf_slot`), and the stack's log-size and lanes f
 
 namespace VerifierCircuit.Proof
 
-open Spec.Keccak
-open LeanPCS.Spec.Verifier (Placement columnKappas committedLanes globalColumnBases keccakSlot keccakVirtualColumns
+open LeanVM.Protocol.KeccakHash
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Placement columnKappas committedLanes globalColumnBases keccakSlot keccakVirtualColumns
   opKeccak placementsOf qkeccak qkeccakSlotBits tables)
 
 /-- The committed columns of a layout of `count` columns. These are all columns but the `KECCAK` columns in a
@@ -30,7 +32,7 @@ def committedColumns (count : Nat) : List Nat :=
 order. These are the four memory columns, the bytecode counter, `q_keccak` and the committed columns of each table. -/
 def stackGroups (m b : Nat) (hs : List Nat) : List (Nat × Nat) :=
   [(4, m), (1, b), (1, hs.getD opKeccak 0 + qkeccakSlotBits), (15, hs.getD 0 0), (15, hs.getD 1 0),
-    (8, hs.getD 2 0), (15, hs.getD 3 0), (14, hs.getD 4 0), (35, hs.getD opKeccak 0)]
+    (8, hs.getD 2 0), (13, hs.getD 3 0), (14, hs.getD 4 0), (35, hs.getD opKeccak 0)]
 
 private theorem idxOf_getElem (l : List Nat) (nodup : l.Nodup) (p : Nat) (hp : p < l.length) : l.idxOf l[p] = p := by
   have inside := List.idxOf_lt_length_of_mem (List.getElem_mem hp)
@@ -49,7 +51,7 @@ theorem placementsOf_closed (kappas : List Nat) :
     let total := (sizes.map (2 ^ ·)).sum
     (∀ p (hp : p < columns.length), (placementsOf kappas).1[columns[p]]? =
       some (some { variableCount := sizes.getD p 0, index := blockOffset sizes p })) ∧
-    (placementsOf kappas).2.1 = max Spec.Verifier.Whir.minLogStack (bitLength (total - 1)) ∧
+    (placementsOf kappas).2.1 = max LeanVM.Parameters.Whir.minLogStack (bitLength (total - 1)) ∧
     (placementsOf kappas).2.2 = committedLanes total (placementsOf kappas).2.1 := by
   intro columns sizes total
   refine ⟨?_, ?_, ?_⟩
@@ -62,7 +64,7 @@ theorem placementsOf_closed (kappas : List Nat) :
     simp only [placementsOf, List.getElem?_map, List.getElem?_zipIdx, List.getElem?_eq_getElem inside,
       Option.map_some, Nat.zero_add, free, real, ite_false]
     change some (some ({ variableCount := kappas[columns[p]],
-                         index := (Spec.Verifier.stackOffsets sizes).1.getD (columns.idxOf columns[p]) 0 } :
+                         index := (LeanVM.Protocol.Verifier.stackOffsets sizes).1.getD (columns.idxOf columns[p]) 0 } :
       Placement)) = _
     rw [place, offset]
     simp [sizes, List.getD_eq_getElem?_getD, hp, List.getElem?_eq_getElem inside]
@@ -84,21 +86,21 @@ theorem groupSizes_total (groups : List (Nat × Nat)) :
 
 /-- The lanes of a stack with a positive total hold the words up to `total - 1` in lanes of `2^(stackLog - 6)`. -/
 theorem committedLanes_shift (total stackLog : Nat) (positive : 0 < total) :
-    committedLanes total stackLog = ((total - 1) >>> (stackLog - Spec.Verifier.Whir.initialFold)) + 1 := by
+    committedLanes total stackLog = ((total - 1) >>> (stackLog - LeanVM.Parameters.Whir.initialFold)) + 1 := by
   unfold committedLanes
-  have := Nat.two_pow_pos (stackLog - Spec.Verifier.Whir.initialFold)
-  rw [Nat.shiftRight_eq_div_pow, show total + 2 ^ (stackLog - Spec.Verifier.Whir.initialFold) - 1 =
-    total - 1 + 2 ^ (stackLog - Spec.Verifier.Whir.initialFold) by omega, Nat.add_div_right _ (Nat.two_pow_pos _)]
+  have := Nat.two_pow_pos (stackLog - LeanVM.Parameters.Whir.initialFold)
+  rw [Nat.shiftRight_eq_div_pow, show total + 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold) - 1 =
+    total - 1 + 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold) by omega, Nat.add_div_right _ (Nat.two_pow_pos _)]
 
-/-- The constants of the column layout. The committed columns are the first `73` columns and `35` of the `137`
-`KECCAK` columns, `q_keccak` is the sixth, the `KECCAK` columns start at `73`, and a slot is below `64`. -/
+/-- The constants of the column layout. The committed columns are the first `71` columns and `35` of the `137`
+`KECCAK` columns, `q_keccak` is the sixth, the `KECCAK` columns start at `71`, and a slot is below `64`. -/
 private theorem columns_facts :
-    committedColumns 210 = List.range 73 ++ (List.range' 73 137).filter
+    committedColumns 208 = List.range 71 ++ (List.range' 71 137).filter
       (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) ∧
-    ((List.range' 73 137).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns).length = 35 ∧
-    (committedColumns 210).idxOf qkeccak = 5 ∧ globalColumnBases.getD opKeccak 0 = 73 ∧
-    tables.map (fun t => (t.width, t.opcode)) = [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)] ∧
-    qkeccakSlotBits = 6 ∧ ∀ c < 210, (keccakSlot c).getD 0 < 64 := by
+    ((List.range' 71 137).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns).length = 35 ∧
+    (committedColumns 208).idxOf qkeccak = 5 ∧ globalColumnBases.getD opKeccak 0 = 71 ∧
+    tables.map (fun t => (t.width, t.opcode)) = [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (137, 5)] ∧
+    qkeccakSlotBits = 6 ∧ ∀ c < 208, (keccakSlot c).getD 0 < 64 := by
   decide +kernel
 
 private theorem columnKappas_groups (m b : Nat) (hs : List Nat) :
@@ -106,7 +108,7 @@ private theorem columnKappas_groups (m b : Nat) (hs : List Nat) :
   have widths := congrArg (List.map fun x : Nat × Nat => (x.1, hs.getD x.2 0)) columns_facts.2.2.2.2.1
   simp only [List.map_map, Function.comp_def] at widths
   have blocks : tables.flatMap (fun t => List.replicate t.width (hs.getD t.opcode 0)) =
-      ([(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)].map fun x : Nat × Nat => (x.1, hs.getD x.2 0)).flatMap
+      ([(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (137, 5)].map fun x : Nat × Nat => (x.1, hs.getD x.2 0)).flatMap
         fun x => List.replicate x.1 x.2 := by
     rw [← widths, List.flatMap_map]
   simp only [columnKappas, blocks]
@@ -124,11 +126,11 @@ theorem committedColumns_groups (m b : Nat) (hs : List Nat) :
     (committedColumns (columnKappas m b hs).length).map ((columnKappas m b hs).getD · 0) =
       groupSizes (stackGroups m b hs) := by
   obtain ⟨columns, tail, -⟩ := columns_facts
-  have length : (columnKappas m b hs).length = 210 := by
+  have length : (columnKappas m b hs).length = 208 := by
     rw [columnKappas_groups]
     simp only [groupSizes, List.length_flatMap, List.length_replicate]
     rfl
-  have front : (groupSizes ((stackGroups m b hs).take 8)).length = 73 := by
+  have front : (groupSizes ((stackGroups m b hs).take 8)).length = 71 := by
     simp only [groupSizes, List.length_flatMap, List.length_replicate]
     rfl
   rw [length, columns, List.map_append, columnKappas_groups]
@@ -136,7 +138,7 @@ theorem committedColumns_groups (m b : Nat) (hs : List Nat) :
       groupSizes ((stackGroups m b hs).take 8) ++ List.replicate 137 (hs.getD opKeccak 0) := by
     simp [groupSizes]
   rw [split, ← front, range_getD, front]
-  have rest : ((List.range' 73 137).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns).map
+  have rest : ((List.range' 71 137).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns).map
       (fun c => (groupSizes ((stackGroups m b hs).take 8) ++ List.replicate 137 (hs.getD opKeccak 0)).getD c 0) =
       List.replicate 35 (hs.getD opKeccak 0) := by
     rw [← tail, List.eq_replicate_iff]
@@ -145,7 +147,7 @@ theorem committedColumns_groups (m b : Nat) (hs : List Nat) :
     obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hx
     have range := List.mem_range'.mp (List.mem_filter.mp hc).1
     rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), front, List.getElem?_replicate]
-    simp only [show c - 73 < 137 by omega, ite_true, Option.getD_some]
+    simp only [show c - 71 < 137 by omega, ite_true, Option.getD_some]
   rw [rest]
   simp only [groupSizes, stackGroups, List.take, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.append_assoc]
@@ -166,7 +168,7 @@ theorem placementsOf_group (m b : Nat) (hs : List Nat) (g j : Nat) (hg : g < (st
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hp, Option.getD_some, closed, size, blockOffset, size,
     offsetAt_group _ g j hg hj]
 
-private theorem keccakSlot_base (c slot : Nat) (inSlot : keccakSlot c = some slot) : 73 ≤ c := by
+private theorem keccakSlot_base (c slot : Nat) (inSlot : keccakSlot c = some slot) : 71 ≤ c := by
   unfold keccakSlot at inSlot
   rw [columns_facts.2.2.2.1] at inSlot
   split at inSlot
@@ -180,12 +182,12 @@ theorem placementsOf_slot (m b : Nat) (hs : List Nat) (c slot : Nat) (hc : c < (
       some (some { variableCount := hs.getD opKeccak 0,
                    index := groupOffset (stackGroups m b hs) 2 + slot * 2 ^ hs.getD opKeccak 0 }) := by
   have base := keccakSlot_base c slot inSlot
-  have length : (columnKappas m b hs).length = 210 := by
+  have length : (columnKappas m b hs).length = 208 := by
     rw [columnKappas_groups]
     simp only [groupSizes, List.length_flatMap, List.length_replicate]
     rfl
   have kappa : (columnKappas m b hs)[c] = hs.getD opKeccak 0 := by
-    have front : (groupSizes ((stackGroups m b hs).take 8)).length = 73 := by
+    have front : (groupSizes ((stackGroups m b hs).take 8)).length = 71 := by
       simp only [groupSizes, List.length_flatMap, List.length_replicate]
       rfl
     have split : columnKappas m b hs =
@@ -201,7 +203,8 @@ theorem placementsOf_slot (m b : Nat) (hs : List Nat) (c slot : Nat) (hc : c < (
     rw [length]
     exact columns_facts.2.2.1
   change some (some ({ variableCount := hs.getD opKeccak 0,
-                       index := (Spec.Verifier.stackOffsets ((committedColumns (columnKappas m b hs).length).map
+                       index := (LeanVM.Protocol.Verifier.stackOffsets ((committedColumns (columnKappas m b
+                                                                                            hs).length).map
                          ((columnKappas m b hs).getD · 0))).1.getD
                          ((committedColumns (columnKappas m b hs).length).idxOf qkeccak) 0 +
                          slot * 2 ^ hs.getD opKeccak 0 } :
@@ -212,9 +215,9 @@ theorem placementsOf_slot (m b : Nat) (hs : List Nat) (c slot : Nat) (hc : c < (
 /-- The stack's log-size and lanes at a layout's column sizes, from the total `Σ count · 2^size` of its groups. -/
 theorem placementsOf_stack (m b : Nat) (hs : List Nat) :
     let total := ((stackGroups m b hs).map fun g => g.1 * 2 ^ g.2).sum
-    (placementsOf (columnKappas m b hs)).2.1 = max Spec.Verifier.Whir.minLogStack (bitLength (total - 1)) ∧
+    (placementsOf (columnKappas m b hs)).2.1 = max LeanVM.Parameters.Whir.minLogStack (bitLength (total - 1)) ∧
     (placementsOf (columnKappas m b hs)).2.2 =
-      ((total - 1) >>> ((placementsOf (columnKappas m b hs)).2.1 - Spec.Verifier.Whir.initialFold)) + 1 := by
+      ((total - 1) >>> ((placementsOf (columnKappas m b hs)).2.1 - LeanVM.Parameters.Whir.initialFold)) + 1 := by
   intro total
   obtain ⟨-, log, lanes⟩ := placementsOf_closed (columnKappas m b hs)
   simp only [committedColumns_groups, groupSizes_total] at log lanes
@@ -224,7 +227,7 @@ theorem placementsOf_stack (m b : Nat) (hs : List Nat) :
     omega
   exact ⟨log, by rw [lanes, committedLanes_shift _ _ positive]⟩
 
-private theorem columnKappas_length (m b : Nat) (hs : List Nat) : (columnKappas m b hs).length = 210 := by
+private theorem columnKappas_length (m b : Nat) (hs : List Nat) : (columnKappas m b hs).length = 208 := by
   rw [columnKappas_groups]
   simp only [groupSizes, List.length_flatMap, List.length_replicate]
   rfl
@@ -270,7 +273,7 @@ theorem placementsOf_aligned (m b : Nat) (hs : List Nat) (c : Nat) (p : Placemen
     dsimp only
     omega
   | none =>
-    by_cases virtual : c ∈ Spec.Verifier.keccakVirtualColumns
+    by_cases virtual : c ∈ LeanVM.Protocol.Verifier.keccakVirtualColumns
     · simp [placementsOf, List.getElem?_zipIdx, List.getElem?_eq_getElem hc, slot, virtual] at placed
     · have member : c ∈ committedColumns (columnKappas m b hs).length := by
         simp [committedColumns, hc, slot, virtual]

@@ -5,8 +5,6 @@ import VerifierCircuit.Proof.StackUPlaceSteps
 import Mathlib.Data.List.SplitBy
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The honest places of the blocks of a cube
 
 `Placements.place` records for any hints where each run of blocks of one kappa fits its cube (`RunFits`), and its
@@ -18,8 +16,12 @@ places and groups that it adds fit the cube (`PlaceShape`, `GroupShape`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (gpow)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (gpow)
 
 attribute [local instance] lexOrd
 

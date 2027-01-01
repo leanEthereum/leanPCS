@@ -17,13 +17,12 @@ little-endian.
 * `toList_digest320`, `digestBytes_symm`: the bytes of a digest.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol Common LeanVM.Protocol
 
 /-! ## The state -/
 
@@ -31,14 +30,14 @@ open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanP
 theorem state320_fst_fst (s : KeccakState) (j : ℕ) (hj : j < 40) :
     (state320Equiv s).1.1[j] = (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 := by
   have e : (state320Equiv s).1.1[j] =
-      if h : j < 32 then (KState.toRpm s).1.1[j] else (KState.toRpm s).1.2[j - 32] := by
-    simp only [state320Equiv, Equiv.trans_apply, stateEquiv_apply, Common.stateRegroup,
+      if h : j < 32 then (LeanVM.KState.toRpm s).1.1[j] else (LeanVM.KState.toRpm s).1.2[j - 32] := by
+    simp only [state320Equiv, Equiv.trans_apply, LeanVM.RpmVcv.stateEquiv_apply, Common.stateRegroup,
       Common.SpState.mapRate, Equiv.prodCongr_apply, Prod.map, Common.regroup, Equiv.coe_fn_mk,
       Vector.getElem_ofFn]
   rw [e]
   split_ifs with h
-  · exact toRpm_fst_fst s j h
-  · rw [toRpm_fst_snd s (j - 32) (by omega)]
+  · exact LeanVM.RpmVcv.toRpm_fst_fst s j h
+  · rw [LeanVM.RpmVcv.toRpm_fst_snd s (j - 32) (by omega)]
     have e2 : 32 + (j - 32) = j := by omega
     simp only [e2]
 
@@ -46,11 +45,11 @@ theorem state320_fst_fst (s : KeccakState) (j : ℕ) (hj : j < 40) :
 theorem state320_fst_snd (s : KeccakState) (j : ℕ) (hj : j < 96) :
     (state320Equiv s).1.2[j] =
       (wordBytes (s[(40 + j) / 8]'(by omega))).getD ((40 + j) % 8) 0 := by
-  have e : (state320Equiv s).1.2[j] = (KState.toRpm s).1.2[j + 8] := by
-    simp only [state320Equiv, Equiv.trans_apply, stateEquiv_apply, Common.stateRegroup,
+  have e : (state320Equiv s).1.2[j] = (LeanVM.KState.toRpm s).1.2[j + 8] := by
+    simp only [state320Equiv, Equiv.trans_apply, LeanVM.RpmVcv.stateEquiv_apply, Common.stateRegroup,
       Common.SpState.mapRate, Equiv.prodCongr_apply, Prod.map, Common.regroup, Equiv.coe_fn_mk,
       Vector.getElem_ofFn]
-  rw [e, toRpm_fst_snd s (j + 8) (by omega)]
+  rw [e, LeanVM.RpmVcv.toRpm_fst_snd s (j + 8) (by omega)]
   have e2 : 32 + (j + 8) = 40 + j := by omega
   simp only [e2]
 
@@ -58,7 +57,7 @@ theorem state320_fst_snd (s : KeccakState) (j : ℕ) (hj : j < 96) :
 theorem state320_snd (s : KeccakState) (j : ℕ) (hj : j < 64) :
     (state320Equiv s).2[j] =
       (wordBytes (s[(136 + j) / 8]'(by omega))).getD ((136 + j) % 8) 0 :=
-  toRpm_snd s j hj
+  LeanVM.RpmVcv.toRpm_snd s j hj
 
 /-- The zero state. -/
 theorem state320_zero : state320Equiv (Vector.replicate 25 0) = Common.KState320.zero :=
@@ -77,10 +76,11 @@ theorem block320_inj {a b : List UInt8} (ha : a.length = 136) (hb : b.length = 1
 /-- **XORing a block's lanes into the rate is XORing its bytes.** -/
 theorem state320_absorbInput (s : KeccakState) (block : List UInt8) :
     state320Equiv (Vector.ofFn fun i : Fin 25 ↦
-        if i.val < 17 then F1600.lane s i ^^^ littleEndianLane block i else F1600.lane s i) =
+        if i.val < 17 then LeanVM.Semantics.Keccak.lane s i ^^^ littleEndianLane block i
+        else LeanVM.Semantics.Keccak.lane s i) =
       Common.absorb (state320Equiv s) (block320 block) := by
-  change Common.stateRegroup (KState.toRpm _) = _
-  rw [toRpm_absorbInput]
+  change Common.stateRegroup (LeanVM.KState.toRpm _) = _
+  rw [LeanVM.RpmVcv.toRpm_absorbInput]
   exact (Common.absorb_mapRate Common.regroup Common.regroup_rxor _ _).symm
 
 /-- A state keeping lanes `16..24` of another keeps its capacity (lanes `17..24`, bytes
@@ -98,13 +98,14 @@ theorem state320_keep (x y : KeccakState) (h : ∀ i : Fin 25, 16 ≤ i.val → 
 /-! ## The digest -/
 
 /-- The 40 bytes of a digest are the bytes of its five lanes. -/
-theorem toList_digest320 (d : Digest320) : (digest320Equiv d).toList = lanesBytes d.toList :=
+theorem toList_digest320 (d : Digest320) : (digest320Equiv d).toList = LeanVM.RpmVcv.lanesBytes d.toList :=
   toList_bytesOfLanes rfl d
 
 /-- **A digest read back from its bytes is its bytes.** -/
 theorem digestBytes_symm (d : Common.DigestBytes320) :
     Spec.LeanPcs.digestBytes (digest320Equiv.symm d) = d.toList := by
-  rw [show Spec.LeanPcs.digestBytes (digest320Equiv.symm d) = lanesBytes (digest320Equiv.symm d).toList from rfl,
+  rw [show Spec.LeanPcs.digestBytes (digest320Equiv.symm d) = LeanVM.RpmVcv.lanesBytes (digest320Equiv.symm d).toList
+    from rfl,
     ← toList_digest320, Equiv.apply_symm_apply]
 
 end LeanPcs.Zk

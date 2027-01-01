@@ -26,8 +26,6 @@ The channel's steps and their calls (`ChanCost`: a challenge hashes the 40-byte 
 `midWQ_cost`, `tailQ_cost`). The run before π2's prover makes at most `2^31 + Q + 2^34` calls (`pre0_cost`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -38,7 +36,7 @@ section
 
 open Security
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
@@ -274,9 +272,13 @@ theorem reads_length_le (p : Plan) (w : Array K) : (p.reads w).length ≤ 40 * (
 
 end
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open Security.Pi1
-open LeanPCS.Security.Recursion (Setup)
+open Security.Recursion (Setup)
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
   costE_mono costE_bind_always alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw)
@@ -309,15 +311,15 @@ theorem verify_cost {T : Target} (hd : Deployed T) (st : Setup) {claim stream : 
 /-! ## Before π2's prover -/
 
 /-- The setups make at most `2^31` calls, given a first shape valid at leanPCS's rate and `Deployed`. -/
-theorem setup_cost {T : Target} (hv : T.shape.Valid ∧ T.shape.logInvRate = Frame.logInvRate) (hd : Deployed T) :
+theorem setup_cost {T : Target} (hv : T.shape.Valid ∧ T.shape.logInvRate = LeanPcs.logInvRate) (hd : Deployed T) :
     T.setup.QueryCostAtMost Rpm.permutationCallCost (commitMax + commitMax) := by
   unfold Target.setup
-  refine cost_bind (honestCommitment_costM hv.1 hv.2 _) fun r ↦ ?_
+  refine cost_bind (honestCommitment_costM hv.1 _) fun r ↦ ?_
   match r with
   | (none, _) => exact trivial
   | (some root, l1) =>
     rw [← Nat.add_zero commitMax]
-    exact cost_bind (honestCommitment_costM (pi2Shapes_valid (hd.facts ⟨root, default, []⟩)).2.2 rfl
+    exact cost_bind (honestCommitment_costM (pi2Shapes_valid (hd.facts ⟨root, default, []⟩)).2.2
       (Spec.Pi2.setupWords (T.circuitAt root))) fun _ ↦ trivial
 
 /-- π1's check over the random permutation verifies three openings. -/
@@ -333,7 +335,7 @@ theorem checkedWith_cost (d : Deployment) (r : Reading) (root : Root) (a : Attem
         (by simp)) fun _ ↦ cost_pure _ _
 
 /-- Before π2's prover, at most `2^31 + Q + 2^34` calls. -/
-theorem pre0_cost {T : Target} (hv : T.shape.Valid ∧ T.shape.logInvRate = Frame.logInvRate) (hd : Deployed T)
+theorem pre0_cost {T : Target} (hv : T.shape.Valid ∧ T.shape.logInvRate = LeanPcs.logInvRate) (hd : Deployed T)
     {d : Deployment} (hm : Pi1Honest d) (base : StockProver) {a : Setup → Rpm.Comp (Input × Execution)} {Q : ℕ}
     (hQ : Budget a Q) : CostE (pre0 d T base a) (commitMax + commitMax + (Q + (2 ^ 34 + 0))) := by
   unfold pre0

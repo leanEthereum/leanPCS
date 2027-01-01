@@ -14,13 +14,13 @@ coefficients of a true round polynomial or the cover's true values. If the Spec 
 (`stacksMessage`) and for a table's joint sum (`tableMessage`, `foldl_live`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Honest
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds Pi1.Statement
+open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds Pi1.Statement
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi1.Proof.Knowledge (tailChalsOf)
 
 /-! ## Lists -/

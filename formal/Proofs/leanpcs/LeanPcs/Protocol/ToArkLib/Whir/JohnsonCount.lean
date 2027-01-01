@@ -1,58 +1,38 @@
 /-
   LeanPcs.Protocol.ToArkLib.Whir.JohnsonCount
 
-  The Johnson count `jl n a r` in natural numbers, the list bound `listBound n a r` (one in the
-  unique-decoding regime), and the bounds for set systems in that form.
+  The list bound `listBound n a r` (one in the unique-decoding regime) and its bound for set
+  systems.
 -/
 
 module
 
 import ArkLib.Data.Finset.PairwiseIntersection
 public import Mathlib.Data.Fintype.Card
+public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
 
 /-!
-# The Johnson count
+# The list bound
 
-Annex B of leanVM's specification, `thm:johnson-general`, in integer form:
+Annex B of leanVM's specification, `thm:johnson-general`, in integer form, on the Johnson count
+`jl n a r` of `LeanVM.Protocol.ToArkLib.Whir.JohnsonCount`:
 
-* `jl n a r = ⌊n (a - r) / (a² - n r)⌋`;
-* `card_le_jl`: a family of sets of at least `a` points of an `n`-set, meeting pairwise in at most
-  `r` points, has at most `jl n a r` members when `a² > n r`: ArkLib's Cauchy-Schwarz incidence
-  count `Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le` (`|L| (a² - n r) ≤ n (a - r)`),
-  divided.
 * `listBound n a r`: `1` when `n + r < 2 a` (the unique-decoding regime: two sets of at least `a`
   points of an `n`-set meet in at least `2 a − n > r` points), `jl n a r` otherwise;
-  `card_le_listBound`: the family has at most `listBound n a r` members when `a² > n r`.
-
-It depends on Mathlib and one Mathlib-only ArkLib file, so that the parameters' kernel checks
-import little.
+* `card_le_listBound`: a family of sets of at least `a` points of an `n`-set, meeting pairwise in
+  at most `r` points, has at most `listBound n a r` members when `a² > n r`.
 -/
 
 namespace LeanPcs.Protocol.Whir
+open LeanVM.Protocol LeanVM.Protocol.Whir
 
 open Finset
 
 @[expose] public section
 
-/-- **The Johnson count** `⌊n (a - r) / (a² - n r)⌋`: at most
-this many sets of at least `a` points of an `n`-set meet pairwise in at most `r` points, when
-`a² > n r` (`card_le_jl`). -/
-def jl (n a r : ℕ) : ℕ := n * (a - r) / (a * a - n * r)
-
 section SetSystem
 
 variable {ι β : Type*} [Fintype ι] [DecidableEq ι]
-
-/-- **Johnson bound, integer form** (Annex B, `thm:johnson-general`): a
-family of sets of at least `a` points of an `n`-set, meeting pairwise in at most `r` points, has
-at most `jl n a r` members when `a² > n r`. -/
-theorem card_le_jl (L : Finset β) (T : β → Finset ι) (a r : ℕ)
-    (ha : ∀ b ∈ L, a ≤ (T b).card)
-    (hr : ∀ b ∈ L, ∀ b' ∈ L, b ≠ b' → (T b ∩ T b').card ≤ r)
-    (hgap : Fintype.card ι * r < a * a) :
-    L.card ≤ jl (Fintype.card ι) a r :=
-  (Nat.le_div_iff_mul_le (by omega)).mpr
-    (Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le L T a r ha hr)
 
 /-- **The list bound**: `1` in the unique-decoding regime `n + r < 2 a`, the Johnson count
 `jl n a r` otherwise. -/

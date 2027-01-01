@@ -1,16 +1,16 @@
 module
 
 public import VerifierCircuit.Proof.FinishTranscript
-public import LeanPCS.Spec.VerifierCircuit.RingSwitch
+public import Spec.VerifierCircuit.RingSwitch
 import Batteries.Control.Lemmas
-
-open LeanPCS
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field
+open Spec.VerifierCircuit LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 abbrev FixedBuild {α : Type} (f : Build α) := Mirrors f f Eq
 

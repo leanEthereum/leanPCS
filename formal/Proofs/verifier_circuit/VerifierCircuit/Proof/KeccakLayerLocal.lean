@@ -3,15 +3,15 @@ module
 public import VerifierCircuit.Proof.KeccakLayerBounds
 public import VerifierCircuit.Proof.WalkAt
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem layerHead_raw (w : Word → UInt64) (h : BaseWords w) (n step : Nat) (c : Claim) (prod : List Val)
-    (len : prod.length = Spec.Verifier.productBits) : RawAction w (layerHead n step c prod) := by
+    (len : prod.length = LeanVM.Protocol.Verifier.productBits) : RawAction w (layerHead n step c prod) := by
   apply (projection_stock w h c.mu prod len).raw.bind
   intro p
   apply (eqKernel_reads w h (c.point.drop (n-4))).raw.bind
@@ -46,10 +46,11 @@ def localCells (ws : Weights) (p ts : List Val) (k : Val) : Build LayerLocal := 
 
 def LocalBound (a : LayerLocal) (s : Builder) := ListBound a.slices s ∧ ListBound a.lanes s ∧ ValBound a.value s
 def LocalValues (w : Word → UInt64) (p : List Val) (a : LayerLocal) :=
-  a.slices.map (eval w) = Spec.Verifier.eqKernel ((p.take 6).map (eval w)) ∧
-  a.lanes.map (eval w) = Spec.Verifier.eqKernel ((p.drop 6).map (eval w))
+  a.slices.map (eval w) = LeanVM.Protocol.Verifier.eqKernel ((p.take 6).map (eval w)) ∧
+  a.lanes.map (eval w) = LeanVM.Protocol.Verifier.eqKernel ((p.drop 6).map (eval w))
 
-def chiValue (ws : List E) (p ts : List E) (k : E) := Spec.Verifier.dot ((Spec.Verifier.eqKernel p).take 1600) ws *
+def chiValue (ws : List E) (p ts : List E) (k : E) := LeanVM.Protocol.Verifier.dot ((LeanVM.Protocol.Verifier.eqKernel
+                                                                                      p).take 1600) ws *
   (k*ts.getD 0 0 + (k+ts.getD 1 0)*ts.getD 2 0)
 
 private theorem point_raw (w : Word → UInt64) (h : BaseWords w) (ws : Weights) (p l z : List Val) : RawAction w

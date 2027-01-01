@@ -10,13 +10,13 @@ recorded graph reads them as (`RootRead`). A root of `C1` or `C2` is two input n
 root of `F` is two nodes of the values of the halves of the layout's root, and its first node is no input node.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Transcript Spec.Field Spec.Record Spec.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable {env : Env}
 

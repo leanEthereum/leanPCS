@@ -9,13 +9,11 @@ The definitions of `Pi2.Circuit.Facts` that `pi1-witness-check` evaluates, witho
 (which stay in `Pi2.Circuit.Facts`), so that the runner compiles no proof module.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile
 
 /-- **The check of π2's compiled circuit** (a part of `acceptsCheck`): the flow of the compiler's run passes, and so
 does every Keccak-f instance of the run, D8t's in rows of 8, S32's in rows of 32. -/

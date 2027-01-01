@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The Lean-facing vectors of the membership prover's coins (`formal/Proofs/all/Test/Chacha/Data.lean`, checked by
-//! `lake exe eip-vectors` against `formal/LeanPCS/Spec/Chacha.lean`): `v5z::layout::random_fill` (ChaCha12 of a key on a
+//! `lake exe eip-vectors` against `formal/Spec/Chacha.lean`): `v5z::layout::random_fill` (ChaCha12 of a key on a
 //! stream, as little-endian words) on the streams the prover uses, across `rand_chacha`'s four-block buffer, and the
 //! KDF of `v5z::prover::Randomness::derive`, `Keccak-256(KDF_KEY || seed || label || cells' digest)`.
 //!

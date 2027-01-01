@@ -5,7 +5,7 @@ public import Mldsa.Link.Shake
 public import Mldsa.Link.Exp
 public import Mldsa.Bits.Sections
 public import Mldsa.Fips.Lists
-public import LeanPCS.Spec.Mldsa.Circuit.Verify
+public import Spec.Mldsa.Circuit.Verify
 
 /-!
 # The input sections' common pieces: `gt_const`, `any`, and wires read as bits and bytes
@@ -26,13 +26,11 @@ semantics (`Mldsa.Link`: `GSpecAt`, `Forced`, `ForcedR`):
   `Mldsa.Bits`'s `weightedSum`; `fromBits_bounds`: `int_from_bits`' bounds with positive weights.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-! ## Lists -/
 

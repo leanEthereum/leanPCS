@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirLevelUForward
 public import VerifierCircuit.Proof.LeafClaimsOpen
 
-open LeanPCS
-
 /-! # The entries of an honest Merkle opening of a WHIR level
 
 The universal reader of the entries (`Universal.Merkle.entries`) reads the stock opening of a tree at the sorted query
@@ -19,8 +17,12 @@ its entries (`opening_fold_congr`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPcs.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
 
 private theorem foldlM_congr_mem {α β : Type} {m : Type → Type} [Monad m] {f g : β → α → m β} :
     ∀ (l : List α) (init : β), (∀ b, ∀ x ∈ l, f b x = g b x) → l.foldlM f init = l.foldlM g init
@@ -49,8 +51,8 @@ private theorem run_bind_some {α β : Type} {f : Build α} {g : α → Build β
   exact ⟨a, u, hf, hg⟩
 
 /-- The words of a leaf are as many as the words of its path. -/
-private theorem leaf_length (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot) (leafWords : ℕ)
-    {s t : Builder} {row : List Word} (run : (Universal.Merkle.leaf path rowWords leafWords).run s = some (row, t)) :
+private theorem leaf_length (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) (leafWords : ℕ)
+    {s t : Builder} {row : List Word} (run : (Universal.Merkle.leaf path rowWords).run s = some (row, t)) :
     row.length = path.leaf.length := by
   unfold Universal.Merkle.leaf at run
   dsimp only at run
@@ -75,8 +77,8 @@ opening. -/
 theorem opening_fold_congr {pool : Universal.Merkle.Pool} {tree : Universal.Merkle.Tree} {queries : List Val}
     {entries : List Universal.Merkle.Entry} {rowWords : OneHot} {leafWords : ℕ} {fold fold' : List Word → Build Val}
     (hleaf : ∀ e ∈ entries, e.path.leaf.length = leafWords) (h : ∀ ws, ws.length = leafWords → fold ws = fold' ws) :
-    Universal.Merkle.opening pool tree queries entries rowWords leafWords fold =
-      Universal.Merkle.opening pool tree queries entries rowWords leafWords fold' := by
+    Universal.Merkle.opening pool tree queries entries rowWords fold =
+      Universal.Merkle.opening pool tree queries entries rowWords fold' := by
   unfold Universal.Merkle.opening
   dsimp only
   refine bind_congr fun _ => bind_congr fun levels => bind_congr fun d => bind_congr fun leafLevel =>
@@ -134,7 +136,7 @@ private theorem foldlM_fixed {α β : Type} {f : β → α → Option β} {a : �
 private theorem read_zero (p : Universal.Merkle.Pool) (tree : ℕ) (leaf : List K) (qs : List ℕ) :
     p.read tree (qs.map fun q => ⟨q, leaf, []⟩) = some p := by
   unfold Universal.Merkle.Pool.read
-  rw [foldlM_fixed (qs.map fun q => (⟨q, leaf, []⟩ : Spec.Verifier.Compile.Opening)) ?h]
+  rw [foldlM_fixed (qs.map fun q => (⟨q, leaf, []⟩ : LeanVM.Protocol.Compile.Opening)) ?h]
   · rfl
   · intro path hpath
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hpath
@@ -142,7 +144,7 @@ private theorem read_zero (p : Universal.Merkle.Pool) (tree : ℕ) (leaf : List 
 
 /-- The facts of the entries of an opening at the values `values` of the query slots, where the path of each value `q`
 is `f q`. -/
-structure HonestEntries (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.Opening)
+structure HonestEntries (values : List ℕ) (f : ℕ → LeanVM.Protocol.Compile.Opening)
     (es : List Universal.Merkle.Entry) : Prop where
   slots : (es.map (·.slot)).Perm (List.range values.length)
   first : ∀ e ∈ es.head?, e.repeat = false
@@ -153,7 +155,7 @@ structure HonestEntries (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.O
 
 /-- Where the path of each sorted value depends on the value alone and has that value as its index, the entries of an
 opening have the facts of `HonestEntries`. -/
-theorem honestEntries (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.Opening)
+theorem honestEntries (values : List ℕ) (f : ℕ → LeanVM.Protocol.Compile.Opening)
     (hf : ∀ q, (f q).leafIndex = q) :
     let order := values.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)
     let sorted := order.map (·.1)
@@ -223,23 +225,23 @@ theorem honestEntries (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.Ope
 
 /-- The universal reader reads the stock reader's paths where the transcript reads. -/
 private theorem readPathsU_stock {s : Builder} {t : Transcript} (reads : t.reads = true) (sorted : List ℕ)
-    (height row leaf : ℕ) (hsorted : sorted.Pairwise (· ≤ ·)) {root : Digest256} {rest back : Bytes}
-    {openings : List Spec.Verifier.Compile.Opening} (hproof : t.cursor.proof = rest ++ back)
-    (hopen : Id.run (openWith (m := Id) keccakF1600 root height leaf row sorted (rest ++ back)) =
+    (height row : ℕ) (hsorted : sorted.Pairwise (· ≤ ·)) {root : Digest256} {rest back : Bytes}
+    {openings : List LeanVM.Protocol.Compile.Opening} (hproof : t.cursor.proof = rest ++ back)
+    (hopen : Id.run (openWith (m := Id) keccakF1600 root height row sorted (rest ++ back)) =
       some (openings, rest)) :
-    ((Universal.Merkle.readPaths sorted height row leaf).run t).run s =
+    ((Universal.Merkle.readPaths sorted height row).run t).run s =
       some ((openings, { t with cursor := { t.cursor with proof := rest } }), s) := by
   unfold Universal.Merkle.readPaths
   rw [StateT.run_bind, StateT.run_get, pure_bind]
   have on : (!t.reads) = false := by simp [reads]
   simp only [on, Bool.false_eq_true, ↓reduceIte]
-  exact readPaths_stock sorted height row leaf hsorted hproof hopen
+  exact readPaths_stock sorted height row hsorted hproof hopen
 
 /-- Where the transcript does not read, the universal reader gives zero rows with no sibling. -/
 private theorem readPathsU_off {s : Builder} {t : Transcript} (reads : t.reads = false) (sorted : List ℕ)
-    (height row leaf : ℕ) :
-    ((Universal.Merkle.readPaths sorted height row leaf).run t).run s =
-      some ((sorted.map fun q => ⟨q, List.replicate leaf 0, []⟩, t), s) := by
+    (height row : ℕ) :
+    ((Universal.Merkle.readPaths sorted height row).run t).run s =
+      some ((sorted.map fun q => ⟨q, List.replicate row 0, []⟩, t), s) := by
   unfold Universal.Merkle.readPaths
   rw [StateT.run_bind, StateT.run_get, pure_bind]
   simp only [reads, Bool.not_false, ↓reduceIte]
@@ -249,14 +251,14 @@ private theorem readPathsU_off {s : Builder} {t : Transcript} (reads : t.reads =
 query slots, the entries read it, keep the builder, and add the units of the stock paths to the pool. -/
 theorem entries_active {s : Builder} {t : Transcript} (pool : Universal.Merkle.Pool)
     (tree : Universal.Merkle.Tree) (queries : List Val) (row leafWords : ℕ) (honest : HashPool.Tree)
-    (node : ℕ → ℕ → Digest256) {rest : Bytes} {openings : List Spec.Verifier.Compile.Opening} (xs : List ℕ)
+    (node : ℕ → ℕ → Digest256) {rest : Bytes} {openings : List LeanVM.Protocol.Compile.Opening} (xs : List ℕ)
     (reads : t.reads = true) (number : tree.number = honest.number) (few : honest.number < 2 ^ 31)
     (height : tree.height.value = honest.height) (deep : honest.height ≤ 64)
     (lanes : queries.map (fun v => (eval (hints s) v).c0.lane.toNat) = xs)
     (members : ∀ q, q ∈ xs ↔ q ∈ honest.positions) (below : ∀ q ∈ honest.positions, q < 2 ^ honest.height)
     (stock : StockOpened honest leafWords row node t.cursor.proof rest openings) :
     ∃ (es : List Universal.Merkle.Entry) (nodes : List Universal.Merkle.Node),
-      ((Universal.Merkle.entries pool tree queries row leafWords).run t).run s =
+      ((Universal.Merkle.entries pool tree queries row).run t).run s =
         some (((es, { pool with nodes := pool.nodes ++ nodes.toArray }),
           { t with cursor := { t.cursor with proof := rest } }), s) ∧
       HonestEntries xs (fun q => ⟨q, honest.leafAt q, pathAt node honest.height q⟩) es ∧
@@ -265,14 +267,14 @@ theorem entries_active {s : Builder} {t : Transcript} (pool : Universal.Merkle.P
     rfl
   have hmem : ∀ q, q ∈ (xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1) ↔
       q ∈ honest.positions := fun q => sorted.2.mem_iff.trans (members q)
-  have bytes : t.cursor.proof = rest ++ prunedBytes node honest.leafAt honest.height row
+  have bytes : t.cursor.proof = rest ++ prunedBytes node honest.leafAt honest.height
       ((xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1)) := by
-    rw [stock.bytes, prunedBytes_members node honest.leafAt honest.height row fun q => (hmem q).symm]
-  have accepted := openWith_pruned node honest.leafAt honest.root honest.height leafWords row _ rest
+    rw [stock.bytes, prunedBytes_members node honest.leafAt honest.height fun q => (hmem q).symm]
+  have accepted := openWith_pruned node honest.leafAt honest.root honest.height leafWords _ rest
     (fun q hq => stock.shape q ((hmem q).mp hq)) (fun q hq => stock.labelled.leaves q ((hmem q).mp hq))
     (fun k hk q hq => stock.labelled.parents k hk q ((hmem q).mp hq))
     (fun q hq => stock.labelled.roots q ((hmem q).mp hq))
-  have paths := readPathsU_stock (s := s) reads _ honest.height row leafWords sorted.1 bytes accepted
+  have paths := readPathsU_stock (s := s) reads _ honest.height row sorted.1 bytes accepted
   obtain ⟨nodes, hread, hnodes⟩ := HashPool.read_honest pool honest node hmem few deep
     (fun q hq => (below q hq).trans_le (Nat.pow_le_pow_right (by decide) deep)) stock.labelled.leaves
     stock.labelled.parents
@@ -288,25 +290,25 @@ theorem entries_active {s : Builder} {t : Transcript} (pool : Universal.Merkle.P
 /-- Where the transcript does not read, the entries read zero rows with no sibling, keep the transcript and the builder,
 and add no unit. -/
 theorem entries_inactive {s : Builder} {t : Transcript} (pool : Universal.Merkle.Pool)
-    (tree : Universal.Merkle.Tree) (queries : List Val) (row leafWords : ℕ) (reads : t.reads = false) :
-    ∃ es, ((Universal.Merkle.entries pool tree queries row leafWords).run t).run s = some (((es, pool), t), s) ∧
+    (tree : Universal.Merkle.Tree) (queries : List Val) (row : ℕ) (reads : t.reads = false) :
+    ∃ es, ((Universal.Merkle.entries pool tree queries row).run t).run s = some (((es, pool), t), s) ∧
       HonestEntries (queries.map fun v => (eval (hints s) v).c0.lane.toNat)
-        (fun q => ⟨q, List.replicate leafWords 0, []⟩) es := by
+        (fun q => ⟨q, List.replicate row 0, []⟩) es := by
   refine ⟨_, ?_, honestEntries _ _ fun _ => rfl⟩
   unfold Universal.Merkle.entries
   rw [run_bind_of (lanes_run t s queries)]
   dsimp only
-  rw [run_bind_of (readPathsU_off reads _ _ _ _), read_zero]
+  rw [run_bind_of (readPathsU_off reads _ _ _), read_zero]
   rfl
 
 /-- The universal opening runs its entries, then its opening from the pool and the transcript after the entries. -/
 theorem open_run {pool pool' : Universal.Merkle.Pool} {tree : Universal.Merkle.Tree} {queries : List Val}
     {rowWords : OneHot} {leafWords : ℕ} {fold : List Word → Build Val} {t t' : Transcript} {s b : Builder}
     {es : List Universal.Merkle.Entry} {a : List Val × Universal.Merkle.Pool}
-    (entries : ((Universal.Merkle.entries pool tree queries rowWords.value leafWords).run t).run s =
+    (entries : ((Universal.Merkle.entries pool tree queries rowWords.value).run t).run s =
       some (((es, pool'), t'), s))
-    (opening : (Universal.Merkle.opening pool' tree queries es rowWords leafWords fold).run s = some (a, b)) :
-    ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s = some ((a, t'), b) := by
+    (opening : (Universal.Merkle.opening pool' tree queries es rowWords fold).run s = some (a, b)) :
+    ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = some ((a, t'), b) := by
   unfold Universal.Merkle.open
   rw [run_bind_of entries]
   exact walk_lift_run opening

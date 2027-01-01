@@ -12,14 +12,16 @@ stacked batch and the basis. At a satisfying assignment that reads a class of th
 the stack claims of the stock layout of the class, to a boundary that the opening of the walk reads.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables opKeccak)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables opKeccak)
 
 /-- The end of the walk of a range after the ring switch, word for word as `Universal.walk` has it. -/
 def batchTailU (counts : Universal.Counts) (placements : Universal.Placements) (root : Digest) (bus : BusResult)
@@ -34,21 +36,21 @@ def batchTailU (counts : Universal.Counts) (placements : Universal.Placements) (
     return limbs
   let bytecodePoint ← liftM (bus.bytecodePoint.mapM expose)
   let bytecodeValue ← expose bus.bytecodeValue
-  guard (values.length ≤ Spec.Verifier.maxStackedClaims)
+  guard (values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims)
   let scales ← powers (← Transcript.sample) values.length
   let target ← dot scales values
   let basis := fun x => do
     let shared ← placements.atStack x
-    let first ← (← placements.above Spec.Verifier.qkeccak shared).mul (← weight x)
+    let first ← (← placements.above LeanVM.Protocol.Verifier.qkeccak shared).mul (← weight x)
     dot scales ([first] ++ (← placements.onStack claims shared) ++ [← ood x])
   return ⟨⟨root, counts.ladder, target, basis⟩, bytecodePoint, bytecodeValue⟩
 
 /-- The stock end of `stockFront` after the ring switch, at the stock layout `lc` and the rate `rate`. -/
-def stockBatchTail (lc : Layout) (rate : Nat) (stockBus : Spec.Verifier.BusResult)
-    (claims : List Spec.Verifier.ColumnClaim) (stockRing : E × (List E → E)) (ood : Spec.Verifier.StackClaim) :
+def stockBatchTail (lc : Layout) (rate : Nat) (stockBus : LeanVM.Protocol.Verifier.BusResult) (claims : List
+                                                                                                LeanVM.Protocol.Verifier.ColumnClaim) (stockRing : E × (List E → E)) (ood : LeanVM.Protocol.Verifier.StackClaim) :
     VerifierProgram StockBoundary := do
   let (target, basis) ← stockBatch
-    (Spec.Verifier.ringSwitchClaim lc stockRing.1 stockRing.2 :: claims.filterMap (·.onStack lc) ++ [ood])
+    (LeanVM.Protocol.Verifier.ringSwitchClaim lc stockRing.1 stockRing.2 :: claims.filterMap (·.onStack lc) ++ [ood])
   return ⟨lc.stackLog, rate, target, basis, lc.bytecode, ⟨stockBus.bytecodePoint, stockBus.bytecodeValue⟩⟩
 
 /-- `batchTailU` after the monad laws: the exposure of the bytecode claim, then the stacked batch. -/
@@ -115,7 +117,7 @@ theorem WalkRelU.map {α β γ δ : Type} {w : Word → UInt64} {f : Walk α} {p
 
 private theorem stackBatchU_raw (w : Word → UInt64) (h : BaseWords w) (values : List Val)
     (parts : List Val → Build (List Val)) : WalkRaw w (stackBatchU values parts) := by
-  by_cases ok : values.length ≤ Spec.Verifier.maxStackedClaims
+  by_cases ok : values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims
   · simp only [stackBatchU, ok, guard_true, pure_bind]
     exact (sample_stock w h.zero h.one).raw.bind fun r =>
       (WalkReads.lift (powers_reads w h r values.length)).raw.bind fun scales =>
@@ -130,7 +132,7 @@ private theorem stackBatchU_scales {s : Builder} {t : Transcript} (hs : Allocate
     (values : List Val) (parts : List Val → Build (List Val)) (hc : ListBound values s) :
     PartialStage s t (stackBatchU values parts) (fun q b =>
       ValBound q.1 b ∧ ∃ scales, ListBound scales b ∧ q.2 = fun x => parts x >>= dot scales) := by
-  by_cases ok : values.length ≤ Spec.Verifier.maxStackedClaims
+  by_cases ok : values.length ≤ LeanVM.Protocol.Verifier.maxStackedClaims
   · simp only [stackBatchU, ok, guard_true, pure_bind]
     apply PartialStage.bind (sample_stage hs ht.1).partial
     intro r u b hb sb hu hr
@@ -191,7 +193,7 @@ private theorem tailU_raw (w : Word → UInt64) (h : BaseWords w) (counts : Univ
     fun _ => (WalkReads.lift (bytecodeExpose_reads w h bus.bytecodeValue)).raw.bind
       fun _ => (stackBatchU_raw w h _ _).bind fun _ => WalkRaw.ret _ _
 
-private theorem values_read {w : Word → UInt64} {cs : List ColumnClaim} {ds : List Spec.Verifier.ColumnClaim}
+private theorem values_read {w : Word → UInt64} {cs : List ColumnClaim} {ds : List LeanVM.Protocol.Verifier.ColumnClaim}
     (rel : List.Forall₂ (ClaimReads w) cs ds) : cs.map (fun c => eval w c.value) = ds.map (·.value) := by
   induction rel with
   | nil => rfl
@@ -212,14 +214,14 @@ theorem batchTailU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (
       res.opening.root = root ∧ res.opening.ladder = counts.ladder ∧
       ∀ w, BaseWords w → Holds w b → Holds w s ∧
         ∀ (code : List K) (m : Nat) (ns : List Nat) (lc : Layout) (rate : Nat) (value : Universal.Source → Nat)
-          (stockBus : Spec.Verifier.BusResult) (stockClaims : List Spec.Verifier.ColumnClaim)
-          (stockRing : E × (List E → E)) (length N : Nat) (oodStock : Spec.Verifier.StackClaim),
-          Spec.Verifier.buildLayout code m ns = some lc → PlacementsReads w value placements lc →
+          (stockBus : LeanVM.Protocol.Verifier.BusResult) (stockClaims : List LeanVM.Protocol.Verifier.ColumnClaim)
+          (stockRing : E × (List E → E)) (length N : Nat) (oodStock : LeanVM.Protocol.Verifier.StackClaim),
+          LeanVM.Protocol.Verifier.buildLayout code m ns = some lc → PlacementsReads w value placements lc →
           BusMatchesU w bus stockBus →
           List.Forall₂ (ClaimReads w) claims stockClaims →
           (∀ d ∈ stockClaims, ∀ p, lc.placements[d.column]? = some (some p) → d.point.length = p.variableCount) →
           RingReadsFrom w length ring stockRing → length ≤ N →
-          (∀ x, stockRing.2 (x.take (lc.placement Spec.Verifier.qkeccak).variableCount) = stockRing.2 x) →
+          (∀ x, stockRing.2 (x.take (lc.placement LeanVM.Protocol.Verifier.qkeccak).variableCount) = stockRing.2 x) →
           WeightReadsU w lc.stackLog ood.1 oodStock.1 → eval w ood.2 = oodStock.2 →
           ∃ cut : StockBoundary,
             cut.logN = lc.stackLog ∧ cut.rate = rate ∧ cut.target = eval w res.opening.target ∧
@@ -236,15 +238,15 @@ theorem batchTailU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (
     ringReads fits ringTake oodReads oodValue
   obtain ⟨kept, onStack⟩ := commits_filter reads rel
   have hv : ([ring.1] ++ (claims.filter (placements.commits ·.column)).map (·.value) ++ [ood.2]).map (eval w) =
-      (Spec.Verifier.ringSwitchClaim lc stockRing.1 stockRing.2 :: stockClaims.filterMap (·.onStack lc) ++
+      (LeanVM.Protocol.Verifier.ringSwitchClaim lc stockRing.1 stockRing.2 :: stockClaims.filterMap (·.onStack lc) ++
         [oodStock]).map Prod.snd := by
     rw [onStack]
-    simp [Function.comp_def, values_read kept, ringReads.1, oodValue, Spec.Verifier.ringSwitchClaim]
+    simp [Function.comp_def, values_read kept, ringReads.1, oodValue, LeanVM.Protocol.Verifier.ringSwitchClaim]
   have batch := stackBatchU_stockAt w base N lc.stackLog _ _ _ hv
     (basisParts_readsAt w base built reads ringReads fits ringTake rel lengths oodReads)
   have program : stockBatchTail lc rate stockBus stockClaims stockRing oodStock =
       Pure.pure (bus.bytecodePoint.map (eval w)) >>= fun pt => Pure.pure (eval w bus.bytecodeValue) >>= fun bv =>
-        stockBatch (Spec.Verifier.ringSwitchClaim lc stockRing.1 stockRing.2 ::
+        stockBatch (LeanVM.Protocol.Verifier.ringSwitchClaim lc stockRing.1 stockRing.2 ::
           stockClaims.filterMap (·.onStack lc) ++ [oodStock]) >>= fun d =>
             Pure.pure (⟨lc.stackLog, rate, d.1, d.2, lc.bytecode, ⟨pt, bv⟩⟩ : StockBoundary) := by
     simp only [stockBatchTail, busReads.bytecodePoint, busReads.bytecodeValue]

@@ -3,8 +3,6 @@ module
 public import VerifierCircuit.Proof.WhirLevelULadderNew
 public import VerifierCircuit.Proof.SizesUAnnounced
 
-open LeanPCS
-
 /-! # The ladder of the counts
 
 `ladderOf` takes the configs of `Ladder.new` from the stock ladders of each stack log and rate of the one-hots. Its
@@ -17,8 +15,10 @@ size gadget (`ladderOf_ladderChecked`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 
 /-- The ladder of the counts is bounded and keeps the facts of `LadderShape`. -/
 def LadderOfBound (ladder : Ladder) (b : Builder) : Prop := LadderCells ladder b ∧ LadderShape ladder
@@ -27,7 +27,7 @@ def LadderOfBound (ladder : Ladder) (b : Builder) : Prop := LadderCells ladder b
 reads as the stock ladder of `k` and `r`. -/
 def LadderOfReads (w : Word → UInt64) (stack rate lanes : OneHot) (ladder : Ladder) : Prop :=
   ladder.stack = stack ∧ ladder.rate = rate ∧ ladder.lanes = lanes ∧
-    ∀ k r, OneHotReads w stack k → OneHotReads w rate r → ∃ levels, Spec.Verifier.Whir.ladder k r = some levels ∧
+    ∀ k r, OneHotReads w stack k → OneHotReads w rate r → ∃ levels, LeanVM.Parameters.Whir.ladder k r = some levels ∧
       configAt ladder k r = some ⟨k, levels⟩ ∧ LadderReads w ladder ⟨k, levels⟩
 
 /-- The configs of `ladderOf`: row `k - stack.low` holds the stock ladder at stack log `k` and each rate of the rate
@@ -35,15 +35,16 @@ one-hot. -/
 private theorem configs_checked {s : Builder} (hs : Allocated s) (stack rate : OneHot) :
     Checked s ((List.range' stack.low (stack.high + 1 - stack.low)).mapM fun stackLog =>
         (List.range' rate.low (rate.high + 1 - rate.low)).mapM fun logInvRate => do
-          return (⟨stackLog, ← liftM (Spec.Verifier.Whir.ladder stackLog logInvRate)⟩ : Config))
+          return (⟨stackLog, ← liftM (LeanVM.Parameters.Whir.ladder stackLog logInvRate)⟩ : Config))
       (fun configs _ => List.Forall₂ (fun k row => List.Forall₂ (fun r (c : Config) =>
-          c.logN = k ∧ Spec.Verifier.Whir.ladder k r = some c.levels) (List.range' rate.low (rate.high + 1 - rate.low))
+          c.logN = k ∧ LeanVM.Parameters.Whir.ladder k r = some c.levels) (List.range' rate.low (rate.high + 1 -
+                                                                                                  rate.low))
           row) (List.range' stack.low (stack.high + 1 - stack.low)) configs)
       (fun _ _ => True) := by
   refine (Checked.mapM₂ _ _ (fun _ _ _ => True) (fun _ _ _ _ h _ => h) _ hs fun k _ t ht _ =>
     (Checked.mapM₂ _ _ (fun _ _ _ => True) (fun _ _ _ _ h _ => h) _ ht fun r _ u hu _ =>
       Checked.seq (Checked.option hu _) fun levels v hv _ hl =>
-        Checked.pure hv (B := fun (c : Config) _ => c.logN = k ∧ Spec.Verifier.Whir.ladder k r = some c.levels)
+        Checked.pure hv (B := fun (c : Config) _ => c.logN = k ∧ LeanVM.Parameters.Whir.ladder k r = some c.levels)
           ⟨rfl, hl⟩ fun _ _ _ => trivial).imp (fun _ _ _ _ h => h) fun _ _ _ _ => trivial).imp
     (fun _ _ _ _ h => h) fun _ _ _ _ => trivial
 
@@ -53,7 +54,7 @@ theorem ladderOf_checked {s : Builder} (hs : Allocated s) {stack rate lanes : On
   unfold ladderOf
   refine Checked.seq (configs_checked hs stack rate) fun configs t ht st grid => ?_
   have stock : ∀ c ∈ configs.flatten, ∃ r, c.logInvRates.head? = some r ∧
-      Spec.Verifier.Whir.ladder c.logN r = some c.levels := by
+      LeanVM.Parameters.Whir.ladder c.logN r = some c.levels := by
     intro c hc
     obtain ⟨row, hrow, hc⟩ := List.mem_flatten.mp hc
     obtain ⟨k, -, hk⟩ := forall₂_mem grid hrow

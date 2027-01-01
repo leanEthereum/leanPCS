@@ -15,14 +15,14 @@ uses (`cellWord`). A position's value is read off its block's value columns, or 
 (`positionValue`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Statement
 
-open Spec.Field Spec.Pi1
-open LeanPCS.Spec.VerifierCircuit (Circuit Ext Record Gate Permutation words)
+open LeanVM.Parameters Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation words)
 
 section Extractor
 
@@ -47,7 +47,8 @@ abbrev Decode : Type := Layout → (ℕ → ℕ → K) → List E → Array UInt
 /-- **π1's extractor.** At the root `root` of `F` it takes the setup of the circuit, extracts the words of `C1` under
 the root that the stream names with `pcs`, decodes the cells with `decode` and serializes them. -/
 def extractor (pcs : Security.LeanPcs.CommitmentExtractor) (c : Circuit) (bytecode : List UInt64) (shape : Bytes)
-    (serialize : Array UInt64 → Option (Bytes × Verifier.BytecodeClaim)) (decode : Decode) : Extractor :=
+    (serialize : Array UInt64 → Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)) (decode : Decode) : Extractor
+        :=
   fun root i stream log ↦ do
     let s ← Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root)
     let W1 ← pcs (stackShape s.layout c1) (c1Commitment stream) log

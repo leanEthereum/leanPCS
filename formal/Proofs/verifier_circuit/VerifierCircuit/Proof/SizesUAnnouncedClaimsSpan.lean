@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.ComposePinsUSizesLayOutSelect
 import VerifierCircuit.Proof.WhirLevelULadderActive
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # Spans of a one-hot with separate cells
 
 A one-hot of `OneHot.new` has separate entries below the values after the run (`oneHot_new_spanCells`). The entries of
@@ -19,7 +17,9 @@ builder, because they use only the first word of the cells and the growth of the
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The entries of a one-hot are separate and their cells start below `N`. -/
 def SpanCells (N : Nat) (o : OneHot) : Prop :=
@@ -298,20 +298,21 @@ theorem power_cells {kappa : OneHot} {count : Nat} {s t : Builder} {v : Val}
   unfold Universal.power at run
   obtain ⟨sep, below⟩ := cells
   have differ : 2 ≤ kappa.entries.length → ((List.range' kappa.low (kappa.high + 1 - kappa.low)).map fun k =>
-      Val.constant (Spec.Verifier.gpow (count * 2 ^ k)))[0]? ≠
+      Val.constant (LeanVM.Protocol.Verifier.gpow (count * 2 ^ k)))[0]? ≠
       ((List.range' kappa.low (kappa.high + 1 - kappa.low)).map fun k =>
-        Val.constant (Spec.Verifier.gpow (count * 2 ^ k)))[1]? := fun two => by
+        Val.constant (LeanVM.Protocol.Verifier.gpow (count * 2 ^ k)))[1]? := fun two => by
     obtain ⟨n, hn⟩ : ∃ n, kappa.high + 1 - kappa.low = n + 2 := ⟨kappa.entries.length - 2, by unfold OneHot.high; omega⟩
     rw [hn]
     simp only [List.range'_succ, List.map_cons, List.getElem?_cons_zero, List.getElem?_cons_succ, ne_eq,
       Option.some.injEq]
     exact fun e => Pins.Front.gpow_ne_double kappa.low h0 h1 (Val.mk.inj e).2
   have hv : ∀ x ∈ (List.range' kappa.low (kappa.high + 1 - kappa.low)).map fun k =>
-      Val.constant (Spec.Verifier.gpow (count * 2 ^ k)), ∃ g, x = .constant g ∧ g ≠ 0 ∧ g ≠ 1 := fun x m => by
+      Val.constant (LeanVM.Protocol.Verifier.gpow (count * 2 ^ k)), ∃ g, x = .constant g ∧ g ≠ 0 ∧ g ≠ 1 := fun x m =>
+                                                                                                                 by
     obtain ⟨k, _, rfl⟩ := List.mem_map.mp m
     exact ⟨_, rfl, Pins.Front.gpow_ne_zero _, Pins.Front.gpow_mul_ne_one k h0 h1⟩
   generalize (List.range' kappa.low (kappa.high + 1 - kappa.low)).map (fun k =>
-    Val.constant (Spec.Verifier.gpow (count * 2 ^ k))) = values at run differ hv
+    Val.constant (LeanVM.Protocol.Verifier.gpow (count * 2 ^ k))) = values at run differ hv
   cases values with
   | nil => exact absurd rfl (Pins.Front.OneHot.select_ne_nil run)
   | cons first rest =>

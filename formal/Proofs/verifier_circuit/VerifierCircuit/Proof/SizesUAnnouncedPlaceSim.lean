@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishRowCheck
 public import VerifierCircuit.Proof.FinishPortActions
-public import LeanPCS.Spec.VerifierCircuit.Universal.Multilinear
+public import Spec.VerifierCircuit.Universal.Multilinear
 import Batteries.Control.Lemmas
 
 /-! # Runs that read only the values and the constants of the builder
@@ -13,13 +13,13 @@ and drops the constraints and the copies, so it is honest for each allocated bui
 proofs, with `Sim` as a local family of `PortActions`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A run that reads only the values and the constants of the builder. -/
 def Sim {α : Type} (f : Build α) : Prop :=
@@ -275,7 +275,7 @@ private theorem sim_layOut (kappas : List Source) : PortsKept (Order.layOut kapp
   simp only [Order.layOut, Std.Legacy.Range.forIn_eq_forIn_range']
   repeat first | with_reducible apply sim_greater | with_reducible apply sim_power | sim_stack
 
-theorem Stacking.new_sim (memory : OneHot) (heights : List OneHot) (l : Spec.Verifier.Layout) :
+theorem Stacking.new_sim (memory : OneHot) (heights : List OneHot) (l : LeanVM.Protocol.Verifier.Layout) :
     Sim (Universal.Stacking.new memory heights l) := by
   apply sim_of_kept
   unfold Stacking.new

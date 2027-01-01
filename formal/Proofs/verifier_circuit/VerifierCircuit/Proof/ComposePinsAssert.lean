@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.ComposePinsQuiet
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The side picked from each join is in the class of word 0, or it is plain and its class differs from
     the classes of all other picked sides. -/

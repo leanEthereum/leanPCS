@@ -4,8 +4,6 @@ public import VerifierCircuit.Proof.SizesUStacking
 public import VerifierCircuit.Proof.FinishPortActions
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The kappas and the totals of the stacking at the run level
 
 The facts in this module hold for each run from each builder, with no allocation premise. Each kappa of `Order.new`
@@ -18,9 +16,13 @@ gives the totals of the one-hots of its kappas (`layOut_totals`). The stack one-
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
-open LeanPCS.Spec.Verifier (Layout)
+open LeanVM.Protocol.Verifier (Layout)
 
 attribute [local instance] lexOrd
 
@@ -162,7 +164,7 @@ theorem layOut_totals (kappas : List Source) {order order' : Order} {s t : Build
     revert e
     cases (kappas.mapM fun kappa => (·.oneHot) <$> order.kappas[kappa]?) <;> intro e <;> cases e
     rfl
-  generalize Spec.Verifier.stackOffsets _ = offsets at run
+  generalize LeanVM.Protocol.Verifier.stackOffsets _ = offsets at run
   obtain ⟨indices, _⟩ := offsets
   dsimp only at run
   obtain ⟨_, _, _, -, run⟩ := order_run_bind run
@@ -175,12 +177,12 @@ theorem layOut_totals (kappas : List Source) {order order' : Order} {s t : Build
 /-- The stack one-hot and the depth one-hot of each run of `Stacking.new` have as largest values the logs of the
 totals of the least one-hots and of the capped totals of the largest one-hots. `l` has the push blocks of the tables. -/
 theorem stacking_highs {s t : Builder} {memory : OneHot} {heights : List OneHot} {l : Layout}
-    (push : l.push.length = (Spec.Verifier.tables.map (·.flushes.push.length)).sum)
+    (push : l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum)
     {st : Stacking} (run : (Stacking.new memory heights l).run s = some (st, t)) :
     ∃ stackHigh pushHigh : Nat,
-      st.stack.high = max (max Spec.Verifier.Whir.minLogStack
+      st.stack.high = max (max LeanVM.Parameters.Whir.minLogStack
           (log2Ceil (stackTotal l.logBytecode memory.low (heights.map (·.low)))))
-        (max Spec.Verifier.Whir.minLogStack (log2Ceil (min stackHigh (2 ^ l.stackLog)))) ∧
+        (max LeanVM.Parameters.Whir.minLogStack (log2Ceil (min stackHigh (2 ^ l.stackLog)))) ∧
       st.depth.high = max (max 0 (log2Ceil (pushTotal l.logBytecode memory.low (heights.map (·.low)))))
         (max 0 (log2Ceil (min pushHigh (2 ^ l.stackLog)))) := by
   unfold Stacking.new at run

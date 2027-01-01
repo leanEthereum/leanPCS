@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelURecordsSteps
 
-open LeanPCS
-
 /-! # The records of the next root, the queries and the opening of a level
 
 The step of a level that is not the class's last reads its next root and OOD samples (`next_clean`), the combination
@@ -15,8 +13,12 @@ Merkle opening records by `OpenRecords` and keeps the sponge (`rows_clean`).
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 section
 
@@ -189,29 +191,28 @@ opening keeps the sponge, so the step needs no condition on it, and the pool aft
 opening on both branches. -/
 theorem rows_clean (merkle : OpenRecords) {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s)
     (empty : t.sponge.pending = []) (zero : s.constants[(0 : UInt64)]? = some 0) {pool : Universal.Merkle.Pool}
-    {tree : Universal.Merkle.Tree} {positions : List Val} {rowWords : OneHot} {leafWords : Nat}
+    {tree : Universal.Merkle.Tree} {positions : List Val} {rowWords : OneHot}
     {fold : List Word → Build Val} (nonzero : tree.active ≠ .constant 0)
     (hq : ListBound positions s) (hne : positions ≠ []) (hroot : Bounded tree.root s) (hactive : ValBound tree.active s)
     (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s) (kactive : LeafClaims.InK tree.active)
     (kheight : ∀ x ∈ tree.height.entries, LeafClaims.InK x) (hnumber : tree.number < 2 ^ 31)
     (hentries : tree.height.entries ≠ []) (hhigh : tree.height.high < 64) (hvalue64 : tree.height.value ≤ 64)
     (hwords : 0 < rowWords.high)
-    (hleaf : rowWords.high ≤ leafWords) (hvalue : rowWords.value ≤ leafWords)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
-      (∀ i ∈ ws, i < q.values.size) → ws.length = leafWords →
+      (∀ i ∈ ws, i < q.values.size) → ws.length = rowWords.high →
       Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0))
     (foldPorts : ∀ ws, ZeroBuild (fold ws)) :
-    CleanStage s t (Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords leafWords fold)
+    CleanStage s t (Universal.Whir.rows Universal.Merkle.openings pool tree positions rowWords fold)
       (fun r b => LeafClaims.Appended { pool with nodes := r.2.nodes } r.2 tree rowWords positions positions.length b ∧
         ListBound r.1 b ∧ ZeroOffsets r.1 ∧ r.1.length = positions.length) := by
   let step : Walk (List Val × Universal.Merkle.openings.Pool) :=
-    Universal.Merkle.openings.open pool tree positions rowWords leafWords fold
+    Universal.Merkle.openings.open pool tree positions rowWords fold
   have opens (u : Transcript) : ∃ r v b, (step.run u).run s = some ((r, v), b) ∧ Allocated b ∧
       s.values.size ≤ b.values.size ∧ v.sponge = u.sponge ∧ b.constants[(0 : UInt64)]? = some 0 ∧
       LeafClaims.Appended { pool with nodes := r.2.nodes } r.2 tree rowWords positions positions.length b ∧
       ListBound r.1 b ∧ ZeroOffsets r.1 ∧ r.1.length = positions.length :=
-    merkle.records (t := u) hs zero pool tree positions rowWords leafWords fold hq hne hroot hactive hheight hrow
-      kactive kheight hnumber hentries hhigh hvalue64 hwords hleaf hvalue hfold
+    merkle.records (t := u) hs zero pool tree positions rowWords fold hq hne hroot hactive hheight hrow
+      kactive kheight hnumber hentries hhigh hvalue64 hwords hfold
   unfold Universal.Whir.rows
   by_cases one : tree.active = .constant 1
   · rw [one, switched_one]
@@ -259,7 +260,7 @@ theorem rows_clean (merkle : OpenRecords) {s : Builder} {t : Transcript} (hs : A
   have out (a : List Val × Universal.Merkle.openings.Pool) : PortsKept (Mux.mux a tree.active keep) :=
     Mux.prod_ports (fun a b => Mux.list_ports (fun x y => Mux.val_ports x tree.active y) a b)
       (fun _ _ => PortActions.pure _) a keep
-  have stepPorts : ZeroWalk step := open_ports pool tree positions rowWords leafWords fold foldPorts
+  have stepPorts : ZeroWalk step := open_ports pool tree positions rowWords fold foldPorts
   refine ⟨(x, y.2), { v with sponge := sp }, e, whole, he, sc.trans (cd.size.trans de.size), ⟨hsp.1.lift de, hsp.2⟩,
     (Mux.sponge_run spRun).2.1 empty, KeepsPorts.eq (inv := zeroCached) ((switched_ports tree.active keep stepPorts
       out) t) whole zero,

@@ -3,12 +3,12 @@ module
 public import VerifierCircuit.Proof.WalkOffsetRounds
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- Add a fact about every successful result to the replay postcondition. -/
 theorem ReplayFor.withResult {I : Builder → Prop} {α : Type} {s : Builder} {f : Build α} {P : α → Builder → Prop}

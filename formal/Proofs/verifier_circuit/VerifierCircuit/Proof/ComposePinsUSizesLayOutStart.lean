@@ -12,13 +12,13 @@ new gate output of its own fold, or the cells of one span. In the last case that
 other group lies after it or has a constant span, and the constant spans before it multiply to 1.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof.Pins.Front
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 attribute [local instance] lexOrd
 
@@ -48,7 +48,7 @@ of the spans before it. -/
 def Consts (T : Std.TreeMap Source Kappa compare) (O : Order) (a : Source) (g : Nat) (L : List Other) (E : Nat) :
     Prop :=
   (∀ y ∈ L, beforeOf O a y.1.1.1 g y.2 = some (.constant 0) ∨
-    beforeOf O a y.1.1.1 g y.2 = some (.constant 1) ∧ y.1.2 = .constant (Spec.Verifier.gpow (weight T y))) ∧
+    beforeOf O a y.1.1.1 g y.2 = some (.constant 1) ∧ y.1.2 = .constant (LeanVM.Protocol.Verifier.gpow (weight T y))) ∧
   E = (L.map fun y => if beforeOf O a y.1.1.1 g y.2 = some (.constant 1) then weight T y else 0).sum
 
 private theorem Consts.keeps {T : Std.TreeMap Source Kappa compare} {O O' : Order} {a : Source} {g : Nat}
@@ -64,15 +64,16 @@ private theorem Consts.keeps {T : Std.TreeMap Source Kappa compare} {O O' : Orde
 
 /-- A span is the constant power of `x` of its group or the alone cells of a new gate output since `n`. -/
 def SpanOk (T : Std.TreeMap Source Kappa compare) (n : Nat) (t : Builder) (y : Other) : Prop :=
-  y.1.2 = .constant (Spec.Verifier.gpow (weight T y)) ∧ Spec.Verifier.gpow (weight T y) ≠ 1 ∨ GateOut n t y.1.2
+  y.1.2 = .constant (LeanVM.Protocol.Verifier.gpow (weight T y)) ∧ LeanVM.Protocol.Verifier.gpow (weight T y) ≠ 1 ∨
+      GateOut n t y.1.2
 
 /-- The start after the groups `pre` is a constant power of `x`, a new gate output since `n`, or the alone cells of the
 span of a group before it whose other groups are constant and multiply to 1. -/
 def StartOk (T : Std.TreeMap Source Kappa compare) (O : Order) (a : Source) (g n : Nat) (t : Builder)
     (pre : List Other) (acc : Val) : Prop :=
-  (∃ E, acc = .constant (Spec.Verifier.gpow E) ∧ Consts T O a g pre E) ∨ GateOut n t acc ∨
+  (∃ E, acc = .constant (LeanVM.Protocol.Verifier.gpow E) ∧ Consts T O a g pre E) ∨ GateOut n t acc ∨
     ∃ y ∈ pre, AloneVal t acc ∧ acc.cells = y.1.2.cells ∧ beforeOf O a y.1.1.1 g y.2 = some (.constant 1) ∧
-      ∃ E, Spec.Verifier.gpow E = 1 ∧ Consts T O a g (pre.filter fun z => z.2 ≠ y.2) E
+      ∃ E, LeanVM.Protocol.Verifier.gpow E = 1 ∧ Consts T O a g (pre.filter fun z => z.2 ≠ y.2) E
 
 private theorem add_one_ne_zero {c : E} (h : c ≠ 1) : c + 1 ≠ 0 := fun e => h (by
   have := congrArg (· + 1) e
@@ -114,15 +115,17 @@ private theorem mux_factor {s t : Builder} {before span m : Val}
 
 private theorem Consts.append {T : Std.TreeMap Source Kappa compare} {O : Order} {a : Source} {g : Nat} {L : List Other}
     {E : Nat} (h : Consts T O a g L E) {y : Other} (hy : beforeOf O a y.1.1.1 g y.2 = some (.constant 0) ∨
-      beforeOf O a y.1.1.1 g y.2 = some (.constant 1) ∧ y.1.2 = .constant (Spec.Verifier.gpow (weight T y))) :
+      beforeOf O a y.1.1.1 g y.2 = some (.constant 1) ∧ y.1.2 = .constant (LeanVM.Protocol.Verifier.gpow (weight T y)))
+          :
     Consts T O a g (L ++ [y]) (E + if beforeOf O a y.1.1.1 g y.2 = some (.constant 1) then weight T y else 0) := by
   refine ⟨fun z m => ?_,by rw [h.2,List.map_append,List.sum_append]; simp⟩
   rcases List.mem_append.mp m with m | m
   · exact h.1 z m
   · rw [List.mem_singleton.mp m]; exact hy
 
-private theorem gpow_add (a b : Nat) : Spec.Verifier.gpow a * Spec.Verifier.gpow b = Spec.Verifier.gpow (a + b) := by
-  simp only [Spec.Verifier.gpow,pow_add]
+private theorem gpow_add (a b : Nat) : LeanVM.Protocol.Verifier.gpow a * LeanVM.Protocol.Verifier.gpow b =
+    LeanVM.Protocol.Verifier.gpow (a + b) := by
+  simp only [LeanVM.Protocol.Verifier.gpow,pow_add]
 
 private theorem filter_last {pre : List Other} {y : Other} (fresh : ∀ z ∈ pre, z.2 ≠ y.2) :
     (pre ++ [y]).filter (fun z => z.2 ≠ y.2) = pre := by
@@ -150,8 +153,8 @@ private theorem start_mul {T : Std.TreeMap Source Kappa compare} {O : Order} {a 
   have le : n ≤ w.parent.size := Nat.le_trans hn qw.size
   -- The factor is 1, a constant span, a span with cells or a new gate output.
   have cases : (before = .constant 0 ∧ m = .constant 1 ∧ w = u) ∨
-      (before = .constant 1 ∧ m = .constant (Spec.Verifier.gpow (weight T y)) ∧ m = y.1.2 ∧ w = u ∧
-        Spec.Verifier.gpow (weight T y) ≠ 1) ∨
+      (before = .constant 1 ∧ m = .constant (LeanVM.Protocol.Verifier.gpow (weight T y)) ∧ m = y.1.2 ∧ w = u ∧
+        LeanVM.Protocol.Verifier.gpow (weight T y) ≠ 1) ∨
       (before = .constant 1 ∧ m = y.1.2 ∧ w = u ∧ GateOut k u m) ∨ GateOut u.parent.size w m := by
     rcases hm with h | ⟨h1,rfl,h3⟩ | ⟨_,g⟩
     · exact .inl h
@@ -184,8 +187,8 @@ private theorem start_mul {T : Std.TreeMap Source Kappa compare} {O : Order} {a 
         rcases hcell with ⟨_,_,_,⟨d,hd,_⟩⟩ | ⟨d,hd,_⟩ <;> rw [hd] <;> exact Option.some_ne_none d
       rcases mul_none_left run rfl with ⟨h,_⟩ | ⟨z,hz,hsc⟩
       · exact absurd h mc
-      by_cases e1 : Spec.Verifier.gpow E = 1
-      · rw [show (Val.constant (Spec.Verifier.gpow E)).offset = 1 from e1] at hsc
+      by_cases e1 : LeanVM.Protocol.Verifier.gpow E = 1
+      · rw [show (Val.constant (LeanVM.Protocol.Verifier.gpow E)).offset = 1 from e1] at hsc
         obtain ⟨rfl,rfl⟩ := scale_one hsc
         rcases hcell with ⟨rfl,rfl,rfl,g⟩ | g
         · refine .inr (.inr ⟨y,by simp,(g.cells hz.symm).alone,hz.symm,hb,E,e1,?_⟩)
@@ -305,7 +308,7 @@ theorem le_sum_map {α : Type} {L : List α} {f : α → Nat} {y : α} (m : y �
 /-- With the exponents below the order, the constant spans before a start multiply to 1 only where no group of `L`
 lies before it. -/
 theorem consts_zero {T : Std.TreeMap Source Kappa compare} {O : Order} {a : Source} {g : Nat} {L : List Other}
-    {E : Nat} (h : Consts T O a g L E) (e1 : Spec.Verifier.gpow E = 1)
+    {E : Nat} (h : Consts T O a g L E) (e1 : LeanVM.Protocol.Verifier.gpow E = 1)
     (hb : (L.map (weight T)).sum < 2 ^ 64 - 1) (pos : ∀ y ∈ L, 0 < weight T y) :
     ∀ y ∈ L, beforeOf O a y.1.1.1 g y.2 = some (.constant 0) := by
   have le : E ≤ (L.map (weight T)).sum := by

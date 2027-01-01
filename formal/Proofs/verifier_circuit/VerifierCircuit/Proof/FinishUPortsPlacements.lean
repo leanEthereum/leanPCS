@@ -9,13 +9,13 @@ the weights of the claims on the stack and the bus selectors keep the relation o
 that build the placements and the bus selectors are actions on a state over the recorder (`statePortActions`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 -- An implicit invariant keeps each lemma for each instance without an instance assumption.
 variable {inv : BuilderInvariant}
@@ -50,7 +50,7 @@ private theorem placeSlots_kept (slots : List (Nat × Block)) (qkeccak : Block) 
                | with_reducible apply keepPorts_allM | with_reducible apply keepPorts_discard | state_port | port_step
 
 /-- The placements keep the ports. -/
-theorem Placements.new_ports (stacking : Stacking) (layout : Spec.Verifier.Layout) :
+theorem Placements.new_ports (stacking : Stacking) (layout : LeanVM.Protocol.Verifier.Layout) :
     PortsKept (Placements.new stacking layout) := by
   dsimp only [Placements.new]
   repeat first | monad_port | with_reducible apply place_kept | with_reducible apply placeSlots_kept | state_port

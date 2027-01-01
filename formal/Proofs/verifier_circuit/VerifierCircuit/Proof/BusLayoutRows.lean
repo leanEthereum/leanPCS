@@ -4,14 +4,14 @@ public import VerifierCircuit.Proof.BusSide
 public import VerifierCircuit.Proof.KeccakWindows
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (BusBlock Table busBlocks busLayout tables)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (BusBlock Table busBlocks busLayout tables)
 
 def atRows (counts : List Nat) (b : BusBlock) : BusBlock := { b with rows := counts.getD b.owner 0 }
 
@@ -35,10 +35,10 @@ private theorem table_index {t : Table} {i : Nat} (e : (t,i) ∈ tables.zipIdx) 
   rw [List.getElem?_map,List.getElem?_eq_getElem bound,List.getElem?_range bound] at h
   simpa only [getElem!_pos tables j bound,Option.map_some,Option.some.injEq] using h
 
-private def blocksFrom (coords : Table → List (List Spec.Verifier.Form)) (hs ns : List Nat) :=
+private def blocksFrom (coords : Table → List (List LeanVM.Protocol.Verifier.Form)) (hs ns : List Nat) :=
   (tables.zip (hs.zip ns)).flatMap fun (t,h,n) => (coords t).map (fun c => (⟨h,n,c,t.opcode⟩ : BusBlock))
 
-private theorem blocks_rows (coords : Table → List (List Spec.Verifier.Form)) (hs ns ms : List Nat)
+private theorem blocks_rows (coords : Table → List (List LeanVM.Protocol.Verifier.Form)) (hs ns ms : List Nat)
     (hh : hs.length = tables.length) (hn : ns.length = tables.length) (hm : ms.length = tables.length) :
     blocksFrom coords hs ns = (blocksFrom coords hs ms).map (atRows ns) := by
   simp only [blocksFrom,tableRowsByIndex hs ns hh hn,tableRowsByIndex hs ms hh hm,
@@ -57,13 +57,13 @@ theorem busBlocks_rows (hs ns ms : List Nat) (hh : hs.length = tables.length)
   · apply Prod.ext
     · exact blocks_rows (fun t => t.flushes.pull) hs ns ms hh hn hm
     · simpa only [blocksFrom,List.map_map,Function.comp_def] using
-        blocks_rows (fun t => t.countColumns.map (fun j => [Spec.Verifier.Form.col j])) hs ns ms hh hn hm
+        blocks_rows (fun t => t.countColumns.map (fun j => [LeanVM.Protocol.Verifier.Form.col j])) hs ns ms hh hn hm
 
 theorem busLayout_rows (front : List Nat) (blocks : List BusBlock) (ns : List Nat) :
     busLayout front (blocks.map (atRows ns)) = busLayout front blocks := by
   simp [busLayout,List.map_map,Function.comp_def,atRows]
 
-private theorem blocks_owner (coords : Table → List (List Spec.Verifier.Form)) (hs ns : List Nat)
+private theorem blocks_owner (coords : Table → List (List LeanVM.Protocol.Verifier.Form)) (hs ns : List Nat)
     (hh : hs.length = tables.length) (hn : ns.length = tables.length)
     {b : BusBlock} (mem : b ∈ blocksFrom coords hs ns) :
     b.owner < tables.length ∧ b.logRows = hs.getD b.owner 0 ∧ b.rows = ns.getD b.owner 0 := by
@@ -82,7 +82,7 @@ theorem busBlocks_owner (hs ns : List Nat) (hh : hs.length = tables.length) (hn 
   rcases mem with (m | m) | m
   · exact blocks_owner (fun t => t.flushes.push) hs ns hh hn m
   · exact blocks_owner (fun t => t.flushes.pull) hs ns hh hn m
-  · apply blocks_owner (fun t => t.countColumns.map fun j => [Spec.Verifier.Form.col j]) hs ns hh hn
+  · apply blocks_owner (fun t => t.countColumns.map fun j => [LeanVM.Protocol.Verifier.Form.col j]) hs ns hh hn
     simpa only [blocksFrom,busBlocks,List.map_map,Function.comp_def] using m
 
 def padBits (n k : Nat) : List E := (List.range (k+1)).map (fun i => if n.testBit i then 1 else 0)
@@ -90,9 +90,12 @@ def padBits (n k : Nat) : List E := (List.range (k+1)).map (fun i => if n.testBi
 theorem paddingForBlock (w : Word → UInt64) (pt pads : List Val) (hs ns : List Nat) (b : BusBlock)
     (hh : hs.length = tables.length) (hn : ns.length = tables.length)
     (mem : b ∈ (busBlocks hs ns).1 ++ (busBlocks hs ns).2.1 ++ (busBlocks hs ns).2.2)
-    (values : pads.map (eval w) = List.zipWith (fun k n => Spec.Verifier.paddingWeight ((pt.map (eval w)).take k) n) hs
+    (values : pads.map (eval w) = List.zipWith (fun k n => LeanVM.Protocol.Verifier.paddingWeight ((pt.map (eval
+                                                                                                             w)).take
+                                                                                                                 k) n)
+                                                                                                                     hs
         ns) :
-    eval w pads[b.owner]! = Spec.Verifier.paddingWeight ((pt.map (eval w)).take b.logRows) b.rows := by
+    eval w pads[b.owner]! = LeanVM.Protocol.Verifier.paddingWeight ((pt.map (eval w)).take b.logRows) b.rows := by
   obtain ⟨bound,rows,count⟩ := busBlocks_owner hs ns hh hn b mem
   have h₁ : b.owner < hs.length := hh ▸ bound
   have h₂ : b.owner < ns.length := hn ▸ bound

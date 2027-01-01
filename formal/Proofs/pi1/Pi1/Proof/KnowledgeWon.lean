@@ -9,13 +9,13 @@ public import Pi1.Proof.Tail
 (**`won_congr`**).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof.Tail
 
-open Spec.Field Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Parameters Spec.Pi1.Keccak Pi1.Statement Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 variable (t : Tail) (ch : List E) {msg msg' : ℕ → List E}
 

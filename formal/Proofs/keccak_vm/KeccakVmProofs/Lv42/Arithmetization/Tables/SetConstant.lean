@@ -15,8 +15,6 @@ public import KeccakVmProofs.Lv42.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 
-open LeanPCS
-
 @[expose] public section
 
 /-!
@@ -59,7 +57,7 @@ reads the cell `fp·o` carrying the immediate. `Spec` is `SetSpec`.
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
+open LeanVM.Parameters hiding Opcode
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The row -/

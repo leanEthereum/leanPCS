@@ -2,8 +2,6 @@ module
 
 public import VerifierCircuit.Proof.BusLayoutRows
 
-open LeanPCS
-
 /-! # Two forms of the row bits
 
 `padBits` reads the bits of the row count by `testBit` and `rowBit` by a shift. They give the same list. -/

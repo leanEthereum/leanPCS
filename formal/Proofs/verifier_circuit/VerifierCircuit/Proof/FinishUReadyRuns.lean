@@ -13,15 +13,17 @@ the table sumcheck gives the point of a table with one coordinate for each value
 holds (`keccakRunsU`). The layout of a range has such a Keccak height (`keccakRunsU_of_layout`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout Table tables opKeccak)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range Counts)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout Table tables opKeccak)
+open Spec.VerifierCircuit.Universal (Range Counts)
 
 theorem guardReturns (p : Prop) [Decidable p] : BuildReturns (guard p : Build Unit) (fun _ => p) := by
   constructor; intro s b x run
@@ -95,8 +97,8 @@ private theorem foldMax (xs : List Nat) (a : Nat) : a ≤ xs.foldl max a ∧ ∀
 /-- Each run of the table sumcheck gives the point of table `k` with one coordinate for each value below the top of
 its one-hot. -/
 theorem tableSumcheckU_points (tables : List Table) (counts : Counts) (forms : Array (Array SymForm))
-    (cp fp point : List Val) (target : Val) {k : Nat} (hk : k < tables.length) :
-    WalkReturns (Universal.tableSumcheck tables counts forms cp fp point target)
+    (fp point : List Val) (target : Val) {k : Nat} (hk : k < tables.length) :
+    WalkReturns (Universal.tableSumcheck tables counts forms fp point target)
       fun ev => ∀ o ∈ counts.heights[k]?, 0 < o.entries.length → (ev[k]!).1.length = o.high := by
   unfold Universal.tableSumcheck
   refine (BuildReturns.liftWalk (buildForall₂ (R := fun o m => m.length = o.low + (o.entries.length - 1)) _
@@ -136,8 +138,8 @@ theorem keccakRunsU {l : Layout} {r : Range} (four : 4 ≤ l.tableLogHeights[opK
     have e := h.get (h.length_eq ▸ hko) hko
     simp only [List.get_eq_getElem, List.getElem_range] at e
     exact ⟨e.1, e.2.trans top.symm⟩⟩
-  points counts forms cp fp point target :=
-    tableSumcheckU_points tables counts forms cp fp point target (by decide)
+  points counts forms fp point target :=
+    tableSumcheckU_points tables counts forms fp point target (by decide)
 
 /-- The layout of a range has its Keccak height at the one of `r.high`, at least four, so the facts of the runs at the
 Keccak reduction hold. -/
@@ -150,19 +152,19 @@ theorem keccakRunsU_of_layout {code : List K} {l : Layout} {r : Range} (h : r.la
   cases hlow : r.low.layout code with
   | none => simp [has, hlow] at h
   | some low =>
-    by_cases g₁ : low.stackLog ≤ r.capacity ∧ r.capacity ≤ Spec.Verifier.Whir.maxLogStack
+    by_cases g₁ : low.stackLog ≤ r.capacity ∧ r.capacity ≤ LeanVM.Parameters.Whir.maxLogStack
     swap
     · simp [has, hlow, g₁] at h
     by_cases g₂ : r.high.logInvRate ≤ 4
     swap
     · simp [has, hlow, g₁, g₂] at h
-    cases built : Spec.Verifier.buildLayout code r.high.logMemory (r.high.tableLogHeights.map (2 ^ ·)) with
+    cases built : LeanVM.Protocol.Verifier.buildLayout code r.high.logMemory (r.high.tableLogHeights.map (2 ^ ·)) with
     | none => simp [has, hlow, g₁, g₂, built] at h
     | some x =>
       simp [has, hlow, g₁, g₂, built] at h
       subst h
       obtain ⟨-, lowLength, ok, -⟩ := fixed_rows_valid hlow
-      unfold Spec.Verifier.buildLayout at built
+      unfold LeanVM.Protocol.Verifier.buildLayout at built
       split at built <;> try contradiction
       split at built <;> try contradiction
       rename_i accepted
@@ -172,10 +174,10 @@ theorem keccakRunsU_of_layout {code : List K} {l : Layout} {r : Range} (h : r.la
       simp only [List.length_map] at len
       have kh : opKeccak < r.high.tableLogHeights.length := len ▸ kt
       have kl : opKeccak < r.low.tableLogHeights.length := lowLength ▸ kt
-      have kf : opKeccak < Spec.Verifier.tableLogFloors.length := ok.length_eq ▸ kl
+      have kf : opKeccak < LeanVM.Protocol.Verifier.tableLogFloors.length := ok.length_eq ▸ kl
       have entry : (List.zipWith (fun rows floor => max (log2Ceil rows) floor)
-          (r.high.tableLogHeights.map (2 ^ ·)) Spec.Verifier.tableLogFloors)[opKeccak]! =
-          max r.high.tableLogHeights[opKeccak] Spec.Verifier.tableLogFloors[opKeccak] := by
+          (r.high.tableLogHeights.map (2 ^ ·)) LeanVM.Protocol.Verifier.tableLogFloors)[opKeccak]! =
+          max r.high.tableLogHeights[opKeccak] LeanVM.Protocol.Verifier.tableLogFloors[opKeccak] := by
         rw [getElem!_pos _ _ (by simp only [List.length_zipWith, List.length_map]; omega), List.getElem_zipWith,
           List.getElem_map, log2Ceil_pow]
       have floor := (ok.get kl kf).1
@@ -185,8 +187,8 @@ theorem keccakRunsU_of_layout {code : List K} {l : Layout} {r : Range} (h : r.la
         simp only [List.length_zip]; omega
       have between := has.2 _ (List.getElem_mem z)
       simp only [List.getElem_zip, decide_eq_true_eq] at between
-      have four := (by decide : 4 ≤ Spec.Verifier.tableLogFloors[opKeccak]!)
-      rw [getElem!_pos Spec.Verifier.tableLogFloors opKeccak kf] at four
+      have four := (by decide : 4 ≤ LeanVM.Protocol.Verifier.tableLogFloors[opKeccak]!)
+      rw [getElem!_pos LeanVM.Protocol.Verifier.tableLogFloors opKeccak kf] at four
       refine keccakRunsU ?_ ?_
       · dsimp only
         rw [entry]; omega

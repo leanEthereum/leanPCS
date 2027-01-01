@@ -6,8 +6,6 @@ import Mathlib.Data.List.SplitBy
 import Mathlib.Data.List.ReduceOption
 import Batteries.Control.Lemmas
 
-open LeanPCS
-
 /-! # The stack one-hot of constant entries
 
 A stack one-hot of constant entries with two or more entries comes from a stack total whose power is a constant
@@ -21,8 +19,12 @@ entries is a constant only where the kappa has one value (`power_cells`). So eac
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.VerifierCircuit.Universal
-open LeanPCS.Spec.Verifier (Layout tables gpow)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (Layout tables gpow)
 
 attribute [local instance] lexOrd
 
@@ -94,7 +96,7 @@ theorem layOut_single (kappas : List Source) {order order' : Order} {s t : Build
   obtain ⟨_, _, _, e, run⟩ := order_run_bind run
   cases e
   obtain ⟨sizes, _, _, e, run⟩ := order_run_bind run
-  generalize Spec.Verifier.stackOffsets _ = offsets at run
+  generalize LeanVM.Protocol.Verifier.stackOffsets _ = offsets at run
   obtain ⟨indices, _⟩ := offsets
   dsimp only at run
   obtain ⟨groups, o1, u1, hg, run⟩ := order_run_bind run

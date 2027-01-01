@@ -10,13 +10,11 @@ On a satisfying witness: a port's limbs are its values' words (`portLimbsOk_val`
 public input whose words are the statement limbs' and whose bits are the public bits (`stmtPort_public`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 open Base.Keccak (flatMap_chunk_getD)
 
 variable {c : Layout.Circuit} {F : Flow} {w : Nat → K} {tr : Trace}

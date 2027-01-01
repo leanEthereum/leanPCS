@@ -5,8 +5,6 @@ public import VerifierCircuit.Proof.FinishRowCheck
 import Std.Data.TreeMap.Lemmas
 import Mathlib.Tactic.IntervalCases
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

@@ -2,7 +2,7 @@
 module
 
 public import Mldsa.Link.Sat
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.CharP.Basic
 
@@ -28,13 +28,11 @@ inputs (bits or not), the expressions of `Mldsa.Bits.Gadgets` (`notG_eq`, `xorG_
 (`spec_bit`: `v² = v`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Mldsa.Link
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 
 /-! ## Forced statements -/
 

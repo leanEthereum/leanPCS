@@ -12,20 +12,18 @@ random-permutation model with SHAKE256-320 the sponge over the permutation (`sim
 random-oracle model of the Merkle-lazy games (`runRom (simulateQ (lazyImpl plainBase) (embedZ X))`), where `H` is a
 random oracle and the indifferentiability simulator answers `π`, `π⁻¹`.
 
-* `realSide_eq`: the first is `LeanPcs.Common`'s real game of the two-oracle transfer (`zkGame_evalDistEq`'s argument);
+* `realSide_eq`: the first is `Common`'s real game of the two-oracle transfer (`zkGame_evalDistEq`'s argument);
 * `romSide_eq`: the second is its random-oracle game (`romWorld_eq`'s);
 * **`transferZ`**: for a game of at most `q` permutation calls (`zCost`: a call of SHAKE256-320 counted by the blocks
   of its padded input), the two output `true` with probabilities within `q² / 2^508`, both ways
-  (`LeanPcs.Common.transfer2_320`).
+  (`Common.transfer2_320`).
 -/
-
-open LeanPCS
 
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa
+open OracleComp OracleSpec LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open LeanPcs LeanPcs.Zk.Masked
 open LeanPcs.Zk (D2Spec HFSpec ZSpec cost_advEmbed cost_simulateQ cost_toRSpec embedZ lazyImpl plainBase realGame2_eq
     relabel runRom simulateQ_embedZ_run toModel toRSpec zCost)
@@ -45,7 +43,7 @@ theorem realSide_eq (X : OracleComp ZSpec α) :
     ← QueryImpl.simulateQ_compose]
   simp only [simulateQ_pure, pure_bind, bind_pure, ← QueryImpl.simulateQ_compose]
   have h := (relabel X []).map Prod.fst
-  rw [show LeanPcs.Protocol.Rpm.logMap state320Equiv.symm [] = [] from rfl] at h
+  rw [show LeanVM.RpmVcv.logMap state320Equiv.symm [] = [] from rfl] at h
   simp only [Functor.map_map] at h
   simpa [StateT.run'_eq] using h.symm
 

@@ -2,15 +2,15 @@ module
 
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.FinishAlgebra
-public import LeanPCS.Spec.VerifierCircuit.Whir
-
-open LeanPCS
+public import Spec.VerifierCircuit.Whir
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.VerifierCircuit.Whir Spec.Field
+open Spec.VerifierCircuit Spec.VerifierCircuit.Whir LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 theorem coordinates_topology (mu : Nat) (qs : List Val) : FixedBuild (coordinates mu qs) := by
   unfold coordinates

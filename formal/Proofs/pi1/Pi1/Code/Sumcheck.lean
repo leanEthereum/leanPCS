@@ -16,13 +16,11 @@ point and last claim are `sumcheckOut` of the rounds' coefficients and challenge
 * `sumcheckRoundPoly_eq`: a round's polynomial is its coefficients read, then `roundPolyE`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Scalar Spec.Transcript Spec.Field Spec.LeanIsa Pi1.Rounds
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Pi1.Rounds
 
 /-! ## The pure parts -/
 

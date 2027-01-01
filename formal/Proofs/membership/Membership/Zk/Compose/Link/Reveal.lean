@@ -17,15 +17,13 @@ words `3i`, `3i + 1`, `3i + 2`, `V = y + c + x c`).
   `y`-words, whatever the circuit's cells (`revealedUniform_lagrange`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open scoped ENNReal
 
 namespace Membership.Zk.Compose
 
-open Spec.Field Spec.Membership
+open LeanVM.Parameters Spec.Membership
 
 /-- Three values as the prover's list. -/
 def revealedList (r : E × E × E) : List E := [r.1, r.2.1, r.2.2]

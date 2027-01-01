@@ -11,13 +11,13 @@ The checks of `booleans` and `bits` meet word 0 only with word 0, new gate outpu
 gate input, so they keep `ZeroPins`.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Count
 
-open Spec.Field Spec.VerifierCircuit Proof
+open LeanVM.Parameters Spec.VerifierCircuit Proof
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A gate with word 0 in its top limb has its first input in the base field. -/
 theorem gate_upper {s t : Builder} {a b c d : Ext} (run : (gate a b c).run s = some (d,t)) (st : Pins.PinState s)

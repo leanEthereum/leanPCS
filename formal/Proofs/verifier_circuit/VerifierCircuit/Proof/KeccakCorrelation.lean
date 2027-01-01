@@ -3,13 +3,13 @@ module
 public import VerifierCircuit.Proof.KeccakCarry
 import Mathlib.Tactic.Ring
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 private theorem round_zero (u v : E) (f : List E) : carryRoundValues 0 [u,v] f =
     [u * f.getD 0 0 + u * f.getD 3 0 + v * f.getD 1 0,v * f.getD 2 0] := by

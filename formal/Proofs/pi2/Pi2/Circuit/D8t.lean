@@ -2,7 +2,7 @@ module
 
 public import Pi2.Circuit.Rounds
 public import Pi2.Circuit.Poly
-public import LeanPCS.Spec.Pi2.Compile.Keccak
+public import Spec.Pi2.Compile.Keccak
 
 /-!
 # D8t's Keccak-f[1600]: the rows' constraints give Keccak-f of the inputs
@@ -22,13 +22,12 @@ two cells of a `d` row's unit; the same formula `c_s + c_(s+1)` at either place)
 `(x − 1, z)` and `(x + 1, z − 1)` and pushes `D`. The last round's Χ rows are those of planes `y' < L` only.
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Keccak LeanPcs.Protocol.KeccakGkr Spec.Pi2.Compile LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2.Compile LeanPcs.Field LeanVM.Protocol.KeccakGkr
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-! ## The formulas of D8t's rows -/
 

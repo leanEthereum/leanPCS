@@ -2,15 +2,17 @@ module
 
 public import VerifierCircuit.Proof.FinishPorts
 import Base.Keccak.Sponge
-public import LeanPCS.Spec.VerifierCircuit.Transcript
-
-open LeanPCS
+public import Spec.VerifierCircuit.Transcript
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.VerifierCircuit Spec.Field Spec.Keccak
+open Spec.VerifierCircuit LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 def byteReverseBit (j : Nat) := 8 * (7-j/8) + j%8
 

@@ -11,8 +11,6 @@ own class or caches it (`Pins.Quiet.descriptor`), so it also keeps it for the wo
 `FrontClasses.walkQuiet`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof

@@ -1,8 +1,6 @@
 module
 
-public import LeanPCS.Spec.VerifierCircuit.Finish
-
-open LeanPCS
+public import Spec.VerifierCircuit.Finish
 
 @[expose] public section
 

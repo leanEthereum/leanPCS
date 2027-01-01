@@ -12,13 +12,13 @@ row or its port (`positionValue_block`, `positionValue_port`). The product of th
 product of all over denominator `i` (`others_mul`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace Pi1.Proof
 
-open Spec.Field Spec.Pi1 Pi1.Statement Finset
+open LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The words `[a.1, a.2)` and `[b.1, b.2)` are apart. -/
 abbrev Apart (a b : ℕ × ℕ) : Prop := a.2 ≤ b.1 ∨ b.2 ≤ a.1

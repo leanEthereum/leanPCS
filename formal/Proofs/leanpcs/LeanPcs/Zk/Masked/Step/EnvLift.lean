@@ -16,8 +16,6 @@ opening run with them is an environment's computation (`toE_lazyOps_hash`, `toE_
 `toE_lazyOps_program`, `toE_lazyOps_note`, `toE_lazyOps_lift`: each is `toE` of the game's).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 open Security
@@ -26,8 +24,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
 variable {α : Type}

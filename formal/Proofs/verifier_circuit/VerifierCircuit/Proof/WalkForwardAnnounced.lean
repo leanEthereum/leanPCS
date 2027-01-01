@@ -2,14 +2,15 @@ module
 
 public import VerifierCircuit.Proof.WalkForwardMiddle
 
-open LeanPCS
-
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
-open LeanPCS.Spec.Verifier (Layout tables tableLogFloors)
-open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables tableLogFloors)
+open LeanVM.Semantics (LeanIsaProgram)
+open LeanVM (bytecodeWords)
 
 theorem ScalarPrefix.unique {xs ys : List E} {a b c : Bytes} (x : ScalarPrefix xs a b) (y : ScalarPrefix ys a c)
     (length : xs.length=ys.length) : xs=ys ∧ b=c := by

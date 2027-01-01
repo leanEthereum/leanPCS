@@ -10,8 +10,6 @@ import VerifierCircuit.Proof.SizesUAnnouncedReplay
 import VerifierCircuit.Proof.SizesUStackReplay
 import VerifierCircuit.Proof.SizesURowCountReplay
 
-open LeanPCS
-
 /-! # The one-hots of the size gadget at the recorded values
 
 Each run of the size gadget reads the one-hots of the level-0 lanes and of the tree height of each level at their own
@@ -24,9 +22,11 @@ the honest run from the cleared builder (`OneHot.new_hints`, `Stacking.new_hints
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit
-open LeanPCS.Spec.Verifier (Layout tables)
-open LeanPCS.Spec.VerifierCircuit.Universal (Range)
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Layout tables)
+open Spec.VerifierCircuit.Universal (Range)
 
 private theorem bind_some {α β : Type} {f : Build α} {g : α → Build β} {s t : Builder} {b : β}
     (run : (f >>= g).run s = some (b, t)) : ∃ a u, f.run s = some (a, u) ∧ (g a).run u = some (b, t) := by
@@ -72,7 +72,7 @@ theorem OneHot.new_hints {s t : Builder} (hs : Allocated s) {low high value : Na
 /-- Each run of `Stacking.new` at the hints of a class reads the one-hots of the stack log and of the level-0 lanes at
 their values, at each assignment that agrees with its end values. -/
 theorem Stacking.new_hints {s t : Builder} (hs : Allocated s) {memory : OneHot} {heights : List OneHot} {l : Layout}
-    (window : Spec.Verifier.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ Spec.Verifier.Whir.maxLogStack)
+    (window : LeanVM.Parameters.Whir.minLogStack ≤ l.stackLog ∧ l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
     (push : l.push.length = (tables.map (·.flushes.push.length)).sum)
     (pull : l.pull.length = (tables.map (·.flushes.pull.length)).sum)
     (hm : OneHotBound memory s) (hh : ∀ o ∈ heights, OneHotBound o s) (heightCount : tables.length ≤ heights.length)
@@ -81,7 +81,7 @@ theorem Stacking.new_hints {s t : Builder} (hs : Allocated s) {memory : OneHot} 
     (heightsReads : ∀ w, Agrees w s → List.Forall₂ (OneHotReads w) heights hs')
     (fits : stackTotal l.logBytecode m hs' ≤ 2 ^ l.stackLog) {st : Universal.Stacking}
     (run : (Universal.Stacking.new memory heights l).run s = some (st, t)) :
-    Allocated t ∧ Keeps s t ∧ StackingBound st t ∧ Spec.Verifier.Whir.minLogStack ≤ st.stack.low ∧
+    Allocated t ∧ Keeps s t ∧ StackingBound st t ∧ LeanVM.Parameters.Whir.minLogStack ≤ st.stack.low ∧
       st.stack.high ≤ l.stackLog ∧
       ∀ w, Agrees w t → OneHotReads w st.stack st.stack.value ∧ OneHotReads w st.lanes st.lanes.value := by
   have cs := clearBuilder_allocated hs
@@ -149,7 +149,7 @@ theorem sizesOf_hints {r : Range} {code : List K} {l : Layout} (hr : r.layout co
     ∀ w, Agrees w t → OneHotReads w x.1.stacking.stack x.1.stacking.stack.value ∧
       OneHotReads w x.1.rate x.1.rate.value ∧ OneHotReads w x.1.stacking.lanes x.1.stacking.lanes.value ∧
       (∀ slot ∈ x.1.ladder.levels, OneHotReads w slot.height slot.height.value) ∧
-      ∃ levels, Spec.Verifier.Whir.ladder x.1.stacking.stack.value x.1.rate.value = some levels ∧
+      ∃ levels, LeanVM.Parameters.Whir.ladder x.1.stacking.stack.value x.1.rate.value = some levels ∧
         configAt x.1.ladder x.1.stacking.stack.value x.1.rate.value = some ⟨x.1.stacking.stack.value, levels⟩ ∧
         LadderReads w x.1.ladder ⟨x.1.stacking.stack.value, levels⟩ := by
   have cLength : c.tableLogHeights.length = tables.length := (fixed_rows_valid fixed).2.1

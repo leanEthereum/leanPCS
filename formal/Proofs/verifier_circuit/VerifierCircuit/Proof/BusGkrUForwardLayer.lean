@@ -13,13 +13,13 @@ Each round of its sumcheck reads the polynomial that is its claim, and the child
 ones, so the check of the layer holds (`layer_padding`).
 -/
 
-open LeanPCS
-
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A replay holds against a stock program that runs the same from each state. -/
 theorem ForwardU.stock {α β : Type} {s : Builder} {t : Transcript} {f : Walk α} {p q : VerifierProgram β}
@@ -154,7 +154,10 @@ theorem layer_padding {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
     fun _ _ re => switchedSumcheck_length _ _ _ re).bind
       fun ⟨x, claim'⟩ u₃ b₃ hb₃ hon₃ s₃ a₃ ⟨⟨hu₃, _, _, reads₃, hx, hcl', kept⟩, lenx⟩ => ?_
   have agrees₃ : Agrees (hints b₃) b₂ := a₃ _ fun _ _ => rfl
-  have named : eval (hints b₃) claim' = Spec.Verifier.polyEval (values.map (eval (hints b₃))) (eval (hints b₃) c) := by
+  have named : eval (hints b₃) claim' = LeanVM.Protocol.Verifier.polyEval (values.map (eval (hints b₃))) (eval (hints
+                                                                                                                 b₃) c)
+                                                                                                                     :=
+                                                                                                                         by
     rw [kept _ fun _ _ => rfl, eval_agrees hcl agrees₃, ecl _ fun _ _ => rfl, eval_agrees (valBound_grow hc s₂) agrees₃]
     congr 1
     exact List.map_congr_left fun x mem => (eval_agrees (valBound_grow (hv x mem) size₂) agrees₃).symm
