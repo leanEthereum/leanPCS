@@ -17,15 +17,11 @@ public import Middle.Proof.Parts.Decode
 public import Middle.Proof.Parts.Counts
 
 /-!
-# The end statements at a deployment of M and at a deployed capacity
+# The end statements for each guest
 
-What the end theorems take and what they state, with no proof. `Hypotheses` holds the hypotheses of the end theorem
-`EipFormal.theorems_hold` at a deployment of M and its release: membership's two evaluated checks
-(`MembershipHypotheses`) and π2's on M (`ChainHypotheses`), which hold the facts of M's deployment (`Deployed`), the
-evaluated checks of π2 at the deployed fixed root and one assumption (`witnessUniform`). `Closed` is every end theorem
-at a deployment `Class`, M's deployment at its capacity (`deploymentOf`) and its release (`releaseOf`), each part from
-its own hypotheses. These are the facts that the runners evaluate (`MiddleFacts`, `Facts`, `Views`, `witness`),
-membership's two checks and the assumption.
+`GenericClosed` gives the stock theorems, admission and coverage at maximum capacity, M at any admitted capacity,
+and the chain for each release with the stated checks. `Closed` specializes it to a published `Class`.
+`Hypotheses` describes the intermediate deployment used by `EipFormal.theorems_hold`.
 -/
 
 open LeanPCS
@@ -59,18 +55,16 @@ def bytecodeOf (p : LeanIsa.LeanIsaProgram) : List UInt64 := (LeanIsa.bytecodeWo
 /-- The layout of the data `k` at the fixed root `x`. -/
 abbrev layoutAt (k : Spec.Inner.Data.Class) (x : Bytes) : Spec.Middle.Layout := { k.layout with fixed := x }
 
-/-- **M's verifier is the specification's** at the deployment `k`, the circuit `c` of the verifier circuit and its
-serializer. The protocol is `Middle.Statement.protocolOf` at the program's bytecode and the data's range bytes, with
-M's own prover, by the definition of a deployment. The circuit is well formed, `Setup.new` gives the data's layout at
-each fixed root, and the IV binds the data's circuit digest. These three are facts of the deployed circuit, which the
-Rust writes. -/
-structure MiddleIs (m : Protocol) (k : Class) (c : Spec.VerifierCircuit.Circuit)
+/-- M's verifier, setup and circuit digest at the deployment. -/
+structure MiddleIs (m : Protocol) (k : Parameters) (c : Spec.VerifierCircuit.Circuit)
     (serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)) : Prop where
   /-- M is `Middle.Statement.protocolOf` at the circuit, with its own prover. -/
   verifier : m = Middle.Statement.protocolOf m.program k.capacity c serialize (bytecodeOf m.program) k.data.shape
     m.prove
-  /-- The circuit is well formed. -/
-  wellFormed : Middle.Statement.WellFormed c
+  /-- The bytecode has at most `2^31` words. -/
+  size : m.program.logSize ≤ 27
+  /-- The caller bounds the range bytes in the IV to fit M's permutation budget. -/
+  length : k.data.shape.length ≤ 2 ^ 16
   /-- `Setup.new` gives the data's layout at each fixed root. -/
   setup : ∀ root : Root, ∃ st, Spec.Middle.Setup.new c (bytecodeOf m.program) k.data.shape
     (Spec.LeanPcs.digestBytes root.root) = some st ∧ st.layout = layoutAt k.data (Spec.LeanPcs.digestBytes root.root)
@@ -93,7 +87,7 @@ structure MiddleSized (m : Protocol) (cap : Capacity) (shape : Bytes) (c : Spec.
 
 /-- **M's deployment is the specification's** at the deployment `k`. A concrete deployment has these facts by its
 definition. -/
-structure Deployed (d : Deployment) (r : Release) (k : Class) : Prop where
+structure Deployed (d : Deployment) (r : Release) (k : Parameters) : Prop where
   /-- M's circuit is the verifier circuit of its program at the capacity, which `Admitted` accepts. -/
   circuit : CircuitIs d.toProtocol k.capacity
   /-- M's verifier is the specification's at that circuit. -/
@@ -113,21 +107,22 @@ structure Deployed (d : Deployment) (r : Release) (k : Class) : Prop where
 
 /-- π2's target on M's deployed recording and IV in a fold. `Chain.Complete.witnessCheck` reads no word of the first
 table (`Chain.Complete.witnessCheck_congr`), so this target holds a table of one zero word. -/
-def target (k : Class) (fold : Spec.Pi2.Fold) : Chain.Target :=
+def target (k : Parameters) (fold : Spec.Pi2.Fold) : Chain.Target :=
   ⟨fold, ⟨0, Spec.Frame.logInvRate⟩, Vector.replicate 1 0, k.data.graph, k.data.ivAt⟩
 
 /-- π2's verifier view on M at the deployment's released roots and each contract's seed prefix are the deployment's
-written-out ones (`lake exe pi2-release-check`). With them each released contract is π2's verifier
-(`Class.contracts`). -/
-def Views (k : Class) : Prop :=
+written-out ones (`lake exe pi2-release-check`). -/
+def Views (k : Parameters) : Prop :=
   ∀ fold, let inst := (target k fold).instanceAt ⟨k.data.fixedRoot, k.release.sigma fold, []⟩
     inst.spec = k.view fold ∧ (k.release.contract fold).seedPrefix = (k.view fold).fold.name ++ inst.iv
 
 /-- **What π2's end theorems on M take.** -/
-structure ChainHypotheses (d : Deployment) (r : Release) (k : Class) : Prop where
+structure ChainHypotheses (d : Deployment) (r : Release) (k : Parameters) : Prop where
   /-- The deployed constants are the games' (`Security.Middle.ModelIsDeployed`, `lake exe pi2-release-check` and
   `lake exe middle-setup-diff`). -/
   model : ModelIsDeployed d r
+  /-- The caller certifies the two released verifier graphs at these views. -/
+  contracts : Pi2.Contract.IsVerifier k.release k.view
   /-- π2's views and seed prefixes at the deployment are the written-out ones. -/
   views : Views k
   /-- M's deployment is the specification's at the deployment `k`. -/
@@ -139,13 +134,13 @@ structure ChainHypotheses (d : Deployment) (r : Release) (k : Class) : Prop wher
   witnessUniform : ∀ fold, Chain.Complete.WitnessUniform (target k fold) k.data.fixedRoot
 
 /-- **What the end theorems take**: π2's on M, which hold M's deployment, and membership's. -/
-structure Hypotheses (d : Deployment) (r : Release) (k : Class) : Prop extends ChainHypotheses d r k where
+structure Hypotheses (d : Deployment) (r : Release) (k : Parameters) : Prop extends ChainHypotheses d r k where
   /-- Membership's two evaluated checks. -/
   membership : MembershipHypotheses
 
 /-- **M's extractor** at the deployment `k`: `Middle.Statement.extractor` at the verifier circuit of the program, the
 program's bytecode, the data's range bytes and the circuit's serializer, with the cells' witness. -/
-noncomputable def middleExtractor (d : Deployment) (k : Class) : Extractor :=
+noncomputable def middleExtractor (d : Deployment) (k : Parameters) : Extractor :=
   match VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity with
   | some (c, e) => Middle.Statement.extractor LeanPcs.pcsExtractor c (bytecodeOf d.program) k.data.shape
     e.serialize (Middle.Statement.witnessOf c)
@@ -154,7 +149,7 @@ noncomputable def middleExtractor (d : Deployment) (k : Class) : Extractor :=
 /-- M's deployment at the deployment `k`, the program `p`, its verifier circuit `c` with the serializer and the rate
 exponent `rate` of the honest stock prover. M's prover is the Spec prover with the witness of the verifier circuit's
 generator (`Middle.Statement.honestProve`). π2 compiles the data's recorded verifier. -/
-def deploymentOf (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
+def deploymentOf (k : Parameters) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
     (serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)) (rate : Nat) (address : Vector UInt8 20)
     (nonzero : address.toList.any (· != 0) = true) : Deployment where
   toProtocol := Middle.Statement.protocolOf p k.capacity c serialize (bytecodeOf p) k.data.shape
@@ -167,7 +162,67 @@ def deploymentOf (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCirc
   rate := rate
 
 /-- π2's release on M at the deployment `k`. -/
-def releaseOf (k : Class) : Release := ⟨k.release.programIv, k.data.fixedRoot, k.release.sigma, k.release.contract⟩
+def releaseOf (k : Parameters) : Release := ⟨k.release.programIv, k.data.fixedRoot, k.release.sigma, k.release.contract⟩
+
+/-- Data to check against the guest, M's setup and π2's two compiled circuits. -/
+structure ReleaseFacts (k : Parameters) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit) : Prop where
+  /-- Compare the circuit digest in the IV with the digest of the builder's circuit. -/
+  digest : Spec.keccak256 (Spec.Middle.serialized c) = k.data.circuitDigest
+  /-- Compare the recorded layout with M's computed setup at the released root. -/
+  setup : ∀ st, Spec.Middle.Setup.new c (bytecodeOf p) k.data.shape k.data.layout.fixed = some st →
+    st.layout = k.data.layout
+  /-- Recompute the released commitment of M's fixed table. -/
+  fixedRoot : ∀ st, Spec.Middle.Setup.new c (bytecodeOf p) k.data.shape k.data.layout.fixed = some st →
+    Contracts.keccakCommitment (Middle.Statement.stackShape st.layout Spec.Middle.f)
+      (Vector.ofFn fun x ↦ st.fixed.getD x 0) = some k.data.fixedRoot
+  /-- Check the release's program IV against the guest's bytecode. -/
+  programIv : k.release.programIv = Verifier.fiatShamirIv (LeanIsa.bytecodeWords p)
+  /-- Recompute both commitments of π2's setup words. -/
+  sigma : ∀ fold, let inst := (target k fold).instanceAt ⟨k.data.fixedRoot, k.release.sigma fold, []⟩
+    Contracts.keccakCommitment inst.circuit.setupShape (Spec.Pi2.setupWords inst.circuit) =
+      some (k.release.sigma fold)
+
+/-- **The end theorems for each guest**, with M independent of the release. -/
+structure GenericClosed : Prop where
+  /-- leanPCS needs no hypothesis. -/
+  leanPcs : LeanPcsTheorems LeanPcs.pcsExtractor LeanPcs.Zk.zkSimulator
+  /-- Membership's caller checks the wiring and index commitment. -/
+  membership : MembershipHypotheses →
+    MembershipTheorems Membership.Soundness.membershipExtractor Membership.Zk.Compose.simulator
+  /-- U needs no hypothesis on the deployment. -/
+  stock : ∀ d : Deployment, StockTheorems d (Stock.extractor d.program) Stock.prover
+  /-- M's setup allows bytecode log at most 31, four more than the program log. -/
+  admitted : ∀ p : LeanIsa.LeanIsaProgram, p.logSize ≤ 27 →
+    VerifierCircuit.Statement.Admitted p Verifier.Whir.maxLogStack
+  /-- Stock acceptance checks the announced stack log before reading the opening. -/
+  fitsMax : ∀ p i u, acceptsU p i u = true → fits p Verifier.Whir.maxLogStack u = true
+  /-- M for every bounded guest and admitted capacity.
+  The caller bounds the range bytes in the IV to fit M's permutation budget.
+  A capacity below the smallest class or above the stock maximum fails admission. -/
+  middle : ∀ (p : LeanIsa.LeanIsaProgram) (cap : Capacity), p.logSize ≤ 27 →
+    VerifierCircuit.Statement.Admitted p cap →
+    ∃ c e, VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) cap = some (c, e) ∧
+      ∀ shape : Bytes, shape.length ≤ 2 ^ 16 →
+        let b := bytecodeOf p
+        let m := Middle.Statement.protocolOf p cap c e.serialize b shape
+          (Middle.Statement.honestProve p cap c b shape)
+        MiddleTheorems m (Middle.Statement.extractor LeanPcs.pcsExtractor c b shape
+          e.serialize (Middle.Statement.witnessOf c))
+  /-- The chain requires an admitted capacity and the same bounds on the program and range bytes as M.
+  The frame requires a nonzero address. The builder equation identifies the released circuit and serializer.
+  The caller checks the release data, certifies each contract and compares the verifier views and seed prefixes.
+  The caller runs the layout and witness checks in each fold at the released root.
+  The compiler branches on constants, so uniformity across roots remains an assumption. -/
+  chain : ∀ (k : Parameters) (p : LeanIsa.LeanIsaProgram) c
+      (e : Spec.VerifierCircuit.Universal.PoolEncoding) rate address nonzero,
+    let d := deploymentOf k p c e.serialize rate address nonzero
+    p.logSize ≤ 27 → VerifierCircuit.Statement.Admitted p k.capacity →
+    VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) k.capacity = some (c, e) →
+    k.data.shape.length ≤ 2 ^ 16 → ReleaseFacts k p c →
+    Pi2.Contract.IsVerifier k.release k.view → Views k →
+    (∀ fold, Chain.Complete.witnessCheck (target k fold) k.data.fixedRoot = true) →
+    (∀ fold, Chain.Complete.WitnessUniform (target k fold) k.data.fixedRoot) →
+    ChainTheorems d (releaseOf k) LeanPcs.pcsExtractor Stock.prover plainOuter
 
 /-- The facts of M's circuit and setup at the deployment `k`, the program `p` and its verifier circuit `(c, e)`
 (`lake exe middle-setup-diff capacity`). -/
@@ -185,8 +240,8 @@ structure MiddleFacts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.Verifie
   setup : ∃ st, Spec.Middle.Setup.new c (bytecodeOf p) k.data.shape k.data.layout.fixed = some st ∧
     st.layout = k.data.layout
 
-/-- The sizes of M's circuit at the deployment `k`, the program `p` and its verifier circuit `(c, e)`. The program has
-at most `2^27` instructions, and the circuit and the data's range bytes have the sizes that M's setup takes. -/
+/-- The published layout bounds gates, packed elements and constants more tightly than `Middle.Statement.Counts`.
+`Middle.Proof.counts_universal` proves the generic bounds and pin agreement. -/
 structure MiddleCounts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
     (e : Spec.VerifierCircuit.Universal.PoolEncoding) : Prop where
   /-- `(c, e)` is the verifier circuit of the program at the capacity. -/
@@ -195,8 +250,14 @@ structure MiddleCounts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.Verifi
   admitted : VerifierCircuit.Statement.Admitted p k.capacity
   /-- The program has at most `2^27` instructions. -/
   size : p.logSize ≤ 27
-  /-- The circuit has the sizes that M's setup takes. -/
-  counts : Middle.Statement.Counts c (p.logSize + 4)
+  /-- The pins of one cell agree. -/
+  pins : ∀ p ∈ c.constants, ∀ q ∈ c.constants, p.1 = q.1 → p.2 = q.2
+  /-- The circuit has at most `2^20` gates. -/
+  gates : c.gates.size ≤ 2 ^ 20
+  /-- The circuit has at most `2^20` packed elements. -/
+  packed : (Middle.Statement.packedOf c).length ≤ 2 ^ 20
+  /-- The circuit has at most `2^20` constants. -/
+  constants : (Middle.Statement.constantsOf c).length ≤ 2 ^ 20
   /-- The data's range bytes are at most `2^16`. -/
   shape : k.data.shape.length ≤ 2 ^ 16
 

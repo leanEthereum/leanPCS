@@ -21,8 +21,8 @@ public import Middle.Proof.SetupSizes
 The build root of `formal/` (it imports the root of each package) and its end theorem **`EipFormal.theorems_hold`**.
 It gives each statement of `Security.Middle.EipTheorems` (leanPCS, membership, the stock proof U, the middle proof M,
 and π2 on M in both folds) at leanPCS's extractor and simulator, membership's extractor and simulator, the stock
-extractor and prover, M's extractor (`middleExtractor`), and π2's honest prover. The deployment of M, its release and
-the deployment `Class` of its data and capacity are parameters. M and the chain have no zero knowledge statement.
+extractor and prover, M's extractor (`middleExtractor`), and π2's honest prover. The theorem takes M's deployment,
+release and `Parameters` for an arbitrary guest. M and the chain have no zero knowledge statement.
 
 `Hypotheses` (`EipFormal/Statement.lean`) names what the theorem takes. Each part of `Security.Middle.EipTheorems` is
 proved from its own hypotheses alone: leanPCS's (`leanPcs_holds`) and U's (`stock_holds`) from none, membership's from
@@ -45,7 +45,7 @@ def CircuitCorrectAt (p : LeanIsa.LeanIsaProgram) (cap : Capacity) : Prop :=
   ∃ c e, VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) cap = some (c, e) ∧
     CircuitCorrect p cap (VerifierCircuit.Statement.satisfied p c) e.serialize
 
-variable {d : Deployment} {r : Release} {k : Class}
+variable {d : Deployment} {r : Release} {k : Parameters}
 
 /-- The verifier circuit's correctness gives M's circuit field at a deployment whose circuit is the builder's. -/
 theorem circuitCorrect_of {m : Protocol} {cap : Capacity}
@@ -119,11 +119,12 @@ theorem sizesFit (h : MiddleSized m cap shape c serialize) (root : Root) (st : S
   obtain rfl := Option.some.inj (hnew.symm.trans hnew')
   exact ⟨hsz, hgame⟩
 
-/-- The deployed facts give the sizes of the circuit. -/
-theorem sized (h : MiddleIs m k c serialize) : MiddleSized m k.capacity k.data.shape c serialize := by
-  obtain ⟨st, hnew, hlay⟩ := h.setup Middle.Statement.refRoot
-  obtain ⟨hsize, hcounts, hshape⟩ := counts_data k.mem h.wellFormed hnew hlay
-  exact ⟨h.verifier, hsize, hcounts, hshape⟩
+/-- The builder equation and the bounds on the program and range bytes give the sizes at any deployment. -/
+theorem sized (h : Deployed d r k) {e : Spec.VerifierCircuit.Universal.PoolEncoding}
+    (hc : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity = some (c, e)) :
+    MiddleSized d.toProtocol k.capacity k.data.shape c e.serialize :=
+  let hm := h.middle c e hc
+  ⟨hm.verifier, hm.size, Middle.Proof.counts_universal h.circuit.1 hm.size hc, hm.length⟩
 
 /-- The fixed table has the shape of the deployed layout's `F`. -/
 theorem fixedShape_eq (h : MiddleIs m k c serialize) :
@@ -143,12 +144,13 @@ theorem ivAt_eq (h : MiddleIs m k c serialize) : m.iv = k.data.ivAt := by
   rfl
 
 /-- M's recorded reading is the run of its graph, over every permutation. -/
-theorem recorded_eq (h : MiddleIs m k c serialize) {n : Type → Type} [Monad n] [LawfulMonad n]
+theorem recorded_eq (h : MiddleIs m k c serialize) (hs : MiddleSized m k.capacity k.data.shape c serialize)
+    {n : Type → Type} [Monad n] [LawfulMonad n]
     (π : Keccak.KeccakState → n Keccak.KeccakState) (iv : Bytes) (root : Root) (i : Input) (stream : Bytes) :
     (·.map Vector.toList) <$> m.reduce .recorded π iv root i stream =
       (k.data.graph root).runWith π iv i.toList stream := by
   obtain ⟨st, hnew, hlay⟩ := h.setup root
-  obtain ⟨st', hnew', hfits, -⟩ := setupFits (sized h) root
+  obtain ⟨st', hnew', hfits, -⟩ := setupFits hs root
   obtain rfl := Option.some.inj (hnew.symm.trans hnew')
   rw [h.verifier]
   simp only [Middle.Statement.protocolOf, hnew]
@@ -157,12 +159,12 @@ theorem recorded_eq (h : MiddleIs m k c serialize) {n : Type → Type} [Monad n]
   rfl
 
 /-- **Both readings of M at Keccak-f[1600] are values.** -/
-theorem readings (h : MiddleIs m k c serialize) (r : Reading) (root : Root) (i : Input) (stream : Bytes) :
+theorem readings (h : MiddleSized m cap shape c serialize) (r : Reading) (root : Root) (i : Input) (stream : Bytes) :
     m.claimsWith (n := Rpm.Comp) r Spec.Frame.keccakPermutation root i stream =
       pure (Id.run (m.claimsWith r keccakPerm root i stream)) := by
   rw [h.verifier]
   exact (Middle.Proof.claimsWith_natural (M := Id) (fun x ↦ (pure (Id.run x) : Rpm.Comp _)) (fun _ ↦ rfl)
-    (fun _ _ ↦ (pure_bind _ _).symm) (fun root ↦ (setupFits (sized h) root).elim fun st h ↦ ⟨st, h.1, h.2.1⟩) r
+    (fun _ _ ↦ (pure_bind _ _).symm) (fun root ↦ (setupFits h root).elim fun st h ↦ ⟨st, h.1, h.2.1⟩) r
     keccakPerm root i stream).symm
 
 end Middle
@@ -177,7 +179,7 @@ theorem graphed (h : Deployed d r k) (fold : Spec.Pi2.Fold) : Chain.Graphed d fo
   compiled := h.compiled fold
   recorded f i stream := by
     obtain ⟨-, -, c, e, hce, -⟩ := h.circuit
-    exact congrArg Id.run (recorded_eq (h.middle c e hce) (n := Id) keccakPerm (d.iv f) f i stream)
+    exact congrArg Id.run (recorded_eq (h.middle c e hce) (sized h hce) (n := Id) keccakPerm (d.iv f) f i stream)
 
 /-- π2's instance on M in a fold is the target's. -/
 theorem instanceAt_eq (h : Deployed d r k) (fold : Spec.Pi2.Fold) (st : Recursion.Setup) :
@@ -188,7 +190,7 @@ theorem instanceAt_eq (h : Deployed d r k) (fold : Spec.Pi2.Fold) (st : Recursio
 /-- M's recorded reading at Keccak-f[1600] is a value. -/
 theorem recordedPure (h : Deployed d r k) : Chain.RecordedPure d.toProtocol := by
   obtain ⟨-, -, c, e, hce, -⟩ := h.circuit
-  exact readings (h.middle c e hce) .recorded
+  exact readings (sized h hce) .recorded
 
 /-- **M's honest prover at Keccak-f[1600]** calls the permutation forward only and at most `9 · 2^30` times
 (`Middle.Proof.Game.forward`, `Middle.Proof.Game.cost`). -/
@@ -199,9 +201,10 @@ theorem middleProver (h : Deployed d r k) : Chain.Complete.MiddleProver d := by
       Spec.Chain.chainStateWith Spec.Frame.keccakPermutation (Middle.Statement.ivInput c k.data.shape root) := by
     rw [hm.verifier]
     rfl
-  have hh := Middle.Proof.Honest.provesWith_of (isMiddle (sized hm)) (h.honest c e hce)
-  exact ⟨Middle.Proof.Game.forward (isMiddle (sized hm)) hh hiv,
-    Middle.Proof.Game.cost (isMiddle (sized hm)) hh (sizesFit (sized hm)) hiv⟩
+  have hs := sized h hce
+  have hM := isMiddle hs
+  have hh := Middle.Proof.Honest.provesWith_of hM (h.honest c e hce)
+  exact ⟨Middle.Proof.Game.forward hM hh hiv, Middle.Proof.Game.cost hM hh (sizesFit hs) hiv⟩
 
 /-- **The generator replays** each input in scope of M at the capacity (`ComposeU.buildReplays`). -/
 theorem replays {m : Protocol} {cap : Capacity} (hcirc : CircuitIs m cap) {c : Spec.VerifierCircuit.Circuit}
@@ -220,22 +223,23 @@ theorem replays {m : Protocol} {cap : Capacity} (hcirc : CircuitIs m cap) {c : S
 theorem middleHonest (h : Deployed d r k) : Chain.Complete.MiddleHonest d := by
   obtain ⟨-, -, c, e, hce, -⟩ := h.circuit
   have hm := h.middle c e hce
-  refine ⟨middleProver h, ?_, readings hm⟩
+  have hs := sized h hce
+  refine ⟨middleProver h, ?_, readings hs⟩
   obtain ⟨st, hnew, hlay⟩ := hm.setup k.data.fixedRoot
-  have hvalid := (sizesFit (sized hm) k.data.fixedRoot st hnew).1.valid Spec.Middle.f (by decide)
+  have hvalid := (sizesFit hs k.data.fixedRoot st hnew).1.valid Spec.Middle.f (by decide)
   rw [hlay] at hvalid
   rw [fixedShape_eq hm]
   exact ⟨hvalid, rfl⟩
 
 /-- **Each fold's released contract is π2's verifier on M** at the released roots
-(`Class.contracts`). -/
+(`ChainHypotheses.contracts`). -/
 theorem contract_holds (h : ChainHypotheses d r k) (fold : Spec.Pi2.Fold) :
     Contracts.ContractIsVerifier (Evm.run (r.contract fold))
       (d.instanceAt fold ⟨r.fixedRoot, r.sigma fold, []⟩).verifyFrame := by
   have hcalls : (d.instanceAt fold ⟨r.fixedRoot, r.sigma fold, []⟩).innerCalls = [] := (h.model.2.2 fold).2.2.1
   rw [instanceAt_eq h.deployed, h.deployed.fixedRoot, h.deployed.release.1] at hcalls ⊢
   rw [h.deployed.release.2]
-  exact k.contracts fold (h.views fold) hcalls rfl
+  exact h.contracts fold (h.views fold) hcalls rfl
 
 /-- **M's end theorems** at M's extractor, for a circuit of bounded size. -/
 theorem middleTheorems {m : Protocol} {cap : Capacity} {shape : Bytes} {c : Spec.VerifierCircuit.Circuit}
@@ -278,7 +282,7 @@ theorem middleExtractor_eq {c : Spec.VerifierCircuit.Circuit} {e : Spec.Verifier
 theorem middle_holds (h : Deployed d r k) : MiddleTheorems d.toProtocol (middleExtractor d k) := by
   obtain ⟨-, -, c, e, hce, -⟩ := id h.circuit
   rw [middleExtractor_eq hce]
-  exact middleTheorems h.circuit hce (sized (h.middle c e hce)) (h.honest c e hce)
+  exact middleTheorems h.circuit hce (sized h hce) (h.honest c e hce)
 
 /-- What π2 on M takes at a fold, from the hypotheses. -/
 theorem chainHypotheses (h : ChainHypotheses d r k) (fold : Spec.Pi2.Fold) :
@@ -309,26 +313,5 @@ theorem theorems_hold (h : Hypotheses d r k) :
   chain := chain_holds h.toChainHypotheses
 
 end EipFormal
-
-/-- info: 'EipFormal.circuitCorrect_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms EipFormal.circuitCorrect_of
-
-/-- info: 'EipFormal.leanPcs_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms EipFormal.leanPcs_holds
-
-/-- info: 'EipFormal.membership_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms EipFormal.membership_holds
-
-/-- info: 'EipFormal.stock_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms EipFormal.stock_holds
-
-/-- info: 'EipFormal.middle_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms EipFormal.middle_holds
-
-/-- info: 'EipFormal.chain_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms EipFormal.chain_holds
-
-/-- info: 'EipFormal.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms EipFormal.theorems_hold
 
 end

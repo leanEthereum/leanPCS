@@ -2,8 +2,8 @@
 
 # Limitations
 
-What the end statements (`LeanPCS/Security/Middle.lean`, proved at the deployment of the capacity 30 by
-`EipFormal.Xmss.theorems_hold`) do not prove.
+What the end statements (`LeanPCS/Security/Middle.lean`, proved for each guest program of at most `2^27` instructions
+by `EipFormal.genericClosed`, and at the deployment of the capacity 30 by `EipFormal.Xmss.theorems_hold`) do not prove.
 
 ## The two key assumptions
 
