@@ -1,15 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The bus phase of three classes of one program, with bus depths 19, 20 and 21, table sumchecks of 14, 15 and 16
-//! rounds and KECCAK heights 9, 10 and 11, in the range from the floors to the largest of them. The classes share one
-//! circuit, each class's values are those of the circuit of its class alone with zeros past its sizes, and a changed
-//! scalar of an active unit breaks it.
+//! The bus phase of the prepared guest's run at two rates, in the range of the capacity of its stack log. The classes
+//! share one circuit, each class's values are those of the circuit of its class alone with zeros past its sizes, and a
+//! changed scalar of an active unit breaks it.
 
 #[path = "support/classes.rs"]
 mod classes;
-use classes::{input, program, proof};
-use lean_vm_core::cpu::public_input_bytes;
+use classes::{program, proof, public_input};
 use leanvm_rec_1::circuit::Circuit;
-use leanvm_verifier::layout::{BUS_BITS, Layout, MIN_LOG_MEMORY, N_TABLES, TABLE_LOG_FLOORS};
+use leanvm_verifier::layout::{Layout, N_TABLES, TABLE_LOG_FLOORS};
 use leanvm_verifier::{E, MAX_STACKED_LOG, N_BUS_TREES, Summary, VerifierError, verify_execution};
 use leanvm_verifier_circuit::builder::{Val, record};
 use leanvm_verifier_circuit::bus::{table_sumcheck, verify_bus_balance};
@@ -50,7 +48,7 @@ fn bus_phase(range: &Range, class: &Shape, bytes: &[u8]) -> (Circuit, bool, Vec<
     let bytecode = program().bytecode();
     let layout = range.layout(bytecode).expect("an admitted range");
     let (values, circuit, witness) = record(|| {
-        let input = public_words(&public_input_bytes(&input()));
+        let input = public_words(&public_input());
         let mut transcript = Transcript::new(bytes, bytecode.fiat_shamir_iv(), input);
         let (counts, rows) = front(&mut transcript, &layout, range, class);
         let placements = Placements::new(&counts, &layout);
@@ -81,7 +79,7 @@ fn bus_phase(range: &Range, class: &Shape, bytes: &[u8]) -> (Circuit, bool, Vec<
         .map(|values| values.iter().map(|value| value.value()).collect())
         .collect()
     });
-    let public: Vec<u64> = (public_input_bytes(&input()).as_chunks::<8>().0.iter())
+    let public: Vec<u64> = (public_input().as_chunks::<8>().0.iter())
         .map(|word| u64::from_be_bytes(*word))
         .collect();
     let satisfied = circuit.check(&witness, &public).is_ok();
@@ -95,7 +93,8 @@ fn tampers(summary: &Summary) -> [(usize, VerifierError); 4] {
     let rounds = layout.table_log_heights.iter().max().expect("a table");
     let width: usize = layout.tables.iter().map(|table| table.width()).sum();
     let bytecode_value = summary.keccak_scalars.start - width - 3 * rounds - 1;
-    let last_child = bytecode_value - 2 * BUS_BITS - 7;
+    // The three memory values and the two final counters lie between the last child and the bytecode value.
+    let last_child = bytecode_value - 6;
     [
         (13, VerifierError::GkrLayer(0)),
         (last_child - 12, VerifierError::GkrLayer(0)),
@@ -105,20 +104,12 @@ fn tampers(summary: &Summary) -> [(usize, VerifierError); 4] {
 }
 
 #[test]
-#[ignore = "needs a program with hinted counts compiled for the ISA of leanVM 467b974b"]
+#[ignore = "needs LEANVM_GUEST"]
 fn the_bus_phase_follows_each_class_of_a_range() {
-    let proofs = [(1024, 1), (2048, 300), (4096, 600)].map(|counts| proof(counts, 1));
-    let high = Shape::of(&proofs[2].1);
-    let low = Shape {
-        log_memory: MIN_LOG_MEMORY as u64,
-        table_log_heights: TABLE_LOG_FLOORS.to_vec(),
-        log_inv_rate: high.log_inv_rate,
-    };
-    let range = Range {
-        low,
-        high,
-        capacity: MAX_STACKED_LOG,
-    };
+    let proofs = [1, 2].map(proof);
+    let bytecode = program().bytecode();
+    let stack_log = Shape::of(&proofs[0].1).layout(bytecode).unwrap().stack_log;
+    let range = Range::capacity(bytecode, stack_log).unwrap();
     let mut circuits = Vec::new();
     for (bytes, summary) in &proofs {
         let class = Shape::of(summary);
@@ -139,9 +130,10 @@ fn the_bus_phase_follows_each_class_of_a_range() {
             "{class:?}"
         );
         for (position, error) in tampers(summary) {
+            // The root takes 32 bytes for the scalar positions 8 and 9.
             let mut tampered = bytes.clone();
-            tampered[24 * position] ^= 1;
-            let stock = verify_execution(program().bytecode(), &public_input_bytes(&input()), &tampered);
+            tampered[24 * position - 16] ^= 1;
+            let stock = verify_execution(bytecode, &public_input(), &tampered);
             let same = |found: &VerifierError| match (found, error) {
                 (VerifierError::GkrLayer(_), VerifierError::GkrLayer(_)) => true,
                 (found, error) => *found == error,
