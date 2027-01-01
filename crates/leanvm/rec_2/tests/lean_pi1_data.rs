@@ -251,7 +251,9 @@ public import Spec.Pi1.Layout
 
 namespace Spec.Inner.Data.{name}
 
-open Spec.Field Spec.Pi1
+open LeanVM.Parameters Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- π1's layout at the range of the capacity (`Pi1Setup::layout`). -/
 def layout : Layout := {}

@@ -257,10 +257,12 @@ public import Spec.Pi2.Verifier
 
 namespace Spec.Inner.Release.{module}
 
-open Spec.Field Spec.Evm
+open LeanVM.Parameters Spec.Evm
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The program's Fiat-Shamir IV (`Bytecode::fiat_shamir_iv`). -/
-def programIv : Spec.Keccak.Digest256 := #v[{program_iv}]
+def programIv : LeanVM.Protocol.Digest256 := #v[{program_iv}]
 
 {d8t}{s32}/-- π2's setup commitment on π1 in a fold, the root of `σ` (`Pi2Setup::setup`). -/
 def sigma : Spec.Pi2.Fold → Spec.LeanPcs.Commitment
