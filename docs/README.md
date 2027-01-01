@@ -12,7 +12,7 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
   builder, the transcript ports, each upstream check, the height class and the Merkle trees.
 - [`pi1.md`](pi1.md) describes π1 of a stock leanVM proof U, with its circuit, commitments,
   packed χ argument, copy argument, transcript, verifier, prover and soundness.
-- [`recursion.md`](recursion.md): π2v12: the circuit compiler, D8t and S32, the linear copy argument with virtual
+- [`recursion.md`](recursion.md): π2v13: the circuit compiler, D8t and S32, the linear copy argument with virtual
   pushes, the block fold of recursion Fast-Prover/High-Gas, soundness, the contract.
 - [`mldsa.md`](mldsa.md): ML-DSA-87 verification (FIPS 204) as a circuit of membership's gate, proven by
   v5p (v5z without zero knowledge); its figures and what its Lean proves.

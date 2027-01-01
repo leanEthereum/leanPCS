@@ -1,7 +1,7 @@
 # The provers on phones
 
 Time to make what a benchmark needs on chain, on the phone: **its proof plus the aggregation of its leanPCS openings
-into one leanVM proof** (leanVM `6a633f64`'s aggregation, vendored in `crates/upstream`; `mobile/aggregate`, one
+into one leanVM proof** (leanVM's aggregation; `mobile/aggregate`, one
 node). AWS Device Farm; every proof byte-identical to x86's, every opening accepted and every statement equal to
 leanVM's. Medians of 2 rounds (the 4 GB phones: one; an iPhone round is the median of 3 warm proofs), the best build
 (SHA3 where the phone has it), 8 threads (the iPhones: 6). The Pixel 10 and the Pixel 8a measured on 2026-12-28, with
@@ -9,18 +9,20 @@ leanPCS's level 0 in the unique-decoding regime (the openings about 10% larger t
 the other phones on
 2026-12-24 and 25, with level 0 at the Johnson radius and before the SHAKE256 protocol (`h40` and the transcripts as
 SHAKE256): Device Farm no longer offers the Galaxys nor the Pixel 3a, and the iPhones' app is built on a macOS
-runner ([`mobile/ios`](../../mobile/ios/README.md)).
+runner ([`mobile/ios`](../../mobile/ios/README.md)). The aggregation in each figure below is that of the guest
+vendored then (leanVM `6a633f64`'s). The second table below has the three Pixels that ran leanVM's guest at the pin in
+`Cargo.toml`, with membership only.
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas (the proof frame's; without the 21,000 base and the per-frame costs) |
 |---|---|---|---|
 | **Membership** | a value is a leaf of a SHAKE256-320 Merkle tree of depth 32, without revealing which | 314 B | 25,096 |
 | **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (U), by recursion: π1 verifies U, π2 in D8t's rows of 8 proves π1's verifier | 522 B | 38,408 |
-| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 786 B | 58,892 |
+| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 786 B | 58,584 |
 
 Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas).
 
 What the transaction carries is the proof frame: the claim, the 40-byte statement and the PIOP's transcript. The
-openings are not sent: the leanVM proof that aggregates them (318–333 KB) goes to the block.
+openings are not sent: the leanVM proof that aggregates them (340–355 KB) goes to the block.
 
 | Phone | Released | RAM | Membership |
 |---|---|---|---|
@@ -33,6 +35,21 @@ openings are not sent: the leanVM proof that aggregates them (318–333 KB) goes
 | iPhone 13 | 2021 | 4 GB | 14.4 s |
 | Pixel 3a | 2019 | 4 GB | 50.9 s |
 | Galaxy A15 5G | 2023 | 4 GB | 62.0 s |
+
+With leanVM's guest at the pin in `Cargo.toml` (2027-01-01, the mean of 2 rounds, each the median of 3 warm proofs, 8
+threads):
+
+| Phone | Released | RAM | Membership |
+|---|---|---|---|
+| Pixel 11 | 2026 | 12 GB | 6.7 s |
+| Pixel 8a | 2024 | 8 GB | 15.0 s |
+| Pixel 6 Pro | 2021 | 12 GB | 16.0 s |
+
+The Pixel 11 and the Pixel 6 Pro ran the fast provers, and the Pixel 8a ran the low-memory ones. The two rounds of
+the Pixel 8a differ by up to 40% for one build (membership 12.5 s and 17.5 s), so its row is not a comparison with the
+first table. leanVM's own guest at the pinned revision aggregates membership's 3 openings (a proof of 342,048 B) in
+0.94 s on a Pixel 11, 2.45 s on a Pixel 6 Pro and 2.1 to 3.1 s on a Pixel 8a (peak 1.85 GB, against 2.33 GB for the
+guest vendored then).
 
 The recursion's chain (U, π1 and π2, then the aggregation of its six openings) has no phone measurement. Its x86
 figures: `AGENTS.md`, "Numbers".
@@ -98,7 +115,7 @@ them in one leanVM node. On a phone: `BENCH=aggregate NDK=... sh mobile/android/
 --threads 8 --repeat 1 membership.pcs` (likewise `a.pcs`, `b.pcs`; `--memory low` on 4 GB phones); on the iPhone,
 `testAggregation` ([`mobile/ios`](../../mobile/ios/README.md)) with the files in `mobile/ios/pcs/`.
 
-The pipeline's figures are warm proofs, with its per-class setup and the aggregation guest's compilation apart. A
+The pipeline's figures are warm proofs, with its per-class setup and the aggregation's setup apart. A
 process that proves once pays both (each mostly one thread's work); `mobile/e2e` runs the pipeline and the
 aggregation in one process and overlaps them ([`../prover.md`](../prover.md)): `BENCH=e2e NDK=... sh
 mobile/android/build.sh`, then `LEANVM_GUEST=xmss8.guest ./e2e_base --once` (`--memory low` on 4 GB phones). Not yet

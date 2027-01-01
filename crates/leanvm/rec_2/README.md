@@ -6,17 +6,17 @@ A leanVM guest's proof verified on the EVM by recursion. U is the stock leanVM p
 (`guest`), and π1 is `crates/leanvm/rec_1`'s proof that the stock verifier accepts U; π2 is a univariate SNARK of π1's
 verifier minus its openings. Its circuit (`circuit`) is compiled
 from π1's recorded verifier graph (`inner`) and also hashes each of π1's three PCS claims, `h40("leanPCS-claim", c)`, in
-one of two layouts: **Slow-Prover/Low-Gas**, D8t's rows of 8 at `2^23` positions (transcript `leanvm-rec-pi2v12`), and
+one of two layouts: **Slow-Prover/Low-Gas**, D8t's rows of 8 at `2^23` positions (transcript `leanvm-rec-pi2v13`), and
 **Fast-Prover/High-Gas**, S32's rows of 32 at `2^22` with the block fold (`PI2_ROWS=32`, `pi2::verifier::Fold`;
-transcript `leanvm-rec-pi2v12-block`). π2 is **π2v12** (IV tag `leanvm-rec-iv-v7`; the IV binds the width and the
+transcript `leanvm-rec-pi2v13-block`). π2 is **π2v13** (IV tag `leanvm-rec-iv-v7`; the IV binds the width and the
 layout; π1's and π2's transcripts are one chain, `evm_link::chain`): the linear copy argument with virtual pushes (one
 claim on `Q`, the setup `σ` alone) as the PIOP contract of a leanPCS proof frame (`pi2::contract`): it runs π2's
 verifier on `claim ‖ transcript` and returns `pcs_statement` of π1's three claims (their hashes read from the
 transcript) and π2's three.
 
 One deployment of π1 proves each run of a guest program with a stack log of at most its capacity
-(`pipeline::CAPACITY`, 30), at each stock rate. On the prepared guests (`mobile/e2e/stock-guest`) at 8, 128 and 400
-signatures and at the rates 1/2 and 1/4, a proof frame has 522 B and 38,408 gas in D8t, 786 B and 58,892 gas in S32
+(`pipeline::CAPACITY`, 32), at each stock rate. On the prepared guests (`mobile/e2e/stock-guest`) at 8, 128 and 400
+signatures and at the rates 1/2 and 1/4, a proof frame has 522 B and 38,408 gas in D8t, 786 B and 58,584 gas in S32
 ([`AGENTS.md`](../../../AGENTS.md), "Numbers"). Design: [`docs/recursion.md`](../../../docs/recursion.md) (π2, its
 circuit and PIOP), [`docs/pi1.md`](../../../docs/pi1.md) (π1) and [`docs/frame.md`](../../../docs/frame.md) (the
 proof frame).

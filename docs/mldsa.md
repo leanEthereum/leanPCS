@@ -70,8 +70,8 @@ allows `2^23` (`Variant::Plain.max_log_rows()`).
 The frame, its gas, the contract's code and the soundness: AGENTS.md, "Numbers" (the ML-DSA-87
 column). End to end on an Apple M4 Max, 8 threads (`bench.sh`, the medians of 3 interleaved runs, 2026-12-28, the
 `2^23`-row circuit): **2.60 s**, the proof 2.13 s (peak 6.02 GiB) and the aggregation of its three openings
-(`mobile/aggregate`) 0.46 s (2.61 GB). The setup a key at `2^23` rows: the circuit 0.10 s, the index 0.68 s. The three
-claims are on `W` (`2^24` words), the key's index (`2^24`) and `T` (`2^27`).
+(`mobile/aggregate`, the guest vendored then) 0.46 s (2.61 GB). The setup a key at `2^23` rows: the circuit 0.10 s,
+the index 0.68 s. The three claims are on `W` (`2^24` words), the key's index (`2^24`) and `T` (`2^27`).
 
 `cargo bench -p mldsa_circuit --bench mldsa` (the prover),
 `cargo test --release -p mldsa_circuit --test gas -- --ignored --nocapture` (the gas, on the test EVM),

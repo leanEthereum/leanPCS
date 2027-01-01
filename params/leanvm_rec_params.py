@@ -1,5 +1,5 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""The recursion of docs/recursion.md: pi2v12's soundness round by round on the circuit of pi1's verifier, W and Q each
+"""The recursion of docs/recursion.md: pi2v13's soundness round by round on the circuit of pi1's verifier, W and Q each
 binding one codeword (leanPCS's level 0 in the unique-decoding regime), in D8t's rows of 8 (recursion
 Slow-Prover/Low-Gas, N = 2^23) and in S32's rows of 32 with the block fold (recursion Fast-Prover/High-Gas, N = 2^22).
 pi1's own rounds are in docs/pi1.md.
@@ -61,7 +61,7 @@ def pi2_rounds(log_n, row):
 
 def pi2_block_rounds(log_n, row):
     """pi2's rounds with the block fold (Fast-Prover/High-Gas, docs/recursion.md; transcript
-    `leanvm-rec-pi2v12-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
+    `leanvm-rec-pi2v13-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
     the half row's row / 2 values b(w_{r-1} + x), then ρ and one claim on W at (ρ, …, ρ^(row/4), w_{r-1} + x, w_r, …),
     the values' fold of degree row / 2 − 1 (15 / |E| in rows of 32). One claim on W, so no term for two claims on one
     table."""

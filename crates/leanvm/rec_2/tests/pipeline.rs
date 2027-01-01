@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The recursion end to end, from a prepared guest (leanVM 9d50c92a3's frontend, `mobile/e2e/stock-guest`) to π2's
+//! The recursion end to end, from a prepared guest (leanVM 179bd99f's unified guest, `mobile/e2e/stock-guest`) to π2's
 //! proof and openings (`leanvm_rec_2::pipeline`), timed: U, π1's proof (with its three openings), π2's witness (replayed
 //! on π1's stream from the circuit's witness plan, `circuit::plan`), π2's proof and its three openings. π2 runs on its own
 //! thread from π1's stream on: its witness is replayed while π1's openings run, then its proof waits for them

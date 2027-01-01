@@ -141,7 +141,7 @@ def leanpcs_verifier(input, gas) -> bool:
 |---|---|---|---|---|---|
 | Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 314 bytes | 25,096 | 3 | 157 bits | 156 bits |
 | Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 522 bytes | 38,408 | 6 | – | none |
-| Recursion, Fast-Prover/High-Gas: the same | 786 bytes | 58,892 | 6 | – | none |
+| Recursion, Fast-Prover/High-Gas: the same | 786 bytes | 58,584 | 6 | – | none |
 | ML-DSA-87: a FIPS 204 signature valid under one fixed public key; `msg` is a hash of the signed `μ` | 314 bytes | 25,096 | 3 | 157 bits | none |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
@@ -251,7 +251,7 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 ## Reference Implementation
 
-Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-basic-WHIR/crates/upstream/lean_pcs), leanVM's with the statement hash above and the commitment its root alone.
+Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/main/crates/lean_pcs), leanVM's with the statement hash above and the commitment its root alone.
 
 ## Security Considerations
 

@@ -12,7 +12,7 @@ asserts every pass's proofs against the first's.
 
 `bench.sh` reproduces the EIP draft's benchmarks, membership, recursion Slow-Prover/Low-Gas and recursion
 Fast-Prover/High-Gas (leanVM at `XMSS=8` signatures, π2 in D8t and in S32), and ML-DSA-87. It prepares the guest once
-(`mobile/e2e/stock-guest`: leanVM `9d50c92a3`'s frontend and signatures, the program and the witness of its execution
+(`mobile/e2e/stock-guest`: leanVM `179bd99f`'s unified aggregation guest and signatures, the program and the witness of its execution
 in one file), builds unpinned, then runs the four provers `REPEAT` times interleaved and reports medians: the
 membership figure is `cargo bench -p quotient --bench membership`'s prover total (one cold proof a run, the index
 excluded), each recursion figure the pipeline's total (`tests/pipeline.rs`: U, π1 and π2 with their openings, each run
@@ -75,22 +75,21 @@ Measured not to help: keeping every codeword (gigabytes for tens of milliseconds
 
 ## The aggregation of the openings
 
-`mobile/aggregate` proves a frame's openings in one leanVM node (leanVM `6a633f64`'s aggregation, vendored). Its
+`mobile/aggregate` proves a frame's openings in one leanVM node (leanVM's aggregation, branch `lean-pcs`). Its
 prover makes each opening's hints as a task of the pool, rebuilds the low-memory leaves a chunk a task, and has three
 memory modes (`--memory full|medium|low|auto`, `pcs::whir::Memory`): every mode gives the same proof bytes.
-Measurements: [`mobile/aggregate/README.md`](../mobile/aggregate/README.md); what changed in leanVM's code:
-[`crates/upstream/README.md`](../crates/upstream/README.md).
+Measurements: [`mobile/aggregate/README.md`](../mobile/aggregate/README.md).
 
 ## One process: the recursion and its aggregation (`mobile/e2e`)
 
 A process that proves once pays two setups that the benchmarks leave out. Each is mostly one thread's work: the
 pipeline's per-class setup (π1's setup and recorded verifier, π2's compiler, witness plan and setup commitment)
-and the aggregation guest's compilation (about 1.0–1.5 s). The pipeline reads the stock rate and the execution
+and the aggregation's setup (the parse of the guest that the build embeds). The pipeline reads the stock rate and the execution
 sizes from the prepared guest. At eight signatures the setup took 1.48 s in S32 and 1.37 s in D8t
 (i9-13900K, 8 threads, load 10.4–36.0, medians of three `per circuit` measurements).
 `mobile/e2e` runs U, π1, π2 and the aggregation of the frame's openings in one process and overlaps the setups:
 
-- the guest compiles on its own thread from the start;
+- the guest is parsed on its own thread from the start;
 - U's and π1's proofs run while π2's setup is made (`Pipeline::new_proving`).
 
 ```sh
@@ -109,11 +108,14 @@ process peak was 1.86 GB and 1.75 GB, against 1.90 GB and 1.71 GB (i9-13900K, 8 
 each, medians, load 3.3–4.6).
 
 One process holds the pipeline's tables while it aggregates. Shipping the per-class artifacts (π1's setup, π2's plan,
-adapted circuit and `σ`'s commitment; the compiled guest) would take the setups off the cold path. That is not done.
+adapted circuit and `σ`'s commitment) would take the setups off the cold path. That is not done.
 
 ## Checks of the fast paths
 
-`pcs_claim`'s options on `lean_pcs_prover` (lanes' shapes, codeword kept or not, a commitment in parts) against its
-dense commitment and opening, byte for byte (`lean_pcs::tests`, `tests/lean_pcs_reference.rs`,
+`pcs_claim`'s options on `lean_pcs` (lanes' shapes, codeword kept or not, a commitment in parts, its first
+lane) against its dense commitment and opening, byte for byte (`lean_pcs::tests`, `tests/lean_pcs_reference.rs`,
 `tests/review_deployed_layouts.rs`); the pins above. The workspace's tests also run with
-`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`.
+`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`, three excepted: tests that
+hand a prover a false claim or other words, which its debug assertions refuse first (`pcs_claim`'s
+`changed_openings_are_rejected`, `leanvm_rec_2`'s `v8_attacks`), and an overflow in `leanvm_statement`'s
+`writer_and_channel_agree`.
