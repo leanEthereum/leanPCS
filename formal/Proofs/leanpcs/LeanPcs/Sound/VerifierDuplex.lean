@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Sound.Verifier
-public import LeanPcs.Protocol.Rpm.Duplex
+public import LeanPcs.Protocol.Rpm.Discipline
 
 /-!
 # The duplex discipline of leanPCS's verifier

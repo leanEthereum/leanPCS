@@ -7,7 +7,7 @@ public import LeanPcs.Complete.CostCalls
 public import LeanPcs.Complete.CostRun
 public import LeanPcs.Protocol.OpenWithHash
 public import LeanPcs.Protocol.Rpm.CostBase
-public import LeanPcs.Protocol.Rpm.Duplex
+public import LeanVM.Protocol.Rpm.Duplex
 public import LeanPcs.Protocol.Compile.Rom.Bridge
 public import LeanPcs.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Cost
@@ -37,6 +37,7 @@ open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Paramet
 open LeanVM.Semantics (KeccakState)
 open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.KeccakHash
 open LeanVM.Prover (Script)
+open LeanVM.RpmVcv (duplexP_absorb duplexP_squeeze duplexP_findNonceBelow duplexP_absorbNonce)
 open OracleComp OracleSpec
 
 /-! ## The verifier's program -/
@@ -149,7 +150,7 @@ theorem allQ_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S : 
 theorem duplexP_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S : Option (Script β))
     (sp : Sponge) (cs : List (ℕ × Word)) (roots : List Digest320) {h : List KeccakState}
     (hsp : sp.state ∈ h) :
-    DuplexP (grindRun LeanVM.callKeccakF1600 fuel P S sp cs roots) h fun _ _ ↦ True := by
+    LeanVM.RpmVcv.DuplexP (grindRun LeanVM.callKeccakF1600 fuel P S sp cs roots) h fun _ _ ↦ True := by
   induction P generalizing S sp cs roots h with
   | ret a => trivial
   | fail => trivial

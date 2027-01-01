@@ -61,10 +61,6 @@ noncomputable def grindError : ℝ := 1 / 2 ^ 200
 holds at most `N + 1` rooted states. -/
 def Sized3 (N : Nat) (s : RomSim) (c : RomCache) : Prop := Sized N s c ∧ s.chains.length ≤ N + 1
 
-theorem Sized3.mono {N N' : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) (hN : N ≤ N') :
-    Sized3 N' s c :=
-  ⟨h.1.mono hN, h.2.trans (by omega)⟩
-
 /-- The scalar in the lanes `4` to `6` of an input of `π`: where a duplex input holds the second
 scalar that waits to be absorbed. -/
 def secondOf (x : Common.KState320) : E :=

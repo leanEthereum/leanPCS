@@ -387,9 +387,6 @@ theorem lookF_sqIn_of_fresh {ℓ : Log dw} {u : KeccakState} (hu : Fresh ℓ u) 
 theorem fIns_append_inr (ℓ : Log dw) (s u : KeccakState) : fIns (ℓ ++ [.inr (s, u)]) = fIns ℓ ++ [s] := by
   simp [fIns]
 
-theorem fIns_append_inl (ℓ : Log dw) (p : Bytes × Digest dw) : fIns (ℓ ++ [.inl p]) = fIns ℓ := by
-  simp [fIns]
-
 theorem fresh_of_not_badF {ℓ : Log dw} {s u : KeccakState} (h : ¬ BadF ℓ s u) :
     Fresh (ℓ ++ [.inr (s, u)]) u := by
   intro y hy hc

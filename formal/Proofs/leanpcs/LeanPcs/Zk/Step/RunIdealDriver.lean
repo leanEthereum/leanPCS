@@ -4,7 +4,7 @@ public import LeanPcs.Zk.Step.RunIdealOpening
 public import LeanPcs.Zk.Step.RunIdealOpeningCoins
 public import LeanPcs.Zk.Step.RunIdealPlant
 public import LeanPcs.Zk.Step.RunIdealSeed
-public import LeanPcs.Protocol.Compile.Rom.Complete
+public import LeanVM.Protocol.Compile.Rom.Complete
 
 /-!
 # The driver against the ideal driver: the pieces
@@ -579,7 +579,7 @@ theorem nonceIn_inj {base : KeccakState} {pend : List (E × Nat)} {g : Option E}
       (Rom.duplexOf (Rom.capOf base)
         (pend ++ [(LeanVM.Prover.nonceOf m, dsPowNonce)])) pend.length = LeanVM.Prover.nonceOf m :=
     fun m ↦ slotE_append _ _ hpend _ _
-  exact LeanPcs.Protocol.Compile.Rom.nonceOf_inj hn hn' ((e n).symm.trans (h2.trans (e n')))
+  exact LeanVM.Protocol.Compile.Rom.nonceOf_inj hn hn' ((e n).symm.trans (h2.trans (e n')))
 
 /-- The inputs of the nonces have one capacity. -/
 theorem nonceIn_cap (base : KeccakState) (pend : List (E × Nat)) (g : Option E) (n n' : Nat) :

@@ -2,15 +2,15 @@ module
 
 public import LeanPcs.Zk.Alg.Cancel
 public import LeanPcs.Zk.Alg.BadConds
-public import LeanPcs.Zk.Alg.BadCount
+public import LeanPcs.Zk.Alg.Conds
+public import LeanPcs.Zk.Alg.Count
 
 /-!
 # The cancelling mask exists outside a small set of challenges
 
 For data in the zero-knowledge layout, a point that hides the data and fold challenges of level `0`
 with no coordinate in `K`, every data difference that is zero at the point is cancelled by a mask
-difference (`exists_cancelling_masks`), unless the challenges are bad (`Bad`). Few challenges are
-bad (`card_bad_le`): at most `15 / |E|` of them.
+difference (`exists_cancelling_masks`), unless the challenges are bad (`Bad`).
 
 The same construction moves the last `17` words (the lanes `47 … 63`) of a row that is not opened
 by any amount, with no data difference and a view that stays zero (`exists_masks_moving_row`).

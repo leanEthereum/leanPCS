@@ -27,7 +27,7 @@ import LeanVM.ToMathlib.List
 /-!
 # The pruned opening of leanPCS's tree
 
-leanPCS's Merkle tree of SHAKE256-320 digests (`Spec/LeanPcs/Verifier.lean`), read back over a
+leanPCS's Merkle tree of SHAKE256-320 digests (`Spec/Schemes/LeanPcsVerifier.lean`), read back over a
 labelling `node level index` of the tree's nodes, consistent along the paths of the positions opened,
 which the levels of `buildTreeM` are (`levelsM_node`):
 
@@ -62,27 +62,6 @@ open LeanVM.Protocol.Compile (Word)
 open LeanVM.Protocol.Compile (Bytes)
 
 /-! ## Bytes read back -/
-
-private theorem lane_flatMap_wordBytes : ∀ (ws : List UInt64) (rest : Bytes) (k : ℕ)
-    (hk : k < ws.length), littleEndianLane (ws.flatMap wordBytes ++ rest) k = ws[k]
-  | w :: ws, rest, 0, _ => by
-    rw [List.flatMap_cons, List.append_assoc, littleEndianLane_wordBytes_append]
-    rfl
-  | w :: ws, rest, k + 1, hk => by
-    rw [littleEndianLane_eq_drop, List.flatMap_cons, List.append_assoc,
-      show 8 * (k + 1) = (wordBytes w).length + 8 * k by
-        rw [wordBytes_length]; ring,
-      ← List.drop_drop, List.drop_left, ← littleEndianLane_eq_drop,
-      lane_flatMap_wordBytes ws rest k (by simpa using hk)]
-    rfl
-
-private theorem length_flatMap_wordBytes (ws : List UInt64) :
-    (ws.flatMap wordBytes).length = 8 * ws.length := by
-  induction ws with
-  | nil => rfl
-  | cons w ws ih =>
-    rw [List.flatMap_cons, List.length_append, ih, wordBytes_length, List.length_cons]
-    ring
 
 /-- A digest is read from the back of the bytes. -/
 theorem takeDigestBack_digestBytes (d : Digest320) (rest : Bytes) :

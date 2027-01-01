@@ -137,12 +137,6 @@ theorem SentRow.cons {n : Nat} {τ : GHistory n} {g : Bytes} (y : (q : GMove n) 
   obtain ⟨before, after, ps, opened, row, rfl, hrow, hg⟩ := h
   exact ⟨y :: before, after, ps, opened, row, rfl, hrow, hg⟩
 
-theorem SentRowAt.cons {n : Nat} {τ : GHistory n} {q : GMove n} {g : Bytes}
-    (y : (q : GMove n) × q.Answer) (h : SentRowAt τ q g) : SentRowAt (y :: τ) q g := by
-  rcases h with h | ⟨τ₀, ps, opened, row, rfl, hq, hrow, hg⟩
-  · exact .inl (h.cons y)
-  · exact .inr ⟨y :: τ₀, ps, opened, row, rfl, hq, hrow, hg⟩
-
 /-- **A row that a history of the script's moves sends for the matrix `0`**: a row of a `rows`
 move that directly follows a `query` answered by the matrix `0`, among those paired with the
 positions of the answer. -/

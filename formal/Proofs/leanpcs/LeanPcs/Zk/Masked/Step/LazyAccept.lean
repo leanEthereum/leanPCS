@@ -1,6 +1,6 @@
 module
 
-public import LeanPcs.Zk.Masked.Stop.LazyWalk
+public import LeanPcs.Zk.Masked.Step.LazyWalk
 public import LeanPcs.Zk.Masked.Step.LazyOracle
 public import LeanPcs.Zk.Masked.Step.M2Defs
 public import LeanPcs.Zk.Masked.Step.Strategy

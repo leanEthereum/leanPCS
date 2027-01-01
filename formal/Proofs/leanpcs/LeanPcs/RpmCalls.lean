@@ -22,7 +22,7 @@ over them:
 * `pcsKit`: the transfer's reading of the hash (`LeanPcs.Protocol.Rpm.SpongeKit`), on states with a digest
   part of 40 bytes, with its laws (`pcsKit_laws`); `pcsCallsOverRandomPermutation` is its real world
   (`pcsCallsOverRandomPermutation_eq`);
-* `pcsBlocks`: the permutation calls of a call (`pcsBlocks_shake`, `pcsBlocks_chain`);
+* `pcsBlocks`: the permutation calls of a call (`pcsBlocks_shake`);
   `pcsDetRun`: a deterministic adversary then a computation over the calls, against the lazily
   sampled permutation, the experiment of the transfer (`LeanPcs.Sound.Rpm.Transfer`);
 * `pcsEvaluations`: the hash evaluations a transcript of permutation queries holds.
@@ -242,10 +242,6 @@ theorem pcsBlocks_inl (x : Bytes) :
 /-- A SHAKE256-320 hash of `n` bytes costs `⌊n / 136⌋ + 1` permutation calls. -/
 theorem pcsBlocks_shake (x : Bytes) : pcsBlocks (.inl (x ++ [shakeTag])) = x.length / 136 + 1 := by
   rw [pcsBlocks_inl, Common.tagSplit_concat (t := shakeTag) (by decide)]
-
-/-- A chain hash of `n` bytes costs `⌊n / 136⌋ + 1` permutation calls. -/
-theorem pcsBlocks_chain (x : Bytes) : pcsBlocks (.inl (x ++ [chainTag])) = x.length / 136 + 1 := by
-  rw [pcsBlocks_inl, Common.tagSplit_concat (t := chainTag) (by decide)]
 
 /-! ## The transfer -/
 

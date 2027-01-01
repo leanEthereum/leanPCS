@@ -20,7 +20,7 @@ public import LeanVM.Protocol.Compile.SpecRules.Bind
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Whir.NovelCode
-public import LeanPcs.Protocol.Whir.Sound.Novel
+public import LeanVM.Protocol.Whir.Sound.Novel
 public import LeanVM.Protocol.Whir.Sound.Lanes
 public import LeanVM.Protocol.Whir.NovelBasis
 public import Spec.Verifier.Lib

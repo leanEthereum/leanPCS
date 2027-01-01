@@ -265,8 +265,8 @@ systemd-run --scope -p MemoryMax=56G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above without `Plain
-Mldsa` is 12,314 jobs (12,488 with them, 12,720 with every executable of `Test/` besides), about 3 min (187 s for all
-12,720) on 32 threads of an AMD EPYC 9355P (its critical path, through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A
+Mldsa` is 12,300 jobs (12,474 with them, 12,706 with every executable of `Test/` besides), about 3 min (187 s for all
+12,706) on 32 threads of an AMD EPYC 9355P (its critical path, through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A
 module is rebuilt when the public part of one it imports changes: an edit to a comment rebuilds its module alone; a
 new statement in a low module (`Base.Facts`) rebuilds the 649 modules above it, about 2 min (110 s). Build from
 `Proofs/all` only: Lake reads `packagesDir` of the root package alone.

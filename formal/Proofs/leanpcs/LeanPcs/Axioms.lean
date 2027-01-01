@@ -77,7 +77,6 @@ public import LeanPcs.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Cost
 import LeanPcs.Protocol.Compile.Prog
 import LeanPcs.Protocol.Compile.Prover
-import LeanPcs.Protocol.Compile.Rom.Complete
 import LeanPcs.Protocol.Compile.Rom.Encoding
 import LeanPcs.Protocol.Compile.Rom.Extract
 import LeanPcs.Protocol.Compile.Rom.Final
@@ -104,7 +103,6 @@ import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 import LeanVM.Protocol.EndToEnd.Complete.TableMath
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-import LeanPcs.Protocol.EndToEnd.Front.RingWeight
 public import LeanVM.Protocol.ToArkLib.Whir.Ood
 public import LeanVM.Protocol.Whir.Sound.Prob
 public import Mathlib.RingTheory.SimpleRing.Principal
@@ -138,7 +136,6 @@ import LeanVM.Protocol.RingMap
 import LeanVM.Protocol.RingVerifier
 import LeanPcs.Protocol.Rpm.CostBase
 import LeanPcs.Protocol.Rpm.Discipline
-import LeanPcs.Protocol.Rpm.Duplex
 import LeanPcs.Protocol.Rpm.Game
 import LeanPcs.Protocol.Rpm.Generic
 import LeanPcs.Protocol.Rpm.Kit
@@ -177,7 +174,6 @@ import LeanVM.Protocol.Whir.Sound.Candidates
 import LeanPcs.Protocol.Whir.Sound.Descent
 import LeanPcs.Protocol.Whir.Sound.FoldRound
 import LeanVM.Protocol.Whir.Sound.Lanes
-import LeanPcs.Protocol.Whir.Sound.Novel
 import LeanVM.Protocol.Whir.Sound.Queries
 import LeanPcs.Protocol.Whir.Sound.Spec
 import LeanVM.Protocol.Whir.Sound.Sumcheck
@@ -219,7 +215,6 @@ import LeanVM.ToMathlib.Array
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Nat
-import LeanPcs.WhirProver.Keccak.Reduction
 import LeanVM.Prover.Mle
 import LeanPcs.WhirProver.Ntt
 import LeanPcs.WhirProver.WeightTable
@@ -227,7 +222,6 @@ import LeanVM.Prover.WhirTables
 import LeanPcs.WithHash
 import LeanPcs.Zk.Alg.Bad
 import LeanPcs.Zk.Alg.BadConds
-import LeanPcs.Zk.Alg.BadCount
 import LeanPcs.Zk.Alg.Cancel
 import LeanPcs.Zk.Alg.Conds
 import LeanPcs.Zk.Alg.Count
@@ -311,7 +305,6 @@ import LeanPcs.Zk.Masked.Step.RunIdealStart
 import LeanPcs.Zk.Masked.Step.RunIdealSteps
 import LeanPcs.Zk.Masked.Step.Strategy
 import LeanPcs.Zk.Masked.Stop.IdealEvent
-import LeanPcs.Zk.Masked.Stop.LazyWalk
 import LeanPcs.Zk.Masked.Stop.Real
 import LeanPcs.Zk.Masked.Transfer
 import LeanPcs.Zk.Masked.WithHash

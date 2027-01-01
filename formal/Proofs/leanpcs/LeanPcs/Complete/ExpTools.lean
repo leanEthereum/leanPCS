@@ -221,21 +221,6 @@ def AllOut {α : Type} (P : α → Prop) : Rpm.Coins α → Prop
   | .pure a => P a
   | .query _ k => ∀ i, AllOut P (k i)
 
-namespace AllOut
-
-variable {α β : Type}
-
-/-- A pure coin computation satisfies a predicate its value does. -/
-theorem pure' {P : α → Prop} {a : α} (h : P a) : AllOut P (pure a : Rpm.Coins α) := h
-
-/-- A bind of coin computations whose results satisfy their predicates satisfies the last one. -/
-theorem bind {P : α → Prop} {Q : β → Prop} {f : α → Rpm.Coins β} :
-    ∀ {c : Rpm.Coins α}, AllOut P c → (∀ a, P a → AllOut Q (f a)) → AllOut Q (c >>= f)
-  | .pure a, hc, hf => hf a hc
-  | .query _ _, hc, hf => fun i ↦ bind (hc i) hf
-
-end AllOut
-
 /-- Every coin computation has only outcomes satisfying `True`. -/
 theorem allOut_true {α : Type} : ∀ c : Rpm.Coins α, AllOut (fun _ ↦ True) c
   | .pure _ => trivial

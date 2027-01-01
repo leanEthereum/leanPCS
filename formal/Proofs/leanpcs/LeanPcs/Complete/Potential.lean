@@ -1,14 +1,14 @@
 module
 
 public import LeanPcs.Complete.Honest
-public import LeanPcs.Protocol.Compile.Rom.Complete
+public import LeanVM.Protocol.Compile.Rom.Complete
 
 /-!
 # The rejections of the honest side in the random-oracle model
 
 Against the two random oracles, the honest side (`honestV`) says false only at a proof of work
-whose `2^25` nonces all fail. The potential of the oracles' log bounds it (`powPot`,
-`Compile/Rom/Complete.lean`): over the proof-of-work positions in the log, the chance that the
+whose `2^25` nonces all fail. The potential of the oracles' log bounds it (`powPot`, upstream's
+`LeanVM.Protocol.Compile.Rom.Complete`): over the proof-of-work positions in the log, the chance that the
 untried nonces all fail a grind of `Whir.queryGrindingBits` bits, which every grind of the
 opening is at most.
 
@@ -26,7 +26,7 @@ namespace LeanPcs.Complete
 
 open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanVM.Protocol
 open LeanVM.Semantics (KeccakState)
-open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Protocol.Compile.Rom
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Compile.Rom
 open LeanPcs.Protocol.Rom LeanVM.Protocol.Rom
 open LeanVM.Protocol.EndToEnd.Sound (Moves)
 open LeanVM.Prover (Script nonceOf grindTries)
@@ -90,7 +90,7 @@ theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B 
 bits` bits finds no nonce below the fuel with every query answered from the log `ℓ`, the proof-of-work
 potential of `ℓ` is at least one. -/
 theorem one_le_powPot_of_findNonceBelow {bits fuel b : ℕ} (hfuel : fuel ≤ 2 ^ 64)
-    (hfuel0 : fuel ≠ 0) (hbB : b ≤ bits) {ℓ : Log 4} {sp : Sponge} (hsp : Rom.ProverSp sp)
+    (hfuel0 : fuel ≠ 0) (hbB : b ≤ bits) {ℓ : Log} {sp : Sponge} (hsp : Rom.ProverSp sp)
     (hf : findNonceBelow (lookF ℓ) b sp fuel = some none) : 1 ≤ powPot bits fuel ℓ := by
   have hall' := findNonceBelow_eq_some_none hf
   have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (LeanVM.Prover.nonceOf n) = some r ∧
@@ -153,7 +153,7 @@ theorem one_le_powPot_of_findNonceBelow {bits fuel b : ℕ} (hfuel : fuel ≤ 2 
 /-- **A false of the honest side costs a whole proof of work.** If, on a valid shape, with every
 query answered from the log `ℓ`, the honest side says false, the potential of `ℓ` is at least
 `1`. -/
-theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log 4}
+theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log}
     (h : simulateQ (lookImpl ℓ) (honestV t) = some false) :
     1 ≤ powPot LeanVM.Parameters.Whir.queryGrindingBits grindTries ℓ := by
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := exists_ladder hs

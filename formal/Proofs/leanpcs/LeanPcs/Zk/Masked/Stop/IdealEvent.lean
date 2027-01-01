@@ -1,7 +1,8 @@
 module
 
 public import LeanPcs.Zk.Masked.Step.BadSplit
-public import LeanPcs.Zk.Alg.BadCount
+public import LeanPcs.Zk.Alg.Conds
+public import LeanPcs.Zk.Alg.Count
 public import LeanVM.Protocol.FieldOracle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import Common.FieldLaws
@@ -39,15 +40,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol 
   LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
-
-/-! ## The set -/
-
-/-- Every challenges have a view. -/
-theorem StopView.exists (coins : Level0Coins) : ∃ c, StopView coins c := by
-  unfold StopView
-  split
-  · exact ⟨coins, rfl⟩
-  · exact ⟨{ coins with queries := [] }, rfl, rfl⟩
 
 /-! ## The bounds of the layout -/
 

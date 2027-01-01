@@ -4,7 +4,7 @@ public import LeanPcs.Zk.Masked.Step.RunIdealOpening
 public import LeanPcs.Zk.Masked.Step.RunIdealOpeningCoins
 public import LeanPcs.Zk.Masked.Step.RunIdealPlant
 public import LeanPcs.Zk.Masked.Step.RunIdealStart
-public import LeanPcs.Protocol.Compile.Rom.Complete
+public import LeanVM.Protocol.Compile.Rom.Complete
 public import LeanPcs.Zk.Step.RunIdealDriver
 
 /-!

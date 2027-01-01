@@ -133,12 +133,23 @@ theorem hashBlocks_honestV (t : Ticket) :
       ((allQ_honestV t).mono fun _ h ↦ hashBlocks_le_of_short h)
   exact Common.QueryCostAtMost.mono h (by norm_num)
 
+/-- Over the Keccak calls, the duplex discipline is upstream's (`LeanVM.RpmVcv.DuplexVm`). -/
+theorem duplexVm_iff_rpmVcv {α : Type} (X : OracleComp LeanVM.KeccakCalls α) (h : List KeccakState) :
+    DuplexVm X h ↔ LeanVM.RpmVcv.DuplexVm X h := by
+  induction X using OracleComp.inductionOn generalizing h with
+  | pure a => exact Iff.rfl
+  | query_bind t k ih =>
+    rw [duplexVm_query_bind, LeanVM.RpmVcv.duplexVm_query_bind]
+    rcases t with x | x
+    · exact forall_congr' fun u ↦ ih u h
+    · exact and_congr Iff.rfl (forall_congr' fun y ↦ ih y _)
+
 /-- **The honest side follows the duplex discipline.** -/
 theorem duplexVm_honestV (t : Ticket) : DuplexVm (honestV t) [] := by
-  rw [duplexVm_iff_duplexP]
+  rw [duplexVm_iff_rpmVcv, LeanVM.RpmVcv.duplexVm_iff_duplexP]
   unfold honestV honestWith
   split
-  · exact (duplexP_queryF_bind _ _ _ _).mpr ⟨LeanVM.RpmVcv.admissibleVm_seedInput _ _ _, fun y ↦
+  · exact (LeanVM.RpmVcv.duplexP_queryF_bind _ _ _ _).mpr ⟨LeanVM.RpmVcv.admissibleVm_seedInput _ _ _, fun y ↦
       duplexP_grindRun _ _ _ _ _ _ List.mem_cons_self⟩
   · trivial
 

@@ -13,7 +13,7 @@ permute the sponge, and the PIOPs' Fiat–Shamir chain hashes with the sponge of
 `0x02` (`Spec.Chain`). The two hashes are the sponge over one permutation, with the suffix bytes
 `0x1F` and `0x02` of their paddings. In the random-oracle steps of the proofs they are one lazily
 sampled function from byte strings to 320-bit digests, the suffix byte kept as the last byte of the
-input (`callShake`, `callChain`), beside the permutation (`callPermutation`,
+input (`callShake`), beside the permutation (`callPermutation`,
 `LeanPcs.Protocol.WithHash`): the calls `PcsCalls`, `HashCalls` with a digest of five words. A
 chain call and a SHAKE256 call are distinct queries, whatever their lengths: their inputs end with
 different suffix bytes. And the length of a claim's bytes, the seed's input (`length_claimBytes`).
@@ -45,9 +45,6 @@ def callHash (x : Bytes) : OracleComp PcsCalls Digest320 := liftM (PcsCalls.quer
 
 /-- A call to SHAKE256-320. -/
 def callShake (x : Bytes) : OracleComp PcsCalls Digest320 := callHash (x ++ [shakeTag])
-
-/-- A call to the chain's hash, read to 320 bits (its state is the answer's 40 bytes). -/
-def callChain (x : Bytes) : OracleComp PcsCalls Digest320 := callHash (x ++ [chainTag])
 
 /-! ## The bytes of a claim -/
 

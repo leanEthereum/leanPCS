@@ -2,7 +2,8 @@ module
 
 public import LeanPcs.Zk.Masked.Step.FirstCoeff
 public import LeanPcs.Zk.Masked.Step.BadSplit
-public import LeanPcs.Zk.Alg.BadCount
+public import LeanPcs.Zk.Alg.Conds
+public import LeanPcs.Zk.Alg.Count
 public import LeanVM.Protocol.FieldOracle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import Common.FieldLaws

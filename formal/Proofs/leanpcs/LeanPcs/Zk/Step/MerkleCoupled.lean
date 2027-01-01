@@ -142,18 +142,6 @@ theorem badKeeps {e e' : List Bytes} (he : e.Sublist e') (Y : OracleComp LSpec �
     BadKeeps e e' Y :=
   fun σ s hb w hw ↦ hb.mono he (runL_log_prefix Y σ s w hw)
 
-/-- A list a `mapM` can return has the length of its list. -/
-theorem length_of_mem_support_mapM {ι : Type} {spec : OracleSpec.{0, 0} ι} {κ : Type}
-    (f : κ → OracleComp spec β) : ∀ (l : List κ), ∀ r ∈ support (l.mapM f), r.length = l.length
-  | [], r, hr => by
-    simp only [List.mapM_nil, support_pure, Set.mem_singleton_iff] at hr
-    subst hr
-    rfl
-  | a :: l, r, hr => by
-    simp only [List.mapM_cons, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hr
-    obtain ⟨b, -, bs, hbs, rfl⟩ := hr
-    simp [length_of_mem_support_mapM f l bs hbs]
-
 /-! ## Recording a planted tree -/
 
 /-- The pending leaves once the leaves `L` are recorded are those with `L` planted. -/

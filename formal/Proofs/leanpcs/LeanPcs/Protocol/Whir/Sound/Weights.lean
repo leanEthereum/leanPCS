@@ -22,7 +22,7 @@ public import LeanVM.Protocol.Whir.Sound.Weights
 
 The code of a level and the facts on the verifier's weights are upstream's, in
 `LeanVM.Protocol.Whir.Sound`. This module adds the list bound of a level's rounds
-(`LevelCode.listMax`) and the product loop of `induced_weight` (`foldl_colFactor`).
+(`LevelCode.listMax`).
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound
@@ -59,42 +59,6 @@ variable (P : LevelCode)
 abbrev listMax : ℕ := listBound P.n P.A P.deg
 
 end LevelCode
-
-end
-
-/-!
-## The verifier's weights
-
-The deployed verifier (`LeanPcs.Protocol.Verifier`, transcribing `verify_whir`,
-`crates/verifier/src/whir.rs`) evaluates three kinds of weights at the terminal point. The facts
-on them are upstream's, for example `LeanVM.Protocol.Whir.Sound.isMultiaffine_inducedWeight` and
-`LeanVM.Protocol.Whir.Sound.sum_inducedWeight_mul`. The loop of `induced_weight` over the
-coordinates is a product of column factors (`foldl_colFactor`).
--/
-
-section
-
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanPcs.Field Finset CompPoly CMlPolynomialEval
-open LeanVM.Protocol.KeccakHash (digestHalves)
-
-/-! ### The induced weight -/
-
-/-- The product loop of `induced_weight` over the coordinates from `s`. -/
-private theorem foldl_colFactor (q : ℕ) : ∀ (l : List E) (s k : ℕ) (w : E), l.length ≤ k →
-    (List.zip l ((List.range' s k).map fun i ↦ normVanishingAt i (K.ofBits q))).foldl
-        (fun product (cv : E × K) ↦ product * (1 + cv.1 * ofK (1 + cv.2))) w =
-      w * ∏ i ∈ Finset.range l.length, colFactor q (s + i) (l.getD i 0)
-  | [], _, _, w, _ => by simp
-  | c :: l, s, k + 1, w, h => by
-    rw [List.range'_succ, List.map_cons, List.zip_cons_cons, List.foldl_cons,
-      foldl_colFactor q l (s + 1) k _ (by simpa using h), List.length_cons,
-      Finset.prod_range_succ']
-    simp only [List.getD_cons_zero, Nat.add_zero, List.getD_cons_succ, colFactor, ofK_add]
-    rw [show (ofK 1 : E) = 1 from map_one (algebraMap K E)]
-    have : ∀ i : ℕ, s + 1 + i = s + (i + 1) := fun i ↦ by omega
-    simp only [this]
-    ring
-  | _ :: _, _, 0, _, h => by simp at h
 
 end
 
