@@ -9,9 +9,9 @@ import Test.Common
 `crates/leanvm/rec_2/tests/lean_release_data.rs` writes for the deployment `CLASS` (`xmss`): the
 contract's input on a real proof of the guest and on changed inputs, each with the return of the deployed bytecode on
 revm. On each case of each fold it checks that the bytecode's return is the return of `Spec.Evm.run` of the released
-contract (`Spec.Inner.Release.Class.contract`) and of `Instance.verifyFrame` of π2's instance on π1 at the released roots
-(`Test.Pi2Release.deployed`), and that only the real proof gives its statement. A frame with another statement or a
-revert fails `LEANPCS_VERIFIER`.
+contract (`Spec.Inner.Release.Class.contract`) and of `Instance.verifyFrame` of π2's instance on π1 at the released
+roots (`Test.Pi2Release.deployed`), and that only the real proof gives its statement. A frame with another statement or
+a revert fails `LEANPCS_VERIFIER`.
 -/
 
 open LeanPCS

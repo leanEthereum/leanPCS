@@ -101,7 +101,7 @@ fn gas() {
         .sum();
     let products: usize = spec.groups.iter().map(|g| g.formula.products.len()).sum();
     println!(
-        "M × {}: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; M: {} calls",
+        "π1 × {}: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; π1: {} calls",
         rows(circuit.log_row),
         circuit.log_n,
         circuit.pairs.len(),
@@ -120,7 +120,7 @@ fn gas() {
     let report = contract::measure(&inst, &recorded);
     print!(
         "{}",
-        report.table(&format!("M × {} (real circuit)", rows(circuit.log_row)))
+        report.table(&format!("π1 × {} (real circuit)", rows(circuit.log_row)))
     );
     let stream = sample_stream(recorded.stream_len, 13);
     contract::parity(&inst, &recorded, &contract::claim_of(&[0x5a; 32]), &stream);
@@ -287,7 +287,7 @@ fn end_to_end(max_positions: Option<usize>) {
         .expect("the adapted circuit holds");
     let spec = Spec::of(&circuit);
     println!(
-        "M × {}: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
+        "π1 × {}: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
         rows(circuit.log_row),
         start.elapsed().as_secs_f64(),
         peak_memory()
@@ -495,7 +495,7 @@ fn real_block_fold() {
         let plan = spec.sums.as_ref().expect("rows of 32 plan their formulas");
         let planned = plan.groups.iter().filter(|g| g.is_some()).count();
         println!(
-            "M × S32: {} groups, {planned} planned ({} products, {} shared sums), κ {}",
+            "π1 × S32: {} groups, {planned} planned ({} products, {} shared sums), κ {}",
             spec.groups.len(),
             plan.products.len(),
             plan.pairs.len(),

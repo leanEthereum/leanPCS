@@ -255,13 +255,13 @@ fn run(pipeline: &Pipeline, guest: &Guest, fold: verifier::Fold, threads: usize,
         .sum::<usize>();
     assert_eq!(outer.permutations, chain_perms + claim_perms);
     println!(
-        "M seed_bytes={seed_bytes} chain_calls={chain_calls} chain_permutations={chain_perms} claim_permutations={claim_perms}"
+        "π1 seed_bytes={seed_bytes} chain_calls={chain_calls} chain_permutations={chain_perms} claim_permutations={claim_perms}"
     );
     for (label, fingerprint) in pass.proofs().prints() {
         println!("{label} keccak {fingerprint}");
     }
     println!(
-        "M capacity={} log_inv_rate={} log_memory={} gates={} cells={} keccak_f={} shuffles={} records={} h={} G={} p={} κ={} \
+        "π1 capacity={} log_inv_rate={} log_memory={} gates={} cells={} keccak_f={} shuffles={} records={} h={} G={} p={} κ={} \
          m={} L={} d={} s={} stacks={:?} ends={:?} stream={} graph_nodes={}",
         pipeline.range.capacity,
         guest.class().log_inv_rate,

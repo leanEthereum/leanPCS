@@ -88,7 +88,7 @@ end LeanPCS.Spec.Pi1.Keccak
 /-! ## π1's verifier on a scalar
 
 `crates/leanvm/rec_1/src/verifier.rs` (`verify`, `round`, `seed`, `Claim`, `FOLDS`), on the scalar `S` of
-`Spec.Scalar.Channel S M` as `Spec.Pi1.reduce` is. On `E` with the chain it is the verifier, on the recorder it is the
+`Spec.Scalar.Channel S M`. On `E` with the chain it is the verifier, on the recorder it is the
 graph that π2 compiles.
 
 The transcript is the root of `C1`, the point and the value of the bytecode, and the draw of `α, ζ, γ, u, v`. Then the

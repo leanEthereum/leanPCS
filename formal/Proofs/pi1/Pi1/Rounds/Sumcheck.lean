@@ -10,11 +10,9 @@ open LeanPCS
 /-!
 # The batching sumcheck, generic in its weights
 
-`batch` (`docs/pi1.md` §7) proves `Σ_{u ∈ {0,1}^V} g(u) = target` for
-`g = Σ_k λ^k W_k · C_k`, each `W_k` (the weight of commitment `k`'s combined claim, which the
-verifier computes, `weightAt`) and `C_k` (the stack, zero-extended to `V` variables) a table of
-`2^V` values read multilinearly. Here it is **generic in the weights**: any list of products of two
-tables (`ProdSum`), so a change of the weights changes only the instance.
+The batching sumcheck proves `Σ_{u ∈ {0,1}^V} g(u) = target` for
+`g = Σ_k λ^k W_k · C_k`, each `W_k` and `C_k` a table of `2^V` values read multilinearly. Here it is **generic in the
+weights**: any list of products of two tables (`ProdSum`), so a change of the weights changes only the instance.
 
 * **A round** (`roundCoeffs`): the stream holds `c0, c2`; the round polynomial is
   `q = c0 + (claim + c2) X + c2 X²` (`roundPoly 3 claim none`), so `q(0) + q(1) = claim` by

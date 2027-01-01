@@ -1,5 +1,5 @@
--- Adapted from π1's completeness proof (`Pi1/Complete/Bad/Chain/Recorded.lean`, `Chain/Sponge.lean`,
--- `Y/Sponge.lean`) at `9c933c59a`.
+-- Adapted from the completeness proof of `formal/Proofs/pi1` at `9c933c59a` (`Pi1/Complete/Bad/Chain/Recorded.lean`,
+-- `Chain/Sponge.lean`, `Y/Sponge.lean`).
 module
 
 public import Pi1.Proof.HonestBadEdges

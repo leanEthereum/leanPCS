@@ -288,7 +288,7 @@ fn audit(name: &str, flips: usize, log_width: u8) {
 #[test]
 #[ignore]
 fn audit_pi1() {
-    support::deep(|| audit("M", 24, LOG_WIDTH));
+    support::deep(|| audit("π1", 24, LOG_WIDTH));
 }
 
 /// π2v8's constants on a real circuit (`docs/recursion.md`), from its
@@ -401,7 +401,7 @@ fn audit_v8(name: &str) {
 #[test]
 #[ignore]
 fn audit_v8_constants() {
-    support::deep(|| audit_v8("M"));
+    support::deep(|| audit_v8("π1"));
 }
 
 /// A polynomial as a map from monomials to coefficients (`(a, NONE)` linear, `(a, b)` with `a ≤ b`), in
@@ -852,7 +852,7 @@ fn audit_s32(name: &str) {
 #[ignore]
 fn audit_s32_pi1() {
     support::deep(|| {
-        audit("M", 24, S32_LOG_WIDTH);
-        audit_s32("M");
+        audit("π1", 24, S32_LOG_WIDTH);
+        audit_s32("π1");
     });
 }

@@ -8,7 +8,8 @@ public import Pi1.Proof.BusEq
 
 The challenges of π1 split into the first seven and the tail's (`pr_split_le`). At the first seven the tail reads the
 bus of `bus`, whose pairs sum to the identities at `t` batched by `η` (`tailOf_busSum`), and the combined form of
-`Bus.combine`. So the tail's data are those of π1 (**`tailOf_valid`**), and `tailSound` bounds a tail with a false start.
+`Bus.combine`. So the tail's data are those of π1 (**`tailOf_valid`**), and `tailSound` bounds a tail with a false
+start.
 -/
 
 open LeanPCS

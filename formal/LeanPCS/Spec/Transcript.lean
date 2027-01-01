@@ -4,7 +4,7 @@ public import LeanPCS.Spec.RingTower
 public import LeanPCS.Spec.Chain
 
 /-!
-# π1: the transcript
+# The transcript
 
 `crates/leanvm/statement/src/transcript.rs`: the chain over the stream (`ChainChannel`, on `evm_link::chain`,
 `Spec.Chain`), and the sumchecks every reader of a channel runs (`sumcheck`, `sumcheck_pairs`).

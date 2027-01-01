@@ -27,9 +27,9 @@ the stock proof, or none. -/
 def buildAt (code : List Spec.Field.K) (cap : Capacity) (i : Input) (u : Bytes) : Option (Circuit × Array UInt64) := do
   Spec.VerifierCircuit.Universal.build code (← Spec.VerifierCircuit.Universal.Range.ofCapacity code cap) i u
 
-/-- **π1's prover** with the circuit `c`, the bytecode and the shape's bytes of its setup. It makes the setup at the root
-of `F`, takes the witness of the verifier circuit's generator at the capacity `cap` on the input and the stock proof,
-and runs the Spec prover (`Spec.Pi1.Prover.prove`, the transcription of `crates/leanvm/rec_1/src/prover.rs`). Its
+/-- **π1's prover** with the circuit `c`, the bytecode and the shape's bytes of its setup. It makes the setup at the
+root of `F`, takes the witness of the verifier circuit's generator at the capacity `cap` on the input and the stock
+proof, and runs the Spec prover (`Spec.Pi1.Prover.prove`, the transcription of `crates/leanvm/rec_1/src/prover.rs`). Its
 chain runs over `fs`, its commitments and openings over `π`. -/
 def honestProve {M : Type → Type} [Monad M] (p : LeanIsa.LeanIsaProgram) (cap : Capacity)
     (c : Circuit) (bytecode : List UInt64) (shape : Bytes) (fs π : Spec.Keccak.KeccakState → M Spec.Keccak.KeccakState)

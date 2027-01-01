@@ -3,7 +3,7 @@ module
 public import LeanPCS.Spec.Scalar
 
 /-!
-# π1: the ring switch in tower order
+# The ring switch in tower order
 
 `crates/leanvm/statement/src/ring_tower.rs`: the ring switch's map `Φ = Φ_5 ∘ … ∘ Φ_0`,
 `Φ_j(a) = a + f_j a^(2^(2^j))`; its target `Σ_i x^i Φ(s_i)` through the subfields `F_j = GF(2^(2^j))` of `K`

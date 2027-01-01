@@ -75,7 +75,7 @@ fn both(
 #[ignore = "needs LEANVM_GUEST"]
 fn the_graph_is_the_rust_verifier_on_any_stream() {
     deep(|| {
-        let name = "M";
+        let name = "π1";
         let (pipeline, pass) = pi1_pass(LOG_WIDTH);
         let layout = &pipeline.pi1.layout;
         let recorded = Recording::pi1(layout, pipeline.pi1.iv);

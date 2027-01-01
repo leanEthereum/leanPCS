@@ -7,17 +7,13 @@ public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 
 /-!
-# The basis-`B` coefficients interpolate their values
+# The subset sums turn the factors of the basis
 
-**`basisValue_bCoefficients`**: for `r ≤ 31` and `x < 2^r`, the column of `2^r` values `v` committed as its basis-`B`
-coefficients (`Spec.Pi1.bCoefficients`: the additive transform to novel coefficients, then subset sums) reads back
-`v_x` at `ω_x` (`basisValue`). With `y_l = S^l(ω_x) = ω_(x >> l)` (`iterate_point`), `basisValue c r x` is
-`Σ_k c_k Π_l (k_l ? y_l : 1 + y_l)` (`mleK_eq`); subset-sum stage `l` turns factor `l` from `(y, 1 + y)` into
-`(y, 1)` (`stage_gv`), so after the `r` stages the sum is the novel-basis polynomial `Σ_j d_j X_j(ω_x)` of the novel
-coefficients `d`, which is `v_x` (`Base.Ntt.values_getD_K`, `values_coefficients_K`).
-
-`Spec.Cantor.point` (the univariate verifier's basis of 32 vectors) agrees with `Spec.Membership.point` (the transform's,
-36) below `2^32` (`point_eq_membership`).
+The column of `2^r` values `v` is committed as its basis-`B` coefficients (`Spec.Pi1.bCoefficients`: the additive
+transform to novel coefficients, then subset sums). Its value at `ω_x` is `gv r f c = Σ_k c_k Π_l f_l(bit l of k)`
+with `y_l = S^l(ω_x)` in the factors. Subset-sum stage `l` turns factor `l` from `(y, 1 + y)` into `(y, 1)`
+(`stage_gv`), so after the `r` stages the sum is the novel-basis polynomial `Σ_j d_j X_j(ω_x)` of the novel
+coefficients `d` (`stages_gv`), which is `v_x` (`Base.Ntt.values_getD_K`, `values_coefficients_K`).
 -/
 
 open LeanPCS
@@ -28,8 +24,6 @@ namespace Pi1.Stack
 
 open Spec.Field Finset LeanPcs.Field
 open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
-
-/-! ## The two bases agree (`beta_agree`, `Pi1.Stack.BetaAgree`) -/
 
 /-! ## The multilinear extension as a sum -/
 

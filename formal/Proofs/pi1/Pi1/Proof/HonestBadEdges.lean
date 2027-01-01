@@ -1,5 +1,5 @@
--- Adapted from π1's completeness proof (`Pi1/Complete/Bad/Engine.lean`, `Hits/Engine.lean`, `Hits/Window.lean`,
--- `Bind/Chain.lean`, `Y/Walk.lean`) at `9c933c59a`.
+-- Adapted from the completeness proof of `formal/Proofs/pi1` at `9c933c59a` (`Pi1/Complete/Bad/Engine.lean`,
+-- `Hits/Engine.lean`, `Hits/Window.lean`, `Bind/Chain.lean`, `Y/Walk.lean`).
 module
 
 public import PcsUse.Honest

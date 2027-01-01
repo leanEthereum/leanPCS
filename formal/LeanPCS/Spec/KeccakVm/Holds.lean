@@ -6,9 +6,8 @@ public import LeanPCS.Spec.KeccakVm.Machine
 # The Keccak VM: the statement
 
 `KvHolds program publicInput witness`: `witness` is a valid execution of `program` on `publicInput` (leanVM
-`42422001`'s rule, with the Keccak VM's `SHA3`). It is what π1 proves knowledge of.
-The program is the one whose bytecode tuples (`Program.tuples`) the setup commitment's table holds: π1's contract
-binds the setup commitment, not a program IV.
+`42422001`'s rule, with the Keccak VM's `SHA3`).
+The program is the one whose bytecode tuples (`Program.tuples`) the setup commitment's table holds.
 -/
 
 @[expose] public section
@@ -46,8 +45,8 @@ def Witness.count (program : Program) (w : Witness) (op : Opcode) : Nat :=
   runCount program w.logMemory w.memory op w.steps State.initial
 
 /-- **The Keccak VM's statement**: `program` is a program (`2^logSize ≤ 2^32` instructions) and `witness` is a valid
-execution of it on `publicInput`. π1 binds the program through its setup commitment's bytecode table
-(`Program.tuples`), so the statement takes the program. -/
+execution of it on `publicInput`. The setup commitment's bytecode table (`Program.tuples`) binds the program,
+so the statement takes the program. -/
 def KvHolds (program : Program) (publicInput : Bytes) (witness : Witness) : Prop :=
   program.Valid ∧ ValidExecution program publicInput witness
 

@@ -327,7 +327,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
 #[test]
 #[ignore = "needs LEANVM_GUEST"]
 fn pi1_d8t() {
-    support::deep(|| run("M", 23, (0.85, 0.99), 1 << 24, &[0, 1, 2]));
+    support::deep(|| run("π1", 23, (0.85, 0.99), 1 << 24, &[0, 1, 2]));
 }
 
 /// The claims hashed are as many as fit, the last dropped first: the circuit (π1's, its
@@ -346,7 +346,7 @@ fn pi1_drops_the_last_claim_first() {
         };
         let (hashed, three) = within(1 << 24);
         assert_eq!(hashed, [0, 1, 2]);
-        let two = run("M", 23, (0.75, 0.99), three - 1, &[0, 1]);
+        let two = run("π1", 23, (0.75, 0.99), three - 1, &[0, 1]);
         assert!(two < three);
         let (hashed, one) = within(two - 1);
         assert_eq!(hashed, [0]);
@@ -410,9 +410,12 @@ fn fills() {
             public,
             stream: &stream,
         };
-        for (layout, log_width) in [("D8t", LOG_WIDTH), ("S32", leanvm_rec_2::circuit::compile::S32_LOG_WIDTH)] {
+        for (layout, log_width) in [
+            ("D8t", LOG_WIDTH),
+            ("S32", leanvm_rec_2::circuit::compile::S32_LOG_WIDTH),
+        ] {
             report(
-                "M",
+                "π1",
                 layout,
                 &leanvm_rec_2::circuit::compile::pi2(&recorded, &inputs, log_width),
             );

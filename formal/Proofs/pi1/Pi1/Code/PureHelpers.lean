@@ -8,9 +8,9 @@ public import KeccakVmProofs.UniStatement.FlockBase
 # The verifier's helpers on `E` are pure
 
 On `E` (`Spec.Transcript.ChannelM m`, any lawful monad `m`), every scalar operation of `Spec.Scalar.Channel` is `pure`
-(`const_eq`, `add_eq`, `mul_eq`), so the generic helpers of `LeanPCS/Spec/Scalar.lean` and `Terminal.lean` that only
+(`const_eq`, `add_eq`, `mul_eq`), so the generic helpers of `LeanPCS/Spec/Scalar.lean` that only
 compute are `pure` of the pure transcriptions `KeccakVmProofs` reasons about (`KeccakVmProofs.UniStatement`'s):
-`sumList_eq`, `sumMap_eq`, `eqKernel_eq`, `eqEval_eq`, `dot_eq`, `lagrangeWeights_eq`.
+`sumList_eq`, `sumMap_eq`, `eqKernel_eq`, `eqEval_eq`, `dot_eq`.
 -/
 
 open LeanPCS

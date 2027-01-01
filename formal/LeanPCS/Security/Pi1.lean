@@ -7,8 +7,8 @@ public import LeanPCS.Security.EipTheorems
 
 Each layer has its theorems in its own model. U's theorems are in the stock system's own model (`StockTheorems`). π1's
 statement is `Relation d.program i`, and π1's extractor must return the stock proof U (`Pi1Theorems`). π2 on π1 ends
-at an accepted run of π1's recorded reading at Keccak-f[1600] (`ChainTheorems`, `OuterReduction`). The composition of the
-layers is not a theorem (`formal/LIMITATIONS.md`). π1 and the chain have no zero knowledge statement.
+at an accepted run of π1's recorded reading at Keccak-f[1600] (`ChainTheorems`, `OuterReduction`). The composition of
+the layers is not a theorem (`formal/LIMITATIONS.md`). π1 and the chain have no zero knowledge statement.
 -/
 
 @[expose] public section

@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Lifted from membership's
--- `Membership/Soundness/{ChainBad,ChainWords}.lean` and π1's `Pi1/Sound/Chain/Words.lean`, now its instances.
+-- `Membership/Soundness/{ChainBad,ChainWords}.lean`, now its instances.
 module
 
 public import PcsUse.TranscriptChain

@@ -72,7 +72,7 @@ def pi2_block_rounds(log_n, row):
 
 
 def main():
-    print("== π2's circuit of M's verifier (MEASURED)")
+    print("== π2's circuit of π1's verifier (MEASURED)")
     for label, (used, log_n) in POSITIONS.items():
         print(f"  {label}: {used:,} positions of 2^{log_n} ({100 * used / 2 ** log_n:.1f}%), {PORTS} ports")
     print("\n== each commitment binding one codeword, the rounds alone (params/), not a security level")

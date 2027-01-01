@@ -7,8 +7,8 @@ public import Chain.Complete.Main
 /-!
 # The chain's end theorems
 
-`Hypotheses` names what π2 on π1 takes at one fold. π1's deployment compiles its recorded graph, π1's recorded reading at
-Keccak-f[1600] is a value, the witness check holds at the deployed F root (evaluated) and takes that value at every F
+`Hypotheses` names what π2 on π1 takes at one fold. π1's deployment compiles its recorded graph, π1's recorded reading
+at Keccak-f[1600] is a value, the witness check holds at the deployed F root (evaluated) and takes that value at every F
 root (assumed). From them follows the outer reduction at leanPCS's extractor. The chain's completeness also takes the
 facts of π1's honest prover (`Complete.Pi1Honest`), with π2's honest prover.
 -/

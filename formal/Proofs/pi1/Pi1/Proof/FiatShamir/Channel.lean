@@ -1,4 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved from `Pi1/Code/Channel.lean`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import LeanPCS.Spec.Transcript
@@ -7,8 +7,8 @@ public import Mathlib.Tactic
 /-!
 # The code-level link: the channel's runs
 
-The verifier on `E` runs in `Spec.Transcript.ChannelM m` (`LeanPCS/Spec/Transcript.lean`): a reader of the permutation `π`, the
-errors before the checks, the channel. This file gives, for every lawful monad `m` and every `π`:
+The verifier on `E` runs in `Spec.Transcript.ChannelM m` (`LeanPCS/Spec/Transcript.lean`): a reader of the permutation
+`π`, the errors before the checks, the channel. This file gives, for every lawful monad `m` and every `π`:
 
 * **the run of a channel program** from a channel (`runC`), and its bind, pure, reads and draws as computations of `m`
   (`runC_bind`, `runC_nextScalar`, `runC_nextRoot`, `runC_nextInteger`, `runC_sample`, `runC_sampleWide`,

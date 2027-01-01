@@ -19,8 +19,8 @@ abbrev OuterProver := Spec.Pi2.Instance → Spec.Pi2.Plan → Bytes → Bytes �
 /-- π2's prover over the random permutation (`Spec.Pi2.proveWith`). -/
 def plainOuter : OuterProver := Spec.Pi2.proveWith Rpm.queryPermutation
 
-/-- The frame of π1's proof `m` at the input `i`, with π2's proof from `outer` and the openings of π1 then of π2. None if
-`outer` gives no proof or a number of openings other than three. -/
+/-- The frame of π1's proof `m` at the input `i`, with π2's proof from `outer` and the openings of π1 then of π2. None
+if `outer` gives no proof or a number of openings other than three. -/
 def wrap (outer : OuterProver) (d : Deployment) (fold : Spec.Pi2.Fold) (s : Recursion.Setup)
     (i : Input) (m : Proof) : Rpm.Comp (Option Frame.Attempt) := do
   let claim : Spec.Frame.ResolvedClaim := ⟨d.key, i.toList⟩

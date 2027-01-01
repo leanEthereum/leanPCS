@@ -7,7 +7,7 @@ public import LeanPCS.Spec.Membership.Domain
 # The tags' basis
 
 The tags' Cantor basis is the additive transform's (`tagBasis_eq`), a long kernel check that reads `Spec` alone. It
-has a module of its own, so that a change in pi1's statement or in the proofs before `WitnessFixed` does not run it
+has a module of its own, so that a change in π1's statement or in the proofs before `WitnessFixed` does not run it
 again.
 -/
 

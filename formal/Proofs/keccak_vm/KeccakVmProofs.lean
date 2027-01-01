@@ -7,6 +7,6 @@ public import KeccakVmProofs.UniStatement.FlockFacts
 /-!
 # KeccakVmProofs
 
-The parts of the Keccak VM's arithmetization that `formal/Proofs/pi1` and the modules of `Pi1` it imports read: the
-field, the columns, the stacking and the Flock statement's basic facts.
+The Keccak VM's arithmetization: the field, the columns, the stacking and the Flock statement's basic facts.
+`formal/Proofs/pi1` imports modules of `KeccakVmProofs.UniStatement`.
 -/

@@ -10,7 +10,7 @@ public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
 `KeccakFlockSpec`, what the Keccak VM's relation asks of the Flock column's blocks (`KeccakVmProofs.KeccakVm.Instance`):
 an R1CS on blocks of `2^17` bits, its constant position, the input and output port words of each lane, soundness
 (`step_of_holds`: every block of a column satisfying the predicate holds Keccak-f[1600] of its input port at its output
-port) and completeness (`gen`, `holds_gen`, `in_gen`). Its inhabitant is `KeccakFlock.keccakFlockSpec`.
+port) and completeness (`gen`, `holds_gen`, `in_gen`).
 -/
 
 open LeanPCS

@@ -3,7 +3,7 @@ module
 public import LeanPCS.Spec.Scalar
 
 /-!
-# π1: the domain
+# The domain
 
 `crates/leanvm/univariate/src/domain.rs`: the Cantor basis of `K` and the encodings of `docs/pi1.md` §2.
 
@@ -18,7 +18,7 @@ public import LeanPCS.Spec.Scalar
 The Rust draws the digits and the squares by `std::iter::successors(…).take(count)`, which computes one successor
 past the last it yields; the recorded graph holds those operations, so `digits` and `coordinatesAt` make them too.
 
-The repository's Rust files and `docs/pi1.md` that this text names are those of commit `9c933c59a`.
+The repository's Rust files that this text names are those of commit `9c933c59a`.
 -/
 
 @[expose] public section

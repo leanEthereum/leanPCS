@@ -14,7 +14,7 @@ open LeanPCS
 
 A column of `2^r` rows is committed as its coefficients `c_x` in the basis `B_x = Π_{l<r} (w_l if x_l else 1 + w_l)`,
 `w_0 = X`, `w_{l+1} = w_l² + w_l` (`digitP`), so its value at `t` is the multilinear extension of the coefficients at
-the digits `(w_0(t), …, w_{r−1}(t))` (`digitsE_getD`). A claim at a point whose coordinates are polynomials in `t` is
+the digits `(w_0(t), …, w_{r−1}(t))`. A claim at a point whose coordinates are polynomials in `t` is
 the value at `t` of `mlP f n pt = Σ_{x<2^n} f(x) Π_l (pt_l if x_l else 1 + pt_l)` (`eval_mlP`).
 -/
 

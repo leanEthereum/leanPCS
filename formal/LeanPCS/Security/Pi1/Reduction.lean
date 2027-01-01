@@ -67,7 +67,8 @@ def frameAccepts (d : Deployment) (inst : Spec.Pi2.Instance) (a : Frame.Attempt)
   let contract := fun input ↦ (·.map (Recursion.statementOf inst)) <$> reduceFrame inst input
   Frame.frameAccepts contract Frame.concretePcsStatement a.data a.openings
 
-/-- π1's stream as π2's witness holds it, from the words that `pcs` extracts under `W`'s commitment in the transcript. -/
+/-- π1's stream as π2's witness holds it, from the words that `pcs` extracts under `W`'s commitment in the transcript.
+-/
 def extractStream (d : Deployment) (fold : Spec.Pi2.Fold) (s : Recursion.Setup)
     (pcs : LeanPcs.CommitmentExtractor) (data : Bytes) (log : Rpm.Log) : Option Bytes := do
   let inst := d.instanceAt fold s
@@ -120,8 +121,8 @@ def chainGame (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentE
 /-- An `h40` collision is among the outcome's candidates. -/
 def Collision (o : Outcome) : Prop := ∃ c ∈ o.collisions, Recursion.H40Collision c
 
-/-- **π2 on π1.** An accepted frame gives, by the extraction of π1's stream, three openings and a stream that π1's recorded
-reading accepts at Keccak-f[1600], or an `h40` collision. -/
+/-- **π2 on π1.** An accepted frame gives, by the extraction of π1's stream, three openings and a stream that π1's
+recorded reading accepts at Keccak-f[1600], or an `h40` collision. -/
 def OuterReduction (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentExtractor) : Prop :=
   ∀ a q, Budget a q →
     let game := chainGame d fold pcs a

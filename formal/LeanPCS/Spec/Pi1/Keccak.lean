@@ -321,9 +321,9 @@ end LeanPCS.Spec.Pi1.Keccak
 
 /-! ## The verifier's weights on a scalar
 
-The functions of `packed_chi` that the verifier calls, on the scalar `S` of `Spec.Scalar.Channel S M`, with the Rust names.
-Each operation is an action of `M`, in the order that the Rust runs it, so that the recorded graph is the same. On `E`
-each one gives the value of the pure function of the same name above.
+The functions of `packed_chi` that the verifier calls, on the scalar `S` of `Spec.Scalar.Channel S M`, with the Rust
+names. Each operation is an action of `M`, in the order that the Rust runs it, so that the recorded graph is the same.
+On `E` each one gives the value of the pure function of the same name above.
 -/
 
 namespace LeanPCS.Spec.Pi1.Generic

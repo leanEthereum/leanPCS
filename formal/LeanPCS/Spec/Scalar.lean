@@ -3,7 +3,7 @@ module
 public import LeanPCS.Spec.Chain
 
 /-!
-# π1: what the verifier computes on
+# What the verifier computes on
 
 `crates/leanvm/statement/src/scalar.rs` (`Scalar`), `transcript.rs` (`Channel`) and `multilinear.rs`.
 

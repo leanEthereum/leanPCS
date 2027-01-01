@@ -59,8 +59,7 @@ theorem polyAt_ofK (W : ℕ → ℕ → K) (column : Column) (t : K) :
     Option.getD_some, digitAt_ofK]
   split <;> simp [ofK_add]
 
-/-- The basis-`B` coefficients interpolate their values at `r ≤ 36`, as `Pi1.Stack.basisValue_bCoefficients` at
-`r ≤ 31`. -/
+/-- The basis-`B` coefficients interpolate their values at `r ≤ 36`. -/
 theorem gv_bCoefficients {r : ℕ} (hr : r ≤ 36) (v : Array K) (hv : v.size = 2 ^ r) {x : ℕ} (hx : x < 2 ^ r) :
     Pi1.Stack.gv r (fun l b ↦ if b then Spec.Membership.sMap^[l] (Spec.Membership.point x)
       else 1 + Spec.Membership.sMap^[l] (Spec.Membership.point x)) (fun k ↦ (bCoefficients r v).getD k 0) =

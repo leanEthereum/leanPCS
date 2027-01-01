@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved here from `Pi1/Sound/Rate` (π1's, now
--- every chain's wide draws). Adapted from `Proofs/pcs/PcsUse/Fs.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from `Proofs/pcs/PcsUse/Fs.lean`
 -- (`StepBad`, `prEvent_stepBad_le`, `prEvent_simRun_le`, `freshBad_imp`, `fresh_le`),
 -- with the whole rate of a path's end in place of its 320-bit digest.
 module

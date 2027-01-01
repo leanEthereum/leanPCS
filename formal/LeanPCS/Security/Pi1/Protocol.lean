@@ -112,7 +112,8 @@ structure Protocol where
   /-- π1's IV over a permutation, from the program's IV, the capacity and the root of `F`. -/
   ivWith : {n : Type → Type} → [Monad n] → (KeccakState → n KeccakState) →
     Digest256 → Capacity → Root → n Bytes
-  /-- π1's reading over a permutation, from the IV, the root of `F`, the input and the stream to three claims or none. -/
+  /-- π1's reading over a permutation, from the IV, the root of `F`, the input and the stream to three claims or none.
+  -/
   reduce : {n : Type → Type} → [Monad n] → Reading → (KeccakState → n KeccakState) →
     Bytes → Root → Input → Bytes → n (Option (Vector Bytes 3))
   /-- π1's prover over the transcript's and leanPCS's permutations, from the IV, the root of `F`, the input and the

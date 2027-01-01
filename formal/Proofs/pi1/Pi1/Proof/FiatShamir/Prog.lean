@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved from `Pi1/Rounds/{Rbr,Prog}.lean` and
--- `Pi1/Code/Prog.lean`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Proof.FiatShamir.Channel
@@ -14,8 +13,8 @@ challenges), the values it requires to be zero in each round (pushed after the r
 challenges: `zeros`), a tail of scalars read after the last challenge (and its zeros), and its result, each a **pure
 function of the transcript so far** (the messages and challenges of the rounds before, `Done`).
 
-The chain program runs on `Spec.Transcript.ChannelM m` (any monad `m`, any permutation). The stream may say more than the
-rounds do: a round may start with 4-byte integers and read scalars before its root, and a round draws its challenges
+The chain program runs on `Spec.Transcript.ChannelM m` (any monad `m`, any permutation). The stream may say more than
+the rounds do: a round may start with 4-byte integers and read scalars before its root, and a round draws its challenges
 one way (`sample`, or one `sampleWide`). That is the **layout** (`ChainLayout`, by the round's index). A round's message
 (`UMsg`) is its root's two scalars and all its values in the order read (the integers, as `eK` scalars, then the
 scalars).

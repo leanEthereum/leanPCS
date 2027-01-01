@@ -24,7 +24,8 @@ open LeanPCS.Spec.Inner
 /-- The largest stack log of a stock proof that the deployment proves (`pipeline::CAPACITY`). -/
 def capacity : Nat := 30
 
-/-- π1's data of the deployment: its layout, the bytes of the range of the capacity, the circuit's digest and π1's IV. -/
+/-- π1's data of the deployment: its layout, the bytes of the range of the capacity, the circuit's digest and π1's IV.
+-/
 def data : Data.Class := ⟨Data.Xmss.layout, Data.Xmss.shape, Data.Xmss.circuitDigest, Data.Xmss.iv⟩
 
 /-- π2's release on π1 of the deployment. -/

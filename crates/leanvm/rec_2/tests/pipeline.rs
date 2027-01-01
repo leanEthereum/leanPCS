@@ -206,7 +206,7 @@ fn guest_to_recursion() {
                 warm_anon = warm_anon.max(pass_anon);
             }
             if pass == repeat {
-                for (prover, phases) in [("M", &out.pi1_phases), ("π2", &out.pi2_timings)] {
+                for (prover, phases) in [("π1", &out.pi1_phases), ("π2", &out.pi2_timings)] {
                     let phases: Vec<String> = phases.iter().map(|(name, secs)| format!("{name} {secs:.3}")).collect();
                     println!("pass {pass}: {prover}'s prover: {}", phases.join(", "));
                 }
@@ -215,9 +215,9 @@ fn guest_to_recursion() {
             let laps: Vec<(&str, f64)> = vec![
                 ("U: proof", l.stock),
                 ("U: its execution (in the proof)", l.execution),
-                ("M: circuit and witness", l.circuit),
-                ("M: proof, to its stream", l.pi1),
-                ("M: its openings (π2's witness replayed meanwhile)", l.pi1_openings),
+                ("π1: circuit and witness", l.circuit),
+                ("π1: proof, to its stream", l.pi1),
+                ("π1: its openings (π2's witness replayed meanwhile)", l.pi1_openings),
                 ("π2: its witness, replayed", l.replayed),
                 ("π2: proof", l.proving),
                 ("π2: openings", l.opening),
