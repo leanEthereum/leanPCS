@@ -72,7 +72,6 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
     (inK : ∀ slot ∈ opening.ladder.levels, LeafClaims.InK slot.active ∧ ∀ x ∈ slot.height.entries, LeafClaims.InK x)
     (heights : ∀ slot ∈ opening.ladder.levels, slot.height.value ≤ 64)
     (lanesTop : ∀ top, opening.ladder.top = some top → opening.ladder.lanes.high ≤ 2 ^ top.folds[0]!)
-    (lanesHigh : 0 < opening.ladder.lanes.high)
     (basis : ∀ q pt, Allocated q → s.values.size ≤ q.values.size → ListBound pt q →
       pt.length = opening.ladder.stack.high → q.constants[(0 : UInt64)]? = some 0 →
       Replay q (opening.basis pt) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0))
@@ -82,15 +81,14 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
     (lanesValue : opening.ladder.lanes.value = lanes)
     (heightValues : ∀ i slot, opening.ladder.levels[i]? = some slot → i < c.folds.length →
       slot.height.value = classHeight c i)
-    (lanesFit : lanes ≤ 2 ^ c.folds[0]!)
     (run : stockRun (whirLevels c.logN c.folds[0]! G 0 c.levels ⟨eval (hints s) opening.target, [], []⟩) q =
       some ((), q')) :
     ∃ r u b back, ((Universal.Whir.verifyWhir Universal.Merkle.openings opening).run t).run s = some ((r, u), b) ∧
       Synchronized b u q' ∧ PrefixU s t b u back ∧
       ∀ w, Agrees w b → ∃ trees, rawPoolTokens r.2 w = some trees ∧ back = serializeTokens trees.flatten := by
   obtain ⟨⟨state, pool⟩, u, b, back, lrun, sync', pre, zb, bound, units, osize, tsize, gsize, parts⟩ :=
-    levels opening c lanes G sync pending reads zero target root cells shape active inK heights lanesTop lanesHigh
-      basis readsAt lanesValue heightValues lanesFit run
+    levels opening c lanes G sync pending reads zero target root cells shape active inK heights lanesTop basis
+      readsAt lanesValue heightValues run
   dsimp only at bound units osize tsize gsize parts
   have mem : c ∈ opening.ladder.configs.flatten := by
     obtain ⟨k, -, hk⟩ := (readsAt (hints s) fun _ _ => rfl).1.rate

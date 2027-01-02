@@ -160,14 +160,20 @@ theorem foldlM_post {α β : Type} {f : α → β → Build α} (I P : α → Bu
     exact foldlM_post I P R step (y :: ys) (List.cons_ne_nil _ _) (fun z hz => hx z (.tail _ hz))
       (step a x (hx x List.mem_cons_self) ha first).1 rest
 
-/-- One opening of an active tree keeps the openings of the pool and `HeightsReach`, and adds an opening of the tree,
-where the entries of its height one-hot are allocated and the fold of a row extends the recording. -/
-theorem opening_heights {s t : Builder} {pool : Pool} {tree : Tree} {queries : List Val} {entries : List Entry}
-    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
-    (hf : ∀ ws, KeepsPorts (fold ws)) (active : tree.active ≠ .constant 0) (height : OneHotBound tree.height s)
-    (h : HeightsReach pool s)
+/-- One opening pushes an opening of its tree to the pool and keeps the records of the pool, where the fold of a row
+extends the recording. Its leaf level is the product of the activity with the selection of the level words by the
+height one-hot. Each cell word of the leaf level reaches, through the gates of the end, a word of a record that the pool
+after the opening gives or a covered word. -/
+theorem opening_leafLevel {s t : Builder} {pool : Pool} {tree : Tree} {queries : List Val} {entries : List Entry}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool} (hf : ∀ ws, KeepsPorts (fold ws))
     (run : (opening pool tree queries entries rowWords fold).run s = some (out, t)) :
-    (∀ o ∈ pool.openings, o ∈ out.2.openings) ∧ (∃ o ∈ out.2.openings, o.tree = tree) ∧ HeightsReach out.2 t := by
+    ∃ (levels : List Val) (S leafLevel : Val) (s₃ s₄ : Builder),
+      ((List.range' tree.height.low tree.height.entries.length).mapM fun d => do
+        return Val.constant (ofK (← level tree.number d))) = some levels ∧
+      (tree.height.select levels).run s = some (S, s₃) ∧ (tree.active.mul S).run s₃ = some (leafLevel, s₄) ∧
+      RecordingGrowth s t ∧ RecordingGrowth s₃ s₄ ∧ RecordingGrowth s₄ t ∧ (∀ r ∈ pool.gives, r ∈ out.2.gives) ∧
+      (∃ cells, out.2.openings = pool.openings.push ⟨tree, rowWords, queries, cells⟩) ∧
+      ∀ c ∈ leafLevel.cells, ∀ i ∈ c.toList, Reaches t (fun j => GiveWord out.2 j ∨ CoveredWord t j) i := by
   have growth {a b c : Builder} (x : RecordingGrowth a b) (y : RecordingGrowth b c) : RecordingGrowth a c :=
     growthInvariant.trans x y
   dsimp only [opening] at run
@@ -183,14 +189,6 @@ theorem opening_heights {s t : Builder} {pool : Pool} {tree : Tree} {queries : L
   obtain ⟨⟨pool₁, before, rows, cells⟩, s₆, folded, r₆⟩ := build_bind r₅
   clear run r₁ r₂ r₃ r₄ r₅
   dsimp only at r₆
-  obtain ⟨levelsEq, bounds⟩ := levels_eq hlev
-  have feeds (wide : 2 ≤ tree.height.entries.length) : ∀ x ∈ tree.height.entries, Feeds s₄ x leafLevel := by
-    intro x hx
-    have two : 2 ≤ levels.length := by rw [levelsEq, List.length_map, List.length_range']; exact wide
-    obtain ⟨constants, nd⟩ := levels_distinct List.nodup_range' bounds
-    rw [← levelsEq] at constants nd
-    exact (((OneHot.select_feeds sel height constants nd two x hx).grow G₄.gates).trans
-      (Val.mul_feeds active mul))
   have post := foldlM_post
     (fun (a : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) b =>
       RecordingGrowth s₅ b ∧ (∀ r ∈ pool.gives, r ∈ a.1.gives) ∧ a.1.openings = pool.openings)
@@ -235,12 +233,33 @@ theorem opening_heights {s t : Builder} {pool : Pool} {tree : Tree} {queries : L
   obtain ⟨_, _, -, done⟩ := build_bind take
   cases done
   have H : RecordingGrowth s₆ t := growth H₁ (growth H₂ (growth H₃ (growth H₄ H₅)))
-  refine ⟨fun o ho => Array.mem_push.mpr (.inl (openings₆ ▸ ho)), ⟨_, Array.mem_push_self, rfl⟩, fun o ho => ?_⟩
+  have H' : RecordingGrowth s₄ t := growth G₅ (growth G₆ H)
+  exact ⟨levels, S, leafLevel, s₃, s₄, hlev, sel, mul, growth G₃ (growth G₄ H'), G₄, H', gives₆,
+    ⟨cells, openings₆ ▸ rfl⟩, fun c hc i hi => (reach₆ c hc i hi).giveGrow H fun _ => id⟩
+
+/-- One opening of an active tree keeps the openings of the pool and `HeightsReach`, and adds an opening of the tree,
+where the entries of its height one-hot are allocated and the fold of a row extends the recording. -/
+theorem opening_heights {s t : Builder} {pool : Pool} {tree : Tree} {queries : List Val} {entries : List Entry}
+    {rowWords : OneHot} {fold : List Word → Build Val} {out : List Val × Pool}
+    (hf : ∀ ws, KeepsPorts (fold ws)) (active : tree.active ≠ .constant 0) (height : OneHotBound tree.height s)
+    (h : HeightsReach pool s)
+    (run : (opening pool tree queries entries rowWords fold).run s = some (out, t)) :
+    (∀ o ∈ pool.openings, o ∈ out.2.openings) ∧ (∃ o ∈ out.2.openings, o.tree = tree) ∧ HeightsReach out.2 t := by
+  obtain ⟨levels, S, leafLevel, s₃, s₄, hlev, sel, mul, G, G₄, G', gives, ⟨cells, openings⟩, leaf⟩ :=
+    opening_leafLevel hf run
+  obtain ⟨levelsEq, bounds⟩ := levels_eq hlev
+  have feeds (wide : 2 ≤ tree.height.entries.length) : ∀ x ∈ tree.height.entries, Feeds s₄ x leafLevel := by
+    intro x hx
+    have two : 2 ≤ levels.length := by rw [levelsEq, List.length_map, List.length_range']; exact wide
+    obtain ⟨constants, nd⟩ := levels_distinct List.nodup_range' bounds
+    rw [← levelsEq] at constants nd
+    exact (((OneHot.select_feeds sel height constants nd two x hx).grow G₄.gates).trans
+      (Val.mul_feeds active mul))
+  rw [openings]
+  refine ⟨fun o ho => Array.mem_push.mpr (.inl ho), ⟨_, Array.mem_push_self, rfl⟩, fun o ho => ?_⟩
+  rw [openings] at ho
   rcases Array.mem_push.mp ho with ho | rfl
-  · exact fun two x hx c hc i hi =>
-      (h o (openings₆ ▸ ho) two x hx c hc i hi).giveGrow (growth G₃ (growth G₄ (growth G₅ (growth G₆ H)))) gives₆
-  · intro two x hx c hc i hi
-    exact (((feeds two x hx c hc i hi).move (growth G₅ G₆).gates fun j ⟨d, hd, hj⟩ => reach₆ d hd j hj).giveGrow H
-      fun _ => id)
+  · exact fun two x hx c hc i hi => (h o ho two x hx c hc i hi).giveGrow G gives
+  · exact fun two x hx c hc i hi => (feeds two x hx c hc i hi).move G'.gates fun j ⟨d, hd, hj⟩ => leaf d hd j hj
 
 end VerifierCircuit.Proof

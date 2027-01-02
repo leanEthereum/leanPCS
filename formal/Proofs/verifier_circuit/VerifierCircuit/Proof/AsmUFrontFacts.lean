@@ -42,7 +42,6 @@ structure FrontFactsU (f : FrontTraceU) : Prop where
     ∀ x ∈ slot.height.entries, LeafClaims.InK x
   heights : ∀ slot ∈ f.result.opening.ladder.levels, slot.height.value ≤ 64
   lanesFit : ∀ top, f.result.opening.ladder.top = some top → f.result.opening.ladder.lanes.high ≤ 2 ^ top.folds[0]!
-  lanesPositive : 0 < f.result.opening.ladder.lanes.high
   basis : ∀ q pt, Allocated q → f.builder.values.size ≤ q.values.size → ListBound pt q →
     pt.length = f.result.opening.ladder.stack.high → q.constants[(0 : UInt64)]? = some 0 →
     Replay q (f.result.opening.basis pt) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)
@@ -213,7 +212,7 @@ theorem recordedFrontU_facts {code : List K} {cap : Nat} {r : Universal.Range}
   obtain ⟨lanesReads, heightReads⟩ := walkU_hintValues hc hr alloc ready seedZero bounded walkRun
   have kept := walkU_readsWithin walkRun seedReads
   refine ⟨frontAlloc, ⟨sponge, ground⟩, empty, kept.1, zero, target, root, cells, shape, ?_, ?_,
-    fun slot mem => ?_, fun top htop => ?_, ?_, fun q pt hq size hpt len zeroQ => ?_,
+    fun slot mem => ?_, fun top htop => ?_, fun q pt hq size hpt len zeroQ => ?_,
     fun lanes h => lanesReads.unique h, fun c reads i slot hslot hi => ?_, kept.2⟩
   · rw [ladderEq]
     exact readAnnouncedU_levelsActive hr alloc ready sizesRun ((readAnnouncedU_constantStack l r).run sizesRun)
@@ -222,7 +221,6 @@ theorem recordedFrontU_facts {code : List K} {cap : Nat} {r : Universal.Range}
     have := shape.heights slot mem
     omega
   · rw [shape.top_fold htop, ladderEq]; exact facts.lanesHigh
-  · rw [ladderEq]; exact facts.lanesPositive
   · obtain ⟨v, d, basisRun, hd, e, hv⟩ :=
       walkU_basis_replay hc hr alloc ready seedZero bounded walkRun q pt hq size hpt len
     exact ⟨v, d, basisRun, hd, e, hv,

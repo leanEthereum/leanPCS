@@ -2,6 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishWhirUPorts
 
+public import VerifierCircuit.Proof.ComposePinsUQuiet
 public import VerifierCircuit.Proof.FinishWhirUClassesLevelFrontEnd
 public import VerifierCircuit.Proof.FinishWhirUClassesLevel
 
@@ -24,11 +25,6 @@ open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Whir (FoldState Openings Ladder)
 open Pins.Front (lift_run)
-
-private theorem levelWeights_quiet (k : Nat) (o : OneHot) (eq : List Val) :
-    Pins.Quietly (Universal.Whir.levelWeights k o eq) := by
-  unfold Universal.Whir.levelWeights OneHot.mask
-  repeat quiet_step
 
 attribute [local instance] growthInvariant
 
@@ -121,7 +117,7 @@ theorem levelU_frontClasses {merkle : Openings} {bound : merkle.Pool → Builder
     have h₆ := g₆.forest h₅
     have r := (r.move f).push ⟨hl, zl⟩
     refine InputWalk.afterQuietWith (LevelCarried.grow h) h₆ r (levelWeights_ports _ _ _)
-      (levelWeights_quiet _ _ _) fun factors bw gw r _ => ?_
+      (Pins.levelWeights_quiet _ _ _) fun factors bw gw r _ => ?_
     have h₆ := gw.forest h₆
     refine (rowsU_frontClasses h pool tree positions rowWords _ h₆ q cl r.onPool r.onWords
       (fun x m => r.onData x (by simp [m])) (fun ws => ?_) (fun ws => ?_) r.onFront).bindWith

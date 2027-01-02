@@ -145,7 +145,7 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     {k : Nat} {slot : Level} (hslot : ladder.levels[k]? = some slot) {c : Config} {lanes : Nat}
     (hL : ∀ w, Agrees w s → LadderReads w ladder c) (hlanes : ∀ w, Agrees w s → OneHotReads w ladder.lanes lanes)
     (lanesValue : ladder.lanes.value = lanes)
-    (lanesHigh : 0 < ladder.lanes.high ∧ ladder.lanes.high ≤ 2 ^ top.folds[0]!)
+    (lanesHigh : ladder.lanes.high ≤ 2 ^ top.folds[0]!)
     (heightValue : slot.height.value = classHeight c k)
     (inK : LeafClaims.InK slot.active ∧ ∀ x ∈ slot.height.entries, LeafClaims.InK x)
     (hnot : slot.active ≠ .constant 0) {state : FoldState}
@@ -201,7 +201,7 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     · rename_i k0
       subst k0
       have e : top.folds[0]! = count := by simp [hcount]
-      simpa [e] using lanesHigh.2
+      simpa [e] using lanesHigh
     · simp [OneHot.high]
   have row : OneHotReads (hints b₁) (levelRowWords k count ladder.lanes)
       (levelRowWords k count ladder.lanes).value := by
@@ -245,7 +245,7 @@ theorem levelStep_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     (hslot : ladder.levels[k]? = some slot) {c : Config} (hc : c ∈ ladder.configs.flatten) {lanes : Nat}
     (hL : ∀ w, Agrees w s → LadderReads w ladder c) (hlanes : ∀ w, Agrees w s → OneHotReads w ladder.lanes lanes)
     (lanesValue : ladder.lanes.value = lanes)
-    (lanesHigh : 0 < ladder.lanes.high ∧ ladder.lanes.high ≤ 2 ^ top.folds[0]!)
+    (lanesHigh : ladder.lanes.high ≤ 2 ^ top.folds[0]!)
     (heightValue : slot.height.value = classHeight c k)
     (inK : LeafClaims.InK slot.active ∧ ∀ x ∈ slot.height.entries, LeafClaims.InK x)
     (hnot : slot.active ≠ .constant 0) {state : FoldState}

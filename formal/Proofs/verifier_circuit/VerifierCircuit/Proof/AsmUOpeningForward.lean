@@ -47,7 +47,7 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
   have sync : Synchronized f.builder f.transcript mid :=
     ⟨facts.allocated, facts.ready, honest, cursor.symm, live, fun w hw => (entry w hw).1.sponge⟩
   -- The class that the hints read: the config of `OpeningInputU`.
-  obtain ⟨c, lanes, logN, ladder, ladderReads, lanesReads, lanesFit, roots⟩ := input.config
+  obtain ⟨c, lanes, logN, ladder, ladderReads, lanesReads, -, roots⟩ := input.config
   -- The stock opening is the WHIR levels of the class.
   have levelsRun : stockRun (LeanVM.Protocol.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
       ⟨eval (hints f.builder) f.result.opening.target, [], []⟩) mid = some ((), last) := by
@@ -79,8 +79,8 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
     (levelsAndLast_forward queriesForward openForward ⟨fun hs => LeafClaims.open_kept hs, open_keepsUnits⟩)
     (s := f.builder) (t := f.transcript) (q := mid) (q' := last) f.result.opening c lanes cut.basis sync facts.empty
     facts.reads facts.zero facts.target facts.root facts.cells facts.shape facts.active facts.inK facts.heights
-    facts.lanesFit facts.lanesPositive facts.basis readings (facts.lanesValue lanes lanesReads)
-    (facts.heightValues c ladderReads) lanesFit levelsRun
+    facts.lanesFit facts.basis readings (facts.lanesValue lanes lanesReads) (facts.heightValues c ladderReads)
+    levelsRun
   have agrees : Agrees (hints b) f.builder := prefixU.agrees _ (fun _ _ => rfl)
   obtain ⟨trees, poolTokens, backEq⟩ := poolBytes (hints b) (fun _ _ => rfl)
   -- The tokens: `rawTokensPool_bytes` with no back token of the front, then the bytes of the walk, of WHIR and of

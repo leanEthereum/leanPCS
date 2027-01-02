@@ -7,9 +7,9 @@ public import Spec.VerifierCircuit.Universal.Serialize
 /-! # The serializer of a circuit with switched steps
 
 `rawTokensU` gives the tokens of `Universal.Encoding.tokens` at raw words. They are the bytes of the active front
-words (`activeWords`, as `FrontRunU` reads them), then the back tokens. `serializeU_raw` and `serializeU_honest` are
-`serialize_raw` and `serialize_honest` with the units. The back tokens enter only through `BackReads`, which the paths
-of the openings satisfy (`backReads`).
+words (`activeWords`, as `FrontRunU` reads them), then the back tokens. A value reads as `eval` where its cells read as
+`w` (`encodingValue_reads`). The back tokens enter only through `BackReads`, which the paths of the openings satisfy
+(`backReads`).
 -/
 
 @[expose] public section

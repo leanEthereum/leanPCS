@@ -35,6 +35,10 @@ theorem OneHot.mask_quiet (o : OneHot) : Quietly o.mask := by unfold OneHot.mask
 macro_rules | `(tactic| quiet_step) => `(tactic| with_reducible first
   | apply OneHot.select_quiet | apply OneHot.mask_quiet)
 
+/-- The weights of a WHIR level perform no join. -/
+theorem levelWeights_quiet (k : Nat) (o : OneHot) (eq : List Val) : Quietly (Universal.Whir.levelWeights k o eq) := by
+  unfold Universal.Whir.levelWeights OneHot.mask; repeat quiet_step
+
 /-- An action on a state over the recorder that performs no join, from any state. -/
 def StateQuietly {σ α : Type} (f : StateT σ Build α) : Prop := ∀ p, Quietly (f.run p)
 

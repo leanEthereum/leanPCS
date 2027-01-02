@@ -151,7 +151,7 @@ theorem levelLast_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     (hslot : ladder.levels[k]? = some slot) {c : Config} (hc : c ∈ ladder.configs.flatten) {lanes : Nat}
     (hL : ∀ w, Agrees w s → LadderReads w ladder c) (hlanes : ∀ w, Agrees w s → OneHotReads w ladder.lanes lanes)
     (lanesValue : ladder.lanes.value = lanes)
-    (lanesHigh : 0 < ladder.lanes.high ∧ ladder.lanes.high ≤ 2 ^ top.folds[0]!)
+    (lanesHigh : ladder.lanes.high ≤ 2 ^ top.folds[0]!)
     (heightValue : slot.height.value = classHeight c k)
     (inK : LeafClaims.InK slot.active ∧ ∀ x ∈ slot.height.entries, LeafClaims.InK x)
     (hnot : slot.active ≠ .constant 0) {state : FoldState}

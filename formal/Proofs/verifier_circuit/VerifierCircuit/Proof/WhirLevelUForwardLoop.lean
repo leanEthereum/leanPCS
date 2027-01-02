@@ -298,7 +298,7 @@ theorem level_forwardU (queries : QueriesForward) (merkle : OpenForward) (kept :
     (hc : c ∈ opening.ladder.configs.flatten)
     (hL : ∀ w, Agrees w s → LadderReads w opening.ladder c ∧ OneHotReads w opening.ladder.lanes lanes)
     (lanesValue : opening.ladder.lanes.value = lanes)
-    (lanesHigh : 0 < opening.ladder.lanes.high ∧ opening.ladder.lanes.high ≤ 2 ^ top.folds[0]!)
+    (lanesHigh : opening.ladder.lanes.high ≤ 2 ^ top.folds[0]!)
     (heights : ∀ i slot, opening.ladder.levels[i]? = some slot → i < c.folds.length →
       slot.height.value = classHeight c i)
     (deepAll : ∀ slot ∈ opening.ladder.levels, slot.height.value ≤ 64)

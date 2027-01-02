@@ -88,8 +88,8 @@ theorem levelU_frame {merkle : Universal.Whir.Openings} (hm : OpeningsPins merkl
   subst u6
   have g4 : u4.sponge.ground = none := f4.calm (f3.calm (f2.calm g1))
   refine WEnds.bind (switchedSample_calm slot.next (reach_quiet r5 q6) g4) fun lam u7 t70 ⟨f7,_,_,ll⟩ => ?_
-  refine WEnds.bind (WEnds.below (by unfold Universal.Whir.levelWeights OneHot.mask; repeat quiet_step)
-    f7.reach.state fun _ _ _ _ => True.intro) fun weights u7' t7 ⟨e7,q7,_⟩ => ?_
+  refine WEnds.bind (WEnds.below (levelWeights_quiet _ _ _) f7.reach.state fun _ _ _ _ => True.intro)
+    fun weights u7' t7 ⟨e7,q7,_⟩ => ?_
   subst u7'
   replace f7 := f7.quiet q7
   replace ll := ll.quiet q7

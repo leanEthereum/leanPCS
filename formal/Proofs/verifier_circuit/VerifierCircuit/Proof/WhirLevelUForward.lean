@@ -179,7 +179,6 @@ def LevelsAndLastForward : Prop :=
     (∀ slot ∈ opening.ladder.levels, LeafClaims.InK slot.active ∧ ∀ x ∈ slot.height.entries, LeafClaims.InK x) →
     (∀ slot ∈ opening.ladder.levels, slot.height.value ≤ 64) →
     (∀ top, opening.ladder.top = some top → opening.ladder.lanes.high ≤ 2 ^ top.folds[0]!) →
-    0 < opening.ladder.lanes.high →
     (∀ q pt, Allocated q → s.values.size ≤ q.values.size → ListBound pt q → pt.length = opening.ladder.stack.high →
       q.constants[(0 : UInt64)]? = some 0 →
       Replay q (opening.basis pt) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) →
@@ -188,7 +187,6 @@ def LevelsAndLastForward : Prop :=
       q.roots = [(opening.root.map w, classHeight c 0, lanes)]) →
     opening.ladder.lanes.value = lanes →
     (∀ i slot, opening.ladder.levels[i]? = some slot → i < c.folds.length → slot.height.value = classHeight c i) →
-    lanes ≤ 2 ^ c.folds[0]! →
     stockRun (whirLevels c.logN c.folds[0]! G 0 c.levels ⟨eval (hints s) opening.target, [], []⟩) q = some ((), q') →
     ∃ r u b back, ((levelsAndLast opening).run t).run s = some ((r, u), b) ∧ Synchronized b u q' ∧
       PrefixU s t b u back ∧ b.constants[(0 : UInt64)]? = some 0 ∧ HashPool.PoolBound r.2 b ∧ r.2.units = #[] ∧

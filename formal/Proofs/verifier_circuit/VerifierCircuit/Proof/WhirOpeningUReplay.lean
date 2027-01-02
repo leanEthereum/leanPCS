@@ -36,7 +36,7 @@ private theorem levels_forwardU (queries : QueriesForward) (merkle : OpenForward
     (opening : Universal.Opening) {top : Config} (htop : opening.ladder.top = some top)
     (shape : LadderShape opening.ladder) {c : Config} {lanes : Nat} {G : List E → E}
     (hc : c ∈ opening.ladder.configs.flatten) (lanesValue : opening.ladder.lanes.value = lanes)
-    (lanesHigh : 0 < opening.ladder.lanes.high ∧ opening.ladder.lanes.high ≤ 2 ^ top.folds[0]!)
+    (lanesHigh : opening.ladder.lanes.high ≤ 2 ^ top.folds[0]!)
     (heights : ∀ i slot, opening.ladder.levels[i]? = some slot → i < c.folds.length →
       slot.height.value = classHeight c i)
     (deepAll : ∀ slot ∈ opening.ladder.levels, slot.height.value ≤ 64)
@@ -119,8 +119,8 @@ private theorem levels_forwardU (queries : QueriesForward) (merkle : OpenForward
 /-- The replay direction of the levels and the last part. -/
 theorem levelsAndLast_forward (queries : QueriesForward) (merkle : OpenForward) (kept : OpenKept) :
     LevelsAndLastForward := by
-  intro s t q q' opening c lanes G sync pending reads zero htarget hroot cells shape hnot inK deepAll hlanes lanesPos
-    hbasis hreads lanesValue heights _ run
+  intro s t q q' opening c lanes G sync pending reads zero htarget hroot cells shape hnot inK deepAll hlanes hbasis
+    hreads lanesValue heights run
   obtain ⟨top, htop, -⟩ := shape.top
   obtain ⟨hL, -, -, -⟩ := hreads (hints s) fun _ _ => rfl
   obtain ⟨cpos, clen⟩ := LadderReads.folds_length shape hL
@@ -165,7 +165,7 @@ theorem levelsAndLast_forward (queries : QueriesForward) (merkle : OpenForward) 
   obtain ⟨⟨st, pool⟩, u, b, back, run₁, clear₁, pre₁, zero₁, hb₁, hpool₁, -, osize, tsize, gsize,
     ⟨q₁, sync₁, stock₁⟩, nodess, node, backs, hnl, hbl, hback, hnodes, parts₁⟩ :=
     levels_forwardU queries merkle kept opening htop shape (configAt_mem hc) lanesValue
-      ⟨lanesPos, hlanes top htop⟩ heights deepAll inK hnot
+      (hlanes top htop) heights deepAll inK hnot
       opening.ladder.levels.length 0 (FoldState.new opening) Universal.Merkle.openings.default (by simp) sync
       ⟨pending, sync.ready.2⟩ reads zero cells (fun w hw => ⟨(hreads w hw).1, (hreads w hw).2.1⟩) hstart
       (by simp [FoldState.new]) ⟨by simp [empty], by simp [empty], rfl⟩ (by simp [empty]) stock
