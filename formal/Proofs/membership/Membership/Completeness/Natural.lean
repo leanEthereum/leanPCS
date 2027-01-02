@@ -77,8 +77,8 @@ theorem verifyWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statem
     | (simp only [hbind, reduceWith_natural φ hpure hbind]))
 
 /-- **`h40`.** -/
-theorem h40With_natural (tag x : Bytes) : φ (Frame.h40With π tag x) = Frame.h40With (fun y ↦ φ (π y)) tag x := by
-  simp only [Frame.h40With, HashSig.OverPermutation.map_natural φ hpure hbind,
+theorem h40With_natural (tag x : Bytes) : φ (LeanPcs.h40With π tag x) = LeanPcs.h40With (fun y ↦ φ (π y)) tag x := by
+  simp only [PcsUse.h40With_eq_map, HashSig.OverPermutation.map_natural φ hpure hbind,
     LeanPcs.Natural.shake256_320With_natural φ hpure hbind]
 
 /-- **`pcs_statement`.** -/

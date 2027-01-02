@@ -311,7 +311,7 @@ theorem honest_frame_parse (g : KeccakState → KeccakState) {st : Statement} {w
       parseInput (st.resolvedClaim.bytes ++ proof.transcript) =
         (st, [(rootHalves wR).1, (rootHalves wR).2, (rootHalves tR).1, (rootHalves tR).2, x, c, sum, nU, nV]) := by
   intro proof S wR tR
-  have hm : st.msg.length = 40 := by rw [hrel.2.2.2.2]; exact PcsUse.length_h40 _ _
+  have hm : st.msg.length = 40 := by rw [hrel.2.2.2.2]; exact LeanPcs.digestBytes_length _
   obtain ⟨hk, hkz⟩ := emptyKey_facts hkey
   have hinput : st.resolvedClaim.bytes ++ proof.transcript = (32 :: 40 :: (st.piop ++ st.msg)) ++
       (wR ++ tR ++ [x, c, sum, nU, nV].flatMap elementBytes) := by

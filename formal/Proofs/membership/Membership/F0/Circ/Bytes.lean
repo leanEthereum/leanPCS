@@ -9,9 +9,9 @@ import Base.Evm.Words
 /-!
 # Bytes as bits, and the statement bit by bit
 
-`bitOf bytes q` is bit `q % 8` of byte `q / 8`. `h40_bits`: the bits of `h40(tag, data)` for a message of at most
-`103` bytes are `ShakeBits.hash` of the bits of `tag32 tag ‖ data` (`shake320_bits`), and so are the `640` bits of
-`x`'s hash `xhOf x` (`xh_bits`, `shakeRate_bits`), the leaf's and `y`'s; `foldl_bytes_testBit`: bit `j`
+`bitOf bytes q` is bit `q % 8` of byte `q / 8`. For a tag of at most 32 bytes and data of at most 103 bytes,
+`h40_bits` gives the bits of `h40(tag, data)` as `ShakeBits.hash` of the bits of `tag32 tag ‖ data`. The 640 bits of
+`x`'s hash `xhOf x` follow the same rule (`xh_bits`, `shakeRate_bits`). By `foldl_bytes_testBit`, bit `j`
 of a big-endian number of bytes is bit `j % 8` of the byte `j / 8` from the end. `secretOfBits` decodes the circuit's
 input bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
 -/
@@ -81,22 +81,21 @@ theorem hash_congr {L : Nat} {m m' : Nat → Bool} (h : ∀ p < 8 * L, m p = m' 
 
 /-- **The bits of `h40(tag, data)`**, for a message `tag32 tag ‖ data` of one block: `ShakeBits.hash` of the bits of
 the tag, then of the data. -/
-theorem h40_bits (tag data : List UInt8) (hd : data.length ≤ 103) (m : Nat → Bool)
+theorem h40_bits (tag data : List UInt8) (htag : tag.length ≤ Spec.Frame.tagBytes) (hd : data.length ≤ 103)
+    (m : Nat → Bool)
     (hm : ∀ p < 8 * (32 + data.length), m p =
       if p < 256 then bitOf (Spec.Frame.tag32 tag) p else bitOf data (p - 256)) (k : Nat) (hk : k < 320) :
     ShakeBits.hash (32 + data.length) m k = bitOf (Spec.Frame.h40 tag data) k := by
   have hl : (Spec.Frame.tag32 tag ++ data).length = 32 + data.length := by
-    rw [List.length_append, Spec.Frame.tag32_length]
-  rw [h40_eq_S320, shake320_bits _ (by omega) k hk, hl]
+    rw [List.length_append, Spec.Frame.tag32_length tag htag]
+  change _ = bitOf (S320 (Spec.Frame.tag32 tag ++ data)) k
+  rw [shake320_bits _ (by omega) k hk, hl]
   refine hash_congr (fun p hp => ?_) k hk
-  rw [hm p hp, bitOf_append, Spec.Frame.tag32_length]
+  rw [hm p hp, bitOf_append, Spec.Frame.tag32_length tag htag]
 
 /-- The first `n` bytes keep their bits below `8 n`. -/
 theorem bitOf_take (l : List UInt8) (n k : Nat) (hk : k < 8 * n) : bitOf (l.take n) k = bitOf l k := by
   simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_take, show k / 8 < n by omega, ite_true]
-
-/-- `h40` returns `40` bytes. -/
-theorem h40_length (tag data : List UInt8) : (Spec.Frame.h40 tag data).length = 40 := S320_length _
 
 /-- Bit `k` of a list's bytes from the `n`-th is its bit `8 n + k`. -/
 theorem bitOf_drop (l : List UInt8) (n k : Nat) : bitOf (l.drop n) k = bitOf l (8 * n + k) := by
@@ -124,13 +123,14 @@ theorem xh_bits (x : List UInt8) (hx : x.length ≤ 103) (m : Nat → Bool)
       if p < 256 then bitOf (Spec.Frame.tag32 Spec.Membership.xTag) p else bitOf x (p - 256)) (k : Nat)
     (hk : k < 640) :
     ShakeBits.hash (32 + x.length) m k = bitOf (Spec.Membership.xhOf x) k := by
+  have htag := Spec.Frame.tag32_length Spec.Membership.xTag (by decide)
   have hl : (Spec.Frame.tag32 Spec.Membership.xTag ++ x).length = 32 + x.length := by
-    rw [List.length_append, Spec.Frame.tag32_length]
+    rw [List.length_append, htag]
   show _ = bitOf ((Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm 0x1F
     (Spec.Frame.tag32 Spec.Membership.xTag ++ x)))).take Spec.Membership.xhBytes) k
   rw [bitOf_take _ _ _ (by unfold Spec.Membership.xhBytes; omega), shakeRate_bits _ (by omega) k (by omega), hl]
   refine hash_congr' (fun p hp => ?_) k (by omega)
-  rw [hm p hp, bitOf_append, Spec.Frame.tag32_length]
+  rw [hm p hp, bitOf_append, htag]
 
 /-! ## The public words -/
 

@@ -61,7 +61,7 @@ bytecode they are
   `0x02` (`Spec.Chain`, `LeanPcs.chainTag`; any other input is padded with `0x06`). A chain call is never a
   SHAKE256 call, whatever their lengths (`LeanPcs.pcsHashWith_chain`). No game calls Keccak-256 over `π`: it is computed
   at the fixed Keccak-f[1600] only (the circuits' digests, the membership prover's key derivation).
-- **The statement's hash.** `h40(tag, x)` is SHAKE256-320 of `tag32 ‖ x` (`Spec.Frame.h40With`, one sponge call,
+- **The statement's hash.** `h40(tag, x)` is SHAKE256-320 of `tag32 ‖ x` (`LeanPcs.h40With`, one sponge call,
   leanPCS's tree hash); a statement hashes its claims' hashes and their count, one byte
   (`Spec.Frame.statementInput`, which the binding peels off first: `statementRun_inj`). Over `π`, two claim
   lists of one `pcs_statement` computed in a game of `Q` calls have probability at most `Q·2Q/2^512 + Q·Q/2^320 +

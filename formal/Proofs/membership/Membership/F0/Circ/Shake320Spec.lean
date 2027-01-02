@@ -12,8 +12,8 @@ public import Base.Keccak.Sponge
 `shake320_bits`: bit `k < 320` of SHAKE256-320 (`Spec.LeanPcs.shake256_320With` at Keccak-f[1600], its digest's
 `40` bytes) of a message of `L ≤ 135` bytes is bit `k` of Keccak-f[1600] on `ShakeBits.init L` of the message's bits:
 one block, the message, `0x1F` at byte `L`, zeros, `0x80` XORed into byte `135` (`padBit_shake`), the digest the
-first five lanes, little-endian (`Base.Keccak.bitOf_digestBytes`). `h40 tag x` is SHAKE256-320 of `tag32 tag ‖ x`
-(`h40_eq_S320`). `shakeRate_bits`: likewise bit `k < 1088` of the rate after the one permutation
+first five lanes, little-endian (`Base.Keccak.bitOf_digestBytes`). `h40 tag x` is SHAKE256-320 of `tag32 tag ‖ x`.
+`shakeRate_bits` gives bit `k < 1088` of the rate after the one permutation
 (`Spec.Chain.spongeStateWith` at `0x1F`, as `x`'s hash `Spec.Membership.xhWith` reads it).
 -/
 
@@ -29,9 +29,6 @@ export Spec (bitOf)
 /-- SHAKE256-320 of a byte string at Keccak-f[1600], its `40` bytes. -/
 def S320 (data : List UInt8) : List UInt8 :=
   Spec.LeanPcs.digestBytes (Id.run (Spec.LeanPcs.shake256_320With Spec.keccakPerm data))
-
-/-- `h40 tag x` is SHAKE256-320 of `tag32 tag ‖ x`. -/
-theorem h40_eq_S320 (tag x : List UInt8) : Spec.Frame.h40 tag x = S320 (Spec.Frame.tag32 tag ++ x) := rfl
 
 /-- `S320` returns `40` bytes. -/
 theorem S320_length (data : List UInt8) : (S320 data).length = 40 := by

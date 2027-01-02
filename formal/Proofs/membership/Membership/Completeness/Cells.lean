@@ -329,7 +329,7 @@ theorem honest_word {st : Statement} {w : Witness} (h : Relation st w) (J : ℕ)
     ((membership 22).outputsK (membershipInputs w)).getD (qr.2.rows.size + 63 * J + 62) 0 = st.words.getD J 0 := by
   rw [packed _ J hJ, words_getD st J hJ]
   have hm : st.msg = (secretOf (membershipInputs w)).msg := by rw [secretOf_eq h, secret_msg h]
-  have hml : st.msg.length = 40 := by rw [hm]; exact PcsCircuit.h40_length _ _
+  have hml : st.msg.length = 40 := by rw [hm]; exact PcsCircuit.S320_length _
   have hlen : ((st.msg.drop (8 * J)).take 8).length = 8 := by
     simp only [List.length_take, List.length_drop, hml]
     omega

@@ -123,7 +123,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 /-- `pcs_statement` is `40` bytes. -/
 theorem pcsStatement_length (g : KeccakState → KeccakState) (claims : List Bytes) :
     (Id.run (Frame.pcsStatementWith (m := Id) g claims)).length = 40 := by
-  simp [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.h40With, LeanPcs.digestBytes_length]
+  simp [Frame.pcsStatementWith, Frame.statementOfHashesWith, h40With_eq_map, LeanPcs.digestBytes_length]
 
 /-- An honest commitment holds the words it was given. -/
 theorem commit_words_id (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}

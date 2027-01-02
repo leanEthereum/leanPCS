@@ -113,7 +113,7 @@ theorem run_eq (g : Graph) (hz : g.zero = []) (d : Bytes) : Evm.run g d =
     by_cases hw : (g.nonzero.all fun i ↦ W g d i != 0) = true
     · have hw' : (g.nonzero.all fun i ↦ wordAt (vals g d) i != 0) = true := hw
       simp only [hw', Bool.not_true, Bool.false_eq_true, ↓reduceIte, hw]
-      show some (Id.run (Frame.h40With keccakPerm _ (_ ++ (Id.run (g.claims.mapM fun c ↦
+      show some (Id.run (LeanPcs.h40With keccakPerm _ (_ ++ (Id.run (g.claims.mapM fun c ↦
         Frame.claimHashWith keccakPerm (claimBytes d (vals g d) c))).flatten ++ _))) = _
       rw [Base.idMapM_list]
       rfl

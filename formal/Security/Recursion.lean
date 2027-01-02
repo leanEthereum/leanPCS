@@ -66,7 +66,7 @@ def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 3 / 2 ^ 160) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 315
 
 /-- **An `h40` collision** at Keccak-f[1600]: a tag and two different inputs of one `h40` (each `h40` is one
-SHAKE256-320 call, `Spec.Frame.h40_eq`). -/
+SHAKE256-320 call, `LeanPcs.h40With`). -/
 def H40Collision (c : Bytes × Bytes × Bytes) : Prop :=
   c.2.1 ≠ c.2.2 ∧ Spec.Frame.h40 c.1 c.2.1 = Spec.Frame.h40 c.1 c.2.2
 
