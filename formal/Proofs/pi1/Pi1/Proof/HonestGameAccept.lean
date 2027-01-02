@@ -67,8 +67,8 @@ theorem streamWith_commits (g : KeccakState → KeccakState) (s : Setup) (c : Ci
 /-! ## The claims and the openings -/
 
 /-- **A claim's bytes are its opening's first bytes**, at a point of the stack's variables. -/
-theorem claimBytes_claimOn {sh : Spec.LeanPcs.Shape} (_hr : sh.logInvRate = LeanPcs.logInvRate)
-    (com : Spec.LeanPcs.Prover.Committed sh) (pt : List E) (hn : pt.length = sh.n) :
+theorem claimBytes_claimOn {sh : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed sh) (pt : List E)
+    (hn : pt.length = sh.n) :
     claimBytes (claimOn com pt) =
       Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt (Vector.ofFn fun i ↦ pt.getD i 0)) := by
   obtain ⟨n⟩ := sh
@@ -92,7 +92,7 @@ theorem openingWith_id (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shap
 
 /-- **An honest opening at a function is accepted** there. -/
 theorem verifyBytes_honest (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shape} (hv : sh.Valid)
-    (_hr : sh.logInvRate = LeanPcs.logInvRate) {W : Vector K (2 ^ sh.n)} {com : Spec.LeanPcs.Prover.Committed sh}
+    {W : Vector K (2 ^ sh.n)} {com : Spec.LeanPcs.Prover.Committed sh}
     (hc : Spec.LeanPcs.Prover.commit (M := Id) g sh W = some com) (p : Vector E sh.n) {pf : Bytes}
     (hp : Id.run (Spec.LeanPcs.Prover.prove (permOf g) com p) = some pf) :
     Id.run (Spec.LeanPcs.verifyBytesWith (permOf g)
@@ -171,8 +171,7 @@ theorem point_length {s : Setup} (hv : VerifierProg s) (F : KeccakState → Id K
 
 /-- **Three honest openings at a function pass `checked`'s checks** on their own claims' bytes. -/
 theorem checkClaims_honest (g : KeccakState → KeccakState) {sh1 sh2 sh3 : Spec.LeanPcs.Shape} (hv1 : sh1.Valid)
-    (hv2 : sh2.Valid) (hv3 : sh3.Valid) (hr1 : sh1.logInvRate = LeanPcs.logInvRate)
-    (hr2 : sh2.logInvRate = LeanPcs.logInvRate) (hr3 : sh3.logInvRate = LeanPcs.logInvRate)
+    (hv2 : sh2.Valid) (hv3 : sh3.Valid)
     {W1 : Vector K (2 ^ sh1.n)} {W2 : Vector K (2 ^ sh2.n)} {W3 : Vector K (2 ^ sh3.n)}
     {com1 : Spec.LeanPcs.Prover.Committed sh1} {com2 : Spec.LeanPcs.Prover.Committed sh2}
     {com3 : Spec.LeanPcs.Prover.Committed sh3}
@@ -196,8 +195,8 @@ theorem checkClaims_honest (g : KeccakState → KeccakState) {sh1 sh2 sh3 : Spec
       [(b1, pf1), (b2, pf2), (b3, pf3)] := rfl
   simp only [checkClaimsG, e, List.map_cons, List.map_nil, bne_self_eq_false, hw, Bool.not_true, Bool.or_false,
     Bool.false_eq_true, ↓reduceIte, List.mapM_cons, List.mapM_nil, Id.run_bind, Id.run_pure]
-  simp only [b1, b2, b3, verifyBytes_honest g hv1 hr1 hc1 p1 hp1, verifyBytes_honest g hv2 hr2 hc2 p2 hp2,
-    verifyBytes_honest g hv3 hr3 hc3 p3 hp3]
+  simp only [b1, b2, b3, verifyBytes_honest g hv1 hc1 p1 hp1, verifyBytes_honest g hv2 hc2 p2 hp2,
+    verifyBytes_honest g hv3 hc3 p3 hp3]
   rfl
 
 /-! ## The honest tail accepts -/
@@ -277,9 +276,9 @@ theorem tailAccepts (hm : IsPi1 m c bytecode shape) (hw : Honest.WitnessReplays 
   have hcw : Id.run (claimsWith (permOf g) s.layout iv choice.1.toList stream) = some [b1, b2, b3] := by
     rw [claimsWith_eq_claimsOf, Id.run_map, hclaims]
     simp only [Option.map_some, List.map_cons, List.map_nil]
-    rw [show claimBytes k1 = b1 from claimBytes_claimOn rfl first _ hl1,
-      show claimBytes k2 = b2 from claimBytes_claimOn rfl second _ hl2,
-      show claimBytes k3 = b3 from claimBytes_claimOn rfl fixed _ hl3]
+    rw [show claimBytes k1 = b1 from claimBytes_claimOn first _ hl1,
+      show claimBytes k2 = b2 from claimBytes_claimOn second _ hl2,
+      show claimBytes k3 = b3 from claimBytes_claimOn fixed _ hl3]
   have hrw : Id.run ((Spec.Inner.record s.layout).runWith (permOf g) iv choice.1.toList stream) = some [b1, b2, b3] :=
     hrec _ s hs g iv _ stream _ hcw
   unfold tailG
@@ -294,7 +293,7 @@ theorem tailAccepts (hm : IsPi1 m c bytecode shape) (hw : Honest.WitnessReplays 
   left
   have hck : Id.run (checkClaimsG (permOf g) ⟨⟨stream, #v[(b1, pf1), (b2, pf2), (b3, pf3)]⟩, choice.1⟩
       (some [b1, b2, b3])) = true :=
-    checkClaims_honest g (hsz.valid c1 (by decide)) (hsz.valid c2 (by decide)) (hsz.valid f (by decide)) rfl rfl rfl
+    checkClaims_honest g (hsz.valid c1 (by decide)) (hsz.valid c2 (by decide)) (hsz.valid f (by decide))
       hc1 hc2 hfixed p1 p2 p3 ho1 ho2 ho3 stream choice.1
   have hiv' : ∀ (k : Bytes → Id (Option (List Bytes))),
       Spec.Chain.chainStateWith (permOf g) (ivInput c shape root) >>= k = k iv := fun _ ↦ rfl

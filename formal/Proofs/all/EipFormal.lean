@@ -275,7 +275,7 @@ theorem pi1Honest (h : Deployed d r k) : Chain.Complete.Pi1Honest d := by
   have hvalid := (sizesFit hs k.data.fixedRoot st hnew).1.valid Spec.Pi1.f (by decide)
   rw [hlay] at hvalid
   rw [fixedShape_eq hm]
-  exact ⟨hvalid, rfl⟩
+  exact hvalid
 
 /-- **Each fold's released contract is π2's verifier on π1** at the released roots
 (`ChainHypotheses.contracts`). -/

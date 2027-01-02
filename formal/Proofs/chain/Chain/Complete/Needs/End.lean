@@ -134,14 +134,14 @@ theorem costN (hd : Deployed T) (pre : ExceptT NOut Rpm.Comp B0) (Q : ℕ) (hpre
     omega
   exact cost_map _ (cost_mono h hle)
 
-/-- The run before π2's prover at `pre0` has the facts the bounds take, given π1's honest prover's facts, a first
-shape valid at leanPCS's rate and `Deployed`. -/
+/-- The run before π2's prover at `pre0` has the facts the bounds take, given π1's honest prover's facts, a valid
+first shape and `Deployed`. -/
 theorem preFacts_pre0 {d : Deployment} (hm : Pi1Honest d)
-    (hv : T.shape.Valid ∧ T.shape.logInvRate = LeanPcs.logInvRate) (hd : Deployed T) (base : StockProver)
+    (hv : T.shape.Valid) (hd : Deployed T) (base : StockProver)
     (a : Setup → Rpm.Comp (Input × Execution)) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) :
     PreFacts T (pre0 d T base a) Q where
   stop := alwaysE_pre0_stop d T base a
-  never := alwaysE_pre0 hv.1 hd d base a
+  never := alwaysE_pre0 hv hd d base a
   ok := alwaysOk_pre0 d T base a
   record := alwaysR_pre0 T d base a
   cost := pre0_cost hv hd hm base hQ

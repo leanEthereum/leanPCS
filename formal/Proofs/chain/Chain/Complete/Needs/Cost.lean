@@ -310,11 +310,11 @@ theorem verify_cost {T : Target} (hd : Deployed T) (st : Setup) {claim stream : 
 
 /-! ## Before π2's prover -/
 
-/-- The setups make at most `2^31` calls, given a first shape valid at leanPCS's rate and `Deployed`. -/
-theorem setup_cost {T : Target} (hv : T.shape.Valid ∧ T.shape.logInvRate = LeanPcs.logInvRate) (hd : Deployed T) :
+/-- The setups make at most `2^31` calls, given a valid first shape and `Deployed`. -/
+theorem setup_cost {T : Target} (hv : T.shape.Valid) (hd : Deployed T) :
     T.setup.QueryCostAtMost Rpm.permutationCallCost (commitMax + commitMax) := by
   unfold Target.setup
-  refine cost_bind (honestCommitment_costM hv.1 _) fun r ↦ ?_
+  refine cost_bind (honestCommitment_costM hv _) fun r ↦ ?_
   match r with
   | (none, _) => exact trivial
   | (some root, l1) =>
@@ -335,7 +335,7 @@ theorem checkedWith_cost (d : Deployment) (r : Reading) (root : Root) (a : Attem
         (by simp)) fun _ ↦ cost_pure _ _
 
 /-- Before π2's prover, at most `2^31 + Q + 2^34` calls. -/
-theorem pre0_cost {T : Target} (hv : T.shape.Valid ∧ T.shape.logInvRate = LeanPcs.logInvRate) (hd : Deployed T)
+theorem pre0_cost {T : Target} (hv : T.shape.Valid) (hd : Deployed T)
     {d : Deployment} (hm : Pi1Honest d) (base : StockProver) {a : Setup → Rpm.Comp (Input × Execution)} {Q : ℕ}
     (hQ : Budget a Q) : CostE (pre0 d T base a) (commitMax + commitMax + (Q + (2 ^ 34 + 0))) := by
   unfold pre0
