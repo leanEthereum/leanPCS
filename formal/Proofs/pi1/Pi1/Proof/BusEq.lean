@@ -18,7 +18,6 @@ namespace Pi1.Proof
 open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Transcript (ChannelM)
 
 /-! ## The terms of the identities -/
 

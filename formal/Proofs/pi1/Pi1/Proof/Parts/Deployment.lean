@@ -51,7 +51,7 @@ structure IsPi1 (m : Protocol) (c : Circuit) (bytecode : List UInt64) (shape : B
   iv : ∀ root, m.ivWith Rpm.queryPermutation m.programIv m.capacity root =
     Spec.Chain.chainStateWith Rpm.queryPermutation (ivInput c shape root)
 
-/-- **The sizes that the error bound takes.** π1 has at most `64` rounds, the bytecode's point at most `36`
+/-- **The sizes that the error bound takes.** π1 has at most `65` rounds, the bytecode's point at most `36`
 coordinates, the soundness error's numerator is at most `2^31`, each stack is a valid shape for leanPCS, and the
 shape's bytes are at most `2^16`. -/
 structure SizesFit (s : Setup) (shape : Bytes) : Prop where

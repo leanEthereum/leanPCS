@@ -24,7 +24,7 @@ namespace Pi1.Proof.Knowledge
 open Spec LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Security Security.Pi1 Pi1.Proof.FiatShamir
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Transcript (rootBytes rootHeadOfBytes)
+open Spec.Transcript (rootBytes)
 open Pi2.Rounds (RoundSpec Op RbrPiop)
 open Pi2.Chain (Words)
 open Spec.VerifierCircuit (Circuit)

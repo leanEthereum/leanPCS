@@ -23,7 +23,6 @@ open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal (Range)
 open Spec.VerifierCircuit.Universal.Whir (Config Ladder FoldState)
-open Security.Pi1 (Input)
 
 /-- At the hints of `b` the ladder reads as the class `c` and the level-0 lanes read at their value.
 The height hint of each level of `c` is the height of the level. -/

@@ -7,7 +7,7 @@ public import Pi1.Statement.Setup
 # The sizes of a circuit that π1's setup takes
 
 `Counts` bounds the sizes of a circuit that the layout of `Spec.Pi1.Setup.new` reads. With them the setup exists at
-each root of `F` and fits π1's argument and its error bound (`Pi1.Proof.setup_fits`).
+each root of `F` and fits π1's argument and its error bound (`Pi1.Statement.Counts.setup_fits`).
 -/
 
 @[expose] public section

@@ -21,7 +21,6 @@ namespace Pi1.Proof.Honest
 open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Finset Polynomial Pi1.Rounds Pi1.Statement
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Pi1.Proof.Knowledge (tailChalsOf)
 
 /-! ## Lists -/
 
