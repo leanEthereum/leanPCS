@@ -8,8 +8,8 @@ import Mathlib.Tactic.Ring
 /-!
 # The verifier's groups partition the pairs
 
-`crates/leanvm/rec/src/pi2/verifier.rs`'s `Spec::of` groups the pairs by (role, pulls, formula) — in rows of 32 or more
-by their formula relative to their role, role `0` (`groupsOf`). Every pair is in exactly one group
+`crates/leanvm/rec_2/src/pi2/verifier.rs`'s `Spec::of` groups the pairs by (role, pulls, formula) — in rows of 32 or
+more by their formula relative to their role, role `0` (`groupsOf`). Every pair is in exactly one group
 (`sum_groupsOf`: a sum over the groups' pairs is the sum over the pairs) and its group's key is its own
 (`groupsOf_key`).
 -/

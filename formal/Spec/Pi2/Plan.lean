@@ -5,9 +5,9 @@ public import Spec.Pi2.Compile
 /-!
 # π2: the honest witness
 
-`crates/leanvm/rec/src/circuit/compile.rs` (`Given`, `compile_hashing`'s `given`) and `layout.rs` (`Builder::finish`:
-the words in value order, the witness), which `plan.rs` replays word for word on a proof's inputs (π1's public input
-and stream):
+`crates/leanvm/rec_2/src/circuit/compile.rs` (`Given`, `compile_hashing`'s `given`) and `layout.rs` (`Builder::finish`:
+the words in value order, the witness), which `plan.rs` replays word for word on a proof's inputs (the inner proof's
+public input and stream):
 
 * **the given words** (`Given`): a free value's or a self-referential slot's, from the inputs: a hashed stream byte's
   bit, a public input's bit, a limb of a 24-byte stream scalar no hash reads, a bit of a word made before (a hashed
@@ -103,14 +103,14 @@ structure Plan where
   given : Array (Nat × Given)
   deriving Inhabited
 
-/-- **The plan of π1's recorded graph** (`WitnessPlan::new`), in rows `rows`, `iv` π1's contract IV: the compiler's
+/-- **The plan of a recorded graph** (`WitnessPlan::new`), in rows `rows`, `iv` the graph's IV: the compiler's
 run with the claims it hashes. -/
-def planOf (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Plan :=
-  let pi1 := Pi1Record.ofGraph graph iv
-  let hashed := hashedOf rows.logWidth pi1
+def planOf (rows : Rows) (graph : Spec.Record.Graph) (iv : Bytes) : Plan :=
+  let recording := Recording.ofGraph graph iv
+  let hashed := hashedOf rows.logWidth recording
   { layout := compileLayout rows graph iv
-    state := ((compileSteps pi1 hashed *> finish).run (emptySt rows.logWidth)).2
-    given := ((compileSteps pi1 hashed).run (emptySt rows.logWidth)).1.given }
+    state := ((compileSteps recording hashed *> finish).run (emptySt rows.logWidth)).2
+    given := ((compileSteps recording hashed).run (emptySt rows.logWidth)).1.given }
 
 /-- **The words, in value order** (`finish`'s `words`): a given value's its source's on the inputs, a produced
 value's its producer's formula on the words its row's slots hold (nothing held reads `0`), plus its `κ`. -/

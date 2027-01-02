@@ -3,7 +3,8 @@
 #
 # The proofs' conventions, checked on the sources alone (no build; bash, grep, awk): run `formal/tools/lint.sh`.
 # It checks every Lean file of `Spec/`, `Security/` and `Proofs/`, and fails on
-#   * `sorry`, `admit`, `native_decide`, `Lean.ofReduceBool`, `debug.skipKernelTC`, an `axiom` declaration;
+#   * `sorry`, `admit`, `native_decide`, `+native`, `bv_decide`, `unsafe`, `implemented_by`, `extern`,
+#     `Lean.ofReduceBool`, `debug.skipKernelTC`, an `axiom` declaration;
 #   * an option the allow-list `tools/lint-allow.txt` does not grant (lines `FILE<TAB>WHAT<TAB>REASON`, `FILE` a path
 #     from `formal/`, `DIR/` for the files under a directory, or `*` for every file): `maxHeartbeats`
 #     (`set_option maxHeartbeats`, `synthInstance.maxHeartbeats`) or `maxRecDepth`, scoped or not (`WHAT` the option);
@@ -25,7 +26,8 @@
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-files=$(find Spec Security Proofs -name '*.lean' -not -path '*/.lake/*' | sed 's|^\./||' | sort)
+files=$(find Spec Security Proofs -name '*.lean' -not -path '*/.lake/*') || exit 2
+files=$(printf '%s\n' "$files" | sort)
 
 # Each file without its comments and string literals (nested block comments, line comments), as `path:line:text`.
 strip() {
@@ -72,7 +74,8 @@ check() {  # check NAME REGEX [EXCEPT: a regex of the `FILE:LINE:` prefixes left
   fi
 }
 
-check "sorry, admit, native_decide or the kernel bypassed" '(.*[^A-Za-z0-9_.?])?(sorry|admit|native_decide)([^A-Za-z0-9_?]|$)|.*(ofReduceBool|skipKernelTC)'
+check "sorry, admit, native code or the kernel bypassed" \
+  '(.*[^A-Za-z0-9_.?])?(sorry|admit|native_decide|bv_decide|unsafe|implemented_by|extern)([^A-Za-z0-9_?]|$)|.*(ofReduceBool|skipKernelTC|\+native)'
 check "an axiom declared" ' *(@\[[^]]*\] *)?(private |protected |noncomputable |unsafe )*axiom '
 # The allow-list: `FILE<TAB>WHAT` pairs (`*` for every file).
 allow=$(grep -v '^#' tools/lint-allow.txt | grep -v '^ *$' | awk -F'\t' 'NF < 3 || $3 == "" { print "lint-allow.txt: no reason: " $0 > "/dev/stderr" } { print $1 "\t" $2 }')

@@ -6,7 +6,7 @@ public import Spec.Pi2.Validate
 /-!
 # π2: the verifier's view of a circuit
 
-`crates/leanvm/rec/src/pi2/verifier.rs`'s `Spec::of`: each pair's block size and `Ẑ_s(c_p)`; the pairs grouped by
+`crates/leanvm/rec_2/src/pi2/verifier.rs`'s `Spec::of`: each pair's block size and `Ẑ_s(c_p)`; the pairs grouped by
 (role, formula), or in rows of 32 or more by their formula relative to their role (every cell `c` read as
 `c ⊕ role`), with the groups' formulas as sums of shared atoms (`SumPlan`); the ports of nonzero value (the public
 side's terms); `κ`'s nonzero entries (none in the deployed circuits); the normalised vanishing polynomials'

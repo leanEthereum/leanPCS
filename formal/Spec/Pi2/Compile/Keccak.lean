@@ -6,9 +6,9 @@ public import Spec.Chain
 /-!
 # π2's compiler: Keccak-f and the sponges (SHAKE256's, the chain's) as rows
 
-`crates/leanvm/rec/src/circuit/keccak8.rs` (`D8`: D8t's Keccak-f in rows of 8, a Θ row a column, a Χ row a χ row),
-`crates/leanvm/rec/src/circuit/keccak32.rs` (`S32`: rows of 32, a row a slice) and
-`crates/leanvm/rec/src/circuit/keccak.rs` (`Sponge`: the blocks, later blocks XORed into the rate at the bits' own XOR
+`crates/leanvm/rec_2/src/circuit/keccak8.rs` (`D8`: D8t's Keccak-f in rows of 8, a Θ row a column, a Χ row a χ row),
+`crates/leanvm/rec_2/src/circuit/keccak32.rs` (`S32`: rows of 32, a row a slice) and
+`crates/leanvm/rec_2/src/circuit/keccak.rs` (`Sponge`: the blocks, later blocks XORed into the rate at the bits' own XOR
 slots where they have one, `shake256_lanes`, `chain_lanes`, `close_fused`): a sponge of a message with a domain byte,
 its first lanes: SHAKE256's (`shake256Lanes`, `0x1F`) at five lanes, SHAKE256-320 (the claim hashes' `h40`), and the
 transcript chain's (`chainLanes`, `Spec.Chain.chainDomain = 0x02`), at five lanes its 40-byte state, at more its

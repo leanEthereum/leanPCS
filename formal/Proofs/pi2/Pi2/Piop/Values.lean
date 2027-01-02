@@ -6,10 +6,11 @@ import Mathlib.Tactic.Ring
 /-!
 # D8t's reduction after `t`, as reads and arithmetic
 
-`crates/leanvm/rec/src/pi2/verifier.rs`'s `reduce` after `t`: it reads the `2^r` fold values and `σ(t)`, draws `ρ`, and
-computes the rest (`reduceValuesWith_eq`): the row's cells (`foldCells`), the pushes' fraction (`valuesFraction`), the
-public side, the claim on `Q` (`quotientPure`, behind its one check `valuesAll ≠ 0`), `W`'s claim (`witnessByValues`)
-and the setup's (`σ(t)` at `t`'s digits). The soundness proof reasons on this arithmetic (`valuesReduced`).
+`crates/leanvm/rec_2/src/pi2/verifier.rs`'s `reduce` after `t`: it reads the `2^r` fold values and `σ(t)`, draws `ρ`,
+and computes the rest (`reduceValuesWith_eq`): the row's cells (`foldCells`), the pushes' fraction (`valuesFraction`),
+the public side, the claim on `Q` (`quotientPure`, behind its one check `valuesAll ≠ 0`), `W`'s claim
+(`witnessByValues`) and the setup's (`σ(t)` at `t`'s digits). The soundness proof reasons on this arithmetic
+(`valuesReduced`).
 -/
 
 @[expose] public section

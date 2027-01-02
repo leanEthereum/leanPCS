@@ -1,7 +1,7 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file
-// crates/verifier/src/transcript.rs: its `sumcheck`, behind a `Channel` trait; new here: that trait, the chain the
-// contract runs (`evm_link::chain`), and π1-rec4's draws (squares, wide challenges, paired sumcheck rounds). MIT OR
-// Apache-2.0; see AGENTS.md.
+// crates/verifier/src/transcript.rs: its channel, behind a `Channel` trait; new here: that trait, the chain the
+// contract runs (`evm_link::chain`), and the wide challenges and the pair coordinates. MIT OR Apache-2.0; see
+// AGENTS.md.
 //! Proof transport and Fiat-Shamir.
 //!
 //! A verifier reads its scalars and draws its challenges through a [`Channel`].
@@ -13,14 +13,13 @@
 //!   scalar is 24 bytes, big-endian (`c2`, `c1`, `c0`); a commitment's root is its two 16-byte halves (`c1`, `c0`), so
 //!   it has one encoding. The seed is the chain hash's state of a 16-byte name, the 40-byte contract IV and the public
 //!   input's 32 bytes ([`chain_seed`]). The next state is the hash's first [`STATE_BYTES`]; the challenge is its low
-//!   192 bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`]: π1-rec4's, π2's `α, γ`)
+//!   192 bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`]: π1's, π2's `α, γ`)
 //!   takes up to five challenges from one such hash: challenge `k` is the sponge's rate bytes `16 + 24k .. 40 + 24k`
 //!   after its last permutation, past the state for `k ≥ 1`.
 //! - [`ChainWriter`] is the prover's side of the same chain.
 //! - The recorder ([`crate::evm::record`]) is a channel too: it records the graph the contract is compiled from.
 
 use crate::field::{E, ZERO};
-use crate::multilinear::poly_eval;
 use crate::scalar::Scalar;
 use crate::{VerifierError, require};
 pub use evm_link::chain::{STATE_BYTES, WIDE_MAX, chain_rate, chain_seed, state_of};
@@ -58,38 +57,9 @@ pub trait Channel<S: Scalar> {
     /// `count` challenges (at most [`WIDE_MAX`]) from one hash of the state and the bytes since the last challenge,
     /// as [`Channel::sample`] hashes them: the sponge's whole rate after its last permutation ([`chain_rate`]),
     /// challenge `k` its bytes `16 + 24k .. 40 + 24k` ([`challenge_at`]). Challenge 0 is [`Channel::sample`]'s and the
-    /// state becomes the rate's first [`STATE_BYTES`], as there (π1-rec4's wide draws, `docs/pi1.md`).
+    /// state becomes the rate's first [`STATE_BYTES`], as there.
     fn sample_wide(&mut self, _count: usize) -> Vec<S> {
         unimplemented!("this channel draws no wide challenges")
-    }
-}
-
-/// What draws challenges: a verifier's [`Channel`], or the prover's [`ChainWriter`] (the same chain), so that the
-/// runs of challenges (`leanvm_univariate`'s draws) are written once for both.
-pub trait Draws<S: Scalar> {
-    /// One challenge ([`Channel::sample`]).
-    fn one(&mut self) -> S;
-    /// `count` challenges from one hash ([`Channel::sample_wide`]).
-    fn wide(&mut self, count: usize) -> Vec<S>;
-}
-
-impl<S: Scalar, C: Channel<S>> Draws<S> for C {
-    fn one(&mut self) -> S {
-        self.sample()
-    }
-
-    fn wide(&mut self, count: usize) -> Vec<S> {
-        self.sample_wide(count)
-    }
-}
-
-impl Draws<E> for ChainWriter {
-    fn one(&mut self) -> E {
-        self.sample()
-    }
-
-    fn wide(&mut self, count: usize) -> Vec<E> {
-        self.sample_wide(count)
     }
 }
 
@@ -108,56 +78,8 @@ pub fn challenge_at(out: &[u8; RATE], k: usize) -> E {
     element_of(&evm_link::chain::challenge_bytes(out, k))
 }
 
-/// `first, first², first⁴, …`: `count` terms, each the square of the one before (no square past the last, so that a
-/// recorded graph holds exactly the `count - 1` squarings).
-pub fn squares<S: Scalar>(first: S, count: usize) -> Vec<S> {
-    let mut out = Vec::with_capacity(count);
-    if count > 0 {
-        out.push(first);
-    }
-    while out.len() < count {
-        let next = out[out.len() - 1].square();
-        out.push(next);
-    }
-    out
-}
-
-/// returns q(X) := c0 + c1X + c2X^2 + ...
-pub fn sumcheck_round_poly<S: Scalar>(
-    transcript: &mut impl Channel<S>,
-    count: usize,
-    claim: S,
-    eq_factor: Option<S>,
-) -> Result<Vec<S>, VerifierError> {
-    let Some(eq_factor) = eq_factor else {
-        // `q(0) + q(1) == claim`. The transcript contains c0, c2, c3 ...
-        let constant = transcript.next_scalar()?;
-        let tail = transcript.next_scalars(count - 2)?;
-        return Ok([vec![constant, claim + S::sum(tail.iter().copied())], tail].concat());
-    };
-    // `(1 + r) q(0) + r q(1) == claim`. The transcript contains c1, c2, c3 ... (r := eq_factor)
-    let tail = transcript.next_scalars(count - 1)?;
-    Ok([vec![claim + eq_factor * S::sum(tail.iter().copied())], tail].concat())
-}
-
-pub fn sumcheck<S: Scalar>(
-    transcript: &mut impl Channel<S>,
-    mut claim: S,
-    count: usize,
-    equalities: &[Option<S>],
-) -> Result<(Vec<S>, S), VerifierError> {
-    let mut point = Vec::with_capacity(equalities.len());
-    for &equality in equalities {
-        let message = sumcheck_round_poly(transcript, count, claim, equality)?;
-        let challenge = transcript.sample();
-        point.push(challenge);
-        claim = poly_eval(&message, challenge);
-    }
-    Ok((point, claim))
-}
-
-/// `β_1` of the Cantor basis (`β_1² + β_1 = β_0 = 1`, the root with its low bit clear: `crates/leanvm/univariate`'s
-/// `domain::beta()[1]`), so `V_2 = {0, 1, β_1, 1 + β_1}` is `GF(4)`: of `x^((2^64 - 1)/3)`, an element of order 3,
+/// `β_1` of the Cantor basis (`β_1² + β_1 = β_0 = 1`, the root with its low bit clear), so
+/// `V_2 = {0, 1, β_1, 1 + β_1}` is `GF(4)`: of `x^((2^64 - 1)/3)`, an element of order 3,
 /// and it plus one, the one whose low bit is clear.
 pub fn cantor_beta1() -> E {
     let g = crate::field::GEN.pow(u64::MAX / 3);
@@ -169,58 +91,6 @@ pub fn cantor_beta1() -> E {
 pub fn pair_point<S: Scalar>(z: S) -> [S; 2] {
     let y1 = z.square() + z;
     [z + S::constant(cantor_beta1()) * y1, y1]
-}
-
-/// A pair's round polynomial `G` of degree `4 · degree` (`degree` the summand's in each variable): the transcript holds
-/// its monomial coefficients but `c_3`, which the claim gives. Over `V_2 = GF(4)` the power sum `Σ_x x^e` is 1 when
-/// `e > 0` and `3 | e`, else 0, so `Σ_(x ∈ V_2) G(x) = Σ_(e > 0, 3 | e) c_e`.
-fn pair_round_poly<S: Scalar>(
-    transcript: &mut impl Channel<S>,
-    degree: usize,
-    claim: S,
-) -> Result<Vec<S>, VerifierError> {
-    let top = 4 * degree;
-    assert!(top >= 3, "a pair's polynomial reaches x^3");
-    let low = transcript.next_scalars(3)?;
-    let high = transcript.next_scalars(top - 3)?;
-    let mut c3 = claim;
-    for (k, &c) in high.iter().enumerate() {
-        if (k + 4).is_multiple_of(3) {
-            c3 += c;
-        }
-    }
-    Ok([low, vec![c3], high].concat())
-}
-
-/// The paired batching sumcheck (`docs/pi1.md`): `vars` variables of a summand of degree `degree`
-/// in each, two at a time, low variables first. Pair `j`'s round polynomial is
-/// `G_j(X) = Σ_rest f(r_(<2j), y_0(X), y_1(X), rest)`, so that `Σ_(x ∈ V_2) G_j(x)` is the sum over the pair's four
-/// corners; one challenge `z_j` a pair, the point's coordinates `(y_0(z_j), y_1(z_j))` ([`pair_point`]). With `vars`
-/// odd, the last variable is an ordinary round ([`sumcheck`]'s). Every challenge is a whole element
-/// ([`Channel::sample`]). Returns the point, the challenges (a pair's `z_j`, then the last plain round's), and the
-/// last claim.
-pub fn sumcheck_pairs<S: Scalar>(
-    transcript: &mut impl Channel<S>,
-    mut claim: S,
-    degree: usize,
-    vars: usize,
-) -> Result<(Vec<S>, Vec<S>, S), VerifierError> {
-    let mut point = Vec::with_capacity(vars);
-    let mut challenges = Vec::with_capacity(vars.div_ceil(2));
-    for _ in 0..vars / 2 {
-        let message = pair_round_poly(transcript, degree, claim)?;
-        let z = transcript.sample();
-        point.extend(pair_point(z));
-        challenges.push(z);
-        claim = poly_eval(&message, z);
-    }
-    if vars % 2 == 1 {
-        let (last, end) = sumcheck(transcript, claim, degree + 1, &[None])?;
-        challenges.extend(&last);
-        point.extend(last);
-        claim = end;
-    }
-    Ok((point, challenges, claim))
 }
 
 /// The bytes of a scalar in calldata: 24 bytes, big-endian.
@@ -448,7 +318,7 @@ mod tests {
 
     #[test]
     fn writer_and_channel_agree() {
-        let seed = chain_seed(&[b"leanVM-flock-gas", &[7; 40], &[9; 32]]);
+        let seed = chain_seed(&[b"leanVM-chain-test", &[7; 40], &[9; 32]]);
         let mut writer = ChainWriter::new(seed);
         writer.send(E::new(8, 0, 0));
         let root: [u8; ROOT_BYTES] = std::array::from_fn(|i| i as u8 * 7 + 1);
@@ -486,7 +356,7 @@ mod tests {
             assert_eq!(challenge_at(&out, 0), challenge_of(&state_of(&out)));
             assert!((0..WIDE_MAX).all(|j| (0..j).all(|i| drawn[i] != drawn[j])));
         }
-        let seed = chain_seed(&[b"leanVM-flock-gas", &[7; 40], &[9; 32]]);
+        let seed = chain_seed(&[b"leanVM-chain-test", &[7; 40], &[9; 32]]);
         let mut writer = ChainWriter::new(seed);
         writer.send(E::new(8, 0, 0));
         let a = writer.sample_wide(4);
@@ -509,104 +379,6 @@ mod tests {
 
     use crate::field::ONE;
 
-    /// A table's multilinear extension at `point`, low variable first.
-    fn multilinear_eval(table: &[E], point: &[E]) -> E {
-        point.iter().fold(table.to_vec(), |t, &r| fold(&t, r))[0]
-    }
-
-    fn element(seed: &mut u64) -> E {
-        let mut next = || {
-            *seed ^= *seed << 13;
-            *seed ^= *seed >> 7;
-            *seed ^= *seed << 17;
-            *seed
-        };
-        E::new(next(), next(), next())
-    }
-
-    /// A table's low variable bound to `r`.
-    fn fold(table: &[E], r: E) -> Vec<E> {
-        table.as_chunks::<2>().0.iter().map(|&[a, b]| a + r * (a + b)).collect()
-    }
-
-    /// The monomial coefficients of the polynomial of degree `< xs.len()` through `(xs[j], ys[j])`.
-    fn interpolate(xs: &[E], ys: &[E]) -> Vec<E> {
-        let n = xs.len();
-        let mut out = vec![ZERO; n];
-        for j in 0..n {
-            // Π_(m ≠ j) (X + x_m), and its value at x_j.
-            let mut basis = vec![ONE];
-            let mut at = ONE;
-            for (m, &x) in xs.iter().enumerate() {
-                if m == j {
-                    continue;
-                }
-                let mut next = vec![ZERO; basis.len() + 1];
-                for (d, &c) in basis.iter().enumerate() {
-                    next[d] += c * x;
-                    next[d + 1] += c;
-                }
-                basis = next;
-                at *= xs[j] + x;
-            }
-            let scale = ys[j] * at.inv();
-            for (o, &c) in out.iter_mut().zip(&basis) {
-                *o += scale * c;
-            }
-        }
-        out
-    }
-
-    /// `Σ_i Π_t tables[t][i]` with each table's low variables bound by `bind`.
-    fn sum_bound(tables: &[Vec<E>], bind: impl Fn(&[E]) -> Vec<E>) -> E {
-        let bound: Vec<Vec<E>> = tables.iter().map(|t| bind(t)).collect();
-        (0..bound[0].len())
-            .map(|i| bound.iter().fold(ONE, |acc, t| acc * t[i]))
-            .fold(ZERO, |a, b| a + b)
-    }
-
-    /// The honest prover of `Σ_i Π_t tables[t][i]` in [`sumcheck_pairs`]'s rounds (`degree` = the tables' count): each
-    /// pair's `G` from its values at `4 · degree + 1` points, interpolated, sent but `c_3`; a last single variable as
-    /// [`sumcheck`] reads it (`c_0`, then `c_2 …`). Returns the point.
-    fn prove_pairs(writer: &mut ChainWriter, mut tables: Vec<Vec<E>>) -> Vec<E> {
-        let degree = tables.len();
-        let mut vars = tables[0].len().trailing_zeros() as usize;
-        let mut point = Vec::new();
-        while vars >= 2 {
-            let xs: Vec<E> = (0..=4 * degree as u64).map(|e| E::new(e, 0, 0)).collect();
-            let ys: Vec<E> = xs
-                .iter()
-                .map(|&x| {
-                    let [u0, u1] = pair_point(x);
-                    sum_bound(&tables, |t| fold(&fold(t, u0), u1))
-                })
-                .collect();
-            let c = interpolate(&xs, &ys);
-            assert_eq!(c.len(), 4 * degree + 1);
-            for (e, &ce) in c.iter().enumerate() {
-                if e != 3 {
-                    writer.send(ce);
-                }
-            }
-            let [u0, u1] = pair_point(writer.sample());
-            tables = tables.iter().map(|t| fold(&fold(t, u0), u1)).collect();
-            point.extend([u0, u1]);
-            vars -= 2;
-        }
-        if vars == 1 {
-            let xs: Vec<E> = (0..=degree as u64).map(|e| E::new(e, 0, 0)).collect();
-            let ys: Vec<E> = xs.iter().map(|&x| sum_bound(&tables, |t| fold(t, x))).collect();
-            let c = interpolate(&xs, &ys);
-            for (e, &ce) in c.iter().enumerate() {
-                if e != 1 {
-                    writer.send(ce);
-                }
-            }
-            point.push(writer.sample());
-        }
-        point
-    }
-
     /// `β_1` is the Cantor basis's (`β_1² + β_1 = 1`, low bit clear), and a pair's coordinates on `V_2` are its
     /// corners: `(y_0, y_1)(ω_i) = (i_0, i_1)`.
     #[test]
@@ -618,95 +390,5 @@ mod tests {
             let bit = |k: usize| E::new((i >> k & 1) as u64, 0, 0);
             assert_eq!(pair_point(x), [bit(0), bit(1)]);
         }
-    }
-
-    /// The paired sumcheck on honest product sums of 1 to 3 tables, odd and even variable counts: the verifier reads
-    /// exactly the prover's stream (`4 · degree` scalars a pair), ends at the prover's point on the tables' product
-    /// there; a wrong initial claim, and each flipped scalar, end on a claim the tables do not give.
-    #[test]
-    fn pairs_are_complete_and_sound() {
-        for (degree, vars) in [(2, 10), (2, 11), (3, 7), (1, 6), (2, 1)] {
-            let mut seed = 0x9a12_5eed ^ (degree * 100 + vars) as u64;
-            let tables: Vec<Vec<E>> = (0..degree)
-                .map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect())
-                .collect();
-            let claim = sum_bound(&tables, |t| t.to_vec());
-            let bytes = chain_seed(&[b"sumcheck pairs 1", &[degree as u8; 40], &[vars as u8; 32]]);
-            let mut writer = ChainWriter::new(bytes);
-            let point = prove_pairs(&mut writer, tables.clone());
-            assert_eq!(
-                writer.stream.len(),
-                24 * ((vars / 2) * 4 * degree + (vars % 2) * degree)
-            );
-            let product_at = |r: &[E]| tables.iter().fold(ONE, |acc, t| acc * multilinear_eval(t, r));
-            let run = |stream: &[u8], claim: E| {
-                let mut channel = ChainChannel::new(bytes, stream, Checks::Enforce);
-                let (point, _, last) = sumcheck_pairs(&mut channel, claim, degree, vars).unwrap();
-                channel.finish().unwrap();
-                (point, last)
-            };
-            let (r, last) = run(&writer.stream, claim);
-            assert_eq!(r, point, "degree {degree}, {vars} variables");
-            assert_eq!(last, product_at(&r), "degree {degree}, {vars} variables: complete");
-            let (r, last) = run(&writer.stream, claim + ONE);
-            assert_ne!(last, product_at(&r), "a wrong claim");
-            for k in 0..writer.stream.len() / 24 {
-                let mut stream = writer.stream.clone();
-                stream[24 * k + 23] ^= 1;
-                let (r, last) = run(&stream, claim);
-                assert_ne!(
-                    last,
-                    product_at(&r),
-                    "degree {degree}, {vars} variables: scalar {k} flipped"
-                );
-            }
-        }
-    }
-
-    /// What the batching sumcheck costs π2 (`docs/recursion.md` item 8), recorded: over the batch's 27
-    /// variables at degree 2, the paired rounds take as many Keccak-f permutations as the plain ones (a pair's 8 scalars
-    /// and the state are 232 bytes, two blocks; a plain round's 2 and the state 88, one), 14 challenges instead of 27,
-    /// and these operations.
-    #[test]
-    fn pairs_cost_what_the_plain_rounds_do_in_permutations() {
-        use crate::evm::record::{Node, Recorder, record};
-        let measure = |paired: bool| {
-            let ((point, last, challenges), graph) = record(|| {
-                let mut recorder = Recorder::new();
-                let claim = recorder.next_scalar().unwrap();
-                let (point, last) = if paired {
-                    let (point, _, last) = sumcheck_pairs(&mut recorder, claim, 2, 27).unwrap();
-                    (point, last)
-                } else {
-                    sumcheck(&mut recorder, claim, 3, &[None; 27]).unwrap()
-                };
-                (point.len(), last, recorder.cursor)
-            });
-            let _ = (last, challenges);
-            let is_const = |id: u32| matches!(graph.nodes[id as usize], Node::Const(_));
-            let (mut perms, mut lows, mut adds, mut muls, mut squares, mut by_const) = (0, 0, 0, 0, 0, 0);
-            for node in &graph.nodes {
-                match *node {
-                    Node::Hash(_, from, to) => {
-                        perms += primitives::hash::permutations(STATE_BYTES + (to - from) as usize)
-                    }
-                    Node::Low(_) => lows += 1,
-                    Node::Add(..) => adds += 1,
-                    Node::Mul(a, b) if is_const(a) || is_const(b) => by_const += 1,
-                    Node::Mul(a, b) if a == b => squares += 1,
-                    Node::Mul(..) => muls += 1,
-                    _ => {}
-                }
-            }
-            (point, perms, lows, adds, muls, squares, by_const)
-        };
-        let plain = measure(false);
-        let pairs = measure(true);
-        eprintln!("batch over 27 variables (point, Keccak-f, challenges, adds, products, squares, by constants):");
-        eprintln!("  plain rounds  {plain:?}");
-        eprintln!("  paired rounds {pairs:?}");
-        assert_eq!((plain.0, pairs.0), (27, 27));
-        assert_eq!((plain.1, pairs.1), (27, 27), "the same permutations");
-        assert_eq!((plain.2, pairs.2), (27, 14), "14 challenges");
     }
 }

@@ -2,7 +2,7 @@
 // MIT OR Apache-2.0; see AGENTS.md.
 //! The prover's polynomial kernels in the novel basis (`crate::domain`): products and quotients by the variable
 //! ([`mul_x`], [`div_x`]) and evaluations of interleaved polynomials (`evaluate_interleaved`). Used by v5z's prover ([`crate::v5z::prover`]) and by
-//! `crates/leanvm/rec`'s.
+//! `crates/leanvm/rec_2`'s.
 
 use primitives::field::{F64, F192, F192Unreduced};
 

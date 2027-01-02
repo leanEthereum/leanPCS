@@ -1,7 +1,6 @@
 module
 
 public import Pi2.Circuit.Graph
-import Pi1.Complete.Sync
 
 /-!
 # π2's compiled circuit: packed limbs are words of bytes
@@ -9,7 +8,7 @@ import Pi1.Complete.Sync
 On a satisfying witness: a checked packing is its sum of monomials times words (`packEq_val`); packing the
 big-endian bytes `first .. first + n` of bits that are a byte string's (`packBytes`) gives the big-endian word of those
 bytes (`packBytes_val`); the stream's hashed bytes are their free bits' (`streamOf_bit`). And the byte encodings the
-graph reads back: `Spec.Pi1.beWord` of `Spec.Pi1.wordBe`, of `Spec.beBytes`.
+graph reads back: `Spec.Chain.beWord` of `Spec.Chain.wordBe`, of `Spec.beBytes`.
 -/
 
 @[expose] public section
@@ -48,7 +47,7 @@ pack to their big-endian word. -/
 theorem packBytes_val (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {bits : Array Nat} {first n : Nat}
     (h : packBytes c F u bits first n = true) {D : Spec.Bytes} (hD : first + n ≤ D.length)
     (hbits : ∀ p, 8 * first ≤ p → p < 8 * (first + n) → F.val c w (bits.getD p 0) = ofBool (bitOf D p)) :
-    F.val c w u = K.ofLane (Spec.Pi1.beWord ((D.drop first).take n)) := by
+    F.val c w u = K.ofLane (Spec.Chain.beWord ((D.drop first).take n)) := by
   unfold packBytes at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨_, hn⟩, hp⟩ := h
@@ -108,10 +107,10 @@ theorem byteOf_testBit (f : Nat → Bool) {t : Nat} (ht : t < 8) : (byteOf f).to
   obtain ⟨hlt, hbit⟩ := byteOf_aux f 8
   rw [UInt8.toNat_ofNat_of_lt' (by unfold UInt8.size; simpa using hlt), hbit, decide_eq_true ht, Bool.true_and]
 
-/-- `Spec.Pi1.beWord` of `Spec.Pi1.wordBe`. -/
+/-- `Spec.Chain.beWord` of `Spec.Chain.wordBe`. -/
 theorem wordBe_getD (x : UInt64) {q : Nat} (hq : q < 8) :
-    (Spec.Pi1.wordBe x).getD q 0 = (x >>> (8 * (7 - q)).toUInt64).toUInt8 := by
-  unfold Spec.Pi1.wordBe
+    (Spec.Chain.wordBe x).getD q 0 = (x >>> (8 * (7 - q)).toUInt64).toUInt8 := by
+  unfold Spec.Chain.wordBe
   rw [List.getD_eq_getElem _ _ (by simp; omega)]
   simp only [List.getElem_map, List.getElem_reverse, List.getElem_range, List.length_range]
 
@@ -122,8 +121,8 @@ theorem shift_byte_bit (x : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
   rwa [LeanVM.RpmVcv.wordBytes_getD x k hk] at this
 
 /-- `Spec.beBytes 8` is `wordBe` of its number's word. -/
-theorem beBytes_eq_wordBe (n : Nat) : Spec.beBytes 8 n = Spec.Pi1.wordBe (UInt64.ofNat n) := by
-  unfold Spec.beBytes Spec.Pi1.wordBe
+theorem beBytes_eq_wordBe (n : Nat) : Spec.beBytes 8 n = Spec.Chain.wordBe (UInt64.ofNat n) := by
+  unfold Spec.beBytes Spec.Chain.wordBe
   simp only [List.map_reverse]
   congr 1
   apply List.map_congr_left

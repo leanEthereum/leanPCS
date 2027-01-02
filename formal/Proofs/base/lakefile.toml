@@ -1,6 +1,6 @@
-# Generic lemmas the proofs share: ports of leanerVM `mumbai`'s random-permutation lemmas that leanVM's `common` lacks,
-# the Cantor and novel bases and the additive transform, multilinear and polynomial lemmas, `Spec.Field` and CompPoly,
-# and the bridges between `Security`'s `Rpm` experiments and VCVio's.
+# Generic lemmas the proofs share: ports of leanerVM `mumbai`'s random-permutation lemmas that `LeanPcs.Common` lacks,
+# the Cantor and novel bases and the additive transform, multilinear and polynomial lemmas, `Spec.Field` and
+# CompPoly, and the bridges between `Security`'s `Rpm` experiments and VCVio's.
 name = "eip-base"
 version = "0.1.0"
 defaultTargets = ["Base"]

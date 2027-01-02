@@ -1,14 +1,13 @@
 module
 
 public import Pi2.Piop.Quotient
--- `StateT.failure` is not exposed: its unfolding gives `failure_bind`.
-import all Init.Control.State
+import Batteries.Control.Lemmas
 import Mathlib.Tactic.LinearCombination
 
 /-!
 # π2's tails after `t`: failures, the claim on `Q` as an optional value, `σ(t)` solved
 
-`crates/leanvm/rec/src/pi2/verifier.rs`: the channel's failures as optional values (`liftOpt`, `failure_bind`), the
+`crates/leanvm/rec_2/src/pi2/verifier.rs`: the channel's failures as optional values (`liftOpt`, `failure_bind`), the
 claim on `Q` (`quotient_claim`) as an optional value (`quotientOpt`: `none` iff `w_m Y₁ Y₂ B C_d c_h = 0`), the
 algebra of solving a check affine in `σ(t)` (`solved_eq_iff`), and `num1_eq`: with `Θ = X v_0 + Y A(v)`, the
 numerator `w_m c_h C_n B + Θ` of the block fold's claim on `Q` is D8t's.
@@ -30,10 +29,8 @@ def liftOpt {m : Type → Type} [Monad m] {α : Type} : Option α → ChanM m α
 /-- A failure bound to anything fails. -/
 theorem failure_bind {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (f : α → ChanM m β) :
     ((failure : ChanM m α) >>= f) = failure := by
-  funext s
-  show (StateT.bind failure f) s = (failure : OptionT m (β × Chan))
-  simp only [StateT.bind]
-  show (failure : OptionT m (α × Chan)) >>= _ = (failure : OptionT m (β × Chan))
+  apply StateT.ext; intro s
+  rw [StateT.run_bind, StateT.run_failure, StateT.run_failure]
   apply OptionT.ext
   simp [OptionT.run_failure]
 

@@ -5,7 +5,7 @@ public import Pi2.Eval.Circuit.Flow
 /-!
 # `Pi2.Circuit.Rows`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.Rows` that `pi2-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.Rows` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Rows`), so that the runner compiles no proof module.
 -/
 

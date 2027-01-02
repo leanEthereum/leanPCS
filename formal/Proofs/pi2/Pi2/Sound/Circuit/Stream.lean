@@ -4,11 +4,11 @@ public import Pi2.Sound.Circuit.Check
 public import Pi2.Circuit.Graph
 
 /-!
-# π2's witness holds π1's stream at its cells
+# π2's witness holds the inner proof's stream at its cells
 
 On a witness satisfying the compiled circuit whose flow passes, each value the stream is read from carries the word at
 its place (`Pi2.Circuit.Flow.val_holds`, where `streamOk` says the value sits there). So the stream the witness's
-values spell (`Pi2.Circuit.streamOf`) is the one π2's extractor reads at the cells (`Spec.Pi2.pi1StreamOf` at
+values spell (`Pi2.Circuit.streamOf`) is the one π2's extractor reads at the cells (`Spec.Pi2.innerStreamOf` at
 `cellsOf`) from the positions' words (`streamOf_eq`).
 -/
 
@@ -37,8 +37,8 @@ theorem byteOf_congr {f g : Nat → Bool} (h : ∀ j < 8, f j = g j) : byteOf f 
 
 /-- **The stream the witness spells is the one read at the cells.** -/
 theorem streamOf_eq (hok : F.ok c = true) (hw : Lay.Satisfied c w) (hs : streamOk c F tr = true) {words : List K}
-    (hwords : ∀ q < 2 ^ c.logN, words.getD q 0 = w q) : streamOf c F tr w = pi1StreamOf (cellsOf F tr) words := by
-  unfold streamOf pi1StreamOf cellsOf
+    (hwords : ∀ q < 2 ^ c.logN, words.getD q 0 = w q) : streamOf c F tr w = innerStreamOf (cellsOf F tr) words := by
+  unfold streamOf innerStreamOf cellsOf
   rw [List.map_map]
   refine List.map_congr_left fun i hi ↦ ?_
   have hsi := List.all_eq_true.mp hs i hi

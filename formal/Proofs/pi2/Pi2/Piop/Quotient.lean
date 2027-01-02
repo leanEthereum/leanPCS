@@ -9,7 +9,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The claim on `Q` as the verifier computes it
 
-`crates/leanvm/rec/src/pi2/verifier.rs`'s `quotient_claim`: from `w_m = Z_V(t)`, `α + t`, `α + σ(t)`, `c_h`, the
+`crates/leanvm/rec_2/src/pi2/verifier.rs`'s `quotient_claim`: from `w_m = Z_V(t)`, `α + t`, `α + σ(t)`, `c_h`, the
 pushes' denominator `B` and the public side's `C_d`, one inversion of `w_m Y₁ Y₂ B C_d c_h` (`quotientAll`, required
 nonzero) gives the claim's point `(u, c_h/Y₂, c_h/Y₁, 1 + y₀, 1 + y₁)` and value (`quotientPure`; `quotientClaim_eq`:
 the channel's `quotientClaim` fails iff that product is zero, and returns `quotientPure` otherwise).

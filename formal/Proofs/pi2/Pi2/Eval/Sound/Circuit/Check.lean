@@ -9,7 +9,7 @@ public import Spec.Pi2.VerifierSpec
 /-!
 # `Pi2.Sound.Circuit.Check`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Sound.Circuit.Check` that `pi2-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Sound.Circuit.Check` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Sound.Circuit.Check`), so that the runner compiles no proof module.
 -/
 
@@ -93,7 +93,7 @@ def portsOk (L : Layout.Circuit) : Bool :=
 def placedOk (L : Layout.Circuit) (F : Flow) (u : Nat) : Bool :=
   decide (placeOf F u < 2 ^ L.logN) && F.cellAt (placeOf F u) == u && u != noneV
 
-/-- **Each value π1's stream is read from sits at its place.** -/
+/-- **Each value the stream is read from sits at its place.** -/
 def streamOk (L : Layout.Circuit) (F : Flow) (tr : Trace) : Bool :=
   let owner := freeOwner tr
   (List.range tr.hashed.size).all fun i ↦
@@ -104,8 +104,8 @@ def streamOk (L : Layout.Circuit) (F : Flow) (tr : Trace) : Bool :=
       | .input o _ => placedOk L F ((limbsOf tr id).getD (2 - (i - o) / 8) 0)
       | _ => true
 
-/-- **The layout's checks** for a fold, on π1's graph, the compiler's layout `L`, its run's flow and trace. -/
-def layoutCheck (fold : Fold) (graph : Spec.Pi1.Graph) (L : Layout.Circuit) (F : Flow) (tr : Trace) : Bool :=
+/-- **The layout's checks** for a fold, on the recorded graph, the compiler's layout `L`, its run's flow and trace. -/
+def layoutCheck (fold : Fold) (graph : Spec.Record.Graph) (L : Layout.Circuit) (F : Flow) (tr : Trace) : Bool :=
   let C := adapt L
   L.logN == foldLogN fold && L.logWidth == foldLogRow fold && (VerifierSpec.of C).fold == fold &&
     C.reads == [.hash, .hash, .hash] && L.calls.isEmpty && L.hashed == [0, 1, 2] && graph.calls.length == 3 &&

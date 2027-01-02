@@ -1,0 +1,92 @@
+module
+
+public import VerifierCircuit.Proof.BusTableUWalk
+public import VerifierCircuit.Proof.BusRecordTerminal
+public import VerifierCircuit.Proof.WalkRoundWires
+
+/-! # The records of the table sumcheck at heights that are data
+
+The last round of the switched sumcheck is the round of coordinate zero. A table whose smallest height is positive makes
+the selector of this round the constant one, so the round is a present round and its claim is a wire. The terminal
+check then records as in the present proof.
+-/
+
+@[expose] public section
+
+namespace VerifierCircuit.Proof
+
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (Table tables)
+open Spec.VerifierCircuit.Universal (Counts switchedSumcheck Bus.masked)
+
+private theorem readRowsU_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (point : List Val)
+    (hp : ListBound point s) (ts : List (Table × List Val)) (hm : ∀ x ∈ ts, ListBound x.2 s) :
+    Stage s t (readRowsU point ts) (fun rs b => RowsBound rs b ∧ rs.length = ts.length) := by
+  induction ts generalizing s t with
+  | nil => exact Stage.pure hs ht ⟨(fun _ h => nomatch h), rfl⟩
+  | cons p ts ih =>
+    obtain ⟨tab, mask⟩ := p
+    simp only [readRowsU, List.mapM_cons, bind_assoc, pure_bind] at ih ⊢
+    refine (Stage.liftBuild ht (masked_replay hs point mask hp (hm _ List.mem_cons_self))).bind
+      fun mp u b hb sb hu ⟨_, hmp⟩ => (nextScalars_stage hb hu tab.width).bind fun vs v d hd bd hv hvs => ?_
+    have sd := sb.trans bd
+    refine (ih hd hv (listBound_grow hp sd.size)
+      fun x h => listBound_grow (hm x (List.mem_cons_of_mem _ h)) sd.size).bind fun rs z e he de hz ⟨hr, nr⟩ => ?_
+    refine Stage.pure he hz ⟨fun r h => ?_, by simp [nr]⟩
+    rcases List.mem_cons.mp h with rfl | h
+    · exact ⟨listBound_grow hmp (bd.trans de).size, listBound_grow hvs de.size⟩
+    · exact hr r h
+
+/-- The table sumcheck of a range records from a sponge with no pending value. The reason for `positive` is the claim
+check at the end. A table whose smallest height is positive makes the last round a present round, so its claim is a
+wire. -/
+theorem tableSumcheckU_records {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s)
+    (empty : t.sponge.pending = []) (counts : Counts) (busForms : FormGrid) (fp equalityPoint : List Val)
+    (target : Val) (count : counts.heights.length = tables.length)
+    (positive : ∃ o ∈ counts.heights, 0 < o.low ∧ 0 < o.entries.length)
+    (entries : ∀ o ∈ counts.heights, ∀ x ∈ o.entries, ValBound x s) (gridBound : GridBound busForms s)
+    (he : ListBound equalityPoint s) (hf : ListBound fp s) (hv : ValBound target s)
+    (widths : busForms.toList.map Array.size = List.replicate tables.length fp.length) :
+    RecordingStage s t (Universal.tableSumcheck tables counts busForms fp equalityPoint target) RowsBound := by
+  rw [tableSumcheckU_grouped]
+  unfold groupedTableU
+  obtain ⟨o, ho, low, nonempty⟩ := positive
+  have hn : 0 < (counts.heights.map OneHot.high).foldl max 0 :=
+    (lt_foldl_max _ 0 0).mpr (.inr ⟨o.high, List.mem_map_of_mem ho, by unfold OneHot.high; omega⟩)
+  refine RecordingStage.lift ht ((tableSelectors_replay hs counts.heights entries tables.length _).withResult
+    (selectors_first counts.heights tables.length _ hn count ⟨o, ho, low⟩))
+    fun ⟨below, active⟩ b hb sb hb' ⟨⟨lb, hbm, _, ha⟩, rest, first⟩ => ?_
+  dsimp only at first ⊢
+  subst first
+  have sc : Stage b t (switchedSumcheck target 4 ((Val.constant 1 :: rest).reverse.map (·, none)))
+      (fun r d => ListBound r.1 d ∧ ValBound r.2 d ∧ r.2.cells.isSome) := by
+    simp only [List.reverse_cons, List.map_append, List.map_cons, List.map_nil, switchedSumcheck_append]
+    refine (switchedSumcheck_stage hb hb' empty target (valBound_grow hv sb) 4 _ fun x hx => ?_).stage.bind
+      fun ⟨pt, y⟩ u d hd bd hu ⟨hpt, hy⟩ => ?_
+    · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+      exact ⟨ha y (List.mem_cons_of_mem _ (List.mem_reverse.mp hy)), fun _ h => nomatch h⟩
+    have one : switchedSumcheck y 4 [(Val.constant 1, none)] = sumcheck y 4 (List.replicate 1 none) :=
+      switchedSumcheck_ones y 4 [none]
+    rw [one]
+    refine (plainSumcheck_wire_stage hd hu 4 1 Nat.one_pos y hy).bind fun ⟨pt', z⟩ v e he de hv ⟨hpt', hz, wire⟩ =>
+      Stage.pure he hv ⟨fun x hx => ?_, hz, wire⟩
+    exact (List.mem_append.mp hx).elim (fun h => valBound_grow (hpt x h) de.size) (hpt' x)
+  refine sc.recording.bind fun ⟨challenges, claim⟩ u d hd bd hu ⟨hpt, hy, wire⟩ => ?_
+  have sd := sb.trans bd
+  unfold tableTailU
+  refine (Stage.liftBuild hu (tableWeightCellsU_replay hd below tables.length equalityPoint challenges.reverse _
+    (fun m hm => listBound_grow (hbm m hm) bd) (listBound_grow he sd) (fun x h => hpt x (List.mem_reverse.mp h))
+    (listBound_grow ha bd))).recording.bind fun weights v e he' de hv' ⟨hw, _⟩ => ?_
+  refine (readRowsU_stage he' hv' challenges.reverse (fun x h => valBound_grow (hpt x (List.mem_reverse.mp h)) de)
+    (tables.zip below) fun x h => listBound_grow (hbm x.2 (List.of_mem_zip h).2) (bd.trans de)).recording.bind
+    fun rows z j hj ej hz ⟨hr, nr⟩ => ?_
+  have sj := (sd.trans de).trans ej
+  refine (Stage.liftBuild hz (tableTerminal_replay hj busForms weights fp rows (gridBound.grow sj)
+    (listBound_grow hw ej) (listBound_grow hf sj) (fun r h => (hr r h).2)
+    (by simp [nr, lb, count]) widths)).recording.bind fun term x k hk jk hx bt => ?_
+  refine (assertEq_cells_records hk hx bt (valBound_grow hy ((de.trans ej).trans jk)) (.inr wire)).bind
+    fun _ v' k' hk' kk hv'' _ => (Stage.pure hk' hv'' (hr.grow (jk.trans kk))).recording
+
+end VerifierCircuit.Proof

@@ -1,0 +1,21 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "stock-guest"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[dependencies]
+# prepare.sh materializes the pinned leanVM, its aggregation with the witness of a node exposed.
+aggregation = { path = "../../../target/stock-guest-source/crates/aggregation", features = ["signers-cache"] }
+dispatch = { path = "../../../target/stock-guest-source/crates/dispatch" }
+lean_vm_core = { path = "../../../target/stock-guest-source/crates/prover/lean_vm_core" }
+isa = { path = "../../../target/stock-guest-source/crates/isa" }
+leanvm_verifier = { path = "../../../target/stock-guest-source/crates/verifier", package = "verifier" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

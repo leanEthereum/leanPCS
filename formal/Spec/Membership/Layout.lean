@@ -20,7 +20,7 @@ A table of `n` variables is `64` lanes (lane `a + 2g`: `a` the first variable WH
   first `hRun` positions there (stream `STREAM_W + 64 + lane`), both short at `h = 0` (stream `STREAM_W + lane`); the
   other `22` partner lanes zero. A claim `D(p)` on the data is the claim on `W` at `embedPoint p`.
 * **`T`** (`2^(m+4)` words, `xb = m − 4` in-lane bits, word `x + 2^xb f + 2^(xb+2) (a + 2g)`): data at `a = 0` of the
-  groups `0 … 23` (limb `l` of an `E`-coefficient at slot `limbSlot l`) and `B₁` at word `0` of group `24`; the masks
+  groups `0 … 23` (limb `slotLimb f` of an `E`-coefficient at slot `f`) and `B₁` at word `0` of group `24`; the masks
   `μ κ`, `κ = (1, 0, 1, 1)`, on the `a = 0` slots and four uniform words on the `a = 1` slots, at every position of
   the groups `0 … 3` and at the positions below `maskRun m` of the other masked lanes (`tLaneMasked`), drawn by
   chunks of `2^14` positions (stream `STREAM_T + (lane << 24) + chunk`). `35` lanes of `64` are not zero.
@@ -34,11 +34,8 @@ namespace Spec.Membership
 
 open LeanVM.Parameters
 
-/-- `LANE_FOLD`: a table's lane bits. -/
-def laneFold : Nat := 6
-
 /-- The in-lane bits of a table of `n` variables (`in_lane`). -/
-def inLane (n : Nat) : Nat := n - laneFold
+def inLane (n : Nat) : Nat := n - LeanVM.Parameters.Whir.initialFold
 
 /-- `data_index`: where data word `j` sits in `W`'s table of `2^n` words. -/
 def dataIndex (n j : Nat) : Nat :=
@@ -156,10 +153,7 @@ def maskRun (m : Nat) : Nat := shortRun (m + 4)
 /-- `kernel_index`: the word of slot `f`, partner bit `a`, group `g`, in-lane position `x`. -/
 def kernelIndex (m f a g x : Nat) : Nat := x + f * 2 ^ kernelBits m + (a + 2 * g) * 2 ^ (kernelBits m + 2)
 
-/-- `LIMB_SLOT`: limbs `0, 1, 2` at slots `0, 2, 1`. -/
-def limbSlot (l : Nat) : Nat := if l = 0 then 0 else if l = 1 then 2 else 1
-
-/-- The limb a data slot `f < 3` holds (`limbSlot`'s inverse). -/
+/-- The limb a data slot `f < 3` holds. -/
 def slotLimb (f : Nat) : Nat := if f = 0 then 0 else if f = 2 then 1 else 2
 
 /-- `t_lane_shapes`: `T`'s `64` lanes. -/
@@ -225,9 +219,6 @@ def tTable (m : Nat) (dt : TData) (masks : Nat → Nat → Array K) : Array K :=
 
 /-- `W`'s layout at the deployed size (`2^26` words). -/
 def wLayout : MaskedLayout := wLayoutOf (logRows + 4)
-
-/-- `T`'s mask rounds: `maskRun = 2^(r+3)` at `r = 9` on `2^28` words. -/
-def tMaskRounds : Nat := 9
 
 /-- `T`'s layout at the deployed size (`2^28` words). -/
 def tLayout : MaskedLayout := tLayoutOf (logRows + 2)

@@ -2,28 +2,20 @@ module
 
 public import Spec.Pi2.Prover
 public import Test.Fast.Pi2
-public import Spec.Pi2.Data.D8tCircuit
-public import Spec.Pi2.Data.S32Circuit
 public import Test.Hex
 public import Test.Common
 
 /-!
 # `pi2-prover-diff`: π2's Lean honest prover against the Rust's
 
-Reads the vectors `crates/leanvm/rec/tests/lean_pi2_prover.rs` writes (`Test/Pi2ProverVectors/*.txt`):
+Reads the vectors `crates/leanvm/rec_2/tests/lean_pi2_prover.rs` writes (`Test/Pi2ProverVectors/*.txt`):
 
 * **an example** (`lean_pi2_prover_vectors`: the compiler's example circuit, `2^10` and `2^11` positions, a variant
   with a hashed claim): the layout is read and adapted (`Spec.Pi2.adapt`), the setup committed by
   leanPCS's prover (its root against the Rust's), the IV; then `Spec.Pi2.proveWitnessWith` at Keccak-f[1600] on the
-  vector's witness and public reads: the stream, π2's claims and their openings, byte for byte;
-* **a real proof** (`lean_pi2_prover_real`: `keccak8_rec4` in D8t's rows, or S32's with the block fold): the deployed
-  instance at 8 signatures (`Spec.Pi2.bench8Instance`), its plan (`Spec.Pi2.planAt`): the plan's circuit is the
-  instance's, the witness from π1's public input and stream (`Plan.words`, `Plan.witness`) and `W`'s words against the
-  Rust's fingerprints, the public reads byte for byte; then `Q`'s words against the Rust's fingerprint and the stream
-  (`Spec.Pi2.streamWith`) byte for byte (its roots bind `W`'s and `Q`'s words); with `--open` instead, the stream,
-  π2's claims and their openings (`Spec.Pi2.proveWitnessWith`).
+  vector's witness and public reads: the stream, π2's claims and their openings, byte for byte.
 
-`lake exe pi2-prover-diff [--open] Test/Pi2ProverVectors/*.txt`
+`lake exe pi2-prover-diff Test/Pi2ProverVectors/example.txt`
 -/
 
 open Spec Spec.Pi2 Test LeanVM.Parameters
@@ -42,13 +34,6 @@ def toHex (b : Bytes) : String :=
 /-- The words of a space-separated list. -/
 def words (s : String) : List String := (s.splitOn " ").filter (· ≠ "")
 
-/-- FNV-1a over 64-bit words, of `2^vars` words (zeros past the table). -/
-def fingerprint (ws : Array K) (vars : Nat) : UInt64 := Id.run do
-  let mut h : UInt64 := 0xcbf29ce484222325
-  for i in [0:2 ^ vars] do
-    h := (h ^^^ (ws.getD i 0).lane) * 0x100000001b3
-  return h
-
 /-- The first index where two byte strings differ (their common length if none). -/
 def firstDiff (a b : Bytes) : Nat := ((a.zip b).findIdx? fun (x, y) ↦ x != y).getD (min a.length b.length)
 
@@ -56,11 +41,6 @@ def check (ok : IO.Ref Bool) (what : String) (b : Bool) : IO Unit := do
   IO.println s!"  {if b then "ok  " else "FAIL"} {what}"
   (← IO.getStdout).flush
   unless b do ok.set false
-
-def lap (t0 : Nat) : IO Nat := do
-  let t ← IO.monoMsNow
-  IO.println s!"    ({t - t0} ms)"
-  return t
 
 /-! ## The example's layout -/
 
@@ -166,62 +146,15 @@ def runExample (ok : IO.Ref Bool) (fs : List (String × String)) : IO Unit := do
         (proof.transcript == want)
       compareOpenings ok proof.openings (openingsOf fs)
 
-def runReal (ok : IO.Ref Bool) (opening : Bool) (fs : List (String × String)) : IO Unit := do
-  let get := fun k ↦ ((fs.find? (·.1 = k)).map (·.2)).getD ""
-  let fold : Fold := if get "ROWS" = "s32" then .block else .values
-  let inst := bench8Instance fold
-  let c := inst.circuit
-  let t0 ← IO.monoMsNow
-  let plan := planAt fold Pi1.Data.bench8 Pi1.Data.programIv Pi1.Data.setupBench8
-  check ok "the plan's circuit is the deployed one" (adapt plan.layout == c)
-  let t0 ← lap t0
-  check ok "the IV" (inst.iv == unhex (get "IV"))
-  let claim := unhex (get "CLAIM")
-  check ok "the claim's message is the public input" (publicInputOf claim == some (unhex (get "PUBLIC")))
-  let ws := plan.words (unhex (get "PUBLIC")) (unhex (get "PI1STREAM"))
-  let w := plan.witness ws
-  check ok s!"the witness ({ws.size} values, {w.size} positions)"
-    (fingerprint w c.logN == (hexNat (get "WITNESS")).toUInt64)
-  let reads := plan.reads w
-  check ok s!"the public reads ({reads.length} bytes), byte-equal" (reads == unhex (get "READBYTES"))
-  let t0 ← lap t0
-  -- `Membership.coefficients` on `K`, as `Test.Fast.coefficientsK` computes it (`coefficientsK_eq`).
-  let wWords := subsetSums c.logN (Test.Fast.coefficientsK c.logN 0 (Membership.padTo w (2 ^ c.logN)))
-  check ok "W's words" (fingerprint wWords c.witnessShape == (hexNat (get "WWORDS")).toUInt64)
-  let t0 ← lap t0
-  if opening then
-    match Id.run (proveWitnessWith keccakPerm inst claim reads w) with
-    | none => check ok "a proof" false
-    | some proof =>
-      let want := unhex (get "STREAM")
-      let d := firstDiff proof.transcript want
-      check ok s!"the stream ({proof.transcript.length} bytes), byte-equal (first difference at {d})"
-        (proof.transcript == want)
-      compareOpenings ok proof.openings (openingsOf fs)
-  else
-    match Id.run (streamWith keccakPerm inst claim reads w) with
-    | none => check ok "a stream" false
-    | some (stream, _, qCom) =>
-      check ok "Q's words" (fingerprint qCom.words.toArray (stackVars c.logN).2.1 == (hexNat (get "QWORDS")).toUInt64)
-      let want := unhex (get "STREAM")
-      check ok s!"the stream ({stream.length} bytes), byte-equal (first difference at {firstDiff stream want})"
-        (stream == want)
-  let _ ← lap t0
-
 public def main (args : List String) : IO UInt32 := do
-  let opening := args.contains "--open"
-  -- The vectors: a real one a file, or the example's several, each from its `VECTOR` line to its `END`.
-  let mut vectors : Array (String × List (String × String) × Bool) := #[]
-  for path in args.filter (· ≠ "--open") do
-    let text ← IO.FS.readFile path
-    let fs := fieldsOf text
-    if fs.any (·.1 = "PI1STREAM") then vectors := vectors.push (path, fs, true)
-    else
-      for block in text.splitOn "END\n" do
-        let fs := fieldsOf block
-        if fs.any (·.1 = "VECTOR") then vectors := vectors.push (path, fs, false)
-  Test.runCases "pi2-prover-diff" vectors.toList fun (path, fs, real) ↦ do
+  -- The vectors: the example's several, each from its `VECTOR` line to its `END`.
+  let mut vectors : Array (String × List (String × String)) := #[]
+  for path in args do
+    for block in (← IO.FS.readFile path).splitOn "END\n" do
+      let fs := fieldsOf block
+      if fs.any (·.1 = "VECTOR") then vectors := vectors.push (path, fs)
+  Test.runCases "pi2-prover-diff" vectors.toList fun (path, fs) ↦ do
     IO.println s!"{path}: {((fs.find? (·.1 = "VECTOR")).map (·.2)).getD ""}"
     let ok ← IO.mkRef true
-    if real then runReal ok opening fs else runExample ok fs
+    runExample ok fs
     ok.get

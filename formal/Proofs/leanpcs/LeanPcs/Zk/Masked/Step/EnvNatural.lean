@@ -18,9 +18,6 @@ the game's calls in an environment is the game's, read as an environment's.
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[LawfulMonad _]`, the `h…` hypotheses).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
@@ -37,7 +34,7 @@ open OracleComp OracleSpec
 
 section Natural
 
-variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+variable {m n : Type → Type} [Monad m] [Monad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
   (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
   (ops₁ : LazyOps m) (ops₂ : LazyOps n)
@@ -66,14 +63,16 @@ theorem interp_run_natural {Q : Type} {A : Q → Type} {σ α : Type}
     simp only [Rpm.Free.interp, StateT.run_bind, hbind, hh q s]
     exact bind_congr fun r ↦ interp_run_natural h₁ h₂ hh (k r.1) r.2
 
-include hhash hperm hlift hprogram hnote
+variable [LawfulMonad m] [LawfulMonad n]
 
+include hhash hlift in
 /-- A monad morphism commutes with a planted tree's levels. -/
 theorem plantLevels_natural (height : Nat) :
     φ (plantLevels ops₁ height) = plantLevels ops₂ height := by
   simp only [plantLevels, hbind, hpure, arrayMapM_natural φ hpure hbind, hlift,
     LeanPcs.Prover.levelsH_natural φ hpure hbind, hhash]
 
+include hhash hlift hnote in
 /-- **A monad morphism commutes with the Merkle-lazy commitment.** -/
 theorem lazyCommit_natural {k : Nat} (pick : Pick k)
     (masks : Vector K (2 ^ (k + 2))) :
@@ -82,9 +81,10 @@ theorem lazyCommit_natural {k : Nat} (pick : Pick k)
   split
   · exact hpure _
   · split
-    · simp only [hbind, hnote, plantLevels_natural φ hpure hbind ops₁ ops₂ hhash hperm hlift
-        hprogram hnote, hpure]
+    · simp only [hbind, hnote, plantLevels_natural φ hpure hbind ops₁ ops₂ hhash hlift, hpure]
     · exact hpure _
+
+include hhash hperm hprogram
 
 /-- **A monad morphism commutes with a move of the Merkle-lazy run**, from every state. -/
 theorem driveLazy_natural (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type}
@@ -145,7 +145,7 @@ theorem lazyProve_natural {k : Nat} (pick : Pick k)
     · simp only [hbind, claimSeedWith_natural φ hpure hbind, hperm]
       refine bind_congr fun _ ↦ ?_
       rw [interp_run_natural φ hpure hbind _ _
-        (driveLazy_natural φ hpure hbind ops₁ ops₂ hhash hperm hlift hprogram hnote _ _)]
+        (driveLazy_natural φ hpure hbind ops₁ ops₂ hhash hperm hprogram _ _)]
       refine bind_congr fun r ↦ ?_
       split
       · simp only [hbind, LeanPcs.verifyFoldsH_natural φ hpure hbind, hhash, hperm]
@@ -172,8 +172,7 @@ theorem toE_lazyCommit {k : Nat} (pick : Pick k)
     (masks : Vector K (2 ^ (k + 2))) :
     toE (lazyCommit lazyOps pick masks) = lazyCommit envOps pick masks :=
   lazyCommit_natural (fun x ↦ toE x) toE_pure toE_bind lazyOps envOps
-    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program
-    toE_lazyOps_note pick masks
+    (funext toE_lazyOps_hash) toE_lazyOps_lift toE_lazyOps_note pick masks
 
 /-- **A Merkle-lazy opening run with the game's calls in an environment** is the game's, read as
 an environment's. -/
@@ -182,8 +181,7 @@ theorem toE_lazyProve {k : Nat} (pick : Pick k) (committed : LazyCommitted k)
     toE (lazyProve L lazyOps pick committed p value) =
       lazyProve L envOps pick committed p value :=
   lazyProve_natural (fun x ↦ toE x) toE_pure toE_bind lazyOps envOps
-    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program
-    toE_lazyOps_note pick committed p value
+    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_program pick committed p value
 
 end LeanPcs.Zk.Masked
 

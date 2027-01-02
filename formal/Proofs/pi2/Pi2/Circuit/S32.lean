@@ -8,7 +8,7 @@ public import Pi2.Eval.Circuit.S32
 /-!
 # S32's Keccak-f[1600]: slice rows of 32, χ fused with the next θ
 
-S32 (`crates/leanvm/rec/src/circuit/keccak32.rs`, `Spec.Pi2.Compile.permute32`): a row is one slice `z` of the state,
+S32 (`crates/leanvm/rec_2/src/circuit/keccak32.rs`, `Spec.Pi2.Compile.permute32`): a row is one slice `z` of the state,
 table cell `x + 5y` its lane `(x, y)`. Cells and roles are numbered here in the table's order; the row holds table cell
 `i` at `at32 i` (`Spec.Pi2.Compile.at32`, the block fold's layout), which `Pi2.Circuit.S32Check` reads through.
 

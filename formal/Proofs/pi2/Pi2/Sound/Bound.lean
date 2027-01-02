@@ -5,11 +5,10 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 
 /-!
-# π2 failing, off two events
+# π2's round error and its bound at many calls
 
-π2 failing is a leanPCS break or a challenge in its bad set (`fails_imp`); probabilities add
-(`PcsUse.Pr_or_le`) and are at most one (`PcsUse.Honest.Pr_le_one`); from `2^158` calls on, `pi2Bound` is at
-least one (`one_le_pi2Bound`).
+π2's round error is at least `(2^29 + 2^15) / 2^192` (`roundError_ge`); from `2^158` calls on, `pi2Bound` is at least
+one (`one_le_pi2Bound`).
 -/
 
 @[expose] public section
@@ -17,7 +16,7 @@ least one (`one_le_pi2Bound`).
 namespace Pi2.Sound
 
 open Spec Spec.Pi2
-open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
+open Security.Recursion (pi2Bound pi2RoundError)
 
 /-- π2's round error is `(2^29 + 2^15) / 2^192`. -/
 theorem roundError_ge (fold : Fold) : (2 ^ 29 + 2 ^ 15) / 2 ^ 192 ≤ pi2RoundError fold := by
@@ -37,31 +36,6 @@ theorem one_le_pi2Bound (fold : Fold) {Q : Nat} (hQ : ¬ Q < 2 ^ 158) : 1 ≤ pi
     calc (2 : Rat) ^ 315 ≤ (2 ^ 158) ^ 2 := by norm_num
       _ ≤ ((Q : Rat) + 2 ^ 42) ^ 2 := pow_le_pow_left₀ (by positivity) hA 2
   linarith
-
-/-- **π2 failing is one of the two events**, on an outcome whose reads are the verifier's. -/
-theorem fails_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algebra fold cells bad)
-    {d : Spec.Recursion.Deployment} (hd : d ∈ deployments fold) {o : OutcomeF} (hok : ReadsOk fold d o)
-    (h : Pi2Fails cells LeanPcs.pcsExtractor d o.coarse) :
-    PcsBreak LeanPcs.pcsExtractor fold d o ∨ ChainHit LeanPcs.pcsExtractor fold bad d o := by
-  obtain ⟨hacc, ⟨st, R, hst, hR, hdecl⟩, hng⟩ := h
-  obtain ⟨v, hv⟩ := viewed_of_accepted hacc hok
-  have hv' := hv
-  obtain ⟨hs, -, -, -, hreads, -⟩ := hv'
-  have hst' : st = v.st := by
-    have : o.coarse.setup = some v.st := hs
-    rw [hst] at this
-    exact Option.some.inj this
-  have hR' : R = v.reduced := by
-    have : o.coarse.reduced = some v.reduced := by
-      simp [OutcomeF.coarse, TraceOutcome.reduced, hreads, ReadsF.coarse]
-    rw [hR] at this
-    exact Option.some.inj this
-  subst hst' hR'
-  by_cases hc : ClaimsHold LeanPcs.pcsExtractor d o.log v
-  · right
-    by_contra hnc
-    refine hng (good_of alg hd hv hc fun W Q hW hQ hb ↦ hnc ⟨hacc, v, W, Q, hv, hW, hQ, hb⟩)
-  · exact Or.inl ⟨hacc, v, hv, hdecl, hc⟩
 
 end Pi2.Sound
 

@@ -3,6 +3,7 @@ module
 public import Pi2.Contract.Entry
 public import Pi2.Contract.Block
 public import Security.Contracts
+public import Spec.Inner.Release
 import Base.Facts
 
 /-!
@@ -31,63 +32,67 @@ def claimsOfR (R : ReducedR) (setup : Nat × Nat) : List Evm.Claim :=
   [claimOfR R.head.witnessRoot R.witness, ⟨.const setup.1, .const setup.2, R.setup.1.map .node, .node R.setup.2⟩,
     claimOfR R.head.quotientRoot R.quotient]
 
+/-- A root's two words in a contract: its first 32 bytes, then its last 8 bytes followed by zeros (`root_words`). -/
+def rootWords (root : Spec.LeanPcs.Commitment) : Nat × Nat :=
+  let bytes := Spec.LeanPcs.digestBytes root.root
+  (beNat (bytes.take 32), beNat (bytes.drop 32 ++ List.replicate 24 0))
+
 /-- **What a replay establishes of a deployed graph**, decided in the kernel. -/
-structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : ReducedR) (rsF : RS)
-    (setup : Nat × Nat) : Prop where
-  replayable : Replayable fold.graph L
+structure Facts (root : Spec.LeanPcs.Commitment) (g : Graph) (L : List Node) (spec : VerifierSpec) (R : ReducedR)
+    (rsF : RS) (setup : Nat × Nat) : Prop where
+  replayable : Replayable g L
   replay : verifyR (Index.of L) spec = some (R, rsF)
   reads : ∀ r ∈ spec.reads, r = .hash
   logRow : 2 ≤ spec.logRow
-  inputLen : fold.graph.inputLen = base + rsF.cursor
-  keyLen : fold.graph.keyLen = 32
-  msgLen : fold.graph.msgLen = 32
-  seedLen : fold.graph.seedLen = base
-  zero : fold.graph.zero = []
-  nonzero : fold.graph.nonzero = rsF.nonzero
+  inputLen : g.inputLen = base + rsF.cursor
+  keyLen : g.keyLen = 32
+  msgLen : g.msgLen = 32
+  seedLen : g.seedLen = base
+  zero : g.zero = []
+  nonzero : g.nonzero = rsF.nonzero
   nonzeroWord : ∀ i ∈ rsF.nonzero, isWord L i = true
-  given : fold.graph.given = (base, 3)
+  given : g.given = (base, 3)
   hashes : R.head.hashes = [0, 40, 80]
-  claims : fold.graph.claims = claimsOfR R setup
+  claims : g.claims = claimsOfR R setup
   setupBytes : wordBytes (setup.1 % wordModulus) ++ (wordBytes (setup.2 % wordModulus)).take 8 =
-    Spec.LeanPcs.digestBytes (referenceInstance fold).setup.root
-  calls : (referenceInstance fold).pi1Calls = []
+    Spec.LeanPcs.digestBytes root.root
 
 /-- **The facts, as one evaluation**: the replay's run and every fact of `Facts` but the nodes' list. -/
-def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat × Nat) : Bool :=
+def factsCheck (root : Spec.LeanPcs.Commitment) (g : Graph) (L : List Node) (spec : VerifierSpec)
+    (setup : Nat × Nat) : Bool :=
   match verifyR (Index.of L) spec with
   | none => false
   | some (R, rsF) =>
-    checkNodesAt (Index.of L) L fold.graph.kernels && spec.reads.all (· == .hash) &&
-      decide (2 ≤ spec.logRow) && decide (fold.graph.inputLen = base + rsF.cursor) &&
-      decide (fold.graph.keyLen = 32) && decide (fold.graph.msgLen = 32) && decide (fold.graph.seedLen = base) &&
-      decide (fold.graph.zero = []) && decide (fold.graph.nonzero = rsF.nonzero) &&
+    checkNodesAt (Index.of L) L g.kernels && spec.reads.all (· == .hash) &&
+      decide (2 ≤ spec.logRow) && decide (g.inputLen = base + rsF.cursor) &&
+      decide (g.keyLen = 32) && decide (g.msgLen = 32) && decide (g.seedLen = base) &&
+      decide (g.zero = []) && decide (g.nonzero = rsF.nonzero) &&
           rsF.nonzero.all (isWordAt (Index.of L)) &&
-      decide (fold.graph.given = (base, 3)) && decide (R.head.hashes = [0, 40, 80]) &&
-      decide (fold.graph.claims = claimsOfR R setup) &&
+      decide (g.given = (base, 3)) && decide (R.head.hashes = [0, 40, 80]) &&
+      decide (g.claims = claimsOfR R setup) &&
       decide (wordBytes (setup.1 % wordModulus) ++ (wordBytes (setup.2 % wordModulus)).take 8 =
-          Spec.LeanPcs.digestBytes (referenceInstance fold).setup.root) &&
-      decide ((referenceInstance fold).pi1Calls = [])
+          Spec.LeanPcs.digestBytes root.root)
 
 /-- A passing `factsCheck` gives the graph's `Facts`. -/
-theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setup : Nat × Nat}
-    (hL : fold.graph.nodes.toList = L) (h : factsCheck fold L spec setup = true) :
-    ∃ R rsF, Facts fold L spec R rsF setup := by
+theorem facts_of_check {root : Spec.LeanPcs.Commitment} {g : Graph} {L : List Node} {spec : VerifierSpec}
+    {setup : Nat × Nat} (hL : g.nodes.toList = L) (h : factsCheck root g L spec setup = true) :
+    ∃ R rsF, Facts root g L spec R rsF setup := by
   unfold factsCheck at h
   rcases hv : verifyR (Index.of L) spec with _ | ⟨R, rsF⟩ <;> rw [hv] at h
   · cases h
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq, and_assoc] at h
   obtain ⟨hnodes, reads, logRow, inputLen, keyLen, msgLen, seedLen, zero, nonzero, hword, given, hashes, claims,
-    setupBytes, calls⟩ := h
+    setupBytes⟩ := h
   exact ⟨R, rsF, Replayable.of_check hL (checkNodes_of_at hnodes), hv, reads, logRow, inputLen, keyLen, msgLen,
     seedLen, zero, nonzero, fun i hi ↦ isWord_of_at (Index.of_sound L) (hword i hi), given, hashes, claims,
-    setupBytes, calls⟩
+    setupBytes⟩
 
 /-- **The deployment's facts the kernel does not evaluate**: the instance's verifier view (`VerifierSpec.of` of the
 circuit, by `GF(2^64)` arithmetic) is `spec`, and the graph's seed prefix is the transcript's name and the instance's
-IV (SHAKE256-320 of its tag, π1's IV, the setup and the circuit's digest). Evaluated by `lake exe pi2-contract-check`.
+IV. Evaluated by `lake exe pi2-release-check` (`formal/tools`).
 -/
-def Deployed (fold : Fold) (spec : VerifierSpec) : Prop :=
-  (referenceInstance fold).spec = spec ∧ fold.graph.seedPrefix = spec.fold.name ++ (referenceInstance fold).iv
+def Deployed (inst : Instance) (g : Graph) (spec : VerifierSpec) : Prop :=
+  inst.spec = spec ∧ g.seedPrefix = spec.fold.name ++ inst.iv
 
 /-! ## The contract, unfolded -/
 
@@ -108,7 +113,7 @@ theorem run_eq (g : Graph) (hz : g.zero = []) (d : Bytes) : Evm.run g d =
     by_cases hw : (g.nonzero.all fun i ↦ W g d i != 0) = true
     · have hw' : (g.nonzero.all fun i ↦ wordAt (vals g d) i != 0) = true := hw
       simp only [hw', Bool.not_true, Bool.false_eq_true, ↓reduceIte, hw]
-      show some (Id.run (Frame.h40With keccakPerm _ (_ ++ (Id.run (g.claims.mapM fun c ↦
+      show some (Id.run (LeanPcs.h40With keccakPerm _ (_ ++ (Id.run (g.claims.mapM fun c ↦
         Frame.claimHashWith keccakPerm (claimBytes d (vals g d) c))).flatten ++ _))) = _
       rw [Base.idMapM_list]
       rfl
@@ -122,31 +127,31 @@ theorem run_eq (g : Graph) (hz : g.zero = []) (d : Bytes) : Evm.run g d =
 /-! ## The verifier, unfolded -/
 
 /-- The verifier's seed on calldata `d`: the chain's state of the name, the IV and the resolved claim. -/
-def seedOn (fold : Fold) (spec : VerifierSpec) (d : Bytes) : Bytes :=
-  Id.run (Pi1.chainStateWith keccakPerm (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base))
+def seedOn (inst : Instance) (spec : VerifierSpec) (d : Bytes) : Bytes :=
+  Id.run (Spec.Chain.chainStateWith keccakPerm (spec.fold.name ++ (inst).iv ++ d.take base))
 
 /-- **The verifier's run** on calldata: its claim's checks, the reduction then `finish` on the stream from the seed,
 the statement of the claim hashes the stream carries and of the claims it encodes. -/
-theorem verifyFrame_eq (fold : Fold) {spec : VerifierSpec} (hspec : (referenceInstance fold).spec = spec)
-    (d : Bytes) : verifyFrame fold d = match publicInputOf (d.take base) with
+theorem verifyFrame_eq (inst : Instance) {spec : VerifierSpec} (hspec : inst.spec = spec)
+    (d : Bytes) : inst.verifyFrame d = match publicInputOf (d.take base) with
       | none => none
       | some pi => (runS (do let r ← reduceAnyWith keccakPerm spec (statementWords pi); finish; Pure.pure r)
-          (Chan.init (seedOn fold spec d) (d.drop base))).map
+          (Chan.init (seedOn inst spec d) (d.drop base))).map
           fun p ↦
-              Frame.statementOfHashes (p.1.hashes ++ ((referenceInstance fold).claims p.1).map Frame.claimHash) := by
-  unfold verifyFrame Spec.Pi2.verifyFrameWith Instance.verifyFrameWith Instance.verifyWith
+              Frame.statementOfHashes (p.1.hashes ++ ((inst).claims p.1).map Frame.claimHash) := by
+  unfold Instance.verifyFrame Instance.verifyFrameWith Instance.verifyWith
   rw [hspec]
   rcases publicInputOf (d.take base) with _ | pi
   · rfl
   · show (match (runS (do let r ← reduceAnyWith keccakPerm spec (statementWords pi); finish; Pure.pure r)
-        (Chan.init (seedOn fold spec d) (d.drop base))).map
+        (Chan.init (seedOn inst spec d) (d.drop base))).map
           (·.1) with
         | none => none
         | some reduced => some (Id.run (Frame.statementOfHashesWith keccakPerm (reduced.hashes ++
-            Id.run (((referenceInstance fold).claims reduced).mapM (Frame.claimHashWith keccakPerm)))))) = _
+            Id.run (((inst).claims reduced).mapM (Frame.claimHashWith keccakPerm)))))) = _
     dsimp only
     generalize runS (do let r ← reduceAnyWith keccakPerm spec (statementWords pi); finish; Pure.pure r)
-        (Chan.init (seedOn fold spec d) (d.drop base)) = o
+        (Chan.init (seedOn inst spec d) (d.drop base)) = o
     rcases o with _ | ⟨r, c⟩
     · rfl
     · simp only [Option.map_some]
@@ -182,7 +187,7 @@ theorem statementR_is : Holds (statementR C.ix) fun st ↦ C.IsL st (statementWo
 /-- **The seed**: the seed node's state is the chain's state of the name, the IV and the resolved claim. -/
 theorem St_seed {i : Nat} (h : C.L[i]? = some .shakeSeed) {pre : Bytes} (hpre : C.g.seedPrefix = pre)
     (hlen : C.g.seedLen = base) :
-    C.St i = Id.run (Pi1.chainStateWith keccakPerm (pre ++ C.d.take base)) := by
+    C.St i = Id.run (Spec.Chain.chainStateWith keccakPerm (pre ++ C.d.take base)) := by
   rw [Ctx.St, Base.Evm.St, vals_shakeSeed C.hg C.d h, hpre, hlen, bytesAt_eq (by simpa using C.hd), List.drop_zero]
   rfl
 
@@ -257,8 +262,8 @@ theorem root_words {p o : Nat} {root : Bytes} {x : E} (hr : C.At p root) (ho : C
     rfl
   rw [t8, bytesAt_eq (by omega), show (40 : Nat) = 32 + 8 from rfl, List.take_add, List.drop_drop]
 
-/-- **The claims the contract packs** are the verifier's, when it encodes none of π1's. -/
-theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat × Nat}
+/-- **The claims the contract packs** are the verifier's, when it encodes no inner claim. -/
+theorem claims_eq {inst : Instance} (hcalls : inst.innerCalls = []) {setup : Nat × Nat}
     (hsetup : wordBytes (setup.1 % wordModulus) ++ (wordBytes (setup.2 % wordModulus)).take 8 =
       Spec.LeanPcs.digestBytes inst.setup.root)
     {R : ReducedR} {r : Reduced} (h : C.RedRel R r) :
@@ -368,12 +373,14 @@ theorem W_ne_zero {g : Graph} {L : List Node} (hg : Replayable g L) (d : Bytes) 
 
 /-- **The contract is the verifier**, on every calldata, given what the replay establishes of its graph and the
 deployment's facts. -/
-theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSpec} {R : ReducedR} {rsF : RS}
-    {setup : Nat × Nat} (hF : Facts fold L spec R rsF setup) (hD : Deployed fold spec) (d : Bytes) :
-    contract fold d = verifyFrame fold d := by
+theorem contract_eq_verifyFrame {inst : Instance} {root : Spec.LeanPcs.Commitment} {g : Graph} {L : List Node}
+    {spec : VerifierSpec} {R : ReducedR} {rsF : RS} {setup : Nat × Nat} (hF : Facts root g L spec R rsF setup)
+    (hD : Deployed inst g spec)
+    (hcalls : inst.innerCalls = []) (hroot : inst.setup = root) (d : Bytes) :
+    Evm.run g d = inst.verifyFrame d := by
   obtain ⟨seed, st, rs1, hseed, hst, hred, hcur, hnz⟩ := verifyR_parts hF.replay
   have hseedNode := look_spec (Index.of_sound L) hseed
-  have hentry : entryOk fold.graph d =
+  have hentry : entryOk g d =
       (d.length == base + rsF.cursor && (publicInputOf (d.take base)).isSome) := by
     rw [publicInputOf_take]
     unfold entryOk
@@ -382,7 +389,7 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
     · simp
     · have hl : base ≤ d.length := by simp at h; omega
       simp [hl]
-  rw [contract, run_eq _ hF.zero, verifyFrame_eq fold hD.1, hentry]
+  rw [run_eq _ hF.zero, verifyFrame_eq inst hD.1, hentry]
   rcases hpi : publicInputOf (d.take base) with _ | pi
   · simp
   have hbase : base ≤ d.length := by
@@ -392,10 +399,10 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
     exact of_decide_eq_true (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp this.symm).1).1
   have hpi_eq : pi = (d.take base).drop 34 := publicInputOf_some hpi
   subst hpi_eq
-  let C : Ctx := ⟨fold.graph, L, Index.of L, d, hF.replayable, Index.of_sound L, hbase⟩
+  let C : Ctx := ⟨g, L, Index.of L, d, hF.replayable, Index.of_sound L, hbase⟩
   have hst' : C.IsL st (statementWords ((d.take base).drop 34)) := C.statementR_is st hst
   have hR0 : C.Rel ⟨0, 0, seed, [], false⟩
-      (Chan.init (seedOn fold spec d) (d.drop base)) :=
+      (Chan.init (seedOn inst spec d) (d.drop base)) :=
     ⟨rfl, rfl, rfl, (C.St_seed hseedNode hD.2 hF.seedLen).symm, Nat.zero_le _, by simp⟩
   obtain ⟨ok, bad⟩ := (Ctx.Sim.reduce C spec hF.reads hF.logRow hst').2 _ _ _ _ hR0 hred
   dsimp only
@@ -408,7 +415,7 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
     have hlen' : c'.data.length = d.length - base := by rw [hd']; exact List.length_drop
     by_cases hl : d.length = base + rsF.cursor
     · have hfin : c'.cursor = c'.data.length := by rw [hc', hlen', ← hcur]; omega
-      have hnz' : (fold.graph.nonzero.all fun i ↦ W fold.graph d i != 0) = true := by
+      have hnz' : (g.nonzero.all fun i ↦ W g d i != 0) = true := by
         rw [hF.nonzero, List.all_eq_true]
         intro i hi
         have := hg.2 i (by rw [← hnz]; exact hi)
@@ -416,12 +423,12 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
       simp only [hl, beq_self_eq_true, hnz', and_self, ↓reduceIte, hfin, Option.map_some]
       congr 1
       show _ = Frame.h40 Frame.statementTag
-          (Frame.statementInput (r.hashes ++ ((referenceInstance fold).claims r).map Frame.claimHash))
+          (Frame.statementInput (r.hashes ++ ((inst).claims r).map Frame.claimHash))
       have hh : r.hashes.flatten = bytesAt d base (40 * 3) := C.hashes_eq (by rw [← hF.hashes]; exact hrel.1)
       have h3 : r.hashes.length = 3 := C.hashes_length (by rw [← hF.hashes]; exact hrel.1)
-      have hc : ((referenceInstance fold).claims r).map Frame.claimHash =
-          fold.graph.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals fold.graph d) c) := by
-        rw [← C.claims_eq hF.calls hF.setupBytes hrel, hF.claims, List.map_map]
+      have hc : ((inst).claims r).map Frame.claimHash =
+          g.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals g d) c) := by
+        rw [← C.claims_eq hcalls (hroot ▸ hF.setupBytes) hrel, hF.claims, List.map_map]
         rfl
       rw [Frame.statementInput, hF.given, List.flatten_append, hh, hc, List.length_append, h3, List.length_map]
     · have hfin : ¬ c'.cursor = c'.data.length := by rw [hc', hlen', ← hcur]; omega
@@ -434,10 +441,29 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
       exfalso
       apply hg
       refine ⟨by show rs1.cursor ≤ (d.drop base).length; rw [List.length_drop, ← hcur]; omega, fun i hi ↦ ?_⟩
-      have hi' : i ∈ fold.graph.nonzero := by rw [hF.nonzero, hnz]; exact hi
+      have hi' : i ∈ g.nonzero := by rw [hF.nonzero, hnz]; exact hi
       have := List.all_eq_true.mp hnz' i hi'
       exact (W_ne_zero hF.replayable d (hF.nonzeroWord i (by rw [hnz]; exact hi))).mp (by simpa using this)
     · rfl
+
+/-! ## Each class's contracts are its verifiers -/
+
+/-- **Each fold's released contract is its verifier** at every instance with the view `view` and the contract's seed,
+no inner claim and the root of σ of the release `rel`. -/
+def IsVerifier (rel : Spec.Inner.Release.Class) (view : Fold → VerifierSpec) : Prop :=
+  ∀ fold {inst : Instance}, Deployed inst (rel.contract fold) (view fold) → inst.innerCalls = [] →
+    inst.setup = rel.sigma fold → ∀ d, Evm.run (rel.contract fold) d = inst.verifyFrame d
+
+/-- **A release is its verifier** if in each fold its contract's graph has the nodes `nodes fold` and passes
+`factsCheck` at the root of σ and the words of that root. -/
+theorem isVerifier_of_check {rel : Spec.Inner.Release.Class} {view : Fold → VerifierSpec} {nodes : Fold → List Node}
+    (hnodes : ∀ fold, (rel.contract fold).nodes.toList = nodes fold)
+    (hcheck : ∀ fold, factsCheck (rel.sigma fold) (rel.contract fold) (nodes fold) (view fold)
+      (rootWords (rel.sigma fold)) = true) :
+    IsVerifier rel view := by
+  intro fold inst hD hcalls hroot d
+  obtain ⟨R, rsF, hF⟩ := facts_of_check (hnodes fold) (hcheck fold)
+  exact contract_eq_verifyFrame hF hD hcalls hroot d
 
 end Pi2.Contract
 

@@ -10,7 +10,7 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # π2's block fold: the tail, the line, the identity
 
-`crates/leanvm/rec/src/pi2/verifier.rs`'s `reduce_block` (S32, `docs/recursion.md`): after `t` the verifier reads
+`crates/leanvm/rec_2/src/pi2/verifier.rs`'s `reduce_block` (S32, `docs/recursion.md`): after `t` the verifier reads
 `P`'s four coefficients (`Θ = c₁ + c₂ + c₃`), draws `x`, reads the half row's `2^(r−1)` values `b`, draws `ρ`; it
 makes the row's cells `u = blockCells w b` (both halves of `b`), `p = (1 + x) u` on the first half and `x u` on the
 second (`blockAtoms`), the pushes' fraction `A / B` at `(p, u)` with the constants weighed `1 + x`

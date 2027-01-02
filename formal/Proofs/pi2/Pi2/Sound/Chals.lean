@@ -43,8 +43,8 @@ structure ValuesView where
 def viewValues (statement : List E) (rs : List (List Bytes × Bytes)) : Option ValuesView :=
   match rs with
   | [([h1, h2, h3, wh, wt], ag), ([qh, qt], t), ([a0, a1, a2, a3, a4, a5, a6, a7, s], rho)] =>
-    some ⟨headOf statement h1 h2 h3 wh wt qh qt (chalOf ag) (Pi1.challengeAt ag 1) (chalOf t),
-      ([a0, a1, a2, a3, a4, a5, a6, a7].map Pi1.scalarOfBytes).toArray, Pi1.scalarOfBytes s, chalOf rho⟩
+    some ⟨headOf statement h1 h2 h3 wh wt qh qt (chalOf ag) (Spec.Chain.challengeAt ag 1) (chalOf t),
+      ([a0, a1, a2, a3, a4, a5, a6, a7].map Spec.Chain.scalarOfBytes).toArray, Spec.Chain.scalarOfBytes s, chalOf rho⟩
   | _ => none
 
 /-- **D8t's reduction read off the script's reads.** -/
@@ -69,9 +69,9 @@ def viewBlock (statement : List E) (rs : List (List Bytes × Bytes)) : Option Bl
   match rs with
   | [([h1, h2, h3, wh, wt], ag), ([qh, qt], t), ([c0, c1, c2, c3], x),
       ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], rho)] =>
-    some ⟨headOf statement h1 h2 h3 wh wt qh qt (chalOf ag) (Pi1.challengeAt ag 1) (chalOf t),
-      [c0, c1, c2, c3].map Pi1.scalarOfBytes, chalOf x,
-      ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15].map Pi1.scalarOfBytes).toArray,
+    some ⟨headOf statement h1 h2 h3 wh wt qh qt (chalOf ag) (Spec.Chain.challengeAt ag 1) (chalOf t),
+      [c0, c1, c2, c3].map Spec.Chain.scalarOfBytes, chalOf x,
+      ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15].map Spec.Chain.scalarOfBytes).toArray,
       chalOf rho⟩
   | _ => none
 
@@ -122,21 +122,21 @@ theorem sampleWith_eq : (sampleWith π : ChanM m E) = chalOf <$> drawRate π := 
   have e : runC (chalOf <$> drawRate π) ch = (Option.map fun p ↦ (chalOf p.1, p.2)) <$> runC (drawRate π) ch := by
     simp [runC]
   rw [e, runC_sample, runC_drawRate]
-  unfold Spec.Pi1.chainStateWith chalOf
+  unfold Spec.Chain.chainStateWith chalOf
   simp [Functor.map_map]
 
 /-- **`α, γ` are read off one draw of the rate.** -/
 theorem samplePairWith_eq :
-    (samplePairWith π : ChanM m (E × E)) = (fun r ↦ (chalOf r, Pi1.challengeAt r 1)) <$> drawRate π := by
+    (samplePairWith π : ChanM m (E × E)) = (fun r ↦ (chalOf r, Spec.Chain.challengeAt r 1)) <$> drawRate π := by
   refine chanM_ext fun ch ↦ ?_
-  have e : runC ((fun r ↦ (chalOf r, Pi1.challengeAt r 1)) <$> drawRate π) ch =
-      (Option.map fun p ↦ ((chalOf p.1, Pi1.challengeAt p.1 1), p.2)) <$> runC (drawRate π) ch := by
+  have e : runC ((fun r ↦ (chalOf r, Spec.Chain.challengeAt r 1)) <$> drawRate π) ch =
+      (Option.map fun p ↦ ((chalOf p.1, Spec.Chain.challengeAt p.1 1), p.2)) <$> runC (drawRate π) ch := by
     simp [runC]
   rw [e, runC_samplePair, runC_drawRate]
   simp [Functor.map_map]
 
 theorem nextScalars_eq (n : Nat) :
-    (nextScalars n : ChanM m (List E)) = (List.map Pi1.scalarOfBytes) <$> takes (List.replicate n 24) := by
+    (nextScalars n : ChanM m (List E)) = (List.map Spec.Chain.scalarOfBytes) <$> takes (List.replicate n 24) := by
   unfold nextScalars takes
   induction n with
   | zero => simp
@@ -236,7 +236,7 @@ theorem verifyWith_eq (inst : Instance) (fold : Spec.Pi2.Fold) (hr : inst.spec.r
       (match publicInputOf claim with
       | none => pure none
       | some publicInput => do
-        let seed ← Spec.Pi1.seedWith π fold.name inst.iv claim
+        let seed ← Spec.Transcript.seedWith π fold.name inst.iv claim
         verifyCore fold inst.spec (statementWords publicInput) stream <$>
           chainWith π seed (segs stream 0 0 (blocksOf fold))) := by
   unfold Instance.verifyWith

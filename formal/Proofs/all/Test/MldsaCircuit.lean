@@ -9,8 +9,8 @@ import Fast.Keccak
 
 `lake exe mldsa-circuit-check` builds the circuit for OpenSSL's key in Lean (`Spec.Mldsa.Circuit.deployed ()`, `build`
 of `Data.key`; compiled with the fast forms, `Test/MldsaCircuitFast.lean`) and checks it is the Rust's
-(`Spec/Mldsa/Circuit/Data.lean`, written by `crates/mldsa/circuit/tests/lean_circuit_dump.rs`): its rows count, rows
-used, inputs and packing, and the digests of its rows, its inputs, its wiring and its padded wiring
+(`Spec/Mldsa/Circuit/Data.lean`, written by `crates/mldsa/circuit/tests/lean_circuit_dump.rs`): its rows count,
+rows used, inputs and packing, and the digests of its rows, its inputs, its wiring and its padded wiring
 (`Spec.Membership.paddedSigma`, `HalfCircuit::of`); then it checks the Rust's value-free assertions (`build`'s flag),
 the pole condition and `peel`'s counts against the Rust's. Each digest is the
 Keccak-256 of the Keccak-256 digests of runs of `2^12` items, an item's words four little-endian bytes (a row: its

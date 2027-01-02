@@ -7,7 +7,7 @@ public import Mathlib.Algebra.BigOperators.Field
 /-!
 # The verifier's running fractions
 
-`crates/leanvm/rec/src/pi2/verifier.rs` adds fractions without dividing: `N ← N d + D v`, `D ← D d` (`addFraction`),
+`crates/leanvm/rec_2/src/pi2/verifier.rs` adds fractions without dividing: `N ← N d + D v`, `D ← D d` (`addFraction`),
 `0 / 1` if empty (`fractionOf`). With nonzero denominators the result is the sum of the terms
 (`fractionOf_foldl_addFraction`); the public side `c(α) = C_n / C_d` is `Σ_J F_J / (α + ω_(τ_J))` (`publicSide_div`).
 -/

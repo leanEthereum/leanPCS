@@ -54,7 +54,7 @@ def expG (adversary : Security.Membership.CompletenessAdversary) : ExceptT IOut 
 theorem wellFormed_of_valid {choice : Security.Membership.CompletenessChoice} (h : choice.Valid) :
     choice.statement.wellFormed = true := by
   obtain ⟨hrel, a, hal, -, hkey⟩ := h
-  have hm : choice.statement.msg.length = 40 := by rw [hrel.2.2.2.2]; exact PcsUse.length_h40 _ _
+  have hm : choice.statement.msg.length = 40 := by rw [hrel.2.2.2.2]; exact LeanPcs.digestBytes_length _
   have h20 : (20 : ℕ) = a.length := by rw [hal]; rfl
   simp only [Statement.wellFormed, hm, hkey, Frame.emptyKey, List.length_append, hal, List.length_replicate,
     Frame.piopBytes, beq_self_eq_true, Bool.true_and]

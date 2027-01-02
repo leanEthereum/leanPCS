@@ -3,7 +3,7 @@ module
 public import Pi2.Complete.Algebra.BlockBad
 public import Pi2.Complete.Algebra
 public import Pi2.Sound.Claims
-import Pi1.Complete.Sync
+import Pi2.Bytes
 import Base.Facts
 import Pi2.Complete.Algebra.BlockClaims
 public import Pi2.Complete.Algebra.BlockStream
@@ -11,7 +11,6 @@ import Pi2.Complete.Algebra.Block
 public import Pi2.Complete.Algebra.BadT
 import Pi2.Sound.CircuitSetup
 import Pi2.Sound.S32
-import Pi1.Bytes
 import LeanPcs.OpenPruned
 
 /-!
@@ -65,7 +64,7 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
     (hreads : reads.length = 120) (wc qc : Spec.LeanPcs.Commitment) (C T : Bytes) (hC : C.length = 96)
     (publicInput : Bytes) (hp : publicInputOf claim = some publicInput) :
     blockXOf (pg g) inst claim (reads ++ comBytes wc ++ comBytes qc ++ C ++ T) =
-      some (Pi1.challengeOf (kg g (kg g (kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++
+      some (Spec.Chain.challengeOf (kg g (kg g (kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++
         (reads ++ comBytes wc)) ++ comBytes qc) ++ C))) := by
   unfold blockXOf
   simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, nextScalars, StateT.run',
@@ -76,7 +75,7 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
   have hD := LeanPcs.digestBytes_length wc.root
   have hD' := LeanPcs.digestBytes_length qc.root
   simp (disch := omega) [comBytes, Pi2.slice, List.drop_append, List.take_append, hreads, hD, hD', hC,
-    List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left, Spec.Pi1.seedWith, take_rg, Id.run]
+    List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left, Spec.Transcript.seedWith, take_rg, Id.run]
 
 /-- **The degenerate `t`** of the block fold: `tBad` and, past nothing above `2^24` positions, the roots of `W`
 (there `p₀` is `(1 + x) u₀(x)` with `u₀(0) = W(t)`). -/
@@ -194,12 +193,12 @@ theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (
   set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
   set r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
   set st3 := kg g (st1 ++ comBytes qCom.commitment)
-  set α := Pi1.challengeOf st1
-  set γ := Pi1.challengeAt r1 1
-  set t := Pi1.challengeOf st3
+  set α := Spec.Chain.challengeOf st1
+  set γ := Spec.Chain.challengeAt r1 1
+  set t := Spec.Chain.challengeOf st3
   set x := foldInputsOf inst.circuit w t
   set y := blockInputsOf inst claim reads α γ t
-  set μ := Pi1.challengeOf (kg g (st3 ++ coefBytes x y))
+  set μ := Spec.Chain.challengeOf (kg g (st3 ++ coefBytes x y))
   -- the head
   have ehd : headOf (fun x ↦ pure (g x)) inst claim
       (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ (coefBytes x y ++ halfBytes x y μ)) =
@@ -211,7 +210,7 @@ theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (
   -- `x` drawn, the verifier
   have hc4 := blockCoefficients_length x y
   have hC : (coefBytes x y).length = 96 := by
-    simp [coefBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc4]
+    simp [coefBytes, Pi2.Bytes.length_scalarBytes, List.length_flatMap, hc4]
   have hb16 : (blockHalf x y μ).toList.length = 16 := by rw [blockHalf_length]; simp [x, foldInputsOf, hrow5]
   have ev := verifyWith_honest_block g inst hr hf (by rw [hl]; rfl) claim reads hreads wCom.commitment
     qCom.commitment (blockCoefficients x y) (blockHalf x y μ).toList hc4 hb16
@@ -222,7 +221,7 @@ theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (
       (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ coefBytes x y ++ halfBytes x y μ)) =
       blockTail inst.spec (honestHead publicInput reads wCom.commitment qCom.commitment α γ t)
         (blockCoefficients x y) μ (blockHalf x y μ).toList.toArray
-        (Pi1.challengeOf (kg g (kg g (st3 ++ coefBytes x y) ++ halfBytes x y μ))) := ev
+        (Spec.Chain.challengeOf (kg g (kg g (st3 ++ coefBytes x y) ++ halfBytes x y μ))) := ev
   rw [Array.toArray_toList, hbh] at ev'
   exact ⟨α, γ, t, μ, _, rfl, hwW, hqW, blockXOf_honest g inst hr claim reads hreads wCom.commitment qCom.commitment
     (coefBytes x y) (halfBytes x y μ) hC publicInput hp, ev'⟩

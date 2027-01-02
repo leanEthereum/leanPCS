@@ -36,7 +36,7 @@ messages whose meaning is forced by every satisfying valuation (`Forced`, assert
 namespace Mldsa.Run
 
 open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
-open Membership.F0.PcsCircuit (h40_length)
+open Membership.F0.PcsCircuit (S320_length)
 
 /-! ## Bytes read from bits -/
 
@@ -176,7 +176,7 @@ theorem spec_msg {g : Gb} {mu : Array Src} {Mu : (Src → K) → Spec.Bytes} (hm
       Spell g' out (fun val => Spec.Frame.h40 Spec.Mldsa.Circuit.msgTag (Mu val)) 40 := by
   have hm := (spell_constantBits g (Spec.Frame.tag32 Spec.Mldsa.Circuit.msgTag)).append hmu
   refine (spec_shake256_bits 320 (by omega) (msgForcedR_readBytes hm.size hm.bits)).mono
-    fun out g' he _ ⟨hsize, hk⟩ => ⟨hsize, fun val => h40_length _ _, allBits_of_getD fun k hk' val hv => ?_,
+    fun out g' he _ ⟨hsize, hk⟩ => ⟨hsize, fun val => S320_length _, allBits_of_getD fun k hk' val hv => ?_,
       fun p hp val hv => ?_⟩
   · show val _ * val _ = val _
     rw [hk k (hsize ▸ hk') val hv]
@@ -196,7 +196,7 @@ theorem packedWord_msg {g : Gb} {msg : Array Src} {Mu : (Src → K) → Spec.Byt
     (hk : k < publicWords) :
     Mldsa.Wire.packedWord val ((publicWordWires msg.toList).getD k []) =
       (Spec.wordsOf 5 (Spec.Frame.h40 Spec.Mldsa.Circuit.msgTag (Mu val))).getD k 0 :=
-  Mldsa.Wire.packedWord_bytes val msg.toList _ (h40_length _ _)
+  Mldsa.Wire.packedWord_bytes val msg.toList (Spec.Frame.h40 Spec.Mldsa.Circuit.msgTag (Mu val)) (S320_length _)
     (fun i hi => by rw [toList_getD]; exact hm.spell i hi val hv) k hk
 
 /-- **`run`'s last step**: the message `h40("mldsa87-msg", μ)` and the public wires `run` returns, `publicWordWires`

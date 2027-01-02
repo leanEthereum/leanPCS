@@ -9,7 +9,7 @@ public import Pi2.Eval.Circuit.Graph
 /-!
 # π2's compiled circuit: the expanded graph's nodes
 
-`crates/leanvm/rec/src/circuit/compile.rs`'s node loop, checked against the circuit: every live node of the expanded
+`crates/leanvm/rec_2/src/circuit/compile.rs`'s node loop, checked against the circuit: every live node of the expanded
 graph (`Spec.Pi2.Compile.expand`) has its value in the circuit, on any satisfying witness. An element node's three
 limbs (the trace's `limbs`) hold its element; a seed's or a hash's state bits (and the rate's, for a wide draw) hold
 its rate's bits. The graph is read on the public input the statement port spells (`Facts.statementBytes`) and the
@@ -42,7 +42,7 @@ section Stream
 
 variable (c : Layout.Circuit) (F : Flow) (tr : Trace) (w : Nat → K)
 
-/-- **Byte `i` of π1's stream as the witness holds it**: a hashed byte's eight free bits; a byte a read never hashed
+/-- **Byte `i` of the stream as the witness holds it**: a hashed byte's eight free bits; a byte a read never hashed
 owns, its limb's big-endian byte; zero else. -/
 def streamByte (owner : Array Nat) (i : Nat) : UInt8 :=
   if tr.hashed.getD i false then byteOf fun j ↦ toBool (F.val c w (tr.bitSelf.getD (8 * i + j) 0))
@@ -54,7 +54,7 @@ def streamByte (owner : Array Nat) (i : Nat) : UInt8 :=
       ((F.val c w ((limbsOf tr id).getD (2 - q / 8) 0)).lane >>> (8 * (7 - q % 8)).toUInt64).toUInt8
     | _ => 0
 
-/-- **π1's stream as the witness holds it.** -/
+/-- **The stream as the witness holds it.** -/
 def streamOf : Spec.Bytes := (List.range tr.hashed.size).map (streamByte c F tr w (freeOwner tr))
 
 end Stream

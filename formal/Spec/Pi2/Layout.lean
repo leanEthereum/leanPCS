@@ -5,7 +5,7 @@ public import Spec.Pi2.Circuit
 /-!
 # π2: the compiler's circuit
 
-`crates/leanvm/rec/src/circuit/spec.rs`: π2's circuit as the circuit compiler writes it, before `pi2::adapt` makes
+`crates/leanvm/rec_2/src/circuit/spec.rs`: π2's circuit as the circuit compiler writes it, before `pi2::adapt` makes
 the PIOP's `Circuit` of it. `N = 2^logN` positions `i = W·y + k` (row `y`, role `k < W = 2^logWidth`). Every position
 pulls its word `w_i` and pushes `P_i = F_i + κ_i` to `σ_i`: `F_i` is the formula of `i`'s role in the region of the
 block holding its row (a row in no block forwards). A `Port` role is a hole: it pushes `Σ_l γ^l · cells[limbs[l]]` to
@@ -74,10 +74,10 @@ inductive Source where
   | root (i : Nat)
   /-- Element `i`: its limbs `c0, c1, c2`. -/
   | element (i : Nat)
-  /-- `h40("leanPCS-claim", claim)` of the `i`-th hashed claim of π1: five big-endian words, limb `l` its bytes
+  /-- `h40("leanPCS-claim", claim)` of the `i`-th hashed claim: five big-endian words, limb `l` its bytes
   `8l .. 8l + 8`. -/
   | claimHash (i : Nat)
-  /-- A check of π1's verifier: three zero limbs. -/
+  /-- A check of the recorded verifier: three zero limbs. -/
   | zero
   /-- Padding of the zero checks to a power of two: three zero limbs. -/
   | pad
@@ -96,7 +96,7 @@ structure Port where
   source : Source
   deriving Inhabited, DecidableEq
 
-/-- A 32-byte word of one of π1's claims (`CallWord`). -/
+/-- A 32-byte word of one of the inner claims (`CallWord`). -/
 inductive CallWord where
   | const (bytes : Bytes)
   /-- Root `i`'s first 32 bytes. -/
@@ -122,9 +122,9 @@ structure Circuit where
   kappa : List (Nat × K)
   /-- Port `J` pushes to `N + J`; in block order. -/
   ports : List Port
-  /-- π1's claims the contract encodes (those not hashed), in call order. -/
+  /-- The inner claims the contract encodes (those not hashed), in call order. -/
   calls : List (List CallWord)
-  /-- π1's claims (indices, increasing) whose hashes the circuit computes. -/
+  /-- The inner claims (indices, increasing) whose hashes the circuit computes. -/
   hashed : List Nat
   deriving Inhabited
 

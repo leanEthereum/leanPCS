@@ -7,14 +7,14 @@ public import Spec.Pi2.Cantor
 
 `crates/leanvm/statement/src/transcript.rs`'s `ChainChannel`, the reads π2's verifier makes (`next_scalar`,
 `next_root`, `next_integer`, `sample`, `sample_wide(2)`, `require_nonzero`, `finish`), with every hash of the chain
-made of the permutation `π` (π1's `Pi1.chainStateWith π`, `Spec.Chain`); the deployed chain is `π = keccakPerm`.
+made of the permutation `π` (`Spec.Chain.chainStateWith π`, `Spec.Chain`); the deployed chain is `π = keccakPerm`.
 
 The channel holds the stream, the bytes read (`cursor`), those absorbed and the state: a challenge is the state's last
 24 bytes after `state ← chain(state ‖ stream[absorbed .. cursor])` (its first 40 bytes); a wide draw of two (`α, γ`)
-reads the second from the same hash's rate (`Pi1.challengeAt`, its bytes `40 .. 64`). Scalars, roots and challenges
-are decoded as π1's channel decodes them (`Pi1.scalarOfBytes`, `Pi1.rootHeadOfBytes`, `Pi1.challengeOf`); the channel
-is π2's own (π1's `ChainChannel` is generic over the scalar for the recorder and collects its zero checks; π2's
-rejects at once).
+reads the second from the same hash's rate (`Spec.Chain.challengeAt`, its bytes `40 .. 64`). Scalars, roots and
+challenges are decoded as the recorded verifier's channel decodes them (`Spec.Chain.scalarOfBytes`,
+`Spec.Transcript.rootHeadOfBytes`, `Spec.Chain.challengeOf`); the channel is π2's own (the recording channel is generic
+over the scalar and collects its zero checks; π2's rejects at once).
 -/
 
 @[expose] public section
@@ -59,7 +59,7 @@ def take (n : Nat) : ChanM m Bytes := do
   else failure
 
 /-- The next scalar, 24 bytes (`next_scalar`). -/
-def nextScalar : ChanM m E := do return Pi1.scalarOfBytes (← take 24)
+def nextScalar : ChanM m E := do return Spec.Chain.scalarOfBytes (← take 24)
 
 /-- The next `count` scalars (`next_scalars`). -/
 def nextScalars (count : Nat) : ChanM m (List E) := (List.range count).mapM fun _ ↦ nextScalar
@@ -69,7 +69,7 @@ as the second; and the 40 bytes. -/
 def nextRoot : ChanM m ((E × E) × Bytes) := do
   let head ← take 16
   let tail ← take 24
-  return ((Pi1.rootHeadOfBytes head, Pi1.scalarOfBytes tail), head ++ tail)
+  return ((Transcript.rootHeadOfBytes head, Spec.Chain.scalarOfBytes tail), head ++ tail)
 
 /-- The next integer of `n` bytes, big-endian (`next_integer`). -/
 def nextInteger (n : Nat) : ChanM m E := do return ofK (beK (← take n))
@@ -85,18 +85,18 @@ def finish : ChanM m Unit := do
 /-- A challenge over `π` (`sample`): the state hashed with the bytes read since the last challenge. -/
 def sampleWith (π : KeccakState → m KeccakState) : ChanM m E := do
   let c ← get
-  let state ← (Pi1.chainStateWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
+  let state ← (Spec.Chain.chainStateWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
   set { c with absorbed := c.cursor, state }
-  return Pi1.challengeOf state
+  return Spec.Chain.challengeOf state
 
 /-- Two challenges from one hash over `π` (`sample_wide(2)`): the state's (`sampleWith`'s), then the rate's next 24
 bytes. -/
 def samplePairWith (π : KeccakState → m KeccakState) : ChanM m (E × E) := do
   let c ← get
-  let out ← (Pi1.chainRateWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
-  let state := out.take Pi1.stateBytes
+  let out ← (Spec.Chain.chainRateWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
+  let state := out.take Spec.Chain.stateBytes
   set { c with absorbed := c.cursor, state }
-  return (Pi1.challengeOf state, Pi1.challengeAt out 1)
+  return (Spec.Chain.challengeOf state, Spec.Chain.challengeAt out 1)
 
 end Ops
 

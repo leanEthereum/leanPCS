@@ -55,15 +55,16 @@ namespace PcsUse
 open LeanPcs LeanVM.Parameters Spec
 open Security.Frame (recorded)
 
-/-! ## `pcs_statement` at Keccak-f[1600] -/
+/-! ## The frame hashes -/
 
-/-- `h40` has 40 bytes. -/
-theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by
-  rw [Frame.h40_eq]
-  exact LeanPcs.digestBytes_length _
+/-- `h40With` maps the SHAKE256-320 digest to its bytes. -/
+theorem h40With_eq_map {m : Type → Type} [Monad m] [LawfulMonad m]
+    (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) (tag x : Bytes) :
+    LeanPcs.h40With π tag x = LeanPcs.digestBytes <$> LeanPcs.shake256_320With π (Frame.tag32 tag ++ x) :=
+  bind_pure_comp LeanPcs.digestBytes (LeanPcs.shake256_320With π (Frame.tag32 tag ++ x))
 
 /-- A claim's hash has 40 bytes. -/
-theorem length_claimHash (claim : Bytes) : (Frame.claimHash claim).length = 40 := length_h40 _ _
+theorem length_claimHash (claim : Bytes) : (Frame.claimHash claim).length = 40 := LeanPcs.digestBytes_length _
 
 /-- Lists of byte strings of one length `n > 0` are their concatenations. -/
 theorem flatten_inj {n : ℕ} (hn : 0 < n) :

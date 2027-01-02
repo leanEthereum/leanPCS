@@ -11,8 +11,8 @@ import Base.Facts
 /-!
 # The circuit's formulas as polynomials
 
-`crates/leanvm/rec/src/pi2/circuit.rs`'s `Lin::eval`, `Formula::eval`: a formula of degree at most two in a row's cells,
-its coefficients `E` constants times powers of `γ`. Two readings as polynomials:
+`crates/leanvm/rec_2/src/pi2/circuit.rs`'s `Lin::eval`, `Formula::eval`: a formula of degree at most two in a row's
+cells, its coefficients `E` constants times powers of `γ`. Two readings as polynomials:
 
 * **in `x`**, the cells polynomials and `γ` fixed (`linX`, `formulaX`): what the push polynomial `P_v` is made
   of, of degree at most twice the cells' (`natDegree_formulaX_le`);

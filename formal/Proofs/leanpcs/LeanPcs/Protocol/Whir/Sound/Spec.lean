@@ -11,6 +11,11 @@ public import LeanPcs.Protocol.Whir.Sound.FoldRound
 public import LeanPcs.Protocol.Whir.Sound.Weights
 public import LeanPcs.Protocol.Whir.Sound.Tuple
 import LeanVM.ToMathlib.List
+public import LeanVM.Protocol.Compile.SpecRules.Leaves
+import LeanVM.Protocol.Whir.NovelCode
+public import LeanVM.Protocol.Whir.Sound.Novel
+public import LeanVM.Protocol.Whir.Sound.Lanes
+public import LeanVM.Protocol.Whir.NovelBasis
 public import LeanPcs.Protocol.Compile.Prog
 public import LeanVM.Protocol.Compile.Spec
 public import LeanVM.Protocol.Compile.SpecRules.Basic
@@ -18,11 +23,6 @@ public import Mathlib.Tactic.GCongr
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import LeanVM.Protocol.Compile.SpecRules.Bind
 public import Mathlib.Algebra.BigOperators.Ring.Finset
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
-import LeanVM.Protocol.Whir.NovelCode
-public import LeanVM.Protocol.Whir.Sound.Novel
-public import LeanVM.Protocol.Whir.Sound.Lanes
-public import LeanVM.Protocol.Whir.NovelBasis
 public import Spec.Verifier.Lib
 import LeanVM.Protocol.Whir.SubspaceAt
 import Mathlib.Tactic.Polynomial.Basic
@@ -1067,8 +1067,9 @@ def LadderOK (codes : ℕ → LevelCode) (εmax : ENNReal) : ℕ → List LeanVM
   | i, level :: next :: rest => level.fold = (codes i).ℓ ∧ level.logInvRate = (codes i).R ∧
       MidOK (codes i) (codes (i + 1)) level.queries εmax ∧ LadderOK codes εmax (i + 1) (next :: rest)
 
-theorem LadderOK.head {codes : ℕ → LevelCode} {εmax : ENNReal} {i : ℕ} {level : LeanVM.Parameters.Whir.Level}
-    {rest : List LeanVM.Parameters.Whir.Level} (h : LadderOK codes εmax i (level :: rest)) :
+theorem LadderOK.head {codes : ℕ → LevelCode} {εmax : ENNReal} {i : ℕ} {level : LeanVM.Parameters.Whir.Level} {rest :
+                                                                                                                List
+    LeanVM.Parameters.Whir.Level} (h : LadderOK codes εmax i (level :: rest)) :
     level.fold = (codes i).ℓ ∧ level.logInvRate = (codes i).R := by
   cases rest with
   | nil => exact ⟨h.1, h.2.1⟩

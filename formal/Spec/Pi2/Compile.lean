@@ -1,20 +1,21 @@
 module
 
 public import Spec.Pi2.Compile.Keccak
+public import Spec.Frame.H40
 
 /-!
 # π2: the compiler
 
-`crates/leanvm/rec/src/circuit/compile.rs` (`pi2`, `compile`, `compile_hashing`, `konst`, `be_bits`,
-`pair_coordinate`): π1's recorded graph (`Compile.Pi1Record`), expanded, compiled into π2's circuit in rows of 8 (D8t)
+`crates/leanvm/rec_2/src/circuit/compile.rs` (`pi2`, `compile`, `compile_hashing`, `konst`, `be_bits`,
+`pair_coordinate`): the recorded graph (`Compile.Recording`), expanded, compiled into π2's circuit in rows of 8 (D8t)
 or 32 (S32). The seed and the hashes are the transcript chain's calls (`chainLanes`, a 40-byte state) on
 the template's rows; the stream's hashed bytes and the public input are free bits (a copy in a first block, an XOR
 slot of their own after it); reads, challenges (a state's bytes `16 .. 40`, a wide draw's `16 + 24k ..`), the
 statement and bit fields are packings of their bits into `K` limbs; sums and products are `E` units; constants are
-zeros and packings of ones (no `κ`); π1's claims that fit are hashed by `h40("leanPCS-claim", ·)` (SHAKE256-320 of the
-tagged claim) into five-limb ports; the zero checks, the statement, the roots and the calls' elements are ports.
-The circuit depends on the graph, its claims and the width only, not on a proof's stream: the witness is not
-transcribed (`plan.rs` replays it for the prover).
+zeros and packings of ones (no `κ`); the claims that fit are hashed by `h40("leanPCS-claim", ·)` (SHAKE256-320 of the
+tagged claim) into five-limb ports, a challenge in such a claim by the chain's bits of it; the zero checks, the
+statement, the roots and the calls' elements are ports. The circuit depends on the graph, its claims and the width
+only, not on a proof's stream: the witness is not transcribed (`plan.rs` replays it for the prover).
 -/
 
 @[expose] public section
@@ -45,7 +46,7 @@ def konst (c : UInt64) : BM Nat := do
 def elementWord (x : E) : Bytes :=
   List.replicate 8 0 ++ beBytes 8 x.c2.lane.toNat ++ beBytes 8 x.c1.lane.toNat ++ beBytes 8 x.c0.lane.toNat
 
-/-- A call word's node as π1's paired batch makes it (`pair_coordinate`): `y_1(z) = z·z + z` or
+/-- A call word's node as a paired batch makes it (`pair_coordinate`): `y_1(z) = z·z + z` or
 `y_0(z) = z + β_1 · y_1(z)` of a challenge `z`: `(z, the coordinate)`. -/
 def pairCoordinate (g : Array Node) (id : Nat) : Option (Nat × Nat) :=
   let node := fun (i : Nat) ↦ g.getD i default
@@ -61,7 +62,7 @@ def pairCoordinate (g : Array Node) (id : Nat) : Option (Nat × Nat) :=
     | .add a b => [(a, b), (b, a)].findSome? fun (z, product) ↦ match node product with
       | .mul c y => [(c, y), (y, c)].findSome? fun (c, y) ↦ match node c with
         | .const l0 l1 l2 =>
-          if (⟨⟨l0⟩, ⟨l1⟩, ⟨l2⟩⟩ : E) == Spec.Pi1.cantorBeta1 && y1Of y == some z then some (z, 0) else none
+          if (⟨⟨l0⟩, ⟨l1⟩, ⟨l2⟩⟩ : E) == Spec.Transcript.cantorBeta1 && y1Of y == some z then some (z, 0) else none
         | _ => none
       | _ => none
     | _ => none
@@ -104,7 +105,7 @@ expanded graph, the stream's free bits, each chain hash's first permutation, the
 node's limbs, the claim hashes' messages. -/
 structure Trace where
   given : Array (Nat × Given)
-  nodes : Array Spec.Pi1.Node
+  nodes : Array Spec.Record.Node
   map : Array Nat
   live : Array Bool
   hashed : Array Bool
@@ -123,20 +124,20 @@ structure Trace where
   deriving Inhabited
 
 /-- **The compiler's run** (`compile_hashing`): the builder after its steps (its circuit by `finish`), and its tables. -/
-def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
-  let (g, map) := expand pi1
+def compileSteps (recording : Recording) (hashedClaims : List Nat) : BM Trace := do
+  let (g, map) := expand recording
   let mapped := fun (w : Word) ↦ match w with
     | .node id => Word.node (map.getD id 0)
     | other => other
-  let callWords : Array (Array Word) := (pi1.calls.map fun c ↦ (c.map mapped).toArray).toArray
-  let zero : List Nat := pi1.zero.map (map.getD · 0)
+  let callWords : Array (Array Word) := (recording.calls.map fun c ↦ (c.map mapped).toArray).toArray
+  let zero : List Nat := recording.zero.map (map.getD · 0)
   let outputs := (callWords.toList.flatMap fun c ↦ c.toList.filterMap fun w ↦ match w with
     | .node id => some id
     | _ => none) ++ zero
   let liveNodes := live g outputs
   let isLive := fun (id : Nat) ↦ liveNodes.getD id false
   let nodeAt := fun (id : Nat) ↦ g.getD id default
-  let streamLen := pi1.streamLen
+  let streamLen := recording.streamLen
   -- The builder and the units, in the Rust's order of their regions.
   initSponge
   initBools
@@ -191,7 +192,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
     if isLive id then
       match node with
       | .seed =>
-        let message := constantBits pi1Name ++ constantBits pi1.iv ++ publicCopy.map Bit.v
+        let message := constantBits (recording.name ++ recording.iv) ++ publicCopy.map Bit.v
         perm := perm.insert id (← get).permutations
         digests := digests.insert id (← chainLanes message stateLanes)
       | .hash st frm upto =>
@@ -298,7 +299,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
       limbs := limbs.insert id (← arith op a c end_)
       endable := endable.insert id true
     | _ => pure ()
-  -- π1's claims hashed here: `h40("leanPCS-claim", claim)`, a five-limb port each.
+  -- The claims hashed here: `h40("leanPCS-claim", claim)`, a five-limb port each.
   let mut claims : Array ClaimRec := #[]
   for (ci, k) in hashedClaims.zipIdx do
     let words := callWords.getD ci #[]
@@ -328,6 +329,15 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
             message := m
             frees := frees.push fe
             given := given ++ gs
+        -- A challenge's 24 bytes are its state's bytes `16 .. 40`, the bits its limbs pack.
+        | .low h =>
+          for bit in (digests.getD h #[]).extract (8 * 16) (8 * 40) do
+            let bit ← if message.size < rateBits then copy bit else pure bit
+            message := message.push (.v bit)
+        | .wide h k =>
+          for bit in (rates.getD h #[]).extract (8 * (16 + 24 * k)) (8 * (40 + 24 * k)) do
+            let bit ← if message.size < rateBits then copy bit else pure bit
+            message := message.push (.v bit)
         | _ =>
           let (m, fe, gs) ← freeElementBits message (limbs.getD id #[])
           message := m
@@ -360,7 +370,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
       | _ => none
   let mut rootOf : Std.HashMap Nat Nat := {}
   let mut roots := 0
-  for at_ in pi1.rootsAt.filter named.contains do
+  for at_ in recording.rootsAt.filter named.contains do
     let mut rl : Array Nat := #[]
     for l in [0:5] do rl := rl.push (← pack (beBits streamBit (at_ + 40 - 8 - 8 * l) 8))
     rootOf := rootOf.insert at_ roots
@@ -432,34 +442,34 @@ where
 /-- The builder of rows of `2^logWidth`, its units not made. -/
 def emptySt (logWidth : Nat) : St := { logWidth }
 
-/-- **The circuit of π1's recording with `hashed` of its claims hashed** (`compile_hashing`), and its used
+/-- **The circuit of a recording with `hashed` of its claims hashed** (`compile_hashing`), and its used
 positions. -/
-def compileHashing (logWidth : Nat) (pi1 : Pi1Record) (hashed : List Nat) : Finished :=
-  ((compileSteps pi1 hashed *> finish).run (emptySt logWidth)).1
+def compileHashing (logWidth : Nat) (recording : Recording) (hashed : List Nat) : Finished :=
+  ((compileSteps recording hashed *> finish).run (emptySt logWidth)).1
 
-/-- **π2's compiler's circuit** (`compile::pi2`): as many of π1's hashable claims hashed as fit `2^24` positions, the
-last dropped first. -/
-def compileLayout (rows : Rows) (pi1 : Pi1Record) : Layout.Circuit :=
-  let claims := pi1.calls.length
-  let hashed0 := pi1.hashable.filter (· < claims)
+/-- **π2's compiler's circuit** (`compile::pi2`): as many of the recording's hashable claims hashed as fit `2^24`
+positions, the last dropped first. -/
+def compileLayout (rows : Rows) (recording : Recording) : Layout.Circuit :=
+  let claims := recording.calls.length
+  let hashed0 := recording.hashable.filter (· < claims)
   -- One try a hashable claim dropped, and the last with none.
   ((List.range (hashed0.length + 1)).foldl (fun (acc : Option Layout.Circuit) d ↦
     match acc with
     | some c => some c
     | none =>
-      let f := compileHashing rows.logWidth pi1 (hashed0.take (hashed0.length - d))
+      let f := compileHashing rows.logWidth recording (hashed0.take (hashed0.length - d))
       if (f.circuit.logN ≤ fitLogN && f.positionsUsed ≤ 2 ^ fitLogN) || d == hashed0.length then some f.circuit
       else none) none).getD default
 
 /-- The claims the compiler hashes (`compileLayout`'s choice). -/
-def hashedOf (logWidth : Nat) (pi1 : Pi1Record) : List Nat :=
-  let hashed0 := pi1.hashable.filter (· < pi1.calls.length)
+def hashedOf (logWidth : Nat) (recording : Recording) : List Nat :=
+  let hashed0 := recording.hashable.filter (· < recording.calls.length)
   ((List.range (hashed0.length + 1)).foldl (fun (acc : Option (List Nat)) d ↦
     match acc with
     | some h => some h
     | none =>
       let h := hashed0.take (hashed0.length - d)
-      let f := compileHashing logWidth pi1 h
+      let f := compileHashing logWidth recording h
       if (f.circuit.logN ≤ fitLogN && f.positionsUsed ≤ 2 ^ fitLogN) || d == hashed0.length then some h
       else none) none).getD []
 
@@ -467,13 +477,13 @@ end Spec.Pi2.Compile
 
 namespace Spec.Pi2
 
-/-- **π2's compiler's circuit of π1's recorded graph** (`compile::pi2`) in rows `rows`, `iv` π1's contract IV (which
+/-- **π2's compiler's circuit of a recorded graph** (`compile::pi2`) in rows `rows`, `iv` the graph's IV (which
 the seed's hash reads). -/
-def compileLayout (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Layout.Circuit :=
+def compileLayout (rows : Rows) (graph : Spec.Record.Graph) (iv : Bytes) : Layout.Circuit :=
   Compile.compileLayout rows (.ofGraph graph iv)
 
-/-- **π2's circuit compiled from π1's recorded graph** (`compile::pi2`, then `pi2::adapt`), `iv` π1's contract IV. -/
-def compile (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Circuit := adapt (compileLayout rows graph iv)
+/-- **π2's circuit compiled from a recorded graph** (`compile::pi2`, then `pi2::adapt`), `iv` the graph's IV. -/
+def compile (rows : Rows) (graph : Spec.Record.Graph) (iv : Bytes) : Circuit := adapt (compileLayout rows graph iv)
 
 end Spec.Pi2
 

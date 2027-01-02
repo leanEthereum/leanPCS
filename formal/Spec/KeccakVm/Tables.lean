@@ -1,6 +1,6 @@
 module
 
-public import Spec.Pi1.Scalar
+public import Spec.Scalar
 public import Spec.KeccakVm.Isa
 
 /-!
@@ -13,13 +13,15 @@ public import Spec.KeccakVm.Isa
 A **form** is `layout::Form`: a map from monomials (`[]` is `1`, `[i]` the column `x_i`, `[i, j]` with `i ≤ j` the
 product `x_i x_j`) to coefficients of `E`, kept in the map's order (lexicographic on the monomials), a zero
 coefficient kept where one was added. A **flush** pairs a pushed tuple with a pulled one; a tuple is a list of forms.
+
+The repository's Rust files that this text names are those of commit `9c933c59a`.
 -/
 
 @[expose] public section
 
 namespace Spec.KeccakVm
 
-open LeanVM.Parameters Spec.Pi1
+open LeanVM.Parameters Spec.Scalar
 
 /-- `BUS_BITS`: the bus carries tuples of `2^4` elements. -/
 def busBits : Nat := 4
@@ -72,7 +74,7 @@ def prod (a b exponent : Nat) : Form := .term [min a b, max a b] (gpow exponent)
 def sepState : E := 1
 
 /-- `SEP_MEM`. -/
-def sepMem : E := Spec.Pi1.gen
+def sepMem : E := Spec.Scalar.gen
 
 /-- `SEP_BYTECODE = g²`. -/
 def sepBytecode : E := eK 4

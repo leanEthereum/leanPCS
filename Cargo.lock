@@ -1220,7 +1220,7 @@ name = "e2e"
 version = "0.1.0"
 dependencies = [
  "aggregate",
- "leanvm_rec",
+ "leanvm_rec_2",
  "pcs_claim",
  "prover_alloc",
 ]
@@ -1391,18 +1391,6 @@ dependencies = [
  "rand 0.8.8",
  "rustc-hex",
  "static_assertions",
-]
-
-[[package]]
-name = "flock"
-version = "0.1.0"
-dependencies = [
- "fiat_shamir_prover",
- "keccak",
- "parallel",
- "primitives",
- "rand 0.9.5",
- "tracing",
 ]
 
 [[package]]
@@ -1679,7 +1667,7 @@ name = "ios_bench"
 version = "0.1.0"
 dependencies = [
  "aggregate",
- "leanvm_rec",
+ "leanvm_rec_2",
  "libc",
  "pcs_claim",
  "primitives",
@@ -1917,21 +1905,40 @@ dependencies = [
 ]
 
 [[package]]
-name = "leanvm_rec"
+name = "leanvm_rec_1"
+version = "0.1.0"
+dependencies = [
+ "leanvm_statement",
+ "packed_chi",
+ "parallel",
+ "pcs_claim",
+ "primitives",
+ "quotient",
+ "rand 0.9.5",
+ "verifier",
+]
+
+[[package]]
+name = "leanvm_rec_2"
 version = "0.1.0"
 dependencies = [
  "allocator",
  "bench_harness",
+ "dispatch",
  "evm_link",
- "leanvm_rec",
+ "isa",
+ "lean_vm_core",
+ "leanvm_rec_1",
+ "leanvm_rec_2",
  "leanvm_statement",
- "leanvm_univariate",
+ "leanvm_verifier_circuit",
  "parallel",
  "pcs_claim",
  "primitives",
  "prover_alloc",
  "quotient",
  "tracing",
+ "tracing-subscriber 0.3.23",
  "verifier",
 ]
 
@@ -1945,19 +1952,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "leanvm_univariate"
+name = "leanvm_verifier_circuit"
 version = "0.1.0"
 dependencies = [
- "allocator",
- "bench_harness",
- "evm_link",
- "flock",
- "gf2_linear",
+ "fiat_shamir_prover",
+ "isa",
+ "keccak256",
+ "lean_vm_core",
+ "leanvm_rec_1",
  "leanvm_statement",
- "parallel",
- "pcs_claim",
+ "pcs",
  "primitives",
- "quotient",
+ "rand 0.9.5",
  "verifier",
 ]
 
@@ -2197,6 +2203,18 @@ dependencies = [
  "elliptic-curve",
  "primeorder",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "packed_chi"
+version = "0.1.0"
+dependencies = [
+ "gf2_linear",
+ "leanvm_statement",
+ "parallel",
+ "primitives",
+ "rand 0.9.5",
+ "verifier",
 ]
 
 [[package]]

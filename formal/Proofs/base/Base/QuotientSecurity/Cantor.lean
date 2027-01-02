@@ -17,9 +17,6 @@ polynomial evaluates to the table's digit expansion; and how one more coordinate
 chooses between its two halves.
 -/
 
--- Would need more than three `omit … in` (unused: `[CharP F 2]`).
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace QuotientSecurity
@@ -35,8 +32,9 @@ theorem sq_add (x y : F) : sq (x + y) = sq x + sq y := by
   unfold sq
   linear_combination (x * y) * two
 
+omit [CharP F 2] in
 /-- `sq 0 = 0`. -/
-theorem sq_zero : sq (0 : F) = 0 := by simp [sq]
+theorem sq_zero [CharP F 2] : sq (0 : F) = 0 := by simp [sq]
 
 /-- Iterates of `sq` fix `0`. -/
 theorem sq_iterate_zero (k : ℕ) : sq^[k] (0 : F) = 0 := by
@@ -118,7 +116,8 @@ theorem CantorBasis.digit_eq {m : ℕ} (hm : m ≤ n) (k : Fin m) (x : Fin m →
   rw [Finset.sum_congr rfl fun j _ => hterm j, Finset.sum_add_distrib]
   simp
 
-theorem CantorBasis.above_congr {m : ℕ} (k : Fin m) (x x' : Fin m → Bool)
+omit [CharP F 2] in
+theorem CantorBasis.above_congr [CharP F 2] {n : ℕ} (B : CantorBasis F n) {m : ℕ} (k : Fin m) (x x' : Fin m → Bool)
     (h : ∀ j, k < j → x j = x' j) : B.above k x = B.above k x' := by
   unfold CantorBasis.above
   refine Finset.sum_congr rfl fun j _ => ?_
@@ -142,8 +141,9 @@ noncomputable def digitPoly : ℕ → F[X]
   | 0 => X
   | k + 1 => (X ^ 2 + X).comp (digitPoly k)
 
+omit [CharP F 2] in
 /-- `digitPoly k` evaluates to `sq` applied `k` times. -/
-theorem digitPoly_eval (k : ℕ) (t : F) : (digitPoly k).eval t = sq^[k] t := by
+theorem digitPoly_eval [CharP F 2] (k : ℕ) (t : F) : (digitPoly k).eval t = sq^[k] t := by
   induction k generalizing t with
   | zero => simp [digitPoly]
   | succ k ih =>
@@ -185,9 +185,10 @@ theorem sum_tablePoly {m : ℕ} (hm : m ≤ n) (c : (Fin m → Bool) → F) :
 
 /-! ## One more coordinate -/
 
+omit [CharP F 2] in
 /-- **A free coordinate chooses between two halves.** A table in one more variable is two tables;
 at the coordinate `e` its extension is `(1 + e)` times the first's plus `e` times the second's. -/
-theorem mle_snoc {m : ℕ} (c : (Fin (m + 1) → Bool) → F) (u : Fin m → F) (e : F) :
+theorem mle_snoc [CharP F 2] {m : ℕ} (c : (Fin (m + 1) → Bool) → F) (u : Fin m → F) (e : F) :
     mle c (Fin.snoc u e)
       = (1 + e) * mle (fun b => c (Fin.snoc b false)) u
         + e * mle (fun b => c (Fin.snoc b true)) u := by

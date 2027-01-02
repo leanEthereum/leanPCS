@@ -28,9 +28,6 @@ fails; it depends on the points `t` alone (not on `s`, `α` or the witness). Wit
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[Fintype ι]`, `[DecidableEq ι]`).
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open Polynomial LeanVM.Parameters LeanPcs.Field
@@ -67,7 +64,7 @@ theorem coeffs_eq_zero {n : ℕ} (cf : Fin n → F) {ι : Type*} [Fintype ι] (f
 
 end Vanish
 
-variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+variable {ι : Type*}
 
 /-- `padS(t) = t² + t`, the padding point's image (`(s + t)(s + t + 1) = padS(s) + padS(t)` in characteristic 2). -/
 def padS (t : K) : K := t ^ 2 + t
@@ -126,6 +123,7 @@ theorem pair_eq_zero {t : ι → K} (ht : Function.Injective fun i ↦ padS (t i
   funext k j
   fin_cases k <;> fin_cases j <;> simp [c0, ha1, c4, hb0, hb1, c5]
 
+variable [Fintype ι] in
 /-- **A nonzero pair vanishes at five rows at most.** -/
 theorem card_pairRoots_le {t : ι → K} (ht : Function.Injective fun i ↦ padS (t i))
     {m : Fin 2 → Fin 3 → K} (hm : m ≠ 0) [DecidablePred fun i ↦ pairP t m i = 0] :
@@ -143,6 +141,8 @@ theorem rel_pairs {t x : ι → K} {ℓ : Fin 4 → Fin 3 → K} (h : Rel4 t x �
     pairP t (loPair ℓ) i + x i * pairP t (hiPair ℓ) i = 0 := by
   simpa [pairP, loPair, hiPair] using h i
 
+variable [Fintype ι]
+
 /-- **A relation with `(ℓ₂, ℓ₃) = 0` is zero**: with `N ≥ 6` rows. -/
 theorem pair_zero {t x : ι → K} (ht : Function.Injective fun i ↦ padS (t i))
     (hN : 6 ≤ Fintype.card ι) {ℓ : Fin 4 → Fin 3 → K} (hrel : Rel4 t x ℓ) (h2 : hiPair ℓ = 0) : ℓ = 0 := by
@@ -157,6 +157,8 @@ theorem pair_zero {t x : ι → K} (ht : Function.Injective fun i ↦ padS (t i)
   have h10 : ℓ 1 = 0 := by simpa [loPair] using congrFun hlo 1
   funext k
   fin_cases k <;> simpa
+
+variable [DecidableEq ι]
 
 /-- The `x`-words meeting one relation `ℓ`. -/
 noncomputable def relSet (t : ι → K) (ℓ : Fin 4 → Fin 3 → K) : Finset (ι → K) := by

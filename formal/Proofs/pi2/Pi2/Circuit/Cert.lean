@@ -9,6 +9,6 @@ public import Pi2.Eval.Circuit.Cert
 /-!
 # π2's compiled circuit: the certificates, computed
 
-The definitions are `Pi2.Eval.Circuit.Cert`'s (no proofs, for `pi2-witness-check`); this module joins
+The definitions are `Pi2.Eval.Circuit.Cert`'s (no proofs, for `pi1-witness-check`); this module joins
 them to the proofs it imports.
 -/

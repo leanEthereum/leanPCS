@@ -21,7 +21,9 @@ holds of words of its stack (`extracted_of`).
 namespace Pi2.Sound
 
 open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
-open Security.Recursion (Setup deployments instanceAt)
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
 
 /-- **π2's claim bytes are leanPCS's**, on the commitment of the root's `40` bytes. -/
 theorem claimBytesOf_eq {root : Bytes} (hr : root.length = 40) (c : Spec.Pi2.Claim) :

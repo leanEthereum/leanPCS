@@ -1,6 +1,6 @@
 module
 
-public import Pi2.Sound.Holds
+public import Pi2.Sound.S32
 public import Pi2.Sound.Circuit.Public
 public import Pi2.Sound.Circuit.Stream
 import Pi2.Sound.Circuit.PortLimbs
@@ -13,11 +13,11 @@ public import Pi2.Circuit.Accepts
 /-!
 # π2's circuit part, from the evaluated checks
 
-`circuit_sound`: on an instance whose circuit is `adapt` of the layout π2's compiler makes of π1's recorded graph,
+`circuit_sound`: on an instance whose circuit is `adapt` of the layout π2's compiler makes of the recorded graph,
 given the compiled circuit's check (`Pi2.Circuit.acceptsCheck`) and the layout's (`layoutCheck`), and `σ`'s
 polynomial taking the layout's tags on `V_m` (the setup's words, `Pi2.Sound.sigmaPolyOf_eval_omega`): π2's relation
 with every public term (`SatAll`) at the public scalars of a 32-byte public input and three 40-byte claim hashes makes
-π1's recorded graph accept that public input and the stream π2's witness holds at its cells, with three claims whose
+the recorded graph accept that public input and the stream π2's witness holds at its cells, with three claims whose
 hashes are those. The steps:
 
 * the setup's tags are the layout's `σ`, a valid copy (`sigmaOk`, `copyValid_of_layout`), so the relation is the
@@ -26,7 +26,7 @@ hashes are those. The steps:
   `satisfied_of_pulls`);
 * the ports' fingerprints are the public values (`PortsPublic`): zero ports carry zeros, the statement port the public
   input, the claim hashes' ports the hashes;
-* the compiled circuit computes π1's graph (`Pi2.Circuit.pi2CircuitAccepts_of_check`), on the stream the witness
+* the compiled circuit computes the graph (`Pi2.Circuit.pi2CircuitAccepts_of_check`), on the stream the witness
   holds at its cells (`streamOf_eq`); its hashed claims' ports give the hashes.
 -/
 
@@ -39,12 +39,12 @@ open Spec.Pi2.Compile (Trace)
 open Pi2.Piop (pushesAt Shape omega cantorOK gammasOf CopyValid)
 
 /-- A recorded graph's run returns one claim a call. -/
-theorem run_length {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : List Bytes}
+theorem run_length {graph : Spec.Record.Graph} {iv P S : Bytes} {claims : List Bytes}
     (h : graph.run iv P S = some claims) : claims.length = graph.calls.length := by
-  unfold Spec.Pi1.Graph.run Spec.Pi1.Graph.runWith at h
+  unfold Spec.Record.Graph.run Spec.Record.Graph.runWith at h
   simp only [ne_eq, ite_not] at h
   split at h
-  · rw [runWith_values graph iv P S] at h
+  · rw [runWith_values graph (graph.name ++ iv) P S] at h
     simp only [Id.run_bind] at h
     split at h
     · have := Option.some.inj h
@@ -56,7 +56,7 @@ theorem run_length {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : List Byte
 theorem specOf_maxGamma (c : Circuit) : (VerifierSpec.of c).maxGamma = c.maxGamma := rfl
 
 /-- A passing `acceptsCheck` implies `circuitCheck`. -/
-theorem acceptsCheck_circuit {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes}
+theorem acceptsCheck_circuit {rows : Rows} {graph : Spec.Record.Graph} {iv : Bytes}
     (h : acceptsCheck rows graph iv = true) :
     circuitCheck rows graph iv = true := by
   unfold acceptsCheck at h
@@ -64,7 +64,7 @@ theorem acceptsCheck_circuit {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes}
   exact h.1
 
 /-- **The layout's checks, field by field** (`layoutCheck_spec`). -/
-structure LayoutChecked (fold : Fold) (graph : Spec.Pi1.Graph) (L : Layout.Circuit) (F : Flow) (tr : Trace) :
+structure LayoutChecked (fold : Fold) (graph : Spec.Record.Graph) (L : Layout.Circuit) (F : Flow) (tr : Trace) :
     Prop where
   logN : L.logN = foldLogN fold
   logWidth : L.logWidth = foldLogRow fold
@@ -82,7 +82,7 @@ structure LayoutChecked (fold : Fold) (graph : Spec.Pi1.Graph) (L : Layout.Circu
   stream : streamOk L F tr = true
 
 /-- A passing `layoutCheck` gives its checks, named. -/
-theorem layoutCheck_spec {fold : Fold} {graph : Spec.Pi1.Graph} {L : Layout.Circuit} {F : Flow} {tr : Trace}
+theorem layoutCheck_spec {fold : Fold} {graph : Spec.Record.Graph} {L : Layout.Circuit} {F : Flow} {tr : Trace}
     (h : layoutCheck fold graph L F tr = true) : LayoutChecked fold graph L F tr := by
   unfold layoutCheck at h
   simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, and_assoc] at h
@@ -239,7 +239,7 @@ end PortsPublic
 
 /-- **π2's circuit part, on a layout**: from what the compiled circuit's check gives (`hacc`, its end fact
 `Pi2.Circuit.Pi2CircuitAccepts` on the layout `L`, its flow `F` and trace `tr`) and the layout's check. -/
-theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fold} {graph : Spec.Pi1.Graph}
+theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fold} {graph : Spec.Record.Graph}
     {iv : Bytes} {inst : Instance} (hinst : inst.circuit = adapt L) (hok : F.ok L = true)
     (hacc : ∀ w, Lay.Satisfied L w →
       (∀ J < L.ports.length, ∀ l < 3, ((L.ports.getD J default).source = .zero ∨
@@ -252,7 +252,7 @@ theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fo
     (W : WWords inst) (P : Bytes) (hashes : List Bytes) (hP : P.length = 32) (hlen : hashes.length = 3)
     (h40 : ∀ h ∈ hashes, h.length = 40)
     (hsat : SatAll inst.circuit (sigmaOf inst) (statementWords P ++ hashes.flatMap hashLimbs) (wPolyOf inst W)) :
-    ∃ claims, graph.run iv P (pi1StreamOf (cellsOf F tr) (positionValues inst.circuit.logN W.toList)) = some claims ∧
+    ∃ claims, graph.run iv P (innerStreamOf (cellsOf F tr) (positionValues inst.circuit.logN W.toList)) = some claims ∧
       claims.length = 3 ∧ hashes = claims.map Spec.Frame.claimHash := by
   have hl := layoutCheck_spec hlay
   have hhashed := hl.hashed
@@ -277,10 +277,10 @@ theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fo
   have hsat' : Lay.Satisfied L (valueAt L.logN W.toList) := satisfied_of_pulls hB hP' hS hK hw (hcl 0).1
   have hport : PortsPublic L (valueAt L.logN W.toList) P hashes :=
     portsPublic_of hB hP' hS hK hPo hw fun γ ↦ (hcl γ).2
-  -- The compiled circuit computes π1's graph, at the public input and on the stream the witness holds at its cells.
+  -- The compiled circuit computes the graph, at the public input and on the stream the witness holds at its cells.
   obtain ⟨claims, hrun, hports⟩ := hacc _ hsat' hport.zero
   have hS2 : streamOf L F tr (valueAt L.logN W.toList) =
-      pi1StreamOf (cellsOf F tr) (positionValues inst.circuit.logN W.toList) := by
+      innerStreamOf (cellsOf F tr) (positionValues inst.circuit.logN W.toList) := by
     refine streamOf_eq hok hsat' hst fun q hq ↦ ?_
     unfold positionValues
     rw [hm, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hq, Option.map_some,
@@ -291,7 +291,7 @@ theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fo
 
 /-- **π2's circuit part, from the checks**: the compiled circuit's (`Pi2.Circuit.acceptsCheck`) and the layout's
 (`layoutCheck`), on an instance whose circuit is `adapt` of the compiler's layout. -/
-theorem circuit_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} {fold : Fold} {inst : Instance}
+theorem circuit_sound {rows : Rows} {graph : Spec.Record.Graph} {iv : Bytes} {fold : Fold} {inst : Instance}
     (hinst : inst.circuit = adapt (compileLayout rows graph iv)) (hacc : acceptsCheck rows graph iv = true)
     (hlay : layoutCheck fold graph (compileLayout rows graph iv) (runFlow rows graph iv)
         (runTrace rows graph iv) = true)
@@ -299,7 +299,7 @@ theorem circuit_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} {fold 
     (W : WWords inst) (P : Bytes) (hashes : List Bytes) (hP : P.length = 32) (hlen : hashes.length = 3)
     (h40 : ∀ h ∈ hashes, h.length = 40)
     (hsat : SatAll inst.circuit (sigmaOf inst) (statementWords P ++ hashes.flatMap hashLimbs) (wPolyOf inst W)) :
-    ∃ claims, graph.run iv P (pi1StreamOf (cellsOf (runFlow rows graph iv) (runTrace rows graph iv))
+    ∃ claims, graph.run iv P (innerStreamOf (cellsOf (runFlow rows graph iv) (runTrace rows graph iv))
         (positionValues inst.circuit.logN W.toList)) = some claims ∧
       claims.length = 3 ∧ hashes = claims.map Spec.Frame.claimHash :=
   circuit_sound_of hinst (circuitCheck_flow (acceptsCheck_circuit hacc)) (pi2CircuitAccepts_of_check hacc) hlay hσ W P

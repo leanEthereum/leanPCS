@@ -10,8 +10,8 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
   computed by running it on the proof's input in EIP-8141's pure context.
   - membership (3 claims): `crates/membership/evm/examples/membership_statement.rs`;
   - recursion Slow-Prover/Low-Gas and Fast-Prover/High-Gas (6 claims each: π1's three, then π2's three):
-    `crates/leanvm/rec/examples/recursion_statement.rs`, on an 8-signature trace, `PI2_ROWS=32` for
-    Fast-Prover/High-Gas.
+    `crates/leanvm/rec_2/examples/recursion_statement.rs`, on a prepared guest of 8 signatures (`LEANVM_GUEST`),
+    `PI2_ROWS=32` for Fast-Prover/High-Gas.
 - **Aggregate** (this directory): leanVM's aggregation (branch `lean-pcs`), called as leanVM's API `lean_vm` calls
   it, with the provers' allocator (`prover_alloc`). It checks each opening with leanVM's `lean_pcs::verify` and each
   file's statement with its `statement` (byte-equal: the contracts' statement is the one leanVM attests), proves
@@ -26,8 +26,8 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
 
 ```sh
 RUSTFLAGS="-C target-cpu=native" cargo run --release -p evm --example membership_statement -- membership.pcs
-LEANVM_TRACE=<trace> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec --example recursion_statement -- a.pcs
-PI2_ROWS=32 LEANVM_TRACE=<trace> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec --example recursion_statement -- b.pcs
+LEANVM_GUEST=<prepared guest> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec_2 --example recursion_statement -- a.pcs
+PI2_ROWS=32 LEANVM_GUEST=<prepared guest> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec_2 --example recursion_statement -- b.pcs
 RUSTFLAGS="-C target-cpu=native" cargo build --release --locked -p aggregate
 taskset -c 0-7 target/release/aggregate --threads 8 --repeat 5 membership.pcs         # one node, one statement
 BENCH=aggregate NDK=/path/to/android-ndk-r27c sh mobile/android/build.sh               # -> aggregate_base (Android)

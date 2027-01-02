@@ -140,20 +140,21 @@ def leanpcs_verifier(input, gas) -> bool:
 | Application | Frame data | Gas | PCS claims | Soundness | Zero knowledge |
 |---|---|---|---|---|---|
 | Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 314 bytes | 25,096 | 3 | 157 bits | 156 bits |
-| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 522 bytes | 38,408 | 6 | 155 bits | none |
-| Recursion, Fast-Prover/High-Gas: the same | 786 bytes | 58,987 | 6 | 155 bits | none |
+| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 522 bytes | 38,408 | 6 | – | none |
+| Recursion, Fast-Prover/High-Gas: the same | 786 bytes | 58,584 | 6 | – | none |
 | ML-DSA-87: a FIPS 204 signature valid under one fixed public key; `msg` is a hash of the signed `μ` | 314 bytes | 25,096 | 3 | 157 bits | none |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
-<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 / 6.3 / 4.5 s, Pixel 3a 50.9 / 88.3 / 46.6 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. The laptop's figures are of 2026-12-28, before the π2 prover of 2026-12-29, ML-DSA-87's `2^22` rows and the leaf's order of 2026-12-30. Each figure has the aggregation by the guest then vendored in this repository (leanVM `6a633f64`'s), not by leanVM's guest at the pin. -->
+<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 s, Pixel 3a 50.9 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. The laptop's figures are of 2026-12-28, before the membership prover of 2026-12-29 and ML-DSA-87's `2^22` rows. The desktop's figures are of 2026-12-31, one run on a quiet machine at a load of 1.5 to 5.7. The recursion has no phone figure. -->
 
 | Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas | ML-DSA-87 |
 |---|---|---|---|---|
-| Laptop (Apple M4 Max, 8 threads) | 2.4 s | 2.7 s | 2.0 s | 2.6 s |
-| Fast phone (Galaxy S25, 2025) | 6.2 s | 6.9 s | 5.0 s | – |
-| Mid-range phone (Pixel 8a, 2024) | 12.9 s | 17.3 s | 13.1 s | – |
-| Old phone (Pixel 3a, 2019, 4 GB) | 56.0 s | 97.1 s | 51.3 s | – |
+| Laptop (Apple M4 Max, 8 threads) | 2.4 s | – | – | 2.6 s |
+| Desktop (Intel Core i9-13900K, 8 threads) | – | 3.1 s | 2.1 s | – |
+| Fast phone (Galaxy S25, 2025) | 6.2 s | – | – | – |
+| Mid-range phone (Pixel 8a, 2024) | 12.9 s | – | – | – |
+| Old phone (Pixel 3a, 2019, 4 GB) | 56.0 s | – | – | – |
 
 ### Why one verifier with a PIOP contract
 

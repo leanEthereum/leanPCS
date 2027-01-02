@@ -56,9 +56,9 @@ theorem StatementRun.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T
 
 /-- **`h40` computed in a game is `h40` by a run of its transcript.** -/
 theorem always_recorded_h40With (tag x : Spec.Bytes) :
-    Always (recorded (Spec.Frame.h40With Rpm.queryPermutation tag x)) fun p ↦
+    Always (recorded (LeanPcs.h40With Rpm.queryPermutation tag x)) fun p ↦
       H40Run (commitQueries p.2) tag x p.1 := by
-  rw [Spec.Frame.h40With, recorded_map]
+  rw [h40With_eq_map, recorded_map]
   exact always_map ((always_recorded_shake256_320With _).mono fun _ ⟨t, ht, he⟩ ↦ ⟨t, ht, by rw [he]⟩)
 
 /-- The claims' hashes computed in a game are their hashes by runs of its transcript. -/

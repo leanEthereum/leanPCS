@@ -7,10 +7,11 @@
 #   ./check-all.sh [statement] [proofs] [vectors]
 #   (default: all three)
 #
-# `statement` runs `tools/lint.sh`, then builds `Spec` and `Security`, each in its own directory with its own manifest.
+# `statement` runs `tools/lint.sh`, then builds `Spec` and `Security`, each in its own directory with
+# its own manifest.
 # `proofs` builds every package from `Proofs/all`.
-# `vectors` writes the Rust's vectors with cargo, then runs the runners of README.md ("Differential runners") that
-# need no trace.
+# `vectors` writes the Rust's vectors with cargo, then runs the runners of README.md ("Run") that need no trace. It reads
+# the prepared guests `target/bench/guests/xmss{8,128,400}.guest` (bench.sh prepares them) for the deployment.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 tmp=$(mktemp -d)
@@ -30,8 +31,8 @@ statement() {
 
 proofs() {
   step "Proofs/all"
-  (cd Proofs/all && lake build Spec @leanpcs-security/Security Fast LeanPcs Base PcsUse KeccakVmProofs KeccakVmProofsTest Membership \
-    Pi1 Pi2 Recursion EipFormal Plain Mldsa Test)
+  (cd Proofs/all && lake build Spec Security Fast LeanPcs Base PcsUse KeccakVmProofs Membership Pi2 Chain Pi1 \
+    VerifierCircuit Stock EipFormal Plain Mldsa Test)
 }
 
 runner() {
@@ -46,7 +47,30 @@ vectors() {
     cargo run --release --locked -p quotient --example v5z_statement_vectors -- "$tmp/membership.vec" --index
     cargo run --release --locked -p quotient --example v5z_statement_vectors -- "$tmp/plain.vec" --plain
     LEAN_EVM_GRAPH="$tmp/membership.evm" cargo test --release --locked -p evm -- --ignored write_lean_evm_graph
+    for n in 8 128 400; do
+      guest="$PWD/target/bench/guests/xmss$n.guest"
+      LEANVM_GUEST="$guest" LEAN_PI1_OUT="$tmp/xmss$n" \
+        cargo test --release --locked -p leanvm_rec_2 --test lean_pi1_data -- --ignored --exact class
+      LEANVM_GUEST="$guest" LEAN_PI1_OUT="$tmp/xmss$n" \
+        cargo test --release --locked -p leanvm_rec_2 --test lean_pi1_data -- --ignored --exact pi1_data
+      LEANVM_GUEST="$guest" LEAN_RELEASE_OUT="$tmp/release$n" \
+        cargo test --release --locked -p leanvm_rec_2 --test lean_release_data -- --ignored
+    done
+    LEAN_SETUP_OUT="$tmp/sample" cargo test --release --locked -p leanvm_rec_1 --test circuit -- --ignored --exact \
+      lean_setup_vector
+    LEAN_SETUP_TWO_TABLES_OUT="$tmp/sample2" cargo test --release --locked -p leanvm_rec_1 --test circuit -- --ignored \
+      --exact lean_setup_vector_of_two_tables
+    LEAN_PROVER_OUT="$tmp/prover" cargo test --release --locked -p leanvm_rec_1 --test circuit -- --ignored --exact \
+      lean_prover_vector
   )
+  step "the deployment's data is the present Rust's"
+  for n in 8 128 400; do
+    cmp Spec/Inner/Data/Xmss.lean "$tmp/xmss$n/Xmss.lean"
+    cmp Spec/Inner/Release/Xmss.lean "$tmp/release$n/Xmss.lean"
+  done
+  for file in pi1.graph pi1.run pi1_d8t.circuit pi1_s32.circuit; do
+    cmp "Proofs/all/Test/Pi1Vectors/Xmss/$file" "$tmp/xmss8/$file"
+  done
   (
     cd Proofs/all
     runner eip-vectors
@@ -59,10 +83,27 @@ vectors() {
     runner mldsa-wire-check
     runner mldsa-fips204-diff
     runner mldsa-soundness-check
-    runner pi2-differential Test/Pi2Vectors/*.txt
-    runner pi2-contract-check
-    runner pi2-setup-check
+    runner pi1-graph-diff Test/Pi1Vectors/Xmss/pi1.graph Test/Pi1Vectors/Xmss/pi1.run
+    runner pi2-circuit-diff graph Test/Pi1Vectors/Xmss/pi1.graph Test/Pi1Vectors/Xmss/pi1_d8t.circuit \
+      Test/Pi1Vectors/Xmss/pi1_s32.circuit
     runner pi2-prover-diff Test/Pi2ProverVectors/example.txt
+    runner pi1-witness-check xmss
+    for n in 8 128 400; do
+      runner evm-graph-diff "$tmp/release$n/d8t.evm"
+      runner evm-graph-diff "$tmp/release$n/s32.evm"
+      runner pi2-differential xmss "$tmp/release$n"
+    done
+  )
+  step "the verifier circuit at a small class and at the capacity, the replay and the rejected cases at 8 signatures"
+  python3 Proofs/verifier_circuit/tools/differential.py --capacity "$tmp/xmss8" 32 \
+    --replay --guest "$tmp/xmss8" ../target/bench/guests/xmss8.guest
+  (
+    cd tools
+    runner pi1-setup-diff sample "$tmp/sample"
+    runner pi1-setup-diff sample "$tmp/sample2"
+    runner pi1-setup-diff capacity "$tmp/xmss8" "$tmp/xmss128" "$tmp/xmss400"
+    runner pi1-prover-diff "$tmp/prover"
+    runner pi2-release-check
   )
 }
 

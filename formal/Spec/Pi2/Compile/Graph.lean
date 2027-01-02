@@ -4,13 +4,15 @@ public import Spec.Pi2.Layout
 public import Std.Data.HashMap
 
 /-!
-# π2's compiler: π1's recorded graph and its expansion
+# π2's compiler: the recorded graph and its expansion
 
 `crates/leanvm/statement/src/evm/record.rs` (`Node`, `Graph`, the recorder's `Sym`: hash-consing, constant folding,
 `x + 0`, `x · 1`, `x · 0`, `x + x` simplified, operands ordered), `crates/leanvm/statement/src/ring_tower.rs`
-(`weight_at`), `crates/leanvm/rec/src/circuit/compile.rs` (`expand`, `live`, `hashed_claims`) and what the compiler
-reads of π1's recording (`leanvm_univariate::contract::{Recorded, calls}`): the graph, the claims' words, where the
-stream holds the roots, its length, the contract's IV.
+(`weight_at`), `crates/leanvm/rec_2/src/circuit/compile.rs` (`expand`, `live`, `hashed_claims`) and what the compiler
+reads of the inner recording (`inner::Recording`): the graph, the claims' words, where the stream holds the roots,
+its length, the IV.
+
+`ring_tower.rs` is the file of commit `9c933c59a`. The present recorder makes no ring-weight node.
 -/
 
 @[expose] public section
@@ -19,8 +21,8 @@ namespace Spec.Pi2.Compile
 
 open LeanVM.Parameters
 
-/-- **A recorded value** (`record::Node`): π1's recorder's (`Spec.Pi1.Node`). -/
-abbrev Node := Spec.Pi1.Node
+/-- **A recorded value** (`record::Node`, `Spec.Record.Node`). -/
+abbrev Node := Spec.Record.Node
 
 /-- **A word of a claim** (`codegen::Word`). -/
 inductive Word where
@@ -30,11 +32,10 @@ inductive Word where
   | stream (at_ : Nat)
   deriving Inhabited, DecidableEq
 
-/-- **What the compiler reads of π1's recording** (`contract::Recorded`, `contract::calls`): the graph's nodes,
-checks and kernels; the claims' words (`LeanClaim::words`: the root's two, the point, the
-value); where the stream holds the two roots; its length; the contract's IV (`Recorded::iv` of the program's); the
-claims the circuit may hash (`hashed_claims` of its Fiat–Shamir shape). -/
-structure Pi1Record where
+/-- **What the compiler reads of the inner recording** (`inner::Recording`): the graph's nodes, checks and kernels;
+the claims' words (`LeanClaim::words`: the root's two, the point, the value); where the stream holds the roots; its
+length; the transcript's name and IV, which the seed hashes; the claims the circuit may hash (`HASHED_CLAIMS`). -/
+structure Recording where
   nodes : Array Node
   zero : List Nat
   nonzero : List Nat
@@ -42,37 +43,35 @@ structure Pi1Record where
   calls : List (List Word)
   rootsAt : List Nat
   streamLen : Nat
+  name : Bytes
   iv : Bytes
   hashable : List Nat
   deriving Inhabited
 
-/-- A claim's word as π1's recorder writes it (`Spec.Pi1.Word`): a constant word as its 32 bytes. -/
-def Word.ofPi1 : Spec.Pi1.Word → Word
+/-- A claim's word as the recorder writes it (`Spec.Record.Word`): a constant word as its 32 bytes. -/
+def Word.ofRecord : Spec.Record.Word → Word
   | .node id => .node id
   | .const w => .const (beBytes 32 w)
   | .stream at_ => .stream at_
 
-/-- The claims the circuit may hash (`compile::HASHED_CLAIMS`): π1-rec4's three. -/
+/-- The claims the circuit may hash (`compile::HASHED_CLAIMS`): π1's three. -/
 def hashedClaims : List Nat := [0, 1, 2]
 
-/-- **π1's recording as the compiler reads it**, from π1's recorded graph (`Spec.Pi1.record`, `Spec.Pi1.Data.graph`)
-and π1's contract IV (`Spec.Pi1.contractIv`): the roots' offsets are where `C1`'s and `C2`'s claims read their roots
-(each claim's first word, when it is the stream's: `contract::calls`). -/
-def Pi1Record.ofGraph (g : Spec.Pi1.Graph) (iv : Bytes) : Pi1Record where
+/-- **The recording as the compiler reads it**, from a recorded graph and its IV: the roots' offsets are where the
+claims read their roots (each claim's first word, when it is the stream's). -/
+def Recording.ofGraph (g : Spec.Record.Graph) (iv : Bytes) : Recording where
   nodes := g.nodes
   zero := g.zero
   nonzero := g.nonzero
   kernels := g.kernels
-  calls := g.calls.map (·.map Word.ofPi1)
+  calls := g.calls.map (·.map Word.ofRecord)
   rootsAt := g.calls.filterMap fun words ↦ match words with
     | .stream at_ :: _ => some at_
     | _ => none
   streamLen := g.streamLen
+  name := g.name
   iv := iv
   hashable := hashedClaims
-
-/-- π1's contract name (`contract::NAME`), which the seed hashes. -/
-def pi1Name : Bytes := Spec.Pi1.name
 
 /-! ## The recorder (`record::Sym`) -/
 
@@ -127,7 +126,7 @@ def symMul (a b : Nat) : RM Nat := do
 /-- `Sym::bits`. -/
 def symBits (v shift width : Nat) : RM Nat := do
   match ← symValue v with
-  | some x => symConst (Spec.Pi1.eBits x shift width)
+  | some x => symConst (Spec.Scalar.eBits x shift width)
   | none => symNew (.bits v shift (min width 255))
 
 /-- `x · x`, `times` times. -/
@@ -158,7 +157,7 @@ def symWeightAt (point onePlusR map : List Nat) : RM Nat := do
 
 /-- **The graph replayed with every ring-switch kernel expanded** (`compile::expand`): the expanded nodes and each
 original node's image. -/
-def expand (g : Pi1Record) : Array Node × Array Nat :=
+def expand (g : Recording) : Array Node × Array Nat :=
   let run : RM (Array Nat) := g.nodes.foldlM (init := #[]) fun map node ↦ do
     let m := fun (id : Nat) ↦ map.getD id 0
     let s ← match node with

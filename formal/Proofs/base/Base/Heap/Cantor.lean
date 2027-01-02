@@ -37,9 +37,6 @@ namespace Base.Heap
 open Finset
 open QuotientSecurity (CantorBasis sq_iterate_sum sq_iterate_zero)
 
--- Would need more than three `omit … in` (unused: `[CharP F 2]`).
-set_option linter.unusedSectionVars false
-
 variable {F : Type*} [Field F] [CharP F 2] {n : ℕ} (B : CantorBasis F n)
 
 /-- **The point of position `i`**: `ω_i = Σ_{bit k of i, k < n} β_k`. -/
@@ -48,11 +45,13 @@ def omega (i : ℕ) : F := ∑ k ∈ range n, if i.testBit k then B.β k else 0
 /-- **The subspace `V_r`**: the points of the positions `i < 2^r`. -/
 def V (r : ℕ) : Set F := {x | ∃ i < 2 ^ r, omega B i = x}
 
+omit [CharP F 2] in
 /-- Position `0` is the point `0`. -/
-theorem omega_zero : omega B 0 = 0 := by simp [omega]
+theorem omega_zero [CharP F 2] {n : ℕ} (B : CantorBasis F n) : omega B 0 = 0 := by simp [omega]
 
+omit [CharP F 2] in
 /-- **The root**: `ω_1 = β_0 = 1`. -/
-theorem omega_one (hn : 1 ≤ n) : omega B 1 = 1 := by
+theorem omega_one [CharP F 2] {n : ℕ} (B : CantorBasis F n) (hn : 1 ≤ n) : omega B 1 = 1 := by
   unfold omega
   rw [Finset.sum_eq_single 0]
   · simp [B.zero]
@@ -175,6 +174,7 @@ theorem omega_mem_V_one_iff (hn : 1 ≤ n) {i : ℕ} (hi : i < 2 ^ n) :
   · intro h
     exact ⟨i, by simpa using h, rfl⟩
 
+omit [CharP F 2] in
 /-- `V_r` is `ω` of the positions below `2^r`; for `r ≤ n` they are points of `V_n`. -/
 theorem omega_mem_V {r i : ℕ} (hi : i < 2 ^ r) : omega B i ∈ V B r := ⟨i, hi, rfl⟩
 
@@ -247,8 +247,9 @@ theorem add_eq_xor_of_dvd {r a k : ℕ} (ha : 2 ^ r ∣ a) (hk : k < 2 ^ r) : a 
       Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hk (Nat.pow_le_pow_right (by norm_num) (by omega)))
     simp [hj, this]
 
+omit [CharP F 2] in
 /-- `ω_{2^l} = β_l` for `l < n`. -/
-theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
+theorem omega_two_pow [CharP F 2] {n : ℕ} (B : CantorBasis F n) {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
   unfold omega
   rw [Finset.sum_eq_single l]
   · simp

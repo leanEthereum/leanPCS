@@ -2,7 +2,7 @@ module
 
 public import Pi2.Complete.Algebra.Block
 public import Pi2.Complete.Algebra.Verify
-import Pi1.Complete.Sync
+import Pi2.Bytes
 import Base.Facts
 
 /-!
@@ -27,15 +27,15 @@ variable (g : KeccakState → KeccakState)
 
 /-- Scalars' bytes read back in chunks of 24. -/
 theorem chunks_scalars (P S : Bytes) : ∀ (L : List E) (n : Nat), n = P.length →
-    chunks (P ++ (L.flatMap Pi1.scalarBytes ++ S)) n (List.replicate L.length 24) = L.map Pi1.scalarBytes
+    chunks (P ++ (L.flatMap Spec.Chain.scalarBytes ++ S)) n (List.replicate L.length 24) = L.map Spec.Chain.scalarBytes
   | [], _, _ => rfl
   | a :: L, n, hn => by
     rw [List.length_cons, List.replicate_succ, chunks, List.map_cons, List.flatMap_cons, List.append_assoc]
     congr 1
     · subst hn
       rw [slice_app_right _ _ _ _ rfl (by omega), Nat.add_sub_cancel_left]
-      simp [slice, Pi1.Bytes.length_scalarBytes]
-    · have := chunks_scalars (P ++ Pi1.scalarBytes a) S L (n + 24) (by simp [hn, Pi1.Bytes.length_scalarBytes])
+      simp [slice, Pi2.Bytes.length_scalarBytes]
+    · have := chunks_scalars (P ++ Spec.Chain.scalarBytes a) S L (n + 24) (by simp [hn, Pi2.Bytes.length_scalarBytes])
       simpa [List.append_assoc] using this
 
 /-- **The honest stream's segments with the block fold**: the reads and `W`'s commitment, `Q`'s, the coefficients,
@@ -53,41 +53,46 @@ theorem segs_block (R W Q C B : Bytes) (hR : R.length = 120) (hW : W.length = 40
 
 theorem chainWith_four (st s1 s2 s3 s4 : Bytes) :
     (chainWith (pg g) st [s1, s2, s3, s4] : List Bytes) =
-      [rg g (st ++ s1), rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2),
-        rg g ((rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2)).take Pi1.stateBytes ++ s3),
-        rg g ((rg g ((rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2)).take Pi1.stateBytes ++ s3)).take
-          Pi1.stateBytes ++ s4)] := rfl
+      [rg g (st ++ s1), rg g ((rg g (st ++ s1)).take Spec.Chain.stateBytes ++ s2),
+        rg g ((rg g ((rg g (st ++ s1)).take Spec.Chain.stateBytes ++ s2)).take Spec.Chain.stateBytes ++ s3),
+        rg g ((rg g ((rg g ((rg g (st ++ s1)).take Spec.Chain.stateBytes ++ s2)).take Spec.Chain.stateBytes ++ s3)).take
+          Spec.Chain.stateBytes ++ s4)] := rfl
 
 /-- **The verifier off any four rates on the block fold's stream** (the reads, the commitments, `P`'s four
 coefficients `c`, the half row `b`): the block fold's tail at the rates' challenges (`α, γ` the first's). -/
 theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hreads : reads.length = 120)
     (wc qc : Spec.LeanPcs.Commitment) (c b : List E) (hc : c.length = 4) (hb : b.length = 16) (s1 s3 s4 s5 : Bytes) :
     verifyCore .block spec (statementWords publicInput)
-        (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes)
+        (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Spec.Chain.scalarBytes ++ b.flatMap Spec.Chain.scalarBytes)
         [s1, s3, s4, s5] =
-      blockTail spec (honestHead publicInput reads wc qc (chalOf s1) (Pi1.challengeAt s1 1)
+      blockTail spec (honestHead publicInput reads wc qc (chalOf s1) (Spec.Chain.challengeAt s1 1)
         (chalOf s3)) c (chalOf s4) b.toArray (chalOf s5) := by
-  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc]
-  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hb]
-  have hlen : (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++
-      b.flatMap Pi1.scalarBytes).length = 680 := by simp [hreads, comBytes_length, hC, hB]
+  have hC : (c.flatMap Spec.Chain.scalarBytes).length = 96 := by
+    simp [Pi2.Bytes.length_scalarBytes, List.length_flatMap, hc]
+  have hB : (b.flatMap Spec.Chain.scalarBytes).length = 384 := by
+    simp [Pi2.Bytes.length_scalarBytes, List.length_flatMap, hb]
+  have hlen : (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Spec.Chain.scalarBytes ++
+      b.flatMap Spec.Chain.scalarBytes).length = 680 := by simp [hreads, comBytes_length, hC, hB]
   have hsl : streamLen .block = 680 := rfl
   simp only [verifyCore, hsl, hlen, ↓reduceIte, coreOf]
-  have hcs := chunks_scalars (reads ++ comBytes wc ++ comBytes qc) (b.flatMap Pi1.scalarBytes) c 200
+  have hcs := chunks_scalars (reads ++ comBytes wc ++ comBytes qc) (b.flatMap Spec.Chain.scalarBytes) c 200
     (by simp [hreads, comBytes_length])
-  have hbs := chunks_scalars (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes) [] b 296
+  have hbs := chunks_scalars (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Spec.Chain.scalarBytes) [] b 296
     (by simp [hreads, comBytes_length, hC])
   rw [hc] at hcs
   rw [hb] at hbs
   simp only [List.append_nil, List.append_assoc] at hcs hbs
-  have hres : results (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes)
+  have hres : results
+      (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Spec.Chain.scalarBytes ++ b.flatMap Spec.Chain.scalarBytes)
       0 blockBlocks [s1, s3, s4, s5] =
-      [(chunks (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes) 0
-          [40, 40, 40, 16, 24], s1),
-       (chunks (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes) 160
-          [16, 24], s3),
-       (c.map Pi1.scalarBytes, s4),
-       (b.map Pi1.scalarBytes, s5)] := by
+      [(chunks
+          (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Spec.Chain.scalarBytes ++ b.flatMap Spec.Chain.scalarBytes)
+          0 [40, 40, 40, 16, 24], s1),
+       (chunks
+          (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Spec.Chain.scalarBytes ++ b.flatMap Spec.Chain.scalarBytes)
+          160 [16, 24], s3),
+       (c.map Spec.Chain.scalarBytes, s4),
+       (b.map Spec.Chain.scalarBytes, s5)] := by
     simp only [results, blockBlocks, headBlocks, List.cons_append, List.nil_append, List.headD_cons, List.tail_cons,
       List.sum_cons, List.sum_nil, List.sum_replicate, chunks]
     norm_num
@@ -99,7 +104,7 @@ theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes
   rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _)]
   match c, hc, b, hb with
   | [c0, c1, c2, c3], _, [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], _ =>
-    simp only [coreBlock, viewBlock, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes,
+    simp only [coreBlock, viewBlock, List.map_cons, List.map_nil, Pi2.Bytes.scalarOfBytes_scalarBytes,
       Option.bind_some, honestHead]
 
 /-- **The verifier on the honest stream with the block fold**: the chain of the prover's states, the reads back, the
@@ -108,19 +113,22 @@ theorem verifyWith_honest_block (inst : Instance) (hr : inst.spec.reads = [.hash
     (hf : inst.spec.fold = .block) (hl : inst.spec.logRow = 5) (claim reads : Bytes) (hreads : reads.length = 120)
     (wc qc : Spec.LeanPcs.Commitment) (c b : List E) (hc : c.length = 4) (hb : b.length = 16) :
     Id.run (inst.verifyWith (pg g) claim
-        (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes)) =
+        (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Spec.Chain.scalarBytes ++ b.flatMap Spec.Chain.scalarBytes)) =
       match publicInputOf claim with
       | none => none
       | some publicInput =>
         let st1 := kg g (kg g (Fold.block.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
         let r1 := rg g (kg g (Fold.block.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
         let st3 := kg g (st1 ++ comBytes qc)
-        let st4 := kg g (st3 ++ c.flatMap Pi1.scalarBytes)
-        let st5 := kg g (st4 ++ b.flatMap Pi1.scalarBytes)
-        blockTail inst.spec (honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)
-          (Pi1.challengeOf st3)) c (Pi1.challengeOf st4) b.toArray (Pi1.challengeOf st5) := by
-  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc]
-  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hb]
+        let st4 := kg g (st3 ++ c.flatMap Spec.Chain.scalarBytes)
+        let st5 := kg g (st4 ++ b.flatMap Spec.Chain.scalarBytes)
+        blockTail inst.spec
+          (honestHead publicInput reads wc qc (Spec.Chain.challengeOf st1) (Spec.Chain.challengeAt r1 1)
+            (Spec.Chain.challengeOf st3)) c (Spec.Chain.challengeOf st4) b.toArray (Spec.Chain.challengeOf st5) := by
+  have hC : (c.flatMap Spec.Chain.scalarBytes).length = 96 := by
+    simp [Pi2.Bytes.length_scalarBytes, List.length_flatMap, hc]
+  have hB : (b.flatMap Spec.Chain.scalarBytes).length = 384 := by
+    simp [Pi2.Bytes.length_scalarBytes, List.length_flatMap, hb]
   rw [verifyWith_eq (pg g) inst .block hr hf hl]
   cases publicInputOf claim with
   | none => rfl

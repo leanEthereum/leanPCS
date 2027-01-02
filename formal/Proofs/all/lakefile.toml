@@ -1,5 +1,5 @@
 # The build root: every package of `formal/`, and the end theorem `EipFormal.theorems_hold` (every theorem of
-# `Security.EipTheorems`).
+# `Security.Pi1.EipTheorems`).
 name = "eip-formal"
 version = "0.1.0"
 defaultTargets = ["EipFormal"]
@@ -34,7 +34,8 @@ path = "../../Security"
 name = "leanpcs"
 path = "../leanpcs"
 
-# The packages below this one.
+# The packages below this one: leanPCS's use, membership, π2, the chain, π1, the verifier circuit and
+# the stock leanVM theorems.
 [[require]]
 name = "eip-base"
 path = "../base"
@@ -44,24 +45,28 @@ name = "eip-pcs"
 path = "../pcs"
 
 [[require]]
-name = "eip-keccak-vm"
-path = "../keccak_vm"
-
-[[require]]
 name = "eip-membership"
 path = "../membership"
-
-[[require]]
-name = "eip-pi1"
-path = "../pi1"
 
 [[require]]
 name = "eip-pi2"
 path = "../pi2"
 
 [[require]]
-name = "eip-recursion"
-path = "../recursion"
+name = "eip-chain"
+path = "../chain"
+
+[[require]]
+name = "eip-pi1"
+path = "../pi1"
+
+[[require]]
+name = "eip-verifier-circuit"
+path = "../verifier_circuit"
+
+[[require]]
+name = "eip-stock"
+path = "../stock"
 
 # The ML-DSA-87 benchmark's, not part of `EipFormal.theorems_hold`.
 [[require]]
@@ -107,7 +112,8 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "EipFormal"
-# The package and its axiom audit (`EipFormal/Axioms.lean`, `Base.AxiomAudit`).
+# The package and its axiom audit (`EipFormal/Axioms.lean`, `Base.AxiomAudit`), which loads the end theorem of the
+# deployment.
 roots = ["EipFormal", "EipFormal.Axioms"]
 
 # Differential runners and evaluators (`Test/`), each against vectors the Rust writes.
@@ -123,38 +129,36 @@ root = "Test.EipVectors"
 name = "evm-graph-diff"
 root = "Test.EvmGraph"
 
-# π1-rec4's verifier, its recorder and the Keccak-f block's terminals against the Rust
-# (`crates/leanvm/univariate/tests/lean_keccak_vectors.rs`, `crates/leanvm/rec/tests/lean_graph_keccak.rs`).
-[[lean_exe]]
-name = "pi1-differential"
-root = "Test.Pi1Differential"
-
-# π1's honest prover (`Spec.Pi1.proveWith`) against the Rust's, byte for byte, on a real trace
-# (`crates/leanvm/univariate/tests/lean_pi1_prover.rs` writes the dump).
-[[lean_exe]]
-name = "pi1-prover-diff"
-root = "Test.Pi1Prover"
-
-# π2's verifier (both folds) against the Rust's real proofs (`crates/leanvm/rec/tests/lean_statement_keccak.rs`).
+# π2's verifier (`Instance.verifyFrame`) at the released roots and its released contract (`Evm.run`) against the deployed
+# bytecode on revm, on real proofs and changed inputs (`crates/leanvm/rec_2/tests/lean_release_data.rs`).
 [[lean_exe]]
 name = "pi2-differential"
 root = "Test.Pi2Differential"
 
-# π2's circuit compiler (`Spec.Pi2.Compile`) against the Rust's, on the vectors of
-# `crates/leanvm/rec/tests/{lean_circuit_keccak,lean_d8_circuit,lean_pad_counts}.rs`.
+# π2's circuit compiler (`Spec.Pi2.Compile`) against the Rust's, on π1's recorded verifier (`Test/Pi1Vectors`)
+# and the vectors of `crates/leanvm/rec_2/tests/{lean_d8_circuit,lean_pad_counts}.rs`.
 [[lean_exe]]
 name = "pi2-circuit-diff"
 root = "Test.Pi2CircuitDiff"
+
+# π1's recorded verifier (`Spec.Inner.graph`) at the deployed fixed root against the Rust's, and its run on an
+# honest stream (`Test/Pi1Vectors`). It tests the data that the theorems
+# `EipFormal.graphed` and `EipFormal.iv_eq` read.
+[[lean_exe]]
+name = "pi1-graph-diff"
+root = "Test.Pi1Graph"
+
+# π2's evaluated check on π1's recorded verifier at the fixed root of the deployment (`xmss`),
+# both folds: the hypothesis `witness` of `EipFormal.Hypotheses`; with `--points`, at other roots (what
+# `witnessUniform` assumes of every root).
+[[lean_exe]]
+name = "pi1-witness-check"
+root = "Test.Pi1WitnessCheck"
 
 # The membership specification against the Rust's vectors (`v5z_statement_vectors`).
 [[lean_exe]]
 name = "membership-differential"
 root = "Test.MembershipDifferential"
-
-# π2's deployment facts the contracts' proofs take (`Pi2.Contract.Pi2Deployed`), evaluated.
-[[lean_exe]]
-name = "pi2-contract-check"
-root = "Test.Pi2ContractCheck"
 
 # The membership specification's generated data, evaluated at `2^22` rows, and the hypothesis `index` of
 # `EipFormal.MembershipHypotheses` (`Security.Contracts.MembershipIndexIsDeployed`).
@@ -162,30 +166,11 @@ root = "Test.Pi2ContractCheck"
 name = "membership-data-check"
 root = "Test.MembershipDataCheck"
 
-# π2's setup commitments computed in Lean (`Spec.Pi2.setupWords`, leanPCS's prover) against the deployed ones: the
-# hypothesis `pi2Setups` of `EipFormal.RecursionHypotheses` (`Security.Contracts.Pi2SetupHolds`).
-[[lean_exe]]
-name = "pi2-setup-check"
-root = "Test.Pi2SetupCheck"
-
-# π1's setup commitments computed in Lean from the program of leanVM's trace against the deployed ones, the program in
-# scope: the hypothesis `pi1Setups` of `EipFormal.RecursionHypotheses` (`Security.Contracts.Pi1SetupsHold`).
-[[lean_exe]]
-name = "pi1-setup-check"
-root = "Test.Pi1SetupCheck"
-
-# π2's honest prover (`Spec.Pi2.proveWitnessWith`, `streamWith`, the witness plan) against the Rust's
-# (`crates/leanvm/rec/tests/lean_pi2_prover.rs`).
+# π2's honest prover (`Spec.Pi2.proveWitnessWith`) against the Rust's on the compiler's example circuit
+# (`crates/leanvm/rec_2/tests/lean_pi2_prover.rs`).
 [[lean_exe]]
 name = "pi2-prover-diff"
 root = "Test.Pi2ProverDiff"
-
-# π2's check (`Pi2.Complete.witnessCheck`: soundness's `Pi2.Sound.setupCheck` and the honest witness plan's) at the
-# deployed setup commitments, the hypothesis `witness` of `EipFormal.RecursionHypotheses`; with `--points`, at other
-# setup commitments (what `Pi2.Complete.WitnessUniform` assumes of every one).
-[[lean_exe]]
-name = "pi2-witness-check"
-root = "Test.Pi2WitnessCheck"
 
 # Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis `wiring` of
 # `EipFormal.MembershipHypotheses` (its completeness and zero knowledge).
@@ -199,8 +184,9 @@ root = "Test.WiringCheck"
 name = "mldsa-fips204-diff"
 root = "Test.MldsaFips204"
 
-# ML-DSA-87's circuit (`Spec.Mldsa.Circuit.build`) for OpenSSL's key against the Rust's (rows, inputs, wiring and padded
-# wiring by digest, samples in clear) and its pole condition (`crates/mldsa/circuit/tests/lean_circuit_dump.rs`).
+# ML-DSA-87's circuit (`Spec.Mldsa.Circuit.build`) for OpenSSL's key against the Rust's (rows, inputs, wiring
+# and padded wiring by digest, samples in clear) and its pole condition
+# (`crates/mldsa/circuit/tests/lean_circuit_dump.rs`).
 [[lean_exe]]
 name = "mldsa-circuit-check"
 root = "Test.MldsaCircuit"

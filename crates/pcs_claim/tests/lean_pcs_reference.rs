@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adopted from the adversarial review of the switch to
 // leanPCS (its scratch tests `review.rs` and `review_layouts.rs`, written against `24c55442`): leanPCS's tables, byte
-// equality with leanPCS's own prover on stacks of every kind and at π1's and π2's sizes and paths, and the verifier's
-// robustness; π1's sizes and lane counts are those `review_layouts.rs` listed.
+// equality with leanPCS's own prover on stacks of every kind and at π2's sizes and paths, and the verifier's
+// robustness.
 //! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `10a632c8`'s: the prover's shape is
 //! `lean_pcs::config`'s at every `n` it commits; on stacks of many patterns (whole, partial, with interior
 //! and trailing zero lanes, sparse lanes that the encode keeps compact, one nonzero word) and at points of several
@@ -19,9 +19,9 @@
 //! ```
 //!
 //! `sweep` (`LEAN_PCS_NS`, default 16 to 23; `LEAN_PCS_PATTERNS`, default all; `LEAN_PCS_HEAVY`: one point kind),
-//! `lane_counts` (every lane count at `2^16` and `2^17`), `pi1_sizes` (`2^23` to `2^27`, π1's lane counts),
-//! `pi2_path` (`2^24`, `2^25`, `2^28`: π2's commitments and openings, about 20 GB), `large_sizes` (`2^29` to `2^32`,
-//! a few lanes, against the verifier alone: leanPCS's prover is not run there).
+//! `lane_counts` (every lane count at `2^16` and `2^17`), `pi2_path` (`2^24`, `2^25`, `2^28`: π2's commitments and
+//! openings, about 20 GB), `large_sizes` (`2^29` to `2^32`, a few lanes, against the verifier alone: leanPCS's prover
+//! is not run there).
 
 use leanvm_verifier::E;
 use pcs_claim::lean_pcs::*;
@@ -311,38 +311,6 @@ fn lane_counts() {
                 assert!(open_owned(commitment, &claim) == reference, "n {n} lanes {lanes} keep {keep}: owned");
             }
         }
-    }
-}
-
-/// π1's stacks (`leanvm_univariate::verifier::layouts`; `opening::commit`, `commit_keeping_codeword`, each claim
-/// opened once, its codeword freed): `(n, words)` of the setup `F` (128 signatures), `C1` and `C2` (32 signatures),
-/// `C2` and `C1` (128), the stack's words random up to `words` and zero to the end of their last lane.
-#[test]
-#[ignore = "2^23 to 2^27 words: cargo test --release -p pcs_claim --test lean_pcs_reference -- --ignored pi1_sizes"]
-fn pi1_sizes() {
-    for (n, words) in [
-        (23usize, 5_242_880usize),
-        (25, 19_591_168),
-        (25, 17_577_987),
-        (26, 42_786_819),
-        (27, 77_578_240),
-    ] {
-        let lane = 1usize << (n - LANE_FOLD);
-        let mut rng = StdRng::seed_from_u64(0x1_0000 + n as u64 + words as u64);
-        let mut w: Vec<F64> = (0..words).map(|_| F64(rng.next_u64())).collect();
-        w.resize(words.next_multiple_of(lane), F64::ZERO);
-        let p = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
-        let clock = std::time::Instant::now();
-        let (reference_claim, reference) = reference_proof(&w, n, &p);
-        for keep in [false, true] {
-            let commitment = commit_leading(w.to_vec(), n, keep);
-            let claim = commitment.claim(p.clone(), evaluate(&w, &p));
-            assert_eq!(claim.reference(), reference_claim, "n {n} words {words}");
-            let proof = open(&commitment, &claim);
-            assert!(proof == reference, "n {n} words {words} keep {keep}");
-            assert_eq!(verify_claim(&claim, &proof), Ok(()));
-        }
-        eprintln!("ok π1 n={n}, {} lanes, in {:?}", w.len() / lane, clock.elapsed());
     }
 }
 

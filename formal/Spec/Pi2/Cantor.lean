@@ -1,14 +1,15 @@
 module
 
 public import Spec.Pi2.Circuit
+public import Spec.Cantor
 
 /-!
 # π2: the Cantor basis and the blocks' vanishing polynomials
 
-`crates/membership/quotient/src/domain.rs` (`beta_ext`, `point`, `BASIS`; the basis is π1's, `Spec.Pi1.cantorBasis`) and `crates/leanvm/rec/src/pi2/circuit.rs`
-(`coset_constants`, `vanishing`, `pair_constants`): the Cantor basis `β_0 = 1`, `S(β_(k+1)) = β_k` (`S(x) = x² + x`,
-each solution with its low bit clear), the point `ω_i = Σ_(bit k of i) β_k`, and for a block of `2^s` rows the
-subspace polynomial `Z_(U_s)` of `U_s = span(β_r, …, β_(r+s−1))`.
+`crates/membership/quotient/src/domain.rs` (`beta_ext`, `point`, `BASIS`; the basis is `Spec.Cantor.cantorBasis`) and
+`crates/leanvm/rec_2/src/pi2/circuit.rs` (`coset_constants`, `vanishing`, `pair_constants`): the Cantor basis `β_0 = 1`,
+`S(β_(k+1)) = β_k` (`S(x) = x² + x`, each solution with its low bit clear), the point `ω_i = Σ_(bit k of i) β_k`, and
+for a block of `2^s` rows the subspace polynomial `Z_(U_s)` of `U_s = span(β_r, …, β_(r+s−1))`.
 -/
 
 @[expose] public section
@@ -23,8 +24,8 @@ def tagBits : Nat := 28
 /-- The basis vectors `beta_ext` computes (`EXT_BASIS`). -/
 def extBasis : Nat := 36
 
-/-- **The Cantor basis** `β_0 … β_35` (`beta_ext`), π1's (`Pi1.cantorBasis`) extended. -/
-def betaExt : Array K := Pi1.cantorBasis extBasis
+/-- **The Cantor basis** `β_0 … β_35` (`beta_ext`), `Cantor.cantorBasis` extended. -/
+def betaExt : Array K := Cantor.cantorBasis extBasis
 
 /-- `β_k`. -/
 def beta (k : Nat) : K := betaExt.getD k 0

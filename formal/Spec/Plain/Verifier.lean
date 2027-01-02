@@ -28,6 +28,13 @@ same `274`-byte input as membership's (`Spec.Membership.parseInput`). The deploy
 namespace Spec.Plain
 
 open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+open Spec.Membership (Statement Claims Commitments Reduced claimsAtWith reduceBy verifyBy verifyFrameBy
+    minLogRows iv)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
 open LeanVM.Semantics (KeccakState)
 open Spec.Membership (Statement Claims Commitments Reduced claimsAtWith reduceBy verifyBy verifyFrameBy minLogRows iv)
 

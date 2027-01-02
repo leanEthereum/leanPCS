@@ -6,5 +6,5 @@ signed/
 *.xcodeproj/
 App/Info.plist
 signed-mem/
-traces/
+guests/
 pcs/

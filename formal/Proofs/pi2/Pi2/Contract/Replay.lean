@@ -1,11 +1,12 @@
--- The replay transcribes `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`,
+-- The replay transcribes `crates/leanvm/rec_2/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`,
 -- `at_t`, `formula_weighted`, `pushes_weighted`, `block_cells`, `block_atoms`, `inverse`, `frobenius`) on the
 -- recorder's symbol (`crates/leanvm/statement/src/evm/record.rs`: `Sym`, `Recorder`) and `pi2/contract.rs`'s
 -- `claim_words`.
 module
 
 public import Base.Evm.Look
-public import Spec.Pi2.Contract
+public import Spec.Pi2.Verifier
+public import Spec.Evm.Run
 
 /-!
 # π2's verifier, replayed against its contract's graph
@@ -18,7 +19,7 @@ node (and for `α, γ` its `wide` node of index `1`), every operation on scalars
 differ (a product's coefficient multiplies the product, `c · (a · b)`; `ρ`'s squares stop at `ρ^(2^(r−1))`).
 
 The replay depends on no calldata: it either finds every node and gives the claims' words and the nodes required
-nonzero, or fails. The kernel evaluates it at the deployed graphs (`Pi2.Contract.D8t`, `Pi2.Contract.S32`).
+nonzero, or fails. The kernel evaluates it at the deployed graphs (`Pi2.Contract.Xmss`).
 -/
 
 @[expose] public section
@@ -42,6 +43,38 @@ structure RS where
 
 /-- The replay's monad: its channel, and a node the graph lacks (`none`). -/
 abbrev RecM := StateT RS Option
+
+/-! ## Constants
+
+`extension` and the Cantor basis behind `point` are products and inverses in `K`, which the kernel evaluates slowly
+through `UInt64`'s operations. The replay reads them as literals, equal to them by `betaK_eq` and `extensionK_eq`. -/
+
+/-- The Cantor basis `β_0 … β_35` (`betaExt`). -/
+def betaK : Array K := #[⟨1⟩, ⟨1858076378458151938⟩, ⟨11637837820279650196⟩, ⟨6753221685647269128⟩,
+  ⟨13363258058013790410⟩, ⟨5916261553440163678⟩, ⟨233317187178767958⟩, ⟨13079698300183580688⟩,
+  ⟨4649888325312328428⟩, ⟨58779378574352764⟩, ⟨12670222724308607522⟩, ⟨16426228290995006200⟩,
+  ⟨6493543812307835064⟩, ⟨690313347383353928⟩, ⟨1048968237895185732⟩, ⟨11718668939902537562⟩,
+  ⟨16820830284098177968⟩, ⟨6001450622792949068⟩, ⟨12480139458255792798⟩, ⟨5372178130052966438⟩,
+  ⟨11811188456791687696⟩, ⟨6893087819548098256⟩, ⟨11784223750553547998⟩, ⟨16795880002821687768⟩,
+  ⟨17912355520934743958⟩, ⟨6218866736850678610⟩, ⟨12480526167760891192⟩, ⟨6314909037432299316⟩,
+  ⟨12751101101690848154⟩, ⟨16952366619910512524⟩, ⟨6117505913754744912⟩, ⟨13143866455446828242⟩,
+  ⟨17102365122859196996⟩, ⟨5925241350236191268⟩, ⟨12176818232611127494⟩, ⟨16502291637867083648⟩]
+
+theorem betaK_eq : betaK = betaExt := by decide +kernel
+
+/-- `point` over `betaK`. -/
+def pointK (i : Nat) : K :=
+  (List.range extBasis).foldl (fun acc k ↦ if i / 2 ^ k % 2 = 1 then acc + betaK.getD k 0 else acc) 0
+
+theorem pointK_eq : pointK = point := by
+  funext i
+  unfold pointK point beta
+  rw [betaK_eq]
+
+/-- `extension`. -/
+def extensionK : (E × E) × E := ((⟨⟨1⟩, ⟨1⟩, ⟨1⟩⟩, ⟨⟨1⟩, ⟨1⟩, ⟨0⟩⟩), ⟨⟨1⟩, ⟨1⟩, ⟨1⟩⟩)
+
+theorem extensionK_eq : extensionK = extension := by decide +kernel
 
 section Replay
 
@@ -165,7 +198,7 @@ def formulaR (f : Formula) (cell : Nat → Option Nat) (gammas : Array Nat) : Op
 def publicSideR (spec : VerifierSpec) (scalars : Array Nat) (alpha : Nat) (gammas : Array Nat) :
     Option (Nat × Nat) := do
   let acc ← spec.portTerms.foldlM (fun acc j ↦ do
-    addFractionR g acc (← linR g j.value (atR scalars) gammas) (← add g alpha (← cnst g (kE (point j.tag)))))
+    addFractionR g acc (← linR g j.value (atR scalars) gammas) (← add g alpha (← cnst g (kE (pointK j.tag)))))
     none
   fractionOfR g acc
 
@@ -229,9 +262,9 @@ def quotientPostR (w : Array Nat) (t den cDen : Nat) (q : QPre Nat) : Option (Li
     pure ((← mul g (← add g one (← atR w l)) (acc.headD 0)) :: acc)) [invZ]
   let z0 ← mul g q.cH invY2
   let z1 ← mul g q.cH invY1
-  let value ← mul g (← mul g (← mul g (← mul g (← cnst g extension.2) t) q.cH) q.n1) invP4
+  let value ← mul g (← mul g (← mul g (← mul g (← cnst g extensionK.2) t) q.cH) q.n1) invP4
   let u ← (List.range mm).mapM fun l ↦ add3 g one (wInvs.getD l 0) (wInvs.getD (l + 1) 0)
-  let point ← paddedR g (u ++ [z0, z1, ← cnst g (1 + extension.1.1), ← cnst g (1 + extension.1.2)])
+  let point ← paddedR g (u ++ [z0, z1, ← cnst g (1 + extensionK.1.1), ← cnst g (1 + extensionK.1.2)])
     (stackVars mm).2.1
   pure (point, value)
 
@@ -244,7 +277,8 @@ def quotientClaimR (w : Array Nat) (alpha t sigmaT den cDen : Nat)
 
 /-! ## The reduction -/
 
-/-- `reduce`'s reads of the public data: the scalars, and the positions of the claim hashes and of π1's roots. -/
+/-- `reduce`'s reads of the public data: the scalars, and the positions of the claim hashes and of the inner proof's
+roots. -/
 def readPublicR (reads : List Read) (statement : List Nat) : RecM (List Nat × List Nat × List Nat) :=
   reads.foldlM (fun (acc : List Nat × List Nat × List Nat) r ↦ match r with
     | .integer b => do return (acc.1 ++ [← inputR g b], acc.2)
@@ -282,7 +316,7 @@ structure ReducedR where
 def parentCellsR (w : Array Nat) (l : Nat) : Array Nat × Nat → Option (List (Array Nat))
   | (parent, k) => do
     let half := 2 ^ l
-    let z ← add g (← atR w l) (← cnst g (kE (point (2 * k))))
+    let z ← add g (← atR w l) (← cnst g (kE (pointK (2 * k))))
     let d ← (List.range half).mapM fun j ↦ do add g (← atR parent j) (← atR parent (j + half))
     let even ← (List.range half).mapM fun j ↦ do add g (← atR parent j) (← mul g z (d.getD j 0))
     let odd ← (List.range half).mapM fun j ↦ add g (even.getD j 0) (d.getD j 0)

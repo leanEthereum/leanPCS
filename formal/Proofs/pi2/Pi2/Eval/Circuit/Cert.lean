@@ -11,7 +11,7 @@ The flow (`Flow`) and the other certificates the checks read are computed from t
 their creation positions, `finish`'s placement (`Spec.Pi2.Compile.rowMap`) moves them to their final positions. Nothing
 here is trusted: a certificate only matters through the checks it passes.
 
-The definitions alone, without the proofs about them, so that `pi2-witness-check` compiles no proof module;
+The definitions alone, without the proofs about them, so that `pi1-witness-check` compiles no proof module;
 `Pi2.Circuit.Cert` joins them to the proofs.
 -/
 
@@ -118,12 +118,12 @@ def s32InstsOf (s : St) : List S32Inst := Id.run do
     out := out.push ⟨rows, chi, planes⟩
   return out.toList
 
-/-- The deployed circuit's run: the circuit `Spec.Pi2.compileLayout` makes of π1's recorded graph, and the builder's
+/-- The deployed circuit's run: the circuit `Spec.Pi2.compileLayout` makes of the recorded graph, and the builder's
 final state of the same run. -/
-def deployedRun (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) : Layout.Circuit × St :=
-  let pi1 := Pi1Record.ofGraph graph iv
+def deployedRun (rows : Rows) (graph : Spec.Record.Graph) (iv : Spec.Bytes) : Layout.Circuit × St :=
+  let recording := Recording.ofGraph graph iv
   (compileLayout rows graph iv,
-    ((compileSteps pi1 (hashedOf rows.logWidth pi1) *> finish).run (emptySt rows.logWidth)).2)
+    ((compileSteps recording (hashedOf rows.logWidth recording) *> finish).run (emptySt rows.logWidth)).2)
 
 end Pi2.Circuit
 

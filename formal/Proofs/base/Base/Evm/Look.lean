@@ -13,7 +13,7 @@ asks for computes, node for node, what the graph computes (`Base.Evm.Ops`), what
 
 A replay is a program `Option α` over node indices; `none` is a node the graph lacks. The kernel evaluates replays,
 so a graph's nodes `L` are searched through two binary search trees built from them (`Index.of`): by a hash of the
-node, and by a hash of the index. A tree only ever answers with an entry of `L` it was built from, whose node or
+node, and by the index. A tree only ever answers with an entry of `L` it was built from, whose node or
 index is compared with the one asked for (`Index.Sound`): the hashes need no property.
 -/
 
@@ -31,10 +31,21 @@ inductive NodeTree where
   | node (l : NodeTree) (key idx : Nat) (n : Node) (r : NodeTree)
   deriving Inhabited
 
-/-- Insert an entry, equal keys to the right. -/
-def NodeTree.insert (key idx : Nat) (n : Node) : NodeTree → NodeTree
-  | .leaf => .node .leaf key idx n .leaf
-  | .node l k i m r => if key < k then .node (l.insert key idx n) k i m r else .node l k i m (r.insert key idx n)
+/-- The tree of the entries `(key, index, node)` in at most `fuel` levels. The first entry is the root, the entries of
+smaller keys go to its left and the others to its right. -/
+def NodeTree.build : Nat → List (Nat × Nat × Node) → NodeTree
+  | 0, _ | _ + 1, [] => .leaf
+  | fuel + 1, (k, i, n) :: rest =>
+    .node (build fuel (rest.filter (·.1 < k))) k i n (build fuel (rest.filter fun e ↦ !(e.1 < k)))
+
+/-- The balanced tree of the first `len` entries `(key, index, node)`, in the order of their keys. -/
+def NodeTree.ofSorted : Nat → List (Nat × Nat × Node) → NodeTree
+  | 0, _ => .leaf
+  | len + 1, es =>
+    match es.drop ((len + 1) / 2) with
+    | [] => .leaf
+    | (k, i, n) :: rest =>
+      .node (ofSorted ((len + 1) / 2) (es.take ((len + 1) / 2))) k i n (ofSorted (len - (len + 1) / 2) rest)
 
 /-- The first entry under `key` that `ok` accepts. -/
 def NodeTree.find (key : Nat) (ok : Nat → Node → Bool) : NodeTree → Option (Nat × Node)
@@ -70,18 +81,17 @@ def nodeKey0 : Node → Nat
 /-- A node's key (mixed once more). -/
 def nodeKey (n : Node) : Nat := mix [nodeKey0 n, 0]
 
-/-- An index's key. -/
-def idxKey (i : Nat) : Nat := mix [i, 0]
-
 /-- **The search trees of a graph's nodes**: by node, by index. -/
 structure Index where
   byNode : NodeTree
   byIdx : NodeTree
   deriving Inhabited
 
-/-- The trees of the nodes `L`. -/
+/-- The trees of the nodes `L`. The kernel evaluates them, so each subtree is built from a part of a list, not from a
+chain of insertions. -/
 def Index.of (L : List Node) : Index :=
-  L.zipIdx.foldl (fun ix (n, i) ↦ ⟨ix.byNode.insert (nodeKey n) i n, ix.byIdx.insert (idxKey i) i n⟩) ⟨.leaf, .leaf⟩
+  ⟨.build L.length (L.zipIdx.map fun (n, i) ↦ (nodeKey n, i, n)),
+    .ofSorted L.length (L.zipIdx.map fun (n, i) ↦ (i, i, n))⟩
 
 /-- **An index of the nodes `L`**: every entry of its trees is a node of `L` at its index. -/
 def Index.Sound (ix : Index) (L : List Node) : Prop :=
@@ -95,7 +105,7 @@ variable (ix : Index)
 def look (n : Node) : Option Nat := (ix.byNode.find (nodeKey n) fun _ m ↦ m == n).map (·.1)
 
 /-- The node at an index. -/
-def nodeAt (i : Nat) : Option Node := (ix.byIdx.find (idxKey i) fun j _ ↦ j == i).map (·.2)
+def nodeAt (i : Nat) : Option Node := (ix.byIdx.find i fun j _ ↦ j == i).map (·.2)
 
 /-- The constant at an index, if that node is one. -/
 def constAt (i : Nat) : Option E :=

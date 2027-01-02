@@ -8,7 +8,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The identity at `t` and the sum by `Q`'s layout
 
-`docs/recursion.md` §6, §7 steps 2–3 (`crates/leanvm/rec/src/pi2/{prover,verifier}.rs`). `Q`'s slots hold
+`docs/recursion.md` §6, §7 steps 2–3 (`crates/leanvm/rec_2/src/pi2/{prover,verifier}.rs`). `Q`'s slots hold
 `H = x h'` (below `N`), `q`'s digits (`A`, below `2N`) and `G` (below `N`). With `D = (α + x)(α + σ)`,
 `p = P_v + κ` the pushes, `c = c(α)` the public side's sum and `L_0 = Z_V / x`,
 

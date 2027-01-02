@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The instance follows leanerVM's
 -- `lean_vm/LeanVM/Protocol/LeanIsa.lean` (`mumbai` f0393df4, MIT OR Apache-2.0): its five opcode tables, its column
 -- groups, its boundary blocks, public lines and stacking are reused or repeated; the `SHA3` table's flushes are
--- `crates/leanvm/statement/src/layout.rs::flushes_sha3` (leanVM `9d50c92a3`'s `Sha3Table`).
+-- `crates/leanvm/statement/src/layout.rs::flushes_sha3` of commit `9c933c59a` (leanVM `9d50c92a3`'s `Sha3Table`).
 module
 
 public import KeccakVmProofs.KeccakVm.Block
@@ -25,7 +25,7 @@ The relation the Keccak VM's univariate verifier proves knowledge of, in the for
   values the cell's lanes in `sha3CellLanes`' order and zero tops, the lone lane-16 cell's high limb zero. The
   27 `cnt` columns are the count columns.
 * Every column is committed, the 50 lane columns included: they are not read off the Flock
-  column, because `in_16` is its port word plus `END_BIT` (`docs/pi1.md` §1), which a
+  column, because `in_16` is its port word plus `END_BIT`, which a
   linear reading cannot express. They are tied to the Flock column by `KeccakAux`'s copy clause instead, as the
   univariate verifier's `Q_W` ties its copies.
 * The boundary blocks, the public lines and the stacking are Lv42's, with the Keccak VM's bytecode entries
@@ -35,8 +35,7 @@ The relation the Keccak VM's univariate verifier proves knowledge of, in the for
 **The Keccak-f block** is a parameter, `KeccakFlockSpec`: an R1CS on blocks of `2^17` bits, its constant position,
 the input and output port words of each lane, and the two directions between the region predicate and Keccak-f
 (`step_of_holds`: every block of a column satisfying the predicate holds Keccak-f[1600] of its input port at its
-output port; `gen`, `holds_gen`, `in_gen`: the honest column). Its inhabitant is the Keccak-f block of
-`crates/leanvm/flock/src/keccak.rs`, `KeccakFlock.keccakFlockSpec` (`KeccakVmProofs.KeccakFlock.Complete`).
+output port; `gen`, `holds_gen`, `in_gen`: the honest column).
 
 **The relation** `KvHolds F prog s input q`: `M3Holds` of the instance (constraints, bus balance, counts nonzero,
 public lines) and `KeccakAux F` (every block of `QFLOCK` satisfies the block R1CS with `1` at its constant

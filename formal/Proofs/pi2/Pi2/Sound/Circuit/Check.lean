@@ -20,7 +20,7 @@ circuit `adapt L`, each an evaluable check whose meaning the lemmas below state:
   (a certificate: `σ`'s inverse, however computed);
 * `portsOk`: each port's position is a hole whose limbs are its row's first cells and which `σ` sends to `N + J`;
   the statement's and the three claim hashes' ports are where `Pi2.Circuit.portOf` finds them;
-* `streamOk`: each value π1's stream is read from (a hashed byte's free bits, a free limb) sits at its place
+* `streamOk`: each value the stream is read from (a hashed byte's free bits, a free limb) sits at its place
   (`placeOf`: its producer, or a free value's anchor).
 -/
 

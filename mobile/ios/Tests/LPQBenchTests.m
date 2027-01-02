@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 // The membership prover's benchmark (crates/membership/ios_bench, quotient's v5z_bench), the recursion's pipeline
-// (its `recursion`, on the trace bundled as `xmss8`, if any; π2 in S32's rows of 32 or D8t's of 8) and the
+// (its `recursion`, on the prepared guest bundled as `xmss8.guest`, if any; π2 in S32's rows of 32 or D8t's of 8) and the
 // aggregation of the benchmarks' openings (mobile/aggregate, on the statement files bundled as `pcs`, if any) on the
 // device: every line they report is logged with NSLog and printed behind the marker `LPQ-RESULT:`.
 #import <XCTest/XCTest.h>
@@ -8,7 +8,7 @@
 #include <stdio.h>
 
 extern char *lpq_membership_bench(uint32_t repeat, void (*log)(const char *line));
-extern char *lpq_recursion_bench(const char *trace, uint32_t rows, uint32_t repeat, void (*log)(const char *line));
+extern char *lpq_recursion_bench(const char *guest, uint32_t rows, uint32_t repeat, void (*log)(const char *line));
 extern char *lpq_aggregate_bench(const char *dir, uint32_t repeat, void (*log)(const char *line));
 extern void lpq_free_string(char *s);
 
@@ -59,13 +59,13 @@ static NSString *lpq_done(char *summary) {
 }
 
 - (void)recursionWithRows:(uint32_t)rows {
-    NSString *trace = [[NSBundle bundleForClass:[self class]] pathForResource:@"xmss8" ofType:nil];
-    if (trace == nil) {
-        XCTSkip(@"no trace bundled (traces/xmss8)");
+    NSString *guest = [[NSBundle bundleForClass:[self class]] pathForResource:@"xmss8" ofType:@"guest"];
+    if (guest == nil) {
+        XCTSkip(@"no guest bundled (guests/xmss8.guest)");
         return;
     }
     lpq_start([NSString stringWithFormat:@"recursion, rows of %u", rows]);
-    NSString *result = lpq_done(lpq_recursion_bench(trace.fileSystemRepresentation, rows, 3, lpq_log));
+    NSString *result = lpq_done(lpq_recursion_bench(guest.fileSystemRepresentation, rows, 3, lpq_log));
     XCTAssertFalse([result hasPrefix:@"panic"], @"%@", result);
 }
 

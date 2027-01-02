@@ -55,7 +55,7 @@ variable {m : Type → Type} [Monad m] (π : LeanVM.Semantics.KeccakState → m 
 def pathWith (dirs : Nat) : Nat → List Spec.Bytes → Spec.Bytes → m Spec.Bytes
   | _, [], node => pure node
   | i, s :: ss, node => do
-    let up ← Spec.Frame.h40With π nodeTag (if dirs.testBit i then s ++ node else node ++ s)
+    let up ← LeanPcs.h40With π nodeTag (if dirs.testBit i then s ++ node else node ++ s)
     pathWith dirs (i + 1) ss up
 
 /-- **The witness's message over `π`** (`Witness.statementFor`'s `msg`): `x`'s hash (the leaf, then `y`), the path,
@@ -63,7 +63,7 @@ the message. -/
 def msgWith (w : Witness) : m Spec.Bytes := do
   let xh ← xhWith π w.x
   let root ← pathWith π w.directions 0 w.siblings (xh.take 40)
-  Spec.Frame.h40With π msgTag (xh.drop 40 ++ root)
+  LeanPcs.h40With π msgTag (xh.drop 40 ++ root)
 
 end With
 

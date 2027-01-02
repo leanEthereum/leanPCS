@@ -281,6 +281,7 @@ theorem publicSideR_is (hg : C.IsA gs ge) (spec : VerifierSpec) {sc : Array Nat}
     Holds (publicSideR C.ix spec sc alpha gs) fun r ↦
       C.Is r.1 (publicSide spec se ae (at! ge)).1 ∧ C.Is r.2 (publicSide spec se ae (at! ge)).2 := by
   unfold publicSideR publicSide
+  rw [pointK_eq]
   apply Holds.bind
   refine (holds_foldlM (R := C.IsF) _ (fun j _ acc accE h ↦ ?_) _ _ (by simp [IsF])).weaken
     fun acc hacc ↦ C.fractionOfR_is hacc
@@ -409,6 +410,7 @@ theorem parentCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) (l : Na
   simp only at hp hk
   subst hk
   unfold parentCellsR parentCells
+  rw [pointK_eq]
   apply Holds.bind
   refine (C.atR_is hw l).weaken fun x hx ↦ ?_
   apply Holds.bind

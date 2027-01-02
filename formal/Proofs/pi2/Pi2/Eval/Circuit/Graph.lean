@@ -9,7 +9,7 @@ public import Spec.Pi2.Compile
 /-!
 # `Pi2.Circuit.Graph`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.Graph` that `pi2-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.Graph` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Graph`), so that the runner compiles no proof module.
 -/
 
@@ -17,7 +17,7 @@ The definitions of `Pi2.Circuit.Graph` that `pi2-witness-check` evaluates, witho
 
 namespace Pi2.Circuit
 
-open Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- The depth the nodes' linear forms are read to. -/
 def nodeFuel : Nat := 32
@@ -40,12 +40,12 @@ def limbSet (tr : Trace) : Std.HashSet Nat :=
   tr.limbs.fold (fun s _ L ↦ L.foldl (fun s u ↦ s.insert u) s) {}
 
 /-- Whether a node is a seed or a hash. -/
-def isHashNode : Spec.Pi1.Node → Bool
+def isHashNode : Spec.Record.Node → Bool
   | .seed | .hash .. => true
   | _ => false
 
 /-- A node's operands (the expanded graph's: no ring weight). -/
-def operandsOf : Spec.Pi1.Node → List Nat
+def operandsOf : Spec.Record.Node → List Nat
   | .add a b | .mul a b => [a, b]
   | .hash s _ _ => [s]
   | .low h | .wide h _ => [h]
@@ -123,7 +123,7 @@ def fieldBits (offset len shift width : Nat) : List (Nat × Nat) :=
   (beBits (tr.bitSelf.getD · 0) offset len).filterMap fun (e, x) ↦
     if shift ≤ e && e < shift + width then some (e - shift, x) else none
 
-variable (iv : Spec.Bytes)
+variable (seedPrefix : Spec.Bytes)
 
 /-- **The check of live node `id`.** -/
 def nodeCheck (id : Nat) : Bool :=
@@ -180,7 +180,7 @@ def nodeCheck (id : Nat) : Bool :=
       | _ => false
   | .seed =>
     tr.publicCopy.size == 256 &&
-      callOk c F tr insts id (constantBits pi1Name ++ constantBits iv ++ tr.publicCopy.map Bit.v)
+      callOk c F tr insts id (constantBits seedPrefix ++ tr.publicCopy.map Bit.v)
   | .hash st f t =>
     isHashNode (tr.nodes.getD st default) && decide (f ≤ t) && decide (t ≤ tr.hashed.size) &&
       decide (8 * t ≤ tr.bitSelf.size) &&

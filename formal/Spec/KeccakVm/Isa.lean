@@ -5,7 +5,7 @@ public import Spec.Bytes
 /-!
 # The Keccak VM: instructions
 
-The Keccak VM (`docs/pi1.md` §1) is leanVM `42422001`'s instruction set (`crates/leanvm_core/src/cpu/
+The Keccak VM is leanVM `42422001`'s instruction set (`crates/leanvm_core/src/cpu/
 isa.rs` there) with its hash instruction replaced by leanVM `9d50c92a3`'s `SHA3`: one step of that leanVM's cell
 sponge over Keccak-f[1600].
 
@@ -22,6 +22,8 @@ memory word `i` and bytecode slot `i` both sit at `g^i`. An operand `o` names th
 The bytecode encoding (`entry`, `encodeSlots`) is the setup table's: sixteen `K` slots an instruction, the bus entry
 `(opcode, op₁ … op₇)` at slots `3 … 10`; `SHA3`'s operands in the order of its bytecode flush
 (`crates/leanvm/statement/src/layout.rs`, `flushes_sha3`).
+
+The repository's Rust files that this text names are those of commit `9c933c59a`.
 -/
 
 @[expose] public section

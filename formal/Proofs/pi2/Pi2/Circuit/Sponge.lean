@@ -8,7 +8,7 @@ public import Pi2.Eval.Circuit.Sponge
 /-!
 # π2's compiled circuit: the Keccak sponges
 
-`crates/leanvm/rec/src/circuit/keccak.rs`'s `Sponge::absorb`: block `0`'s permutation reads the padded message's
+`crates/leanvm/rec_2/src/circuit/keccak.rs`'s `Sponge::absorb`: block `0`'s permutation reads the padded message's
 first block (and zeros), a later block's reads the previous permutation's outputs XOR the block (at a fused bit's own
 XOR slot, in an XOR unit, or unchanged). `chainOk`, an evaluable check against the circuit and its flow, asks that
 every input cell of each block's Keccak-f instance hold a value whose linear form is that: the message's bit (pad10*1
@@ -35,7 +35,7 @@ def InstIO.Sound (c : Layout.Circuit) (w : Nat → K) (I : InstIO) : Prop :=
     ∀ l < 25, l / 5 < I.planes → ∀ z < 64, push c w (I.outPos l z) = wordsOf (keccakF1600 s) l z
 
 /-- **Every instance of the deployed run is sound**, given the circuit check. -/
-theorem runInsts_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K}
+theorem runInsts_sound {rows : Rows} {graph : Spec.Record.Graph} {iv : Spec.Bytes} {w : Nat → K}
     (h : circuitCheck rows graph iv = true) (hw : Satisfied (compileLayout rows graph iv) w) :
     ∀ I ∈ runInsts rows (deployedRun rows graph iv).2, I.Sound (compileLayout rows graph iv) w := by
   intro I hI s hs l hl hp z hz

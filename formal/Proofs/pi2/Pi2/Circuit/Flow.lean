@@ -9,7 +9,7 @@ public import Pi2.Eval.Circuit.Flow
 /-!
 # π2's compiled circuit: every placement of a value carries one word
 
-The compiler (`crates/leanvm/rec/src/circuit/layout.rs`, `Builder::finish`) places values at positions and makes `σ`
+The compiler (`crates/leanvm/rec_2/src/circuit/layout.rs`, `Builder::finish`) places values at positions and makes `σ`
 chain each value's placements: its producer (an expression slot) → its forwards → its end; a free value's forwards in a
 cycle. A **flow** (`Flow`) records, per final position, the value placed there, and per value its producer, plus a rank
 along the chains and `σ`'s inverse. `Flow.ok`, an evaluable check against the circuit alone, asks that every placement

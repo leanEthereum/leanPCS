@@ -1,22 +1,19 @@
 module
 
 public import Pi2.Sound.Trace
+public import Spec.Pi2.Prover
 public import Pi2.Piop.Block
 public import Pi2.HashLimbs
 public import Pi2.Eval.Sound.Algebra
 
 /-!
-# π2's soundness: what the algebra gives the games
+# π2's soundness: the words, the claims and the bad sets
 
-The interface between the games of π2's soundness (the Fiat–Shamir chain, leanPCS's extraction: `Pi2.Sound.Bound`)
-and its algebra (the PIOP's rounds on the compiled circuit, π2's circuit computing π1's recorded graph). It is
-membership's `Ingredients` for π2: **bad sets** of each challenge (`BadSets`), each a function of what precedes the
-challenge in the transcript (the instance, the public scalars, `W`'s extracted words, the challenges before, `Q`'s
-extracted words from `t` on, the fold values, or the block fold's coefficients and half row, before), with their sizes;
-and **the algebra** (`Algebra`): at challenges outside the bad sets, where π2's verifier's reduction accepts
-(`valuesReduced` behind `valuesAll ≠ 0` with the fold values, `blockTail` with the block fold) and π2's claims hold of
-`W`'s, the setup's and `Q`'s words, π1's recorded graph on the frame's public input and on the stream `W` holds at
-`cells` returns three claims whose hashes are the stream's.
+The interface between the games of π2's soundness (the Fiat–Shamir chain, leanPCS's extraction) and its algebra
+(the PIOP's rounds on the compiled circuit). It gives `W`'s and `Q`'s words of an instance, a claim that holds of
+words (`Holds`), and the **bad sets** of each challenge (`BadSets`), each a function of what precedes the challenge in
+the transcript (the instance, the public scalars, `W`'s extracted words, the challenges before, `Q`'s extracted words
+from `t` on, the fold values, or the block fold's coefficients and half row, before).
 
 The verifier's view is in terms of `Spec.Pi2` and `Pi2.Piop` (`Head`, `valuesReduced`, `blockTail`).
 -/
@@ -26,7 +23,9 @@ The verifier's view is in terms of `Spec.Pi2` and `Pi2.Piop` (`Head`, `valuesRed
 namespace Pi2.Sound
 
 open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec.Pi2 Pi2.Piop
-open Security.Recursion (StreamCells deployments instanceAt programIv)
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM (bytecodeWords)
+open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec.Pi2 Pi2.Piop
 
 /-! ## The words and the claims -/
 
@@ -56,60 +55,6 @@ structure BadSets where
   rho : (inst : Instance) → List E → WWords inst → E → E → QWords inst → E → Array E → E → E → Prop
   x : (inst : Instance) → List E → WWords inst → E → E → QWords inst → E → List E → E → Prop
   rhoBlock : (inst : Instance) → List E → WWords inst → E → E → QWords inst → E → List E → E → Array E → E → Prop
-
-open Classical in
-/-- **The algebra of π2's soundness**, of a fold, π2's witness read at `cells`, for the bad sets `bad`. -/
-structure Algebra (fold : Spec.Pi2.Fold) (cells : StreamCells) (bad : BadSets) : Prop where
-  /-- The instances' shape: the fold's, its rows and positions, three claim hashes read, π1's claims all hashed. -/
-  hFold : ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).spec.fold = fold
-  hLogRow : ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).circuit.logRow = foldLogRow fold
-  hLogN : ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).circuit.logN = foldLogN fold
-  hReads : ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).spec.reads = [.hash, .hash, .hash]
-  hCalls : ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).pi1Calls = []
-  /-- The bad sets' sizes. -/
-  card_alpha : ∀ inst scalars W, (Finset.univ.filter (bad.alpha inst scalars W)).card ≤ 2 ^ 26
-  card_gamma : ∀ inst scalars W α, (Finset.univ.filter (bad.gamma inst scalars W α)).card ≤ 2 ^ 26
-  card_t : ∀ inst scalars W α γ Q, (Finset.univ.filter (bad.t inst scalars W α γ Q)).card ≤ 2 ^ 26 + 1
-  card_rho : ∀ inst scalars W α γ Q t a σt,
-    (Finset.univ.filter (bad.rho inst scalars W α γ Q t a σt)).card ≤ 2 ^ 10
-  card_x : ∀ inst scalars W α γ Q t c, (Finset.univ.filter (bad.x inst scalars W α γ Q t c)).card ≤ 2 ^ 10
-  card_rhoBlock : ∀ inst scalars W α γ Q t c x b,
-    (Finset.univ.filter (bad.rhoBlock inst scalars W α γ Q t c x b)).card ≤ 2 ^ 10
-  /-- **D8t**: at challenges outside the bad sets, the fold values' reduction accepted and π2's claims holding, π2's
-  part holds. -/
-  values : fold = .values → ∀ d ∈ deployments fold, ∀ (st : Security.Recursion.Setup) (P : Bytes) (head : Head)
-    (a : Array E) (sigmaT rho : E) (W : WWords (instanceAt d st)) (Q : QWords (instanceAt d st)),
-    P.length = 32 → head.hashes.length = 3 → (∀ h ∈ head.hashes, h.length = 40) →
-    head.scalars = statementWords P ++ head.hashes.flatMap hashLimbs → head.publicRoots = [] →
-    a.size = 2 ^ foldLogRow fold →
-    valuesAll (instanceAt d st).spec head a sigmaT ≠ 0 →
-    Holds W (valuesReduced (instanceAt d st).spec head a sigmaT rho).witness →
-    Holds (setupWords (instanceAt d st).circuit) (valuesReduced (instanceAt d st).spec head a sigmaT rho).setup →
-    Holds Q (valuesReduced (instanceAt d st).spec head a sigmaT rho).quotient →
-    ¬ bad.alpha (instanceAt d st) head.scalars W head.alpha →
-    ¬ bad.gamma (instanceAt d st) head.scalars W head.alpha head.gamma →
-    ¬ bad.t (instanceAt d st) head.scalars W head.alpha head.gamma Q head.t →
-    ¬ bad.rho (instanceAt d st) head.scalars W head.alpha head.gamma Q head.t a sigmaT rho →
-    ∃ claims, (Spec.Pi1.record d.pi1Shape st.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1) P
-        (pi1StreamOf (cells d st.pi1) (positionValues (instanceAt d st).circuit.logN W.toList)) = some claims ∧
-      claims.length = 3 ∧ head.hashes = claims.map Spec.Frame.claimHash
-  /-- **S32**: at challenges outside the bad sets, the block fold's reduction accepted and π2's claims holding, π2's
-  part holds. -/
-  block : fold = .block → ∀ d ∈ deployments fold, ∀ (st : Security.Recursion.Setup) (P : Bytes) (head : Head)
-    (c : List E) (x : E) (b : Array E) (rho : E) (red : Reduced) (W : WWords (instanceAt d st))
-    (Q : QWords (instanceAt d st)),
-    P.length = 32 → head.hashes.length = 3 → (∀ h ∈ head.hashes, h.length = 40) →
-    head.scalars = statementWords P ++ head.hashes.flatMap hashLimbs → head.publicRoots = [] →
-    blockTail (instanceAt d st).spec head c x b rho = some red →
-    Holds W red.witness → Holds (setupWords (instanceAt d st).circuit) red.setup → Holds Q red.quotient →
-    ¬ bad.alpha (instanceAt d st) head.scalars W head.alpha →
-    ¬ bad.gamma (instanceAt d st) head.scalars W head.alpha head.gamma →
-    ¬ bad.t (instanceAt d st) head.scalars W head.alpha head.gamma Q head.t →
-    ¬ bad.x (instanceAt d st) head.scalars W head.alpha head.gamma Q head.t c x →
-    ¬ bad.rhoBlock (instanceAt d st) head.scalars W head.alpha head.gamma Q head.t c x b rho →
-    ∃ claims, (Spec.Pi1.record d.pi1Shape st.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1) P
-        (pi1StreamOf (cells d st.pi1) (positionValues (instanceAt d st).circuit.logN W.toList)) = some claims ∧
-      claims.length = 3 ∧ head.hashes = claims.map Spec.Frame.claimHash
 
 end Pi2.Sound
 

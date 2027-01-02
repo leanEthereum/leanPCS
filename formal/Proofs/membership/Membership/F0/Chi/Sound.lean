@@ -282,7 +282,7 @@ theorem inputs_size : qr.2.inputs.size = 10528 := by
 rows' `V` cells spell, read `= 1` (`secretOfW`), hashes to the statement's message. -/
 theorem relation_of_sat (hm : s.msg.length = 40) (hg : GatesIdx w) (hc : CopiesIdx w)
     (hp : PinsIdx s w) : (secretOfW w).msg = s.msg := by
-  refine list_eq_of_bits (PcsCircuit.h40_length _ _) hm fun p hp40 t ht => ?_
+  refine list_eq_of_bits (a := (secretOfW w).msg) (PcsCircuit.S320_length _) hm fun p hp40 t ht => ?_
   have hb := msg_bit hm hg hc hp (8 * p + t) (by omega)
   rw [show (8 * p + t) / 8 = p by omega, show (8 * p + t) % 8 = t by omega] at hb
   rw [← bitOf_eq _ p t ht, ← wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega), hb]

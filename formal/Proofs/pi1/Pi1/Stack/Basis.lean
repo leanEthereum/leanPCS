@@ -2,27 +2,18 @@
 module
 
 public import LeanPcs.WhirProver.Ntt
-public import Pi1.Stack.Setup
-public import Pi1.Stack.BetaAgree
+public import Spec.Pi1.Setup
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 
 /-!
-# The basis-`B` coefficients interpolate their values
+# The subset sums turn the factors of the basis
 
-**`basisValue_bCoefficients`**: for `r ≤ 31` and `x < 2^r`, the column of `2^r` values `v` committed as its basis-`B`
-coefficients (`Spec.Pi1.bCoefficients`: the additive transform to novel coefficients, then subset sums) reads back
-`v_x` at `ω_x` (`basisValue`). With `y_l = S^l(ω_x) = ω_(x >> l)` (`iterate_point`), `basisValue c r x` is
-`Σ_k c_k Π_l (k_l ? y_l : 1 + y_l)` (`mleK_eq`); subset-sum stage `l` turns factor `l` from `(y, 1 + y)` into
-`(y, 1)` (`stage_gv`), so after the `r` stages the sum is the novel-basis polynomial `Σ_j d_j X_j(ω_x)` of the novel
-coefficients `d`, which is `v_x` (`Base.Ntt.values_getD_K`, `values_coefficients_K`).
-
-`Spec.Pi1.point` (the univariate verifier's basis of 32 vectors) agrees with `Spec.Membership.point` (the transform's,
-36) below `2^32` (`point_eq_membership`).
-
-**The setup's words read back** (`setupTuple_value`, `setupAddress_value`): the setup stack's tuple block, at slot `s`'s
-four boolean coordinates and the digits of `ω_i`, is slot `s` of instruction `i` (`tupleSlot`); its address block at
-`ω_i` is `g^i`.
+The column of `2^r` values `v` is committed as its basis-`B` coefficients (`Spec.Pi1.bCoefficients`: the additive
+transform to novel coefficients, then subset sums). Its value at `ω_x` is `gv r f c = Σ_k c_k Π_l f_l(bit l of k)`
+with `y_l = S^l(ω_x)` in the factors. Subset-sum stage `l` turns factor `l` from `(y, 1 + y)` into `(y, 1)`
+(`stage_gv`), so after the `r` stages the sum is the novel-basis polynomial `Σ_j d_j X_j(ω_x)` of the novel
+coefficients `d` (`stages_gv`), which is `v_x` (`Base.Ntt.values_getD_K`, `values_coefficients_K`).
 -/
 
 @[expose] public section
@@ -31,29 +22,6 @@ namespace Pi1.Stack
 
 open LeanVM.Parameters Finset LeanPcs.Field
 open LeanVM.Prover.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
-
-/-! ## The two bases agree (`beta_agree`, `Pi1.Stack.BetaAgree`) -/
-
-/-- **`ω_i` is the same in both bases** below `2^32`. -/
-theorem point_eq_membership {i : ℕ} (hi : i < 2 ^ 32) : Spec.Pi1.point i = Spec.Membership.point i := by
-  unfold Spec.Pi1.point Spec.Membership.point
-  rw [show Spec.Membership.basisSize = 32 + 4 from rfl, List.range_add, List.foldl_append]
-  have htail : ∀ (l : List ℕ), (∀ k ∈ l, i.testBit k = false) → ∀ acc, l.foldl
-      (fun acc k ↦ if i.testBit k then acc + Spec.Membership.betaAt k else acc) acc = acc := by
-    intro l
-    induction l with
-    | nil => intro _ _; rfl
-    | cons k ks ih =>
-      intro hz acc
-      rw [List.foldl_cons, hz k List.mem_cons_self]
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      exact ih (fun k' hk' ↦ hz k' (List.mem_cons_of_mem _ hk')) acc
-  have hz : ∀ k ∈ (List.range 4).map (32 + ·), i.testBit k = false := fun k hk ↦ by
-    obtain ⟨j, -, rfl⟩ := List.mem_map.mp hk
-    exact Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) (by omega)))
-  rw [htail _ hz, show Spec.Pi1.basisSize = 32 from rfl]
-  refine List.foldl_ext _ _ _ fun acc k hk ↦ ?_
-  rw [show Spec.Pi1.beta.getD k 0 = Spec.Membership.betaAt k from beta_agree ⟨k, List.mem_range.mp hk⟩]
 
 /-! ## The multilinear extension as a sum -/
 
@@ -71,31 +39,6 @@ theorem sum_range_two_mul (g : ℕ → K) : ∀ m : ℕ,
 /-- One fold of `mleK`. -/
 def foldK (cur : Array K) (p : K) : Array K := Array.ofFn (n := cur.size / 2) fun i ↦
   cur.getD (2 * i.val) 0 + p * (cur.getD (2 * i.val) 0 + cur.getD (2 * i.val + 1) 0)
-
-theorem mleK_cons (c : Array K) (p : K) (ps : List K) : mleK c (p :: ps) = mleK (foldK c p) ps := rfl
-
-/-- **`mleK` is the multilinear extension**: `Σ_k c_k Π_l (k_l ? p_l : 1 + p_l)`. -/
-theorem mleK_eq : ∀ (pts : List K) (c : Array K), c.size = 2 ^ pts.length →
-    mleK c pts = ∑ k ∈ range (2 ^ pts.length), c.getD k 0 *
-      ∏ l ∈ range pts.length, (if k.testBit l then pts.getD l 0 else 1 + pts.getD l 0)
-  | [], c, _ => by simp [mleK]
-  | p :: ps, c, hc => by
-    have hs : (foldK c p).size = 2 ^ ps.length := by
-      rw [foldK, Array.size_ofFn, hc, List.length_cons, pow_succ, Nat.mul_div_cancel _ (by norm_num)]
-    rw [mleK_cons, mleK_eq ps _ hs, List.length_cons, pow_succ, mul_comm (2 ^ ps.length) 2,
-      sum_range_two_mul]
-    refine Finset.sum_congr rfl fun i hi ↦ ?_
-    have hi' : i < 2 ^ ps.length := Finset.mem_range.mp hi
-    rw [Finset.prod_range_succ', Finset.prod_range_succ']
-    have hg : (foldK c p).getD i 0 =
-        c.getD (2 * i) 0 + p * (c.getD (2 * i) 0 + c.getD (2 * i + 1) 0) := by
-      simp [foldK, Array.getD_eq_getD_getElem?, hc, pow_succ, hi']
-    have h0 : (2 * i).testBit 0 = false := by simp [Nat.testBit_zero]
-    have h1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
-    simp only [LeanVM.Prover.Enc.testBit_two_mul_succ, LeanVM.Prover.Enc.testBit_two_mul_add_one_succ, h0, h1,
-      List.getD_cons_succ, List.getD_cons_zero, hg]
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    ring
 
 /-! ## The subset sums turn the factors -/
 
@@ -265,71 +208,6 @@ theorem stages_gv (r : ℕ) (d : Array K) (hd : d.size = 2 ^ r) : ∀ j ≤ r, �
 theorem bCoefficients_size (r : ℕ) (v : Array K) : (Spec.Pi1.bCoefficients r v).size = v.size := by
   rw [Spec.Pi1.bCoefficients, subsetSums_eq, foldl_ssStage_size, Spec.Pi1.novelCoefficients,
     Base.Ntt.coefficients_size]
-
-/-- **The basis-`B` coefficients interpolate their values**: at `r ≤ 31`, the column of `2^r` values `v` committed as
-its basis-`B` coefficients reads back `v_x` at `ω_x`, `x < 2^r`. -/
-theorem basisValue_bCoefficients {r : ℕ} (hr : r ≤ 31) (v : Array K) (hv : v.size = 2 ^ r) {x : ℕ}
-    (hx : x < 2 ^ r) : basisValue (Spec.Pi1.bCoefficients r v) r x = v.getD x 0 := by
-  have hr36 : r ≤ Spec.Membership.basisSize := by unfold Spec.Membership.basisSize; omega
-  have hB : Base.Ntt.CantorUpTo r := Base.Ntt.cantorUpTo hr36
-  set d := Spec.Membership.coefficients r 0 v with hd_def
-  have hd : d.size = 2 ^ r := by rw [hd_def, Base.Ntt.coefficients_size, hv]
-  -- The digits `y_l = ω_(x >> l) = S^l(ω_x)`.
-  set y : ℕ → K := fun l ↦ Spec.Membership.sMap^[l] (Spec.Membership.point x) with hy
-  have hpts : ∀ l < r, ((List.range r).map fun l ↦ Spec.Pi1.point (x >>> l)).getD l 0 = y l := by
-    intro l hl
-    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hl, Option.map_some,
-      Option.getD_some, Nat.shiftRight_eq_div_pow, hy]
-    dsimp only
-    rw [point_eq_membership (lt_of_le_of_lt (Nat.div_le_self _ _)
-        (lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (by omega)))),
-      Base.Ntt.iterate_point hB hr36 hx hl.le]
-  have hlen : ((List.range r).map fun l ↦ Spec.Pi1.point (x >>> l)).length = r := by simp
-  have hbc : Spec.Pi1.bCoefficients r v = (List.range r).foldl ssStage d := rfl
-  -- `basisValue` is `gv` with the basis-`B` factors.
-  have h1 : basisValue (Spec.Pi1.bCoefficients r v) r x =
-      gv r (fun l b ↦ if b then y l else 1 + y l) (fun k ↦ (Spec.Pi1.bCoefficients r v).getD k 0) := by
-    unfold basisValue
-    rw [mleK_eq _ _ (by rw [hlen, hbc, foldl_ssStage_size, hd]), hlen, gv]
-    refine Finset.sum_congr rfl fun k _ ↦ congrArg _ (Finset.prod_congr rfl fun l hl ↦ ?_)
-    rw [hpts l (Finset.mem_range.mp hl)]
-  rw [h1, hbc, stages_gv r d hd r le_rfl, gv]
-  -- The turned factors are the novel basis's: `1 + y + y = 1`.
-  have h2 : ∀ k ∈ range (2 ^ r), d.getD k 0 * ∏ l ∈ range r,
-      conv r (fun l b ↦ if b then y l else 1 + y l) l (k.testBit l) =
-        Base.Ntt.X r k (0 + Spec.Membership.point x) * d.getD k 0 := fun k _ ↦ by
-    rw [mul_comm, zero_add, Base.Ntt.X]
-    congr 1
-    refine Finset.prod_congr rfl fun l hl ↦ ?_
-    have hl' : l < r := Finset.mem_range.mp hl
-    cases k.testBit l
-    · simp only [conv, hl', ↓reduceIte, Bool.false_eq_true]
-      rw [add_assoc, CharTwo.add_self_eq_zero, add_zero]
-    · simp [conv, hl', hy]
-  rw [Finset.sum_congr rfl h2, ← Base.Ntt.values_getD_K hB hr36 0 d hd hx, hd_def,
-    Base.Ntt.values_coefficients_K r 0 v hv]
-
-/-! ## The setup's words read back -/
-
-/-- An array of `2^r` words, read entry by entry. -/
-theorem ofFn_getD (a : Array K) {n : ℕ} (ha : a.size = n) : Array.ofFn (n := n) (fun i ↦ a.getD i.val 0) = a := by
-  subst ha
-  refine Array.ext (by simp) fun i h1 h2 ↦ ?_
-  simp [Array.getD_eq_getD_getElem?]
-
-/-- **The setup's address block at `ω_i` is `g^i`.** -/
-theorem setupAddress_value (program : Spec.KeccakVm.Program) {shape : Spec.Pi1.Shape}
-    (hs : shape ∈ Security.Pi1.shapes) {i : ℕ} (hi : i < 2 ^ shape.logMemory) :
-    basisValue (c1Block (setupLayout shape) (stackOf (Spec.Pi1.setupWords program shape)) .address)
-      shape.logMemory i = Spec.KeccakVm.gk i := by
-  have hr : shape.logMemory ≤ 31 := by
-    simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl <;> decide
-  have hsz : (Array.ofFn (n := 2 ^ shape.logMemory) fun i ↦ Spec.KeccakVm.gk i.val).size = 2 ^ shape.logMemory :=
-    Array.size_ofFn
-  rw [setupBlock_address program hs, ofFn_getD _ (by rw [bCoefficients_size, hsz]),
-    basisValue_bCoefficients hr _ hsz hi]
-  simp [Array.getD_eq_getD_getElem?, hi]
 
 end Pi1.Stack
 

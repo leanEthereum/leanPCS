@@ -10,14 +10,15 @@ The honest prover (`Spec.Pi2.proveWith`) runs on the witness of its plan (`Spec.
 reads off its ports (`Spec.Pi2.Plan.reads`), then `Spec.Pi2.streamWith` (`W`, `h`, `q`, `Q`, the fold) and the openings.
 Completeness splits in three:
 
-* **The witness** (`WitnessFacts`): whenever π1's recorded graph accepts π1's public input and stream with some claims,
-  the plan's witness holds π2's relation (`Holds`: the copy argument balanced at every `γ`, `Pi2.Piop.Satisfies`, with
-  the reads' scalars), and the reads are the claims' hashes (every claim hashed, none encoded by the contract).
+* **The witness** (`Pi2.Complete.Witness`): whenever the recorded graph accepts a public input and a stream with
+  some claims, the plan's witness holds π2's relation (`Holds`: the copy argument balanced at every `γ`,
+  `Pi2.Piop.Satisfies`, with the reads' scalars), and the reads are the claims' hashes (every claim hashed, none
+  encoded by the contract).
 * **The algebra** (`AlgebraFacts`; at the block fold `AlgebraFactsBlock`): at any permutation, a witness holding π2's
   relation, the honest stream: off a few degenerate `α` (`alphaBad`) and, given `α`, a few `t`, the verifier reduces
   it; off the degenerate `α`, the claims of any reduction of it hold on the committed words and name the commitments.
-* **The games**: the recursion's experiment traced at a permutation, the frame accepted off those events and the
-  openings' refusals, the events' probabilities (`Recursion.Complete`).
+* **The games**: the experiment traced at a permutation, the frame accepted off those events and the openings'
+  refusals, the events' probabilities (`Chain.Complete`).
 -/
 
 @[expose] public section
@@ -42,31 +43,13 @@ noncomputable def wPoly (m : Nat) (w : Array K) : E[X] :=
 def Holds (c : Circuit) (w : Array K) (scalars : List E) : Prop :=
   w.size = 2 ^ c.logN ∧ Satisfies c (fun i ↦ c.sigma.getD i 0) scalars.toArray (wPoly c.logN w)
 
-/-- **(A) The witness**: at each deployment of a fold and every π1 setup commitment, whenever π1's recorded graph
-(what π2's circuit is compiled from) accepts a 32-byte public input and a stream with claims `claims`, the plan's
-witness holds π2's relation with the reads' scalars, also with every public term (`Pi2.Sound.SatAll`: the zero
-ports' terms too), its reads are the claims' hashes, the contract encodes no claim, and `σ` stays in `2 ^ extBasis`. -/
-def WitnessFacts (fold : Fold) : Prop :=
-  ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : Spec.LeanPcs.Commitment) (publicInput stream : Bytes)
-    (claims : List Bytes), publicInput.length = 32 →
-    (Spec.Pi1.record d.pi1Shape s).run (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s) publicInput
-        stream = some claims →
-    let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
-    let w := plan.witness (plan.words publicInput stream)
-    plan.layout.calls = [] ∧ plan.reads w = (claims.map Frame.claimHash).flatten ∧
-      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w)) ∧
-      SatAll (adapt plan.layout) (fun i ↦ (adapt plan.layout).sigma.getD i 0)
-        (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w))
-        (wPoly (adapt plan.layout).logN w) ∧
-      ∀ i < 2 ^ (adapt plan.layout).logN, (adapt plan.layout).sigma.getD i 0 < 2 ^ extBasis
-
 /-- **What the reduction draws up to `t`** at a permutation (`reduceAnyWith`'s head): none if the claim is not π2's or
 the stream is short. -/
 def headOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stream : Bytes) : Option Head :=
   match publicInputOf claim with
   | none => none
   | some publicInput =>
-    let seed := Id.run (Spec.Pi1.seedWith π inst.spec.fold.name inst.iv claim)
+    let seed := Id.run (Spec.Transcript.seedWith π inst.spec.fold.name inst.iv claim)
     let run : ChanM Id Head := do
       let (scalars, hashes, publicRoots) ← readPublic inst.spec.reads (statementWords publicInput)
       let (_, witnessRoot) ← nextRoot
@@ -131,7 +114,7 @@ def blockXOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stre
   match publicInputOf claim with
   | none => none
   | some publicInput =>
-    let seed := Id.run (Spec.Pi1.seedWith π inst.spec.fold.name inst.iv claim)
+    let seed := Id.run (Spec.Transcript.seedWith π inst.spec.fold.name inst.iv claim)
     let run : ChanM Id E := do
       let _ ← readPublic inst.spec.reads (statementWords publicInput)
       let _ ← nextRoot

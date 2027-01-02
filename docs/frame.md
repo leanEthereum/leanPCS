@@ -61,7 +61,7 @@ figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: pro
 is floor-bound (its bytes set the price), and so are membership's and ML-DSA-87's. Fast-Prover/High-Gas's pays its
 standard gas, above its floor, which depends on the zero bytes of the claim (the PIOP's address and the public input: 12
 gas each); the figures take an address of 20 nonzero bytes. The figures and the margins: `AGENTS.md`, "Numbers";
-measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
+measured by `gas_report` (membership), `chain_d8t` and `chain_s32` (the recursion).
 
 ## 4. Soundness of the frame
 

@@ -1,19 +1,18 @@
 module
 
-public import Spec.Pi2.Contract
+public import Spec.Pi2.Verifier
 public import Spec.Pi2.Plan
 public import Spec.LeanPcs.Prover
 public import Spec.Membership.Prover
-public import Spec.Pi1.Data.Shapes
 
 /-!
 # π2: the honest prover
 
-`crates/leanvm/rec/src/pi2/prover.rs` (`Setup::new`, `prove`, `h_on_v`, `quotient_on_extension`, `claims`, `open`),
+`crates/leanvm/rec_2/src/pi2/prover.rs` (`Setup::new`, `prove`, `h_on_v`, `quotient_on_extension`, `claims`, `open`),
 `crates/membership/quotient/src/ntt.rs` (`coefficients_cols_of`, `subset_sums`, `values`) and
-`crates/leanvm/rec/src/circuit/plan.rs`: the setup's committed words, the honest prover, and where π2's witness holds
-π1's stream. For completeness and for the recursion's extractor. Over a permutation `π` (`proveWith`), the deployed
-prover at `π = keccakPerm` (`prove`):
+`crates/leanvm/rec_2/src/circuit/plan.rs`: the setup's committed words, the honest prover, and where π2's witness holds
+the inner proof's stream. For completeness and for the recursion's extractor. Over a permutation `π` (`proveWith`),
+the deployed prover at `π = keccakPerm` (`prove`):
 
 1. **`W`**: the witness's novel coefficients on `V_m` (`coefficients m 0`), then their `B` coefficients (`subsetSums`),
    committed; `α, γ`.
@@ -69,9 +68,10 @@ def positionValue (m : Nat) (words : List K) (i : Nat) : K :=
 /-- **The positions' values** `w(ω_0), …, w(ω_(2^m − 1))` of a committed table of `2^m` words. -/
 def positionValues (m : Nat) (words : List K) : List K := (List.range (2 ^ m)).map (positionValue m words)
 
-/-- **Where π2's witness holds a byte of π1's stream** (the words `circuit::plan` gives from the stream, read back): a
-hashed byte's eight free bits, low bit first, each the position of a word `0` or `1`; a byte of a read never hashed,
-the position of its limb (a big-endian 64-bit word) and the byte's index in it; or no position (a zero byte). -/
+/-- **Where π2's witness holds a byte of the inner proof's stream** (the words `circuit::plan` gives from the stream,
+read back): a hashed byte's eight free bits, low bit first, each the position of a word `0` or `1`; a byte of a read
+never hashed, the position of its limb (a big-endian 64-bit word) and the byte's index in it; or no position (a zero
+byte). -/
 inductive StreamCell where
   | bits (positions : List Nat)
   | limb (position index : Nat)
@@ -88,12 +88,13 @@ def StreamCell.byte (words : List K) : StreamCell → UInt8
   | .limb position index => ((words.getD position 0).lane >>> (8 * (7 - index)).toUInt64).toUInt8
   | .zero => 0
 
-/-- **π1's stream as π2's witness holds it**, at the cells of a circuit's plan (`StreamCell`): for the recursion's
-extractor, which reads it from the words extracted under `W`'s commitment. -/
-def pi1StreamOf (cells : List StreamCell) (words : List K) : Bytes := cells.map (·.byte words)
+/-- **The inner proof's stream as π2's witness holds it**, at the cells of a circuit's plan (`StreamCell`): for the
+recursion's extractor, which reads it from the words extracted under `W`'s commitment. -/
+def innerStreamOf (cells : List StreamCell) (words : List K) : Bytes := cells.map (·.byte words)
 
 
-/-- **A proof**: the transcript (π1's claim hashes, then π2's stream), and each own claim's bytes with its opening. -/
+/-- **A proof**: the transcript (the inner claim hashes, then π2's stream), and each own claim's bytes with its
+opening. -/
 structure Proof where
   transcript : Bytes
   openings : List (Bytes × Bytes)
@@ -235,8 +236,8 @@ def liftChan {α : Type} (x : m α) : ChanM m α := liftM (m := m) (n := ChanM m
 
 /-- **The fold values' stage** (`Fold::Values`): `a_0 … a_(2^r − 1)`, `σ(t)`, then `ρ`. -/
 def valuesStage (x : FoldInputs) : ChanM m Unit := do
-  for a in foldValues x do send (Pi1.scalarBytes a)
-  send (Pi1.scalarBytes (sigmaAt x))
+  for a in foldValues x do send (Spec.Chain.scalarBytes a)
+  send (Spec.Chain.scalarBytes (sigmaAt x))
   let _ ← sampleWith π
 
 /-- **The public scalars** of a resolved claim and the reads' bytes, as the verifier reads them (`readPublic`): the
@@ -288,9 +289,9 @@ def blockCoefficients (x : FoldInputs) (y : BlockInputs) : List E :=
 /-- **The block fold's stage** (`block_fold`, `Fold::Block`): `P`'s four coefficients, `x`, the half row `b(x)`'s
 `2^(r−1)` values, then `ρ` (`σ(t)` is not sent: the verifier solves for it). -/
 def blockStage (x : FoldInputs) (y : BlockInputs) : ChanM m Unit := do
-  for c in blockCoefficients x y do send (Pi1.scalarBytes c)
+  for c in blockCoefficients x y do send (Spec.Chain.scalarBytes c)
   let mu ← sampleWith π
-  for v in (blockHalf x y mu).toList do send (Pi1.scalarBytes v)
+  for v in (blockHalf x y mu).toList do send (Spec.Chain.scalarBytes v)
   let _ ← sampleWith π
 
 /-- **The fold's stage** after `t`: the fold values' (D8t) or the block fold's (S32). -/
@@ -309,7 +310,7 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let n := 2 ^ mm
   let qv := (stackVars mm).2.1
   let offset := extensionOffset mm
-  let seed ← Pi1.seedWith π spec.fold.name inst.iv claim
+  let seed ← Transcript.seedWith π spec.fold.name inst.iv claim
   let wNovel := Membership.coefficients mm 0 (Membership.padTo w n)
   let wWords := subsetSums mm wNovel
   let sWords := (setupWords c).toArray
@@ -349,32 +350,21 @@ def proveWitnessWith (inst : Instance) (claim reads : Bytes) (w : Array K) : m (
   let some pw ← Spec.LeanPcs.Prover.prove π wCom (Membership.toPoint _ reduced.witness.1) | return none
   let some ps ← Spec.LeanPcs.Prover.prove π sCom (Membership.toPoint _ reduced.setup.1) | return none
   let some pq ← Spec.LeanPcs.Prover.prove π qCom (Membership.toPoint _ reduced.quotient.1) | return none
-  return some ⟨stream, ((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]⟩
+  return some ⟨stream, ((inst.claims reduced).drop inst.innerCalls.length).zip [pw, ps, pq]⟩
 
 /-- **The honest prover** over `π` of an instance whose circuit is the plan's (`compile::pi2` and
-`WitnessPlan::witness`, then `prove` and `open`), on the frame's resolved claim (its message π1's public input) and
-π1's stream: the witness and the public reads from the plan (`Plan.words`, `Plan.witness`, `Plan.reads`), then
-`proveWitnessWith`. None if the claim is not π2's (`publicInputOf`): the seed hashes the whole resolved claim, and π1's
-claims' hashes are the circuit's, read off the witness. -/
-def proveWith (inst : Instance) (plan : Plan) (claim pi1Stream : Bytes) : m (Option Proof) :=
+`WitnessPlan::witness`, then `prove` and `open`), on the frame's resolved claim (its message the inner proof's public
+input) and the inner proof's stream: the witness and the public reads from the plan (`Plan.words`, `Plan.witness`,
+`Plan.reads`), then `proveWitnessWith`. None if the claim is not π2's (`publicInputOf`): the seed hashes the whole
+resolved claim, and the inner claims' hashes are the circuit's, read off the witness. -/
+def proveWith (inst : Instance) (plan : Plan) (claim innerStream : Bytes) : m (Option Proof) :=
   match publicInputOf claim with
   | none => pure none
   | some publicInput =>
-    let w := plan.witness (plan.words publicInput pi1Stream)
+    let w := plan.witness (plan.words publicInput innerStream)
     proveWitnessWith π inst claim (plan.reads w) w
 
 end With
-
-/-- **The plan at π1's shape, program IV and setup commitment**, in the fold's rows (`Spec.Recursion.layoutAt`'s
-compilation, `planOf`). -/
-def planAt (fold : Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup : Spec.LeanPcs.Commitment) : Plan :=
-  planOf fold.rows (Pi1.record pi1Shape pi1Setup) (Pi1.contractIv pi1Shape programIv pi1Setup)
-
-/-- **The deployed honest prover** of a fold at the reference deployment (`referenceInstance`, its plan at
-`Pi1.Data.setupReference`), at the deployed chain. -/
-def prove (fold : Fold) (claim pi1Stream : Bytes) : Option Proof :=
-  Id.run (proveWith keccakPerm (referenceInstance fold)
-    (planAt fold Pi1.Data.reference Pi1.Data.programIv Pi1.Data.setupReference) claim pi1Stream)
 
 end Spec.Pi2
 

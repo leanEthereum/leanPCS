@@ -1,0 +1,59 @@
+module
+
+public import VerifierCircuit.Proof.MerkleRun
+public import VerifierCircuit.Proof.WalkGrind
+public import VerifierCircuit.Proof.WalkDigest
+
+@[expose] public section
+
+namespace VerifierCircuit.Proof
+
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
+
+theorem grindCheck_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (n : Nat) :
+    Checked s ((Transcript.grindCheck n).run t) (fun r b => SpongeBound r.2.sponge b)
+      (fun w r => FrontRun w t r.2 (VerifierProgram.grindProofOfWork n) ()) := by
+  constructor
+  rintro ⟨⟨⟩,u⟩ b he
+  suffices alloc : Allocated b ∧ s.values.size ≤ b.values.size ∧ SpongeBound u.sponge b from
+    ⟨alloc.1,alloc.2.1,alloc.2.2,fun w base hw => grindCheck_stock n hs ht w base he hw⟩
+  by_cases hn : n = 0
+  · subst n
+    simp [Transcript.grindCheck] at he
+    obtain ⟨rfl,rfl⟩ := he
+    exact ⟨hs,Nat.le_refl _,ht.1⟩
+  obtain ⟨⟨v,q⟩,c,hv,hc,sc,bv,hq,_⟩ := next_replay hs t
+  have hg : q.sponge.ground = none := by rw [hq]; exact ht.2
+  have hps : SpongeBound q.sponge c := by rw [hq]; exact ht.1.lift sc
+  obtain ⟨⟨i,p⟩,d,hi,hd,cd,bi,hp⟩ := nonce_replay hc hps bv hg
+  simp only [Transcript.grindCheck,hn,ite_false,StateT.run_bind,
+    StateT.run_get,StateT.run_set,StateT.run_monadLift,pure_bind,bind_assoc] at he
+  simp [hv,hi,discard] at he
+  change ((((fun _ : List Val => ()) <$> (liftM (bits i n) : Walk _)).run {q with sponge := p}).run d) = _ at he
+  simp only [StateT.run_map,StateT.run_monadLift,StateT.run_bind,StateT.run_pure] at he
+  cases hbits : (bits i n).run d with
+  | none => simp [hbits] at he
+  | some pair =>
+    simp [hbits] at he
+    obtain ⟨rfl,rfl⟩ := he
+    obtain ⟨_,e,run,_,laws⟩ := bits_spec hd i bi n (bits_start_le hbits)
+    rw [hbits] at run
+    cases run
+    have grow := laws.size
+    exact ⟨laws.allocated,sc.size.trans (cd.size.trans grow),⟨fun x hx => Nat.lt_of_lt_of_le (hp.state x hx) grow,
+      fun x hx => valBound_grow (hp.pending x hx) grow,fun x hx => valBound_grow (hp.ground x hx) grow⟩⟩
+
+theorem nextDigest_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
+    Checked s (Transcript.nextDigest.run t) (fun r b => Ready r.2 b ∧ Bounded r.1 b)
+      (fun w r => r.2.front.toList = t.front.toList ++ r.1.toList ∧ ∀ h width rest roots log, ∃ log',
+        stockRun (VerifierProgram.readCommitment h width)
+          (stockState w t (frontBytes w r.1.toList ++ rest) roots log) =
+          some ((), stockState w r.2 rest (roots ++ [(r.1.map w, h, width)]) log')) := by
+  refine Checked.ofReplay (frontDigest_stage hs ht) fun w base => ⟨fun he hw => ?_⟩
+  have stock h width := (nextDigest_stock w base.zero base.oneExt t h width).read he hw
+  exact ⟨(stock 0 0).1,(stock 0 0).2.1,fun h width rest roots log => ⟨_,(stock h width).2.2 rest roots log⟩⟩
+
+end VerifierCircuit.Proof

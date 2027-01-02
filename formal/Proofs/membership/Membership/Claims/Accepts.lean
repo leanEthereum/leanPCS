@@ -151,7 +151,7 @@ theorem witnessPoint_eq (s t : E) :
   rw [hL, ofFn_insertNth, ofFn_insertNth]
   simp only [show ((19 : Fin 26) : ℕ) = 19 from rfl, show ((19 : Fin 25) : ℕ) = 19 from rfl]
   rw [take_ofFn_insert _ _ (by simp), drop_ofFn_insert _ _ (by simp)]
-  unfold embedPoint inLane laneFold
+  unfold embedPoint inLane LeanVM.Parameters.Whir.initialFold
   simp
 
 /-- The copy claim's point. -/

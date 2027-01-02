@@ -28,7 +28,9 @@ name = "Security"
 srcDir = ".."
 globs = ["Security.Model", "Security.LeanPcs",
   # The deployed protocols' statements.
-  "Security.Frame", "Security.Membership", "Security.Pi1", "Security.Recursion",
+  "Security.Frame", "Security.Membership", "Security.Recursion",
   "Security.Contracts", "Security.EipTheorems",
+  # π1 and the three-layer chain (`Proofs/pi1`, `Proofs/chain`).
+  "Security.Pi1", "Security.Pi1.+",
   # The ML-DSA-87 benchmark's: v5p (`Proofs/plain`) and its statement (`Proofs/mldsa`).
   "Security.Plain", "Security.Mldsa", "Security.MldsaIndex"]

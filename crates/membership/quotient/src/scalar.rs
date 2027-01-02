@@ -118,7 +118,7 @@ pub(crate) fn inverse<S: Scalar>(x: S) -> S {
 }
 
 /// The two coordinates of the extension over the base field, and the scale of their weights `(1, Y, Y^2, Y^3)`
-/// (`crates/leanvm/rec`'s π2 reads its quotient table's limbs with them).
+/// (`crates/leanvm/rec_2`'s π2 reads its quotient table's limbs with them).
 pub fn extension() -> ([F192; 2], F192) {
     let (y, y2) = (F192::Y, F192::Y * F192::Y);
     let (d0, d1) = (F192::ONE + y, F192::ONE + y2);

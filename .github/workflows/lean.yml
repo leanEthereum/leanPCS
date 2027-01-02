@@ -68,6 +68,7 @@ jobs:
             formal/Spec/.lake
             formal/Security/.lake
             formal/Proofs/*/.lake
+            formal/tools/.lake
             formal/.packages/*
             !formal/.packages/mathlib
           key: lake-formalization-${{ runner.os }}-${{ hashFiles('formal/**/lean-toolchain', 'formal/**/lake-manifest.json', 'formal/**/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean') }}
@@ -93,6 +94,17 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The guests of 8, 128 and 400 signatures from leanVM 179bd99f's unified aggregation guest, as bench.sh prepares them.
+      - name: Prepare the guests
+        run: |
+          git init -q target/bench/leanvm.git
+          git -C target/bench/leanvm.git fetch -q --depth 1 https://github.com/leanEthereum/leanVM \
+            179bd99feaee0950bfd694c710d404fdece4d9a2
+          sh mobile/e2e/stock-guest/prepare.sh target/bench/leanvm.git
+          cargo build --release --locked --manifest-path mobile/e2e/stock-guest/Cargo.toml --target-dir target \
+            --bin guest
+          mkdir -p target/bench/guests
+          for n in 8 128 400; do target/release/guest $n 1 target/bench/guests/xmss$n.guest; done
       - name: Build and check (check-all.sh proofs vectors)
         working-directory: formal
         run: ./check-all.sh proofs vectors
@@ -104,6 +116,7 @@ jobs:
             formal/Spec/.lake
             formal/Security/.lake
             formal/Proofs/*/.lake
+            formal/tools/.lake
             formal/.packages/*
             !formal/.packages/mathlib
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}

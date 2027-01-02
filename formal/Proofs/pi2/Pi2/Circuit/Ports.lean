@@ -100,10 +100,10 @@ def ZeroPorts (c : Layout.Circuit) (w : Nat → K) : Prop :=
   ∀ J < c.ports.length, ∀ l < 3, ((c.ports.getD J default).source = .zero ∨ (c.ports.getD J default).source = .pad) →
     portLimb c w J l = 0
 
-/-- **π1's zero checks hold** on the expanded graph's values: each zero check's image is `0`, given the zero ports
+/-- **The zero checks hold** on the expanded graph's values: each zero check's image is `0`, given the zero ports
 zero and every live node holding its value. -/
-theorem zeroPorts_sound (hok : F.ok c = true) (hw : Satisfied c w) {graph : Spec.Pi1.Graph}
-    (hz : zeroPortsOk c F tr graph = true) (hzp : ZeroPorts c w) {iv P S : Spec.Bytes} {X : Array Spec.Pi1.Value}
+theorem zeroPorts_sound (hok : F.ok c = true) (hw : Satisfied c w) {graph : Spec.Record.Graph}
+    (hz : zeroPortsOk c F tr graph = true) (hzp : ZeroPorts c w) {iv P S : Spec.Bytes} {X : Array Spec.Record.Value}
     (hX : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] → X[x]! = Id.run
       ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P S X))
     (hn : ∀ x < tr.nodes.size, tr.live.getD x false = true → NodeOk (F.val c w) tr X x) :

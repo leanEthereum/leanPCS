@@ -1,7 +1,6 @@
 module
 
 public import Pi2.Complete.Algebra.Claims
-import Pi1.Complete.Sync
 import Base.Facts
 import Pi2.Complete.Algebra.BadT
 import Pi2.Complete.Algebra.Honest
@@ -127,9 +126,9 @@ theorem streamOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {str
     let r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
     let st3 := kg g (st1 ++ comBytes qCom.commitment)
     wCom.words = stackOf _ (wWordsOf inst.circuit w) ∧
-      qCom.words = stackOf _ (qWordsOf inst.circuit w (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)) ∧
+      qCom.words = stackOf _ (qWordsOf inst.circuit w (Spec.Chain.challengeOf st1) (Spec.Chain.challengeAt r1 1)) ∧
       stream = reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
-        foldTail g inst claim reads w st1 (Pi1.challengeAt r1 1) st3 := by
+        foldTail g inst claim reads w st1 (Spec.Chain.challengeAt r1 1) st3 := by
   unfold streamOf at h
   dsimp only at h
   split at h
@@ -247,9 +246,9 @@ theorem algebraFacts_values : AlgebraFacts .values := by
   set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
   set r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
   set st3 := kg g (st1 ++ comBytes qCom.commitment)
-  set α := Pi1.challengeOf st1
-  set γ := Pi1.challengeAt r1 1
-  set t := Pi1.challengeOf st3
+  set α := Spec.Chain.challengeOf st1
+  set γ := Spec.Chain.challengeAt r1 1
+  set t := Spec.Chain.challengeOf st3
   set x := foldInputsOf inst.circuit w t
   -- the head
   have ehd : headOf (fun x ↦ pure (g x)) inst claim
@@ -265,7 +264,7 @@ theorem algebraFacts_values : AlgebraFacts .values := by
       (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ tailBytes x)) =
       if valuesAll inst.spec head (Spec.Pi2.foldValues x).toArray (sigmaAt x) = 0 then none
       else some (valuesReduced inst.spec head (Spec.Pi2.foldValues x).toArray (sigmaAt x)
-        (Pi1.challengeOf (kg g (st3 ++ tailBytes x)))) := by
+        (Spec.Chain.challengeOf (kg g (st3 ++ tailBytes x)))) := by
     have e := verifyWith_honest g inst hr hf hl3 claim reads hreads wCom.commitment qCom.commitment x hx
     rw [hp, ← hfn] at e
     exact e

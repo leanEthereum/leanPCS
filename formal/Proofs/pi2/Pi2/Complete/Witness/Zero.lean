@@ -5,7 +5,7 @@ public import Pi2.Complete.Witness.Honest
 /-!
 # π2's honest witness: its zero ports carry zeros
 
-On a public input and stream that π1's recorded graph accepts, the honest witness's zero and padding ports carry zero
+On a public input and stream that the recorded graph accepts, the honest witness's zero and padding ports carry zero
 limbs (`zeroPorts_honest`, `Pi2.Circuit.ZeroPorts`): a zero check's port holds its node's value (`nodes_ok`, which needs
 no zero port), zero since the graph accepts; a free element's port holds its limbs plus the packing of its free bits,
 which the plan made the limbs' bits (`pack_bits`); a padding's limbs are zero values.
@@ -15,16 +15,19 @@ which the plan made the limbs' bits (`pack_bits`); a padding's limbs are zero va
 
 namespace Pi2.Complete
 
-open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi1 Pi2.Circuit Lay LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Spec.Record Pi2.Circuit Lay LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Spec.Record Pi2.Circuit Lay LeanPcs.Field
 
 /-- **An accepted run's zero checks hold.** -/
-theorem graph_zero_of_run {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : List Bytes}
+theorem graph_zero_of_run {graph : Spec.Record.Graph} {iv P S : Bytes} {claims : List Bytes}
     (h : graph.run iv P S = some claims) :
-    ∀ i ∈ graph.zero, ((valuesOf graph graph.nodes iv P S)[i]!).toE = 0 := by
-  unfold Spec.Pi1.Graph.run Spec.Pi1.Graph.runWith at h
+    ∀ i ∈ graph.zero, ((valuesOf graph graph.nodes (graph.name ++ iv) P S)[i]!).toE = 0 := by
+  unfold Spec.Record.Graph.run Spec.Record.Graph.runWith at h
   simp only [ne_eq, ite_not] at h
   split at h
-  · rw [runWith_values graph iv P S] at h
+  · rw [runWith_values graph (graph.name ++ iv) P S] at h
     simp only [Id.run_bind] at h
     split at h
     next hz =>
@@ -34,9 +37,9 @@ theorem graph_zero_of_run {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : Li
   · cases h
 
 /-- An accepted run's stream has the graph's length. -/
-theorem run_streamLen {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : List Bytes}
+theorem run_streamLen {graph : Spec.Record.Graph} {iv P S : Bytes} {claims : List Bytes}
     (h : graph.run iv P S = some claims) : S.length = graph.streamLen := by
-  unfold Spec.Pi1.Graph.run Spec.Pi1.Graph.runWith at h
+  unfold Spec.Record.Graph.run Spec.Record.Graph.runWith at h
   simp only [ne_eq, ite_not] at h
   split at h
   · assumption
@@ -79,7 +82,7 @@ theorem givensFreeOk_spec {p : Plan} {F : Flow} {tr : Trace}
 
 /-- **A checked claim's free elements are checked** (`claimOk`'s `freeOk`). -/
 theorem claimOk_free {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array InstIO} {stop : Nat → Bool}
-    {graph : Spec.Pi1.Graph} {i : Nat} {cr : ClaimRec} (h : claimOk c F tr insts stop graph i cr = true) :
+    {graph : Spec.Record.Graph} {i : Nat} {cr : ClaimRec} (h : claimOk c F tr insts stop graph i cr = true) :
     ∀ fe ∈ cr.free, ∃ x, freeOk c F tr stop fe x = true := by
   unfold claimOk at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
@@ -102,7 +105,7 @@ theorem claimOk_free {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array
 
 section Honest
 
-variable {p : Plan} {P S : Bytes} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Graph}
+variable {p : Plan} {P S : Bytes} {F : Flow} {tr : Trace} {graph : Spec.Record.Graph}
 
 /-- A given bit's plan word: the bit of the earlier value it names. -/
 theorem givenBit_word (hf : PlanFacts p F tr graph) {u v e : Nat} (hg : (givenMap p).get? u = some (.bit v e))
@@ -185,9 +188,10 @@ theorem padPort_limbs {L : Layout.Circuit} {w : Nat → K} (hok : F.ok L = true)
   rw [F.val_holds L hok hsat (portRow L J + l) hlt hne]
   exact zeroVal_val hok hsat hzv
 
-/-- **The honest witness's zero and padding ports carry zero limbs**, on a public input and stream π1's recorded
+/-- **The honest witness's zero and padding ports carry zero limbs**, on a public input and stream the recorded
 graph accepts, given the compiled circuit's check and the plan's. -/
-theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (hacc : acceptsCheck rows graph iv = true)
+theorem zeroPorts_honest {rows : Rows} {graph : Spec.Record.Graph} {iv : Bytes}
+    (hacc : acceptsCheck rows graph iv = true)
     (hf : PlanFacts (planOf rows graph iv) (runFlow rows graph iv) (runTrace rows graph iv) graph)
     {P S : Bytes} {claims : List Bytes} (hP : P.length = 32) (hrun : graph.run iv P S = some claims) :
     ZeroPorts (compileLayout rows graph iv) (hwOf (planOf rows graph iv) P S) := by
@@ -207,11 +211,12 @@ theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (ha
   have hPO := stmtPort_public hok hsat hbits hstmt
   rw [hPeq] at hPO
   have hnodes' : ∀ id < tr.nodes.size, tr.live.getD id false = true →
-      nodeCheck L F tr (runInsts rows (deployedRun rows graph iv).2) (runStop tr) iv id = true :=
+      nodeCheck L F tr (runInsts rows (deployedRun rows graph iv).2) (runStop (limbSet tr))
+        (graph.name ++ iv) id = true :=
     fun id hid hl ↦ (hnodes id hid).resolve_left (by rw [hl]; decide)
   have hNode := nodes_ok hok hsat hI hbits hPO hnodes'
   rw [hSeq] at hNode
-  have hexp := expand_sound iv P S graph (Pi1Record.ofGraph graph iv) rfl rfl hty
+  have hexp := expand_sound (graph.name ++ iv) P S graph (Recording.ofGraph graph iv) rfl rfl hty
   rw [← htn, ← htm] at hexp
   have hz := graph_zero_of_run hrun
   intro J hJ l hl hsrc

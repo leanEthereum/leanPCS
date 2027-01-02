@@ -20,7 +20,7 @@ valuation whose input bits are a secret's, and fit in `4,010,312` rows.
 namespace Membership.F0.ChiCircuit
 
 open Base.Keccak (Bits)
-open PcsCircuit (bitOf hash_congr h40_bits h40_length Secret depth xh_bits leaf_length y_length bitOf_take
+open PcsCircuit (bitOf hash_congr h40_bits S320_length Secret depth xh_bits leaf_length y_length bitOf_take
   bitOf_drop)
 
 open LeanVM.Parameters Builder
@@ -88,7 +88,7 @@ sibling first when `d`. -/
 def pairBits (N S : Nat → Bool) (d : Bool) (p : Nat) : Bool :=
   if p < 320 then (if d then S p else N p) else (if d then N (p - 320) else S (p - 320))
 
-/-- The bits of `tag32 tag ‖ data`, the data's bits `D`. -/
+/-- The first 256 bits of `tag32 tag`, then the data bits `D`. -/
 def tagMsg (tag : List UInt8) (D : Nat → Bool) (p : Nat) : Bool :=
   if p < 256 then bitOf (Spec.Frame.tag32 tag) p else D (p - 256)
 
@@ -275,7 +275,7 @@ def LevelInputs (s : Secret) (v : Nat → Bool) (ins : Array Nat) (I0 n : Nat) :
     v (ins.getD (I0 + 321 * i + 320) 0) = s.directions.testBit i
 
 theorem up_length (s : Secret) (node : List UInt8) (i : Nat) : (s.up node i).length = 40 := by
-  unfold Secret.up Spec.Membership.pair; split <;> exact h40_length _ _
+  unfold Secret.up Spec.Membership.pair; split <;> exact S320_length _
 
 /-- The node reached after `n` levels of the path is `40` bytes. -/
 theorem path_length (s : Secret) (h0 : List UInt8) (h0l : h0.length = 40) :
@@ -349,7 +349,8 @@ theorem spec_levels (s : Secret) (hsib : ∀ i < depth, (s.siblings.getD i []).l
       have h112 : 32 + (s.siblings.getD n [] ++ (List.range n).foldl s.up h0).length = 112 := by
         rw [List.length_append, hsl, hpl]
       rw [← h112]
-      refine h40_bits _ _ (by rw [List.length_append, hsl, hpl]; omega) _ (fun p hp => ?_) k hk
+      refine h40_bits Spec.Membership.nodeTag _ (by decide) (by rw [List.length_append, hsl, hpl]; omega) _
+        (fun p hp => ?_) k hk
       unfold tagMsg pairBits
       by_cases h1 : p < 256
       · rw [ite_eq_left h1, ite_eq_left h1]
@@ -365,7 +366,8 @@ theorem spec_levels (s : Secret) (hsib : ∀ i < depth, (s.siblings.getD i []).l
       have h112 : 32 + ((List.range n).foldl s.up h0 ++ s.siblings.getD n []).length = 112 := by
         rw [List.length_append, hsl, hpl]
       rw [← h112]
-      refine h40_bits _ _ (by rw [List.length_append, hsl, hpl]; omega) _ (fun p hp => ?_) k hk
+      refine h40_bits Spec.Membership.nodeTag _ (by decide) (by rw [List.length_append, hsl, hpl]; omega) _
+        (fun p hp => ?_) k hk
       unfold tagMsg pairBits
       by_cases h1 : p < 256
       · rw [ite_eq_left h1, ite_eq_left h1]
@@ -404,7 +406,7 @@ theorem wf_new : WF Builder.new :=
 
 theorem new_size : Builder.new.rows.size = publicRows := by simp [Builder.new]
 
-/-- The message `tag32 tag ‖ x` of a hash of `x`. -/
+/-- The wires read the first 256 bits of `tag32 tag` and the 256 bits of `x`. -/
 theorem msg_read {x : Array Src} (tag : List UInt8) (v : Nat → Bool) (X : List UInt8)
     (hX : ∀ k < 256, read v (x.getD k .zero) = bitOf X k) (p : Nat) (hp : p < 512) :
     read v ((tagBlock tag ++ x).getD p .zero) = tagMsg tag (bitOf X) p := by
@@ -579,7 +581,8 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
   rw [(hmo k hk).2.2 v hv, Secret.msg, Spec.Membership.msgOf]
   have h112 : 32 + (s.y ++ s.root).length = 112 := by rw [List.length_append, hyl, hrl]
   rw [← h112]
-  refine h40_bits _ _ (by rw [List.length_append, hyl, hrl]; omega) _ (fun p hp => ?_) k hk
+  refine h40_bits Spec.Membership.msgTag _ (by decide) (by rw [List.length_append, hyl, hrl]; omega) _
+    (fun p hp => ?_) k hk
   rw [hsplit]
   by_cases h1 : p < 256
   · rw [ite_eq_left h1, ite_eq_left h1]

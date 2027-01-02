@@ -5,17 +5,12 @@ public import Pi2.Sound.View
 public import PcsUse.Sponge
 
 /-!
-# π2's soundness off two events
+# π2's soundness: the view and the bad challenge
 
-An accepted outcome of the finer traced experiment has a **view** (`Viewed`): the setups, the PIOP's input, π2's
-public input, the verifier's chain and reduction, the openings' verdicts. Two events bound π2 failing
-(`fails_imp`):
-
-* `PcsBreak`: the frame is accepted with π2's claims declared last, and they do not hold of the words leanPCS's
-  extractor reads at `W` and `Q` (and the setup's honest words, `ClaimsHold`);
-* `ChainHit bad`: the frame is accepted, the words are extracted, and a challenge of the chain falls in its bad set.
-
-Off both, `Algebra` gives π2's part (`good_of`).
+What the verifier saw of an accepted outcome (`ViewF`): the setups, the PIOP's input, π2's public input, the verifier's
+chain and reduction, the openings' verdicts. The head's facts (`headFacts`), the fold's view of the chain's results
+(`viewValues_results`, `viewBlock_results`), and a challenge in its bad set off the chain's rates (`badHit`), at `W`'s
+and `Q`'s commitments of a reduction (`wCommit`, `qCommit`).
 -/
 
 @[expose] public section
@@ -23,7 +18,9 @@ Off both, `Algebra` gives π2's part (`good_of`).
 namespace Pi2.Sound
 
 open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
-open Security.Recursion (Setup Adversary StreamCells deployments instanceAt reduceOf statementOf)
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup)
 open PcsUse (Always)
 
 /-! ## The view of an accepted outcome -/
@@ -41,27 +38,6 @@ structure ViewF where
 /-- The view's stream: the PIOP's input past the claim. -/
 def ViewF.stream (v : ViewF) : Bytes := v.input.drop claimBytesLen
 
-/-- **An outcome's view**: its setups, the PIOP's input and the frame's statement, π2's public input, the chain the
-verifier ran and its reduction, the statement the contract returned the frame's, and the block's verdict. -/
-def Viewed (fold : Fold) (d : Spec.Recursion.Deployment) (o : OutcomeF) (v : ViewF) : Prop :=
-  o.setup = some v.st ∧ Spec.Frame.piopInput o.attempt.data = some v.input ∧
-    Spec.Frame.statement o.attempt.data = some v.statement ∧
-    publicInputOf (v.input.take claimBytesLen) = some v.publicInput ∧
-    o.reads = some ⟨some v.chain, some v.reduced, some v.verdicts⟩ ∧
-    v.chain.seedMsg = fold.name ++ (instanceAt d v.st).iv ++ v.input.take claimBytesLen ∧
-    v.chain.segs = segs v.stream 0 0 (blocksOf fold) ∧
-    verifyCore fold (instanceAt d v.st).spec (statementWords v.publicInput) v.stream v.chain.rates =
-      some v.reduced ∧
-    statementOf (instanceAt d v.st) v.reduced = v.statement ∧ blockOk v.statement o.attempt.openings v.verdicts
-
-/-- **The finer reads are the verifier's**: a reduction read comes with the chain it was read off. -/
-def ReadsOk (fold : Fold) (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
-  ∀ st input r R, o.setup = some st → Spec.Frame.piopInput o.attempt.data = some input → o.reads = some r →
-    r.reduced = some R → ∃ c P, r.chain = some c ∧ publicInputOf (input.take claimBytesLen) = some P ∧
-      c.seedMsg = fold.name ++ (instanceAt d st).iv ++ input.take claimBytesLen ∧
-      c.segs = segs (input.drop claimBytesLen) 0 0 (blocksOf fold) ∧
-      verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.rates = some R
-
 export PcsUse (always_true)
 
 theorem always_reduceF (fold : Fold) (inst : Instance) (input : Bytes) :
@@ -76,84 +52,6 @@ theorem always_reduceF (fold : Fold) (inst : Instance) (input : Bytes) :
   next P hP =>
     refine PcsUse.always_bind (always_true _) fun seed _ ↦ PcsUse.always_bind (always_true _) fun sts _ ↦ ?_
     exact fun R h ↦ ⟨_, P, rfl, hP, rfl, rfl, h⟩
-
-theorem always_acceptsF (fold : Fold) (d : Spec.Recursion.Deployment) (st : Setup)
-    (attempt : Security.Frame.Attempt) :
-    Always (acceptsF fold d st attempt) fun reads ↦ ∀ input r R, Spec.Frame.piopInput attempt.data = some input →
-      reads = some r → r.reduced = some R → ∃ c P, r.chain = some c ∧
-        publicInputOf (input.take claimBytesLen) = some P ∧
-        c.seedMsg = fold.name ++ (instanceAt d st).iv ++ input.take claimBytesLen ∧
-        c.segs = segs (input.drop claimBytesLen) 0 0 (blocksOf fold) ∧
-        verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.rates = some R := by
-  unfold acceptsF
-  split
-  next input statement hin hst =>
-    refine PcsUse.always_bind (always_reduceF fold _ input) fun p hp ↦ ?_
-    obtain ⟨chain, r⟩ := p
-    have key : ∀ (r' : ReadsF), r'.chain = chain → r'.reduced = r → ∀ input' r'' R,
-        Spec.Frame.piopInput attempt.data = some input' → some r' = some r'' → r''.reduced = some R →
-        ∃ c P, r''.chain = some c ∧ publicInputOf (input'.take claimBytesLen) = some P ∧
-          c.seedMsg = fold.name ++ (instanceAt d st).iv ++ input'.take claimBytesLen ∧
-          c.segs = segs (input'.drop claimBytesLen) 0 0 (blocksOf fold) ∧
-          verifyCore fold (instanceAt d st).spec (statementWords P) (input'.drop claimBytesLen) c.rates =
-            some R := by
-      intro r' hc hr input' r'' R hin' he hR
-      rw [hin] at hin'
-      cases hin'
-      cases he
-      rw [hr] at hR
-      obtain ⟨c, P, h1, h2⟩ := hp R hR
-      exact ⟨c, P, by rw [hc]; exact h1, h2⟩
-    dsimp only
-    rcases r with _ | reduced
-    · exact key ⟨chain, none, none⟩ rfl rfl
-    · dsimp only
-      split
-      · exact PcsUse.always_bind (always_true _) fun vs _ ↦ key ⟨chain, some reduced, some vs⟩ rfl rfl
-      · exact key ⟨chain, some reduced, none⟩ rfl rfl
-  · exact fun _ _ _ _ h ↦ by cases h
-
-/-- **The finer reads are the verifier's**, on every path of the finer traced experiment. -/
-theorem always_readsOk (fold : Fold) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
-    (adversary : Adversary) : Always (experimentF fold d program adversary) (ReadsOk fold d) := by
-  unfold experimentF
-  refine PcsUse.always_bind (always_true _) fun s _ ↦ ?_
-  rcases s with _ | st
-  · exact fun _ _ _ _ h ↦ by cases h
-  · refine PcsUse.always_bind (always_true _) fun q _ ↦ ?_
-    refine PcsUse.always_bind (always_acceptsF fold d st q.1) fun reads hr ↦ ?_
-    intro st' input r R hst hin hreads hR
-    cases hst
-    exact hr input r R hin hreads hR
-
-/-- **An accepted outcome whose reads are the verifier's has a view.** -/
-theorem viewed_of_accepted {fold : Fold} {d : Spec.Recursion.Deployment} {o : OutcomeF}
-    (hacc : o.coarse.accepted d = true) (hok : ReadsOk fold d o) : ∃ v, Viewed fold d o v := by
-  unfold OutcomeF.coarse TraceOutcome.accepted at hacc
-  rcases hs : o.setup with _ | st
-  · rw [hs] at hacc; cases hacc
-  rw [hs] at hacc
-  dsimp only at hacc
-  rcases hr : o.reads with _ | r
-  · rw [hr] at hacc; cases hacc
-  rw [hr] at hacc
-  rcases hR : r.reduced with _ | R
-  · simp [ReadsF.coarse, hR, verdict] at hacc
-  rcases hv : r.verdicts with _ | vs
-  · simp [ReadsF.coarse, hR, hv, verdict] at hacc
-  simp only [Option.map_some, ReadsF.coarse, hR, hv, verdict] at hacc
-  rcases hin : Spec.Frame.piopInput o.attempt.data with _ | input
-  · rw [hin] at hacc; cases hacc
-  rcases hst : Spec.Frame.statement o.attempt.data with _ | statement
-  · rw [hin, hst] at hacc; cases hacc
-  rw [hin, hst] at hacc
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hacc
-  obtain ⟨c, P, hc, hP, hseed, hsegs, hcore⟩ := hok st input r R hs hin hr hR
-  refine ⟨⟨st, input, statement, P, c, R, vs⟩, hs, hin, hst, hP, ?_, hseed, hsegs, hcore, hacc.1, hacc.2⟩
-  rw [hr]
-  obtain ⟨chain, reduced, verdicts⟩ := r
-  simp only at hc hR hv
-  rw [hc, hR, hv]
 
 /-! ## The head's facts -/
 
@@ -224,31 +122,13 @@ theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} 
   · cases h
   · exact blockFinish_head h
 
-/-! ## The events -/
+/-! ## The commitments and the bad challenge -/
 
 /-- `W`'s commitment of a reduction. -/
 def wCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes R.witnessRoot⟩
 
 /-- `Q`'s commitment of a reduction. -/
 def qCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes R.quotientRoot⟩
-
-variable (pcsExt : Security.LeanPcs.CommitmentExtractor)
-
-/-- **π2's claims hold** of the words `pcsExt` extracts at `W` and `Q` from `log`, and of the setup's words. -/
-def ClaimsHold (d : Spec.Recursion.Deployment) (log : Rpm.Log) (v : ViewF) : Prop :=
-  ∃ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) log = some W ∧
-    pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) log = some Q ∧
-    Holds W v.reduced.witness ∧ Holds (setupWords (instanceAt d v.st).circuit) v.reduced.setup ∧
-        Holds Q v.reduced.quotient
-
-/-- **π2's claims are the frame's last declared ones.** -/
-def Declared (d : Spec.Recursion.Deployment) (o : OutcomeF) (v : ViewF) : Prop :=
-  o.coarse.declared.drop (o.coarse.declared.length - ((instanceAt d v.st).claims v.reduced).length) =
-    (instanceAt d v.st).claims v.reduced
-
-/-- **leanPCS breaks**: an accepted frame declares π2's claims last, and they do not hold of the extracted words. -/
-def PcsBreak (fold : Fold) (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
-  o.coarse.accepted d = true ∧ ∃ v, Viewed fold d o v ∧ Declared d o v ∧ ¬ ClaimsHold pcsExt d o.log v
 
 /-- **A challenge in its bad set**, off the chain's rates. -/
 def badHit (fold : Fold) (bad : BadSets) (inst : Instance) (statement : List E) (s : Bytes) (sts : List Bytes)
@@ -269,89 +149,6 @@ def badHit (fold : Fold) (bad : BadSets) (inst : Instance) (statement : List E) 
         bad.x inst bv.head.scalars W bv.head.alpha bv.head.gamma Q bv.head.t bv.c bv.x ∨
         bad.rhoBlock inst bv.head.scalars W bv.head.alpha bv.head.gamma Q bv.head.t bv.c bv.x bv.b bv.rho
     | none => False
-
-/-- **A challenge falls in its bad set**: an accepted frame, the words extracted at `W` and `Q`, a challenge of the
-verifier's chain in its bad set. -/
-def ChainHit (fold : Fold) (bad : BadSets) (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
-  o.coarse.accepted d = true ∧ ∃ v W Q, Viewed fold d o v ∧
-    pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W ∧
-    pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) o.log = some Q ∧
-    badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.rates W Q
-
-/-! ## Off the events, π2's part -/
-
-variable {pcsExt}
-
-theorem pi2Extractor_eq {cells : StreamCells} {fold : Fold} {d : Spec.Recursion.Deployment} {o : OutcomeF}
-    {v : ViewF} (hv : Viewed fold d o v) (hsh : Shaped fold (instanceAt d v.st)) (hlen : 160 ≤ v.stream.length)
-    (hw : wCommit v.reduced = ⟨Spec.LeanPcs.digestOfBytes (slice v.stream 120 136 ++ slice v.stream 136 160)⟩)
-    {W : WWords (instanceAt d v.st)}
-    (hW : pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W) :
-    Security.Recursion.pi2Extractor cells pcsExt d v.st o.attempt o.log =
-      pi1StreamOf (cells d v.st.pi1) (positionValues (instanceAt d v.st).circuit.logN W.toList) := by
-  obtain ⟨-, hin, -, hP, -⟩ := hv
-  obtain ⟨htr, -, -⟩ := frame_parts hin hP
-  unfold Security.Recursion.pi2Extractor
-  simp only [htr, Option.bind]
-  rw [witnessCommitment_eq _ hsh.hReads (v.input.drop claimBytesLen) hlen]
-  simp only [ViewF.stream] at hw
-  rw [← hw]
-  simp only [hW]
-
-/-- **Off the events, `Algebra` gives π2's part.** -/
-theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algebra fold cells bad)
-    {d : Spec.Recursion.Deployment} (hd : d ∈ deployments fold) {o : OutcomeF} {v : ViewF}
-    (hv : Viewed fold d o v) (hc : ClaimsHold pcsExt d o.log v)
-    (hnb : ∀ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W →
-      pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) o.log = some Q →
-      ¬ badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.rates W Q) :
-    Pi2Good cells pcsExt d o.coarse := by
-  obtain ⟨W, Q, hW, hQ, hhW, hhS, hhQ⟩ := hc
-  have hnb' := hnb W Q hW hQ
-  have hv' := hv
-  obtain ⟨hs, hin, -, hP, hreads, -, -, hcore, -, -⟩ := hv'
-  obtain ⟨-, hpub, hPlen⟩ := frame_parts hin hP
-  have hsh := alg.shaped hd v.st
-  have hred : o.coarse.reduced = some v.reduced := by
-    simp [OutcomeF.coarse, TraceOutcome.reduced, hreads, ReadsF.coarse]
-  unfold verifyCore at hcore
-  split_ifs at hcore with hlen
-  cases fold with
-  | values =>
-    obtain ⟨vv, hvv, hhead, hsize⟩ := viewValues_results (statementWords v.publicInput) v.stream v.chain.rates
-    simp only [coreOf, coreValues, blocksOf, hvv, Option.bind_some] at hcore
-    split_ifs at hcore with hall
-    have hR : v.reduced = valuesReduced (instanceAt d v.st).spec vv.head vv.a vv.sigmaT vv.rho :=
-      (Option.some.inj hcore).symm
-    have hl : v.stream.length = 416 := hlen.symm
-    have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) vv.head.alpha vv.head.gamma
-      vv.head.t
-    rw [← hhead] at HF
-    simp only [badHit, hvv, not_or] at hnb'
-    obtain ⟨C, hrun, hC, hH⟩ := alg.values rfl d hd v.st v.publicInput vv.head vv.a vv.sigmaT vv.rho W Q hPlen
-      HF.hashes HF.hashLen HF.scalars HF.roots (by rw [hsize]; rfl) hall (hR ▸ hhW) (hR ▸ hhS) (hR ▸ hhQ)
-      hnb'.1 hnb'.2.1 hnb'.2.2.1 hnb'.2.2.2
-    refine ⟨v.st, v.reduced, C, hs, hred, ?_, hC, by rw [hR]; exact hH⟩
-    simp only [OutcomeF.coarse]
-    rw [hpub, pi2Extractor_eq hv hsh (by omega) (by rw [hR]; simp only [wCommit, valuesReduced, HF.wRoot])
-      hW]
-    exact hrun
-  | block =>
-    obtain ⟨bv, hbv, hhead⟩ := viewBlock_results (statementWords v.publicInput) v.stream v.chain.rates
-    simp only [coreOf, coreBlock, blocksOf, hbv, Option.bind_some] at hcore
-    have hl : v.stream.length = 680 := hlen.symm
-    have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) bv.head.alpha bv.head.gamma
-      bv.head.t
-    rw [← hhead] at HF
-    obtain ⟨hhash, hwr, -⟩ := blockTail_head hcore
-    simp only [badHit, hbv, not_or] at hnb'
-    obtain ⟨C, hrun, hC, hH⟩ := alg.block rfl d hd v.st v.publicInput bv.head bv.c bv.x bv.b bv.rho v.reduced W Q
-      hPlen HF.hashes HF.hashLen HF.scalars HF.roots hcore hhW hhS hhQ
-      hnb'.1 hnb'.2.1 hnb'.2.2.1 hnb'.2.2.2.1 hnb'.2.2.2.2
-    refine ⟨v.st, v.reduced, C, hs, hred, ?_, hC, by rw [hhash]; exact hH⟩
-    simp only [OutcomeF.coarse]
-    rw [hpub, pi2Extractor_eq hv hsh (by omega) (by simp only [wCommit, hwr, HF.wRoot]) hW]
-    exact hrun
 
 end Pi2.Sound
 

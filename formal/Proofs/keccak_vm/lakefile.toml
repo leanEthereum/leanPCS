@@ -1,4 +1,4 @@
-# The Keccak VM (leanVM `42422001` with a `SHA3` table): the arithmetization, the `SHA3` flushes, the Keccak-f block.
+# The parts of the Keccak VM's arithmetization (leanVM `42422001`) that π1's package reads.
 name = "eip-keccak-vm"
 version = "0.1.0"
 defaultTargets = ["KeccakVmProofs"]
@@ -75,9 +75,3 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 name = "KeccakVmProofs"
 # The package and its axiom audit (`KeccakVmProofs/Axioms.lean`, `Base.AxiomAudit`).
 roots = ["KeccakVmProofs", "KeccakVmProofs.Axioms"]
-
-# Evaluations of the Keccak-f block against the Rust (`crates/leanvm/statement/tests/lean_keccak_block.rs`) and of its
-# honest column: `#guard`s, checked when the library builds.
-[[lean_lib]]
-name = "KeccakVmProofsTest"
-globs = ["KeccakVmProofsTest.+"]

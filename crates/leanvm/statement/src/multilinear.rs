@@ -1,6 +1,6 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/multilinear.rs:
 // the same functions on a generic `Scalar`, without the table-driven `Scaler` (a speed-up of the native code, not a
-// different computation) and `multilinear_eval` (unused here). MIT OR Apache-2.0; see AGENTS.md.
+// different computation), `multilinear_eval`, `log2_ceil` and `eq_eval` (unused here). MIT OR Apache-2.0; see AGENTS.md.
 //! Multilinear helpers.
 
 use crate::scalar::Scalar;
@@ -19,19 +19,6 @@ pub fn eq_kernel<S: Scalar>(point: &[S]) -> Vec<S> {
     out
 }
 
-pub fn log2_ceil(value: u64) -> usize {
-    (64 - value.saturating_sub(1).leading_zeros()) as usize
-}
-
-pub fn eq_eval<S: Scalar>(left: &[S], right: &[S]) -> S {
-    assert_eq!(left.len(), right.len());
-    let mut result = S::one();
-    for (&x, &y) in left.iter().zip(right) {
-        result *= S::one() + x + y;
-    }
-    result
-}
-
 pub fn dot<S: Scalar>(left: &[S], right: &[S]) -> S {
     assert_eq!(left.len(), right.len());
     let mut result = S::zero();
@@ -44,4 +31,9 @@ pub fn dot<S: Scalar>(left: &[S], right: &[S]) -> S {
 /// A polynomial at `point`, by Horner over its coefficients, constant first.
 pub fn poly_eval<S: Scalar>(coefficients: &[S], point: S) -> S {
     coefficients.iter().rev().fold(S::zero(), |acc, &c| acc * point + c)
+}
+
+/// The value on a stack extended by zero in the coordinates of `tail`.
+pub fn extend<S: Scalar>(value: S, tail: &[S]) -> S {
+    tail.iter().fold(value, |a, &x| a * (S::one() + x))
 }

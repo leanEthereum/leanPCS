@@ -8,12 +8,10 @@ import LeanPcs.OpenPruned
 public import LeanPcs.Sound.PcsExtractor
 
 /-!
-# leanPCS's break, split
+# The claims a verified reduction declares
 
-A leanPCS break (`PcsBreak`) is an accepted frame with one of its last three openings (π2's own claims) whose claim
-is not extracted (`OpeningsBroken`) or a setup whose honest words are not extracted (`SetupNotExtracted`)
-(`pcsBreak_imp`): π2's three declared claims are the last three openings, leanPCS's claims (`claimBytesOf_eq`) of
-their stacks' variables (`verifyCore_facts`).
+π2's three declared claims are leanPCS's claims (`claimBytesOf_eq`) of `W`'s and `Q`'s roots of `40` bytes at their
+stacks' variables (`verifyCore_facts`); the fold's shapes are valid (`valid_fold`).
 -/
 
 @[expose] public section
@@ -21,7 +19,9 @@ their stacks' variables (`verifyCore_facts`).
 namespace Pi2.Sound
 
 open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
-open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Security.Recursion (Setup Adversary)
 
 /-- **The claims of a reduction the verifier read off a chain**: `W`'s and `Q`'s roots of `40` bytes, the points of
 their stacks' variables. -/
@@ -62,83 +62,10 @@ theorem verifyCore_facts {fold : Fold} {spec : VerifierSpec} (hn : spec.logN = f
     · rw [hqr, HF.qRoot, List.length_append, length_slice (by omega) (by omega),
         length_slice (by omega) (by omega)]
 
-/-- An accepted frame with one of its last three openings whose claim leanPCS's extractor does not extract. -/
-def OpeningsBroken (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
-  o.coarse.accepted d = true ∧ ∃ op ∈ o.attempt.openings.drop (o.attempt.openings.length - 3),
-    ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor o.log op.1
-
-/-- The setup's honest words are not what leanPCS's extractor reads under its commitment. -/
-def SetupNotExtracted (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
-  ∃ st, o.setup = some st ∧ LeanPcs.pcsExtractor (instanceAt d st).circuit.setupShape (instanceAt d st).setup o.log ≠
-    some (setupWords (instanceAt d st).circuit)
-
 /-- The shapes of `W`'s and `Q`'s commitments are valid at either fold. -/
 theorem valid_fold (fold : Fold) : Spec.LeanPcs.ValidSize (foldLogN fold) ∧
     Spec.LeanPcs.ValidSize (foldLogN fold + 4) := by
   cases fold <;> decide
-
-/-- **A leanPCS break is one of the two events.** -/
-theorem pcsBreak_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algebra fold cells bad)
-    {d : Spec.Recursion.Deployment} (hd : d ∈ deployments fold) {o : OutcomeF}
-    (h : PcsBreak LeanPcs.pcsExtractor fold d o) : OpeningsBroken d o ∨ SetupNotExtracted d o := by
-  obtain ⟨hacc, v, hv, hdecl, hnc⟩ := h
-  by_contra hno
-  simp only [not_or] at hno
-  obtain ⟨hA, hB⟩ := hno
-  have hv' := hv
-  obtain ⟨hs, -, -, -, -, -, -, hcore, -, -⟩ := hv'
-  have hn : (instanceAt d v.st).spec.logN = foldLogN fold := alg.hLogN d hd v.st
-  obtain ⟨hwr, hqr, hlw, hls, hlq⟩ := verifyCore_facts hn (alg.shaped hd v.st).hLogRow hcore
-  have hcl : (instanceAt d v.st).claims v.reduced =
-      [claimBytesOf v.reduced.witnessRoot v.reduced.witness,
-        claimBytesOf (Spec.LeanPcs.digestBytes (instanceAt d v.st).setup.root) v.reduced.setup,
-        claimBytesOf v.reduced.quotientRoot v.reduced.quotient] := by
-    simp [Instance.claims, alg.hCalls d hd v.st]
-  have hext : ∀ c ∈ (instanceAt d v.st).claims v.reduced, PcsUse.ClaimExtracted LeanPcs.pcsExtractor o.log c := by
-    intro c hc
-    have h3 : ((instanceAt d v.st).claims v.reduced).length = 3 := by rw [hcl]; rfl
-    rw [← hdecl, h3] at hc
-    change c ∈ (o.attempt.openings.map Prod.fst).drop ((o.attempt.openings.map Prod.fst).length - 3) at hc
-    rw [List.length_map, ← List.map_drop] at hc
-    obtain ⟨op, hop, rfl⟩ := List.mem_map.mp hc
-    by_contra hne
-    exact hA ⟨hacc, op, hop, hne⟩
-  have hN : (instanceAt d v.st).circuit.logN = foldLogN fold := hn
-  have hvW := (valid_fold fold).1
-  have hvQ := (valid_fold fold).2
-  have hshW : (instanceAt d v.st).circuit.witnessShape = foldLogN fold := by
-    simp only [Circuit.witnessShape, stackVars, hN, minLogStack]
-    cases fold <;> rfl
-  have hshS : (instanceAt d v.st).circuit.setupShape = foldLogN fold := by
-    simp only [Circuit.setupShape, stackVars, hN, minLogStack]
-    cases fold <;> rfl
-  have hshQ : quotientShape (instanceAt d v.st).circuit = foldLogN fold + 4 := by
-    simp only [quotientShape, stackVars, hN, minLogStack]
-    cases fold <;> rfl
-  have hlW : v.reduced.witness.1.length = (instanceAt d v.st).circuit.witnessShape := by
-    rw [hlw, hn, hshW]
-  have hlS : v.reduced.setup.1.length = (instanceAt d v.st).circuit.setupShape := by
-    rw [hls, hn, hshS]
-  have hlQ : v.reduced.quotient.1.length = (quotientShape (instanceAt d v.st).circuit) := by
-    rw [hlq, hn, hshQ]
-  have vW : Spec.LeanPcs.ValidSize (instanceAt d v.st).circuit.witnessShape := by
-    rw [hshW]; exact hvW
-  have vS : Spec.LeanPcs.ValidSize (instanceAt d v.st).circuit.setupShape := by
-    rw [hshS]; exact hvW
-  have vQ : Spec.LeanPcs.ValidSize (quotientShape (instanceAt d v.st).circuit) := by
-    rw [hshQ]; exact hvQ
-  obtain ⟨W, hW, hhW⟩ := extracted_of hwr hlW vW (hext _ (by rw [hcl]; simp))
-  obtain ⟨S, hS, hhS⟩ :=
-      extracted_of (LeanPcs.digestBytes_length (instanceAt d v.st).setup.root) hlS vS (hext _ (by rw [hcl]; simp))
-  obtain ⟨Q, hQ, hhQ⟩ := extracted_of hqr hlQ vQ (hext _ (by rw [hcl]; simp))
-  rw [LeanPcs.digestOfBytes_digestBytes] at hS
-  have hSw : LeanPcs.pcsExtractor (instanceAt d v.st).circuit.setupShape (instanceAt d v.st).setup o.log =
-      some (setupWords (instanceAt d v.st).circuit) := by
-    by_contra hne
-    exact hB ⟨v.st, hs, hne⟩
-  have hSe : S = setupWords (instanceAt d v.st).circuit := Option.some.inj (hS.symm.trans hSw)
-  subst hSe
-  exact hnc ⟨W, Q, hW, hQ, hhW, hhS, hhQ⟩
 
 end Pi2.Sound
 

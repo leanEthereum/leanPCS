@@ -11,7 +11,7 @@ public import Pi2.Eval.Circuit.Lin
 # π2's compiled circuit: values as linear forms of other values
 
 Most of the compiler's units are linear: copies, XORs, packings (Horner by windows), the `e-add` units, the
-constants (`crates/leanvm/rec/src/circuit/{units,keccak}.rs`). `Flow.linOf` reads a value's word as a linear form
+constants (`crates/leanvm/rec_2/src/circuit/{units,keccak}.rs`). `Flow.linOf` reads a value's word as a linear form
 over other values, through the producers' formulas, as far as they are linear (a quadratic formula, a free value or a
 value of `stop` is a leaf, an *atom*); on any satisfying witness the form evaluates to the value's word
 (`linOf_eval`). Two forms are compared after sorting their terms (`linEq`, sound by `linEq_eval`). A free bit is

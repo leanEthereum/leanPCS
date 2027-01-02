@@ -1,0 +1,28 @@
+--- a/crates/aggregation/src/lib.rs
++++ b/crates/aggregation/src/lib.rs
+@@ -68,7 +68,7 @@
+ pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
+ pub use error::AggregateError;
+ pub use guest::unified_guest;
+-pub use node::aggregate;
++pub use node::{FIXTURE, aggregate};
+ pub use proof::AggregateProof;
+ 
+ /// The most children of a node.
+--- a/crates/aggregation/src/node.rs
++++ b/crates/aggregation/src/node.rs
+@@ -357,6 +357,7 @@
+         forge(&mut hints);
+     }
+     let public_input = statement_digest(&claims, &defer).map(|x| to_scalar(&x));
++    *FIXTURE.lock().unwrap() = Some((Hints(hints.0.clone()).witness(), public_input));
+     let (proof, stats) =
+         TieredProver::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
+             tracing::debug!(%error, "proving failed");
+@@ -375,3 +376,6 @@
+     raw.dedup_by_key(|(pk, message, _)| (*pk, *message));
+     raw.iter().map(|(pk, message, _)| (*pk, *message)).collect()
+ }
++
++/// The witness and public input of the last node `aggregate` proved, which `stock-guest` writes as a guest.
++pub static FIXTURE: Mutex<Option<(Vec<(String, Vec<Vec<verifier::E>>)>, [verifier::E; 2])>> = Mutex::new(None);

@@ -8,14 +8,11 @@ import Pi2.Sound.Bound
 import PcsUse.Honest
 
 /-!
-# π2's soundness in the recursion
+# π2's soundness bound, term by term
 
-π2 failing is one of its own three openings not extracted (`Pr_openingsBroken_le`, proved: leanPCS's extraction of
-the frame's last three openings), a setup whose honest words are not extracted (`2^-119`, charged within the
-openings' share of the `2^42` calls), or a challenge in its bad set. **`pi2Sound_of`**: with
-`Algebra` (π2's PIOP on the compiled circuit) and the games' two bounds (`Needs`: the setup's honest words extracted,
-`setupBound`, proved in `NeedsSetup`; the chain's challenges off their bad sets, `chainBound`, proved in `ChainEnd`),
-π2's soundness `Pi2Sound fold cells LeanPcs.pcsExtractor` at `pi2Bound fold Q` (`bounds_le`).
+π2 failing is one of its own three openings not extracted (leanPCS's extraction of the frame's last three openings),
+a setup whose honest words are not extracted (`setupBound`: `2^-119`, charged within the openings' share of the `2^42`
+calls), or a challenge in its bad set (`chainBound`). **`bounds_le`**: the three terms add up below `pi2Bound fold Q`.
 -/
 
 @[expose] public section
@@ -25,30 +22,18 @@ open Security
 namespace Pi2.Sound
 
 open Spec Spec.Pi2
-open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
+open Security.Recursion (Setup Adversary pi2Bound pi2RoundError)
 
-/-- **The setup's bound**: π2's setup's honest words extracted from the setups' own log
-(`PcsUse.honest_extracted_of`: π1's commitment's `2^40` calls before π2's, π2's commitment's `2^22` and its honest
-opening's `2^31`, `setupCosts`; below `2^-119`), then from the log of the setups and the adversary (no bad step and no
-fresh answer in `PcsUse.stableBad`: `PcsUse.capBad_le`, `PcsUse.fresh_le` on their `2^41 + Q` calls). -/
+/-- **The setup's bound**: π2's setup's honest words extracted from the setups' own log (`PcsUse.honest_extracted_of`:
+the first commitment's `2^40` calls before π2's, π2's commitment's `2^22` and its honest opening's `2^31`, `setupCosts`;
+below `2^-119`), then from the log of the setups and the adversary (no bad step and no fresh answer in
+`PcsUse.stableBad`: `PcsUse.capBad_le`, `PcsUse.fresh_le` on their `2^41 + Q` calls). -/
 def setupBound (Q : Nat) : Rat := 1 / 2 ^ 119 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 318
 
 /-- **The chain's bound**: bad sets of at most `2^29 + 2^15` challenges a call (`Pi2.Sound.chainSum_le`: the rounds
 over two words a commitment, `2^29 + 2^14`; a leaf's start and the stream's answers), and the collisions. -/
 def chainBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 42) * (2 ^ 29 + 2 ^ 15) / 2 ^ 192 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 316
-
-/-- **What the games must still bound**, below `2^158` calls, at leanPCS's extractor. -/
-structure Needs (fold : Fold) (bad : BadSets) : Prop where
-  /-- π2's setup's honest words are what leanPCS's extractor reads under its commitment. -/
-  setup : ∀ d ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
-    Budget adversary Q → Q < 2 ^ 158 →
-    Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (SetupNotExtracted d) ≤ setupBound Q
-  /-- The chain's challenges miss their bad sets, the words extracted at the roots before them. -/
-  chain : ∀ d ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
-    Budget adversary Q → Q < 2 ^ 158 →
-    Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (ChainHit LeanPcs.pcsExtractor fold bad d) ≤
-      chainBound Q
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
@@ -87,21 +72,6 @@ theorem bounds_le (fold : Fold) (Q : Nat) :
     have hc : (0 : Rat) ≤ 1 / 2 ^ 315 - 3 / 2 ^ 319 - 1 / 2 ^ 318 - 1 / 2 ^ 316 := by norm_num
     linarith [mul_nonneg (sq_nonneg A) hc]
   linarith [hE, h1, hsq]
-
-/-- **π2's soundness in the recursion**, from `Algebra` and the games' two remaining bounds. -/
-theorem pi2Sound_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algebra fold cells bad)
-    (needs : Needs fold bad) : Pi2Sound fold cells LeanPcs.pcsExtractor := by
-  intro d hd program adversary Q hb
-  by_cases hQ : Q < 2 ^ 158
-  · rw [Pr_traced (fun st ↦ alg.shaped hd st)]
-    refine (PcsUse.Pr_run_le_of_always (always_readsOk fold d program adversary)
-      (q := fun o ↦ (OpeningsBroken d o ∨ SetupNotExtracted d o) ∨ ChainHit LeanPcs.pcsExtractor fold bad d o)
-      fun o hok h ↦ (fails_imp alg hd hok h).imp_left (pcsBreak_imp alg hd)).trans ?_
-    refine (PcsUse.Pr_or_le _ _ _).trans ((add_le_add (PcsUse.Pr_or_le _ _ _) le_rfl).trans ?_)
-    exact (add_le_add (add_le_add (Pr_openingsBroken_le (fun st ↦ alg.shaped hd st) program adversary hb)
-      (needs.setup d hd program adversary Q hb hQ)) (needs.chain d hd program adversary Q hb hQ)).trans
-      (bounds_le fold Q)
-  · exact (PcsUse.Honest.Pr_le_one _ _).trans (one_le_pi2Bound fold hQ)
 
 end Pi2.Sound
 

@@ -157,7 +157,7 @@ theorem two_pow_n : 2 ^ n = 64 * 2 ^ inLane n := by
   have := seven_le_inLane hn
   rw [show (64 : Nat) = 2 ^ 6 from rfl, ← pow_add]
   congr 1
-  simp only [inLane, laneFold] at this ⊢
+  simp only [inLane, LeanVM.Parameters.Whir.initialFold] at this ⊢
   omega
 
 theorem count_le_of_mem_wDraws_snd {e : Nat × UInt64 × Nat} (he : e ∈ (wDraws n).2) :

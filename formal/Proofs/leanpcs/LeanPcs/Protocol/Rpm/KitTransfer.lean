@@ -1,5 +1,5 @@
 /-
-  LeanPcs.Protocol.Rpm.KitTransfer
+  Security.Middle.Protocol.Rpm.KitTransfer
 
   The transfer from the random-permutation model to the two-oracle random-oracle model, for any
   sponge hash over Keccak-f[1600] (`SpongeKit`) and any computation over its calls that follows
@@ -14,9 +14,6 @@ import Common.RomComm
 import VCVio.EvalDist.Monad.Basic
 
 @[expose] public section
-
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
 
 /-!
 # The transfer, for any sponge hash
@@ -66,12 +63,15 @@ variable {D Dg E : Type} [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E]
 variable {α β : Type}
 
 include K in
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [SampleableType Dg] [SampleableType E] [SampleableType D] in
 theorem card_state : Fintype.card (Common.SpState Dg E Common.KCap) = 2 ^ 1600 := by
   rw [← card_keccakState]
   exact Fintype.card_congr K.state.symm
 
 /-! ## The duplex discipline on split states -/
 
+omit [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg] [SampleableType E]
+  [SampleableType D] in
 /-- An admissible permutation call on lanes is admissible on split states. -/
 theorem admissible_state (hK : K.Laws) {hist : List KeccakState} {x : KeccakState}
     (h : LeanVM.RpmVcv.AdmissibleVm hist x) :
@@ -84,6 +84,7 @@ theorem admissible_state (hK : K.Laws) {hist : List KeccakState} {x : KeccakStat
   · right
     exact ⟨K.state y, List.mem_map_of_mem hy, hK.keep x y h⟩
 
+omit [Fintype Dg] [Fintype E] [SampleableType D] in
 /-- **The discipline on lanes is the discipline on split states**: a computation over the calls
 whose permutation calls follow the duplex discipline on lanes, read on split states, follows
 `Common`'s duplex discipline. -/
@@ -106,6 +107,8 @@ theorem duplex_toRHF (hK : K.Laws) (V : OracleComp (CallsOf D) β) (hist : List 
       rw [List.map_cons, Equiv.apply_symm_apply] at this
       exact this
 
+omit [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg] [SampleableType E]
+  [SampleableType D] in
 /-- A map keeps the duplex discipline. -/
 theorem duplex_map (f : α → β) (X : OracleComp (HFSpecOf Dg E) α)
     (hist : List (Common.SpState Dg E Common.KCap))
@@ -134,6 +137,8 @@ abbrev gameCost : (D2SpecOf Dg E).Domain → ℕ := Common.queryCost2 (Dg := Dg)
 abbrev advCost : (RSpecOf Dg E).Domain → ℕ :=
   Common.queryCost (Dg := Dg) (St := Common.SpState Dg E Common.KCap) K.pad
 
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg]
+  [SampleableType E] [SampleableType D] in
 theorem isWeightBound_advEmbed {X : OracleComp (RSpecOf Dg E) α} {n : ℕ}
     (hX : Common.QueryCostAtMost X K.advCost n) :
     Common.QueryCostAtMost (simulateQ Common.advEmbed X) K.gameCost n := by
@@ -143,6 +148,7 @@ theorem isWeightBound_advEmbed {X : OracleComp (RSpecOf Dg E) α} {n : ℕ}
   · exact Common.isWeightBound_query (spec := D2SpecOf Dg E) K.gameCost (.inr (.inl m))
   · exact Common.isWeightBound_query (spec := D2SpecOf Dg E) K.gameCost (.inr (.inr (.inl q)))
 
+omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] [SampleableType D] in
 theorem isWeightBound_hfEmbed_toRHF {V : OracleComp (CallsOf D) β} {n : ℕ}
     (hV : Common.QueryCostAtMost V K.blocks n) :
     Common.QueryCostAtMost (simulateQ Common.hfEmbed (simulateQ K.toRHF V)) K.gameCost n := by
@@ -175,6 +181,7 @@ def gameG (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp (CallsOf D) β) : OracleComp (D2SpecOf Dg E) (α × β) :=
   Common.rpmGame2 (pure ()) (fun _ ↦ K.advRG A) (fun _ z ↦ K.postG V z)
 
+omit [SampleableType D] in
 /-- **The experiment is the real world of the transfer game.** -/
 theorem detRun_evalDistEq (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp (CallsOf D) β) :
@@ -194,11 +201,14 @@ theorem detRun_evalDistEq (A : OracleComp (Common.permutationOracleSpec KeccakSt
   simp only [StateT.run'_eq, bind_pure_comp, Functor.map_map]
   exact h
 
+omit [Fintype Dg] [Fintype E] [SampleableType D] in
 theorem duplex_postG (hK : K.Laws) (V : α → OracleComp (CallsOf D) β)
     (hV : ∀ a, DuplexVm (V a) []) (z : α × LeanVM.PermutationTranscript) :
     Common.Duplex K.iv K.NF (K.postG V z) [] :=
   K.duplex_map _ _ [] (K.duplex_toRHF hK _ [] (hV z.1))
 
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg]
+  [SampleableType E] [SampleableType D] in
 theorem isWeightBound_advRG_cost {A : OracleComp (Common.permutationOracleSpec KeccakState) α}
     {Q : ℕ} (hA : A.IsTotalQueryBound Q) : Common.QueryCostAtMost (K.advRG A) K.advCost Q := by
   refine Common.isWeightBound_run_simulateQ K.logRel (fun _ ↦ 1) _ (fun q T ↦ ?_)
@@ -207,6 +217,7 @@ theorem isWeightBound_advRG_cost {A : OracleComp (Common.permutationOracleSpec K
   exact Common.isWeightBound_map _ (Common.isWeightBound_map _
     (Common.isWeightBound_query K.advCost (.inr (.inr (LeanVM.RpmVcv.mapQ K.state q)))))
 
+omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] [SampleableType D] in
 /-- **The permutation calls of the transfer game**: the adversary's `Q`, then at most `QV` of the
 computation. -/
 theorem isWeightBound_gameG {A : OracleComp (Common.permutationOracleSpec KeccakState) α}
@@ -228,6 +239,8 @@ noncomputable def romAdvG (A : OracleComp (Common.permutationOracleSpec KeccakSt
     OracleComp (CSpecOf D) α :=
   (fun z ↦ z.1) <$> simulateQ K.ofRHF (Common.advS2 K.pad K.iv (K.advRG A))
 
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg]
+  [SampleableType E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful] in
 theorem isWeightBound_advRG {A : OracleComp (Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
     (hA : A.IsTotalQueryBound Q) : Common.QueryCostAtMost (K.advRG A) oracleCalls Q := by
   refine Common.isWeightBound_run_simulateQ K.logRel (fun _ ↦ 1) oracleCalls (fun q T ↦ ?_)
@@ -237,6 +250,7 @@ theorem isWeightBound_advRG {A : OracleComp (Common.permutationOracleSpec Keccak
     (Common.isWeightBound_query (spec := RSpecOf Dg E) oracleCalls
       (.inr (.inr (LeanVM.RpmVcv.mapQ K.state q)))))
 
+omit [Fintype Dg] [Fintype E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful] in
 /-- Each step of the adversary with the simulator makes at most one call of the split-state
 random oracles, none for a coin. -/
 theorem isWeightBound_advImpl2 (t : (RSpecOf Dg E).Domain)
@@ -273,6 +287,8 @@ theorem isWeightBound_advImpl2 (t : (RSpecOf Dg E).Domain)
       · trivial
       · exact ((hlift _).bind fun _ ↦ Common.isWeightBound_pure _ _ 0).mono (Nat.zero_le _)
 
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg]
+  [SampleableType E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful] in
 theorem isWeightBound_simulateQ_ofRHF {Y : OracleComp (HFSpecOf Dg E) β} {Q : ℕ}
     (h : Common.QueryCostAtMost Y oracleCalls Q) :
     Common.QueryCostAtMost (simulateQ K.ofRHF Y) oracleCalls Q := by
@@ -292,6 +308,7 @@ theorem isWeightBound_simulateQ_ofRHF {Y : OracleComp (HFSpecOf Dg E) β} {Q : �
             (.inr (.inr (K.state.symm x))))
     exact (hstep.bind fun u ↦ ih u (h.2 u)).mono (by omega)
 
+set_option linter.unusedSectionVars false in -- Preserve the sponge kit instance arguments.
 /-- The random-oracle adversary makes at most one oracle query per query of the adversary to `π`
 or `π⁻¹`. -/
 theorem isWeightBound_romAdvG {A : OracleComp (Common.permutationOracleSpec KeccakState) α}
@@ -302,6 +319,7 @@ theorem isWeightBound_romAdvG {A : OracleComp (Common.permutationOracleSpec Kecc
   exact Common.isWeightBound_map _ (Common.isWeightBound_run_simulateQ _ oracleCalls oracleCalls
     K.isWeightBound_advImpl2 (K.isWeightBound_advRG hA) _)
 
+omit [Fintype Dg] [Fintype E] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful] in
 /-- **The random-oracle game of the transfer is the random-oracle experiment of the transfer's
 adversary**, with coins. -/
 theorem romGameG_le (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
@@ -340,6 +358,7 @@ theorem romGameG_le (A : OracleComp (Common.permutationOracleSpec KeccakState) �
 
 variable [DecidablePred K.NF]
 
+set_option linter.unusedSectionVars false in -- Preserve the sponge kit instance arguments.
 /-- **The transfer's game in the random-oracle model**: every event of `K.detRun A V` has at most
 the probability of the same event in the transfer's random-oracle game (the adversary with the
 indifferentiability simulator against `Common`'s two random oracles, then the computation), plus
@@ -386,10 +405,16 @@ theorem detRun_le_rom (hK : K.Laws) (A : OracleComp (Common.permutationOracleSpe
 
 /-! ## The hash evaluations of a transcript -/
 
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg]
+  [SampleableType E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful]
+  [DecidablePred K.NF] in
 theorem mapQ_symm_apply (q : Common.PermutationQuery (Common.SpState Dg E Common.KCap)) :
     LeanVM.RpmVcv.mapQ K.state (LeanVM.RpmVcv.mapQ K.state.symm q) = q := by
   cases q <;> simp [LeanVM.RpmVcv.mapQ]
 
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg]
+  [SampleableType E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful]
+  [DecidablePred K.NF] in
 theorem mapQ_apply_symm (q : Common.PermutationQuery KeccakState) :
     LeanVM.RpmVcv.mapQ K.state.symm (LeanVM.RpmVcv.mapQ K.state q) = q := by
   cases q <;> simp [LeanVM.RpmVcv.mapQ]
@@ -405,10 +430,14 @@ def entryOf (e : Common.PermutationQuery (Common.SpState Dg E Common.KCap) ×
     Common.SpState Dg E Common.KCap) : Common.PermutationQuery KeccakState × KeccakState :=
   (LeanVM.RpmVcv.mapQ K.state.symm e.1, K.state.symm e.2)
 
+set_option linter.unusedSectionVars false in -- Preserve the sponge kit instance arguments.
 theorem entryTo_entryOf (e : Common.PermutationQuery (Common.SpState Dg E Common.KCap) ×
     Common.SpState Dg E Common.KCap) : K.entryTo (K.entryOf e) = e := by
   simp [entryTo, entryOf, mapQ_symm_apply]
 
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg]
+  [SampleableType E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful]
+  [DecidablePred K.NF] in
 theorem entryOf_entryTo (e : Common.PermutationQuery KeccakState × KeccakState) :
     K.entryOf (K.entryTo e) = e := by
   simp [entryTo, entryOf, mapQ_apply_symm]
@@ -420,6 +449,8 @@ last answer. -/
 def evaluations (T : LeanVM.PermutationTranscript) : List (Bytes × D) :=
   (Common.pathsOf K.pad K.iv (T.map K.entryTo)).map fun p ↦ (p.1, K.digest.symm p.2)
 
+omit [Fintype Dg] [Fintype E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful]
+  [DecidablePred K.NF] in
 /-- **The lane transcript is the split-state log**: the adversary recording its transcript on
 lanes, with the simulator, is the adversary with the simulator logging the queries in its
 state. -/
@@ -447,6 +478,7 @@ theorem advImpl2_logRel (A : OracleComp (Common.permutationOracleSpec KeccakStat
       simp [entryTo]
     rw [e, ← ih]
 
+set_option linter.unusedSectionVars false in -- Preserve the sponge kit instance arguments.
 /-- The transfer's adversary is the adversary with the simulator logging the queries, its log
 read on lanes. -/
 theorem advS2_advRG (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
@@ -467,6 +499,9 @@ theorem advS2_advRG (A : OracleComp (Common.permutationOracleSpec KeccakState) �
 def CacheInv (σ : Common.SimState Dg E Common.KCap) (c : (HFSOf Dg E).QueryCache) : Prop :=
   ∀ m d, c (.inl m) = some d → (m, d) ∈ Common.simPaths K.pad σ
 
+omit [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E] [SampleableType Dg]
+  [SampleableType E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful]
+  [DecidablePred K.NF] in
 /-- A new chain keeps the old rooted paths' evaluations. -/
 theorem mem_simPaths_cons {σ : Common.SimState Dg E Common.KCap}
     {e : Common.PermutationEdges (Common.SpState Dg E Common.KCap)}
@@ -476,6 +511,7 @@ theorem mem_simPaths_cons {σ : Common.SimState Dg E Common.KCap}
   simp only [Common.simPaths, List.filterMap_cons] at h ⊢
   split <;> simp_all
 
+set_option linter.unusedSectionVars false in -- Preserve the sponge kit instance arguments.
 /-- **One step of the simulator keeps the invariant**: it queries `H m` only to answer a fresh
 forward query completing a rooted path that pads `m`, which it books. -/
 theorem cacheInv_step (q : Common.PermutationQuery (Common.SpState Dg E Common.KCap))
@@ -533,6 +569,8 @@ theorem cacheInv_step (q : Common.PermutationQuery (Common.SpState Dg E Common.K
         rw [hc _ (by simp)] at hd
         exact h m' d hd
 
+omit [Fintype Dg] [Fintype E] [SampleableType D] [Common.XorCancel Dg] [Common.XorCancel E] [K.pad.Lawful]
+  [DecidablePred K.NF] in
 /-- **An invariant of the simulator's state along the adversary's run**: the adversary makes
 permutation queries only, so an invariant of the simulator's bookkeeping, its transcript and the
 hash cache that every permutation query keeps holds after the run. -/

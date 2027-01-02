@@ -176,7 +176,7 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Bool 
 
 /-- **The completeness bound** for `Q` calls of `π` and `π⁻¹`: `2^-188` for each call of the
 adversary and each of the at most `2^52` of the honest prover and the verifier, which covers a
-proof of work whose `Prover.grindTries` nonces all fail, and `(Q + 2^82)² · 2^-508` for building
+proof of work whose `LeanVM.Prover.grindTries` nonces all fail, and `(Q + 2^82)² · 2^-508` for building
 SHAKE256-320 and Keccak-f[1600] from one permutation:
 `(Q + 2^52) / 2^188 + (Q + 2^82)² / 2^508`. -/
 def completenessBound (Q : Nat) : Rat :=
@@ -356,7 +356,7 @@ simulator's proof of the claim of the data's value there, and the distinguisher'
 the layout is not admitted. -/
 def idealWorld (simulator : Simulator) (distinguisher : ZeroKnowledgeDistinguisher) :
     Rpm.Coins Bool :=
-  let Spec.LeanPcs.run : StateT simulator.State Rpm.Coins Bool := do
+  let run : StateT simulator.State Rpm.Coins Bool := do
     let choice ← distinguisher.interp simulator.handle
     if ZkValid choice.n then
       let commitment ← fun state ↦ simulator.commit state choice.n
@@ -367,7 +367,7 @@ def idealWorld (simulator : Simulator) (distinguisher : ZeroKnowledgeDistinguish
       (decide proof).interp simulator.handle
     else
       pure false
-  Spec.LeanPcs.run.run' simulator.start
+  run.run' simulator.start
 
 /-! ### Zero knowledge -/
 

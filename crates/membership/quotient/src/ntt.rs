@@ -4,7 +4,7 @@
 // MIT OR Apache-2.0; see AGENTS.md.
 //! [`crate::domain`]'s transforms on rows of eight words, a row's eight products one AVX-512 carry-less product (two
 //! AVX2 + VPCLMULQDQ ones, or NEON PMULLs) where
-//! the build has it (for `crates/leanvm/univariate`'s prover):
+//! the build has it (for the provers of `crates/leanvm/rec_1` and `crates/leanvm/rec_2`):
 //!
 //! - a batch ([`K8`]): eight K-columns, row `i` their entries at position `i`, every layer between rows;
 //! - one K-column, eight positions a row: its layers from 3 up between rows, layers 0..3 inside a row.
@@ -2724,8 +2724,7 @@ pub enum Fill<'a> {
 /// A new column of `len` words: each job's block (`offset`, `2^k` words) holding its [`Fill`], every other word zero;
 /// the blocks disjoint. As zeros then [`subset_sums_many`] and copies, but each word written once, not zeroed first:
 /// the blocks' low variables (and the copies, and the zeros between and after the blocks) in one dispatch, then the
-/// longer blocks' upper variables. A prover's stack of columns (620 MB for π1's C1 at the reference shape: its
-/// zeroing pass took the workers 2.9 ms).
+/// longer blocks' upper variables. A prover's stack of columns.
 pub fn filled_column(len: usize, jobs: &[(usize, usize, Fill<'_>)]) -> Vec<F64> {
     /// Words a copy or a zeroing task takes.
     const RUN: usize = 1 << 16;

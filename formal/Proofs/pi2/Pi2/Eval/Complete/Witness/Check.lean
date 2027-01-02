@@ -1,15 +1,14 @@
 module
 
 public import Pi2.Eval.Sound.Checks
-public import Spec.Pi1.Data.Shapes
 
 /-!
 # π2's honest witness: the evaluated check
 
-The plan's witness (`Spec.Pi2.Plan.witness` of `Plan.words`) is a function of π1's public input and stream; what makes
+The plan's witness (`Spec.Pi2.Plan.witness` of `Plan.words`) is a function of the public input and stream; what makes
 it satisfy the compiled circuit is not: the builder's state (`Plan.state`), its row map (`rowMap`), its free ends
 (`freeEndValues`), the given words' sources (`Plan.given`), and the compiler's flow and trace (π2b's certificates).
-`witnessCheck`, evaluable, asks of them:
+`planCheck`, evaluable, asks of them:
 
 * `rowsOk`: the row map one-to-one into the final rows (`invRow` its inverse);
 * `wordsOk`: every value made in value order (a given one, or produced by an expression slot whose read cells hold
@@ -23,13 +22,10 @@ it satisfy the compiled circuit is not: the builder's state (`Plan.state`), its 
   free elements'), each placed where its flow puts it; every stream byte is hashed or owned by a read;
 * `portsKindOk`: every port is the statement's, a claim hash's, a zero check's, a free element's sum or a padding of
   zero limbs;
-* `oneOk`: some final position pulls a produced value whose formula is the constant one (so `W` is not zero);
+* `oneOk`: some final position pulls a produced value whose formula is the constant one (so `W` is not zero).
 
-besides soundness's checks (`Pi2.Sound.setupCheck`: the compiled circuit computes π1's graph, the layout's shape).
-
-The definitions alone, without the proofs about them, so that `pi2-witness-check` compiles no proof module;
-`Pi2.Complete.Witness.Check` joins them to the proofs. `witnessParts` names `witnessCheck`'s parts, which the runner
-evaluates by tasks (`witnessCheck_eq_parts`).
+The definitions alone, without the proofs about them, so that `pi1-witness-check` compiles no proof module;
+`Pi2.Complete.Witness.Check` joins them to the proofs.
 -/
 
 @[expose] public section
@@ -195,7 +191,7 @@ def givensOk : Bool :=
 
 /-- **Every port is named or carries zero limbs**: the statement's, a claim hash's, a zero check's (a live element
 node's limbs), a claim's free element's sum, or a padding whose limbs are zero values. -/
-def portsKindOk (graph : Spec.Pi1.Graph) : Bool :=
+def portsKindOk (graph : Spec.Record.Graph) : Bool :=
   let L := p.layout
   (List.range L.ports.length).all fun J ↦
     match (L.ports.getD J default).source with
@@ -227,8 +223,8 @@ def oneOk : Bool := !allFrom (fun k ↦ !oneAt p invRow ends given k) 0 (2 ^ p.l
 
 end Checks
 
-/-- **The plan's checks** at a plan, its flow and trace, and π1's graph. -/
-def planCheck (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) : Bool :=
+/-- **The plan's checks** at a plan, its flow and trace, and the recorded graph. -/
+def planCheck (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Record.Graph) : Bool :=
   let s := p.state
   let rows := rowMap s
   let invRow := invRowOf rows (2 ^ (p.layout.logN - s.logWidth))
@@ -237,44 +233,6 @@ def planCheck (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) : Bool
   rowsOk p rows invRow && wordsOk p given && slotsOk p rows invRow ends given &&
     reachOk p invRow ends (sinvOf p.layout) && givensOk p rows invRow ends given F tr && portsKindOk p F tr graph &&
     oneOk p invRow ends given
-
-/-- **The evaluated check of a deployment at π1's setup commitment**: soundness's (`Pi2.Sound.setupCheck`), and the
-plan's against the compiler's flow and trace (`planCheck`). -/
-def witnessCheck (d : Spec.Recursion.Deployment) (s : Spec.LeanPcs.Commitment) : Bool :=
-  let graph := Spec.Pi1.record d.pi1Shape s
-  let iv := Spec.Pi1.contractIv d.pi1Shape Spec.Pi1.Data.programIv s
-  Pi2.Sound.setupCheck d s &&
-    planCheck (planAt d.fold d.pi1Shape Spec.Pi1.Data.programIv s) (runFlow d.fold.rows graph iv)
-      (runTrace d.fold.rows graph iv) graph
-
-/-- **`witnessCheck`'s parts**, named, as `pi2-witness-check` evaluates them by tasks: soundness's `setupCheck`, then
-`planCheck`'s, `givensOk` in its three (`witnessCheck_eq_parts`). -/
-def witnessParts (d : Spec.Recursion.Deployment) (s : Spec.LeanPcs.Commitment) : List (String × (Unit → Bool)) :=
-  let graph := Spec.Pi1.record d.pi1Shape s
-  let iv := Spec.Pi1.contractIv d.pi1Shape Spec.Pi1.Data.programIv s
-  let p := planAt d.fold d.pi1Shape Spec.Pi1.Data.programIv s
-  let F := runFlow d.fold.rows graph iv
-  let tr := runTrace d.fold.rows graph iv
-  let rows := rowMap p.state
-  let invRow := invRowOf rows (2 ^ (p.layout.logN - p.state.logWidth))
-  let ends := freeEndValues p.state
-  let given := givenMap p
-  [("soundness's setupCheck", fun _ ↦ Pi2.Sound.setupCheck d s),
-    ("rowsOk", fun _ ↦ rowsOk p rows invRow),
-    ("wordsOk", fun _ ↦ wordsOk p given),
-    ("slotsOk", fun _ ↦ slotsOk p rows invRow ends given),
-    ("reachOk", fun _ ↦ reachOk p invRow ends (sinvOf p.layout)),
-    ("givensStreamOk", fun _ ↦ givensStreamOk p invRow ends given F tr),
-    ("givensPublicOk", fun _ ↦ givensPublicOk p invRow ends given F tr),
-    ("givensFreeOk", fun _ ↦ givensFreeOk p rows invRow ends given F tr),
-    ("portsKindOk", fun _ ↦ portsKindOk p F tr graph),
-    ("oneOk", fun _ ↦ oneOk p invRow ends given)]
-
-/-- `witnessCheck` is the conjunction of its parts. -/
-theorem witnessCheck_eq_parts (d : Spec.Recursion.Deployment) (s : Spec.LeanPcs.Commitment) :
-    witnessCheck d s = (witnessParts d s).all fun c ↦ c.2 () := by
-  simp only [witnessCheck, witnessParts, planCheck, givensOk, List.all_cons, List.all_nil, Bool.and_true,
-    Bool.and_assoc]
 
 end Pi2.Complete
 

@@ -1,0 +1,34 @@
+# The runners that evaluate the facts of the deployment against the Rust (`check-all.sh vectors`).
+name = "eip-tools"
+version = "0.1.0"
+packagesDir = "../.packages"
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "eip-formal"
+path = "../Proofs/all"
+
+[[lean_exe]]
+name = "pi1-setup-diff"
+root = "Pi1SetupDiff"
+
+# π2's release on π1, both folds: the facts of `Security.Pi1.ModelIsDeployed` that data decides, and those the
+# contract's replay takes.
+[[lean_exe]]
+name = "pi2-release-check"
+root = "Pi2ReleaseCheck"
+
+# `Spec.Pi1.Setup.newFast`, `Spec.Pi1.Prover.proveFast` and the `csimp` lemmas that make each
+# compiled `Setup.new` and `prove` run them.
+[[lean_lib]]
+name = "Tools"
+roots = ["Pi1SetupFast", "Pi1ProverFast"]
+
+# π1's Lean prover (`Spec.Pi1.Prover.prove`) against the Rust prover on the sample of π1's tests.
+[[lean_exe]]
+name = "pi1-prover-diff"
+root = "Pi1ProverDiff"

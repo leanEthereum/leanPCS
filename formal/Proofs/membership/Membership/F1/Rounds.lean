@@ -23,9 +23,6 @@ public import Membership.F1.Conic
   (`E1_le`).
 -/
 
--- Would need more than three `omit … in` (unused: `[DecidableEq K]`, `[CharP K 2]`, `[CharP E 2]`, `[DecidableEq E]`).
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 open scoped ENNReal
 
@@ -38,8 +35,9 @@ variable {P : Params K} (Y3 : E)
 
 /-! ### The first challenge -/
 
+omit [CharP K 2] in
 /-- There are four cells a row. -/
-theorem card_cells (P : Params K) : Fintype.card (Cell P.R') = 4 * P.R'.card := by
+theorem card_cells [CharP K 2] (P : Params K) : Fintype.card (Cell P.R') = 4 * P.R'.card := by
   simp [Fintype.card_prod, mul_comm]
 
 open Classical in
@@ -96,18 +94,23 @@ theorem card_round1_le5 [CharP E 2] [Fintype E] [DecidableEq E] (hP : P.P5z) (I 
 
 /-! ### The second challenge: the identity's degree -/
 
+omit [DecidableEq K] [CharP K 2] in
 /-- `∏ (X - a i)` over `s` has degree at most `|s|`. -/
-theorem natDegree_prod_sub_C_le {ι : Type*} (s : Finset ι) (a : ι → K) :
+theorem natDegree_prod_sub_C_le [DecidableEq K] [CharP K 2] {ι : Type*} (s : Finset ι) (a : ι → K) :
     (∏ i ∈ s, (X - C (a i))).natDegree ≤ s.card := by
   refine (natDegree_prod_le _ _).trans (le_of_eq ?_)
   rw [sum_congr rfl fun i _ => natDegree_X_sub_C (a i)]
   simp
 
+omit [DecidableEq K] [CharP K 2] [Field E] [Algebra K E] in
 /-- Mapping to `E` does not raise the degree. -/
-theorem natDegree_mapE_le (p : K[X]) : (mapE p : E[X]).natDegree ≤ p.natDegree := natDegree_map_le
+theorem natDegree_mapE_le [DecidableEq K] [CharP K 2] [Field E] [Algebra K E]
+    (p : K[X]) : (mapE p : E[X]).natDegree ≤ p.natDegree := natDegree_map_le
 
+omit [DecidableEq K] [CharP K 2] in
 /-- Composing with `X + 1` does not raise the degree. -/
-theorem natDegree_comp_X_add_one_le (p : K[X]) : (p.comp (X + 1)).natDegree ≤ p.natDegree := by
+theorem natDegree_comp_X_add_one_le [DecidableEq K] [CharP K 2]
+    (p : K[X]) : (p.comp (X + 1)).natDegree ≤ p.natDegree := by
   refine natDegree_comp_le.trans ?_
   have : ((X : K[X]) + 1).natDegree ≤ 1 := by compute_degree
   calc p.natDegree * (X + 1 : K[X]).natDegree ≤ p.natDegree * 1 := Nat.mul_le_mul_left _ this
@@ -275,8 +278,10 @@ theorem card_round2_le5 [Fintype E] (I : Index P) (stmt : Params.Stmt K) (g : Ms
 
 /-! ### The third challenge: the copy claim at the true values, the wiring claim's binding -/
 
+omit [CharP K 2] [Field E] [Algebra K E] in
 /-- With the true triple, the copy claim is the identity at `s`. -/
-theorem copyCheck_true (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E) :
+theorem copyCheck_true [CharP K 2] [Field E] [Algebra K E] {P : Params K} (Y3 : E)
+    (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E) :
     copyCheck Y3 P stmt R α s (trueTriple g s) ((mapE I.sigmaU).eval s) ((mapE I.sigmaV).eval s) ↔
       ConsistentAt Y3 I stmt g R α s := by
   unfold copyCheck ConsistentAt trueTriple
@@ -322,8 +327,10 @@ theorem card_state₂_le (hP : P.P5z) (hY : Y3 ∉ Set.range (algebraMap K E)) (
   exact ⟨hα.1, hα.2.resolve_left h⟩
 
 open Classical in
+omit [CharP E 2] [Fintype E] [DecidableEq E] in
 /-- **The second challenge, as states.** -/
-theorem card_state₄_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E)
+theorem card_state₄_le [CharP E 2] [Fintype E] [DecidableEq E]
+    (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E)
     (h : ¬ State₃ Y3 I stmt g α R) :
     (univ.filter fun s : E => State₄ Y3 I stmt g α R s).card ≤ D2 P := by
   have hc : ¬ Consistent Y3 I stmt g.1 R.1 α := fun h' => h (Or.inr h')
@@ -331,15 +338,12 @@ theorem card_state₄_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α
   rw [mem_filter] at hs ⊢
   exact ⟨hs.1, hs.2.resolve_left h⟩
 
-variable (P)
-
+omit [CharP K 2] in
 /-- `E1` is at most three times the number of cells plus `4`. -/
-theorem E1_le : E1 P ≤ 3 * Fintype.card (Cell P.R') + 4 := by
+theorem E1_le [CharP K 2] (P : Params K) : E1 P ≤ 3 * Fintype.card (Cell P.R') + 4 := by
   have := dCount_le P.wiring.σ (own P.wiring)
   unfold E1
   omega
-
-variable (E)
 
 end Membership.F1
 

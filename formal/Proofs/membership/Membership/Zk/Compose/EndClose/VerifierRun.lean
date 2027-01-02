@@ -401,7 +401,7 @@ section W2
 theorem wellFormed_of_rel {st : Statement} {w : Witness} (hrel : Relation st w)
     (hwf : Security.Membership.WellFormed st) : st.wellFormed = true := by
   obtain ⟨a, hal, -, hkey⟩ := hwf
-  have hm : st.msg.length = 40 := by rw [hrel.2.2.2.2]; exact PcsUse.length_h40 _ _
+  have hm : st.msg.length = 40 := by rw [hrel.2.2.2.2]; exact LeanPcs.digestBytes_length _
   have h20 : (20 : ℕ) = a.length := by rw [hal]; rfl
   simp only [Statement.wellFormed, hm, hkey, Spec.Frame.emptyKey, List.length_append, hal, List.length_replicate,
     Spec.Frame.piopBytes, beq_self_eq_true, Bool.true_and]

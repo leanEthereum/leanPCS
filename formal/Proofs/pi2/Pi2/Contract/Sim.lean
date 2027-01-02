@@ -278,12 +278,12 @@ theorem Sim.input (n : Nat) (hn : n ≤ 24) :
   exact C.W_input hl (by omega) hb2
 
 theorem runS_sample (c : Chan) : runS (sampleWith keccakPerm) c =
-    let st := Id.run (Pi1.chainStateWith keccakPerm (c.state ++ slice c.data c.absorbed c.cursor))
-    some (Pi1.challengeOf st, { c with absorbed := c.cursor, state := st }) := rfl
+    let st := Id.run (Spec.Chain.chainStateWith keccakPerm (c.state ++ slice c.data c.absorbed c.cursor))
+    some (Spec.Chain.challengeOf st, { c with absorbed := c.cursor, state := st }) := rfl
 
 /-- A hash node's state is the chain's state of its operand's state and the calldata it reads. -/
 theorem St_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
-    C.St h = Id.run (Pi1.chainStateWith keccakPerm (C.St s ++ bytesAt C.d fr (upto - fr))) := by
+    C.St h = Id.run (Spec.Chain.chainStateWith keccakPerm (C.St s ++ bytesAt C.d fr (upto - fr))) := by
   rw [Ctx.St, Base.Evm.St, vals_hash C.hg C.d hn]
   rfl
 
@@ -341,26 +341,26 @@ theorem Sim.sample : C.Sim (sampleR C.ix) (sampleWith keccakPerm) fun i e ↦ C.
     · simp [isWord, hln]
 
 theorem runS_samplePair (c : Chan) : runS (samplePairWith keccakPerm) c =
-    let out := Id.run (Pi1.chainRateWith keccakPerm (c.state ++ slice c.data c.absorbed c.cursor))
-    some ((Pi1.challengeOf (out.take Pi1.stateBytes), Pi1.challengeAt out 1),
-      { c with absorbed := c.cursor, state := out.take Pi1.stateBytes }) := rfl
+    let out := Id.run (Spec.Chain.chainRateWith keccakPerm (c.state ++ slice c.data c.absorbed c.cursor))
+    some ((Spec.Chain.challengeOf (out.take Spec.Chain.stateBytes), Spec.Chain.challengeAt out 1),
+      { c with absorbed := c.cursor, state := out.take Spec.Chain.stateBytes }) := rfl
 
 /-- A hash node's rate is the chain hash's rate of its operand's state and the calldata it reads. -/
 theorem rate_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
     ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate =
-      Id.run (Pi1.chainRateWith keccakPerm (C.St s ++ bytesAt C.d fr (upto - fr))) := by
+      Id.run (Spec.Chain.chainRateWith keccakPerm (C.St s ++ bytesAt C.d fr (upto - fr))) := by
   rw [vals_hash C.hg C.d hn]
   rfl
 
 /-- A hash node's state is its rate's first `40` bytes. -/
 theorem St_rate {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
-    C.St h = ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate.take Pi1.stateBytes := by
+    C.St h = ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate.take Spec.Chain.stateBytes := by
   rw [Ctx.St, Base.Evm.St, vals_hash C.hg C.d hn]
   rfl
 
 /-- **A wide node of index `1`** stands for its hash's challenge `1`. -/
 theorem V_wide {w h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) (hw : C.L[w]? = some (.wide h 1)) :
-    C.V w = Pi1.challengeAt ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate 1 := by
+    C.V w = Spec.Chain.challengeAt ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate 1 := by
   have hlen : ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate.length = 136 := by
     rw [vals_hash C.hg C.d hn]
     exact length_rateBytes _

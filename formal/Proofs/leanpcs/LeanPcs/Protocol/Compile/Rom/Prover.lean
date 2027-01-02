@@ -9,10 +9,10 @@ module
 public import LeanPcs.Protocol.Compile.Prover
 public import LeanPcs.Protocol.Compile.Rom.Bridge
 public import LeanPcs.Protocol.WithHash
-public import LeanVM.Protocol.Compile.Cost
-public import Spec.Prover.Run
 import LeanVM.ToMathlib.List
 import Common.MonadMorphism
+public import LeanVM.Protocol.Compile.Cost
+public import Spec.Prover.Run
 public import LeanVM.Protocol.Compile.Rom.Prover
 
 /-!

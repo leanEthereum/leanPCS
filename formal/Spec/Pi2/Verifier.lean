@@ -8,17 +8,17 @@ public import Spec.Frame.Oracle
 /-!
 # π2: the verifier
 
-`crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`, `at_t`, `pushes_weighted`,
+`crates/leanvm/rec_2/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`, `at_t`, `pushes_weighted`,
 `formula_weighted`, `block_cells`, `block_atoms`, `verify`, `public_input_of`, `seed`, `statement`) and
 `pi2/contract.rs` (`claim_words`, `expected_claims`, `Instance::new`, the statement the contract returns), over `E` with
 the chain (`Spec.Chain`) made of a permutation `π` (`Stream`), the deployed chain at `π = keccakPerm` (Keccak-f[1600]).
 
-The stream: the public data (`Read`s: π1's claim hashes first), `W`'s root, then `α, γ` (one hash,
+The stream: the public data (`Read`s: the inner claim hashes first), `W`'s root, then `α, γ` (one hash,
 `samplePairWith`); `Q`'s, then `t`. With the fold values (D8t): the row's `2^r` fold values `a_k` and `σ(t)`, then
 `ρ`; the identity at `t` (`docs/recursion.md`) gives the claim on `Q`. With the block fold (S32, `docs/recursion.md`):
 `P`'s four coefficients (`Θ = c₁ + c₂ + c₃`), `x`, the half row's `2^(r−1)` values, then `ρ`; `σ(t)` is solved from
-`P(x) = X p₀ + Y A`. The claims: `W`, the setup (`σ`) at `t`'s digits, `Q`. The contract returns `pcs_statement` of π1's
-claims (their hashes from the stream; any other encoded from π1's calls) and π2's.
+`P(x) = X p₀ + Y A`. The claims: `W`, the setup (`σ`) at `t`'s digits, `Q`. The contract returns `pcs_statement` of the
+inner claims (their hashes from the stream; any other encoded from its words) and π2's.
 -/
 
 @[expose] public section
@@ -51,8 +51,8 @@ def Fold.ownClaims : Fold → Nat
 /-- A claim: its point (a stack's whole coordinates) and value. -/
 abbrev Claim := List E × E
 
-/-- **What the reduction leaves** (`Reduced`): the public scalars and their pair points, the claim hashes and π1's roots
-as the stream carries them (40 bytes each), `W`'s and `Q`'s roots (40 bytes), the claims. -/
+/-- **What the reduction leaves** (`Reduced`): the public scalars and their pair points, the claim hashes and the
+inner proof's roots as the stream carries them (40 bytes each), `W`'s and `Q`'s roots (40 bytes), the claims. -/
 structure Reduced where
   scalars : List E
   pairPoints : List (E × E)
@@ -111,8 +111,8 @@ def extension : (E × E) × E :=
 def padded (point : List E) (vars : Nat) : List E := point ++ List.replicate (vars - point.length) 0
 
 /-- A pair's coordinates at its challenge `z` (`transcript::pair_point`): `y_1 = z² + z`, `y_0 = z + β_1 y_1`
-(`Pi1.cantorBeta1`). -/
-def pairPoint (z : E) : E × E := let y1 := z * z + z; (z + Pi1.cantorBeta1 * y1, y1)
+(`Transcript.cantorBeta1`). -/
+def pairPoint (z : E) : E × E := let y1 := z * z + z; (z + Transcript.cantorBeta1 * y1, y1)
 
 /-! ## The reduction -/
 
@@ -121,7 +121,7 @@ section Reduce
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- The public data from the stream after the public input's four words (`reduce`'s reads): the scalars, the claim
-hashes and π1's roots as their bytes. -/
+hashes and the inner proof's roots as their bytes. -/
 def readPublic (reads : List Read) (statement : List E) : ChanM m (List E × List Bytes × List Bytes) :=
   reads.foldlM (fun (scalars, hashes, roots) r ↦ match r with
     | .integer b => do return (scalars ++ [← nextInteger b], hashes, roots)
@@ -388,8 +388,8 @@ def keyBytes : Nat := 32
 def msgBytes : Nat := 32
 def claimBytesLen : Nat := 2 + keyBytes + msgBytes
 
-/-- The message (π1's public input) of a resolved claim if it is π2's (`public_input_of`): `k = 32`, `m = 32`, 66
-bytes, an empty `piop_key` (the key's 12 bytes after the 20-byte address zero). -/
+/-- The message (the inner proof's public input) of a resolved claim if it is π2's (`public_input_of`): `k = 32`,
+`m = 32`, 66 bytes, an empty `piop_key` (the key's 12 bytes after the 20-byte address zero). -/
 def publicInputOf (claim : Bytes) : Option Bytes :=
   match claim with
   | k :: mLen :: _ =>
@@ -403,13 +403,13 @@ def publicInputOf (claim : Bytes) : Option Bytes :=
 def statementWords (publicInput : Bytes) : List E :=
   (List.range 4).map fun k ↦ ofK (beK (slice publicInput (8 * k) (8 * k + 8)))
 
-/-- **What a contract is built for** (`contract::Instance`): the circuit, the setup's commitment (of `σ`), π1's
-contract IV, and π1's claims the contract encodes (those the circuit does not hash). -/
+/-- **What a contract is built for** (`contract::Instance`): the circuit, the setup's commitment (of `σ`), the inner
+IV, and the inner claims the contract encodes (those the circuit does not hash). -/
 structure Instance where
   circuit : Circuit
   setup : Spec.LeanPcs.Commitment
-  pi1Iv : Bytes
-  pi1Calls : List (List Layout.CallWord)
+  innerIv : Bytes
+  innerCalls : List (List Layout.CallWord)
   deriving Inhabited
 
 /-- The verifier's view of the instance's circuit. -/
@@ -418,10 +418,10 @@ def Instance.spec (inst : Instance) : VerifierSpec := VerifierSpec.of inst.circu
 /-- The IV's tag (`prover::iv`). -/
 def ivTag : Bytes := ascii "leanvm-rec-iv-v7"
 
-/-- **The IV** (`prover::iv`): the chain's state (`Pi1.chainStateWith`, 40 bytes) of `leanvm-rec-iv-v7`, π1's contract
-IV, the setup's root, the circuit's digest and `log N`. -/
+/-- **The IV** (`prover::iv`): the chain's state (`Spec.Chain.chainStateWith`, 40 bytes) of `leanvm-rec-iv-v7`, the
+inner IV, the setup's root, the circuit's digest and `log N`. -/
 def Instance.iv (inst : Instance) : Bytes :=
-  Id.run <| Pi1.chainStateWith keccakPerm (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
+  Id.run <| Spec.Chain.chainStateWith keccakPerm (ivTag ++ inst.innerIv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
     inst.circuit.digest ++ [inst.circuit.logN.toUInt8])
 
 /-- **The variables of `W`'s commitment** for a circuit (`stack_vars`), at leanPCS's rate. -/
@@ -456,7 +456,7 @@ def elementIndices (reads : List Read) : List Nat :=
   (reads.foldl (fun (out, at_) r ↦ (match r with | .scalar => out ++ [at_] | _ => out, at_ + r.scalars))
     (([] : List Nat), 4)).1
 
-/-- A word of one of π1's claims the contract encodes (`claim_words`' `word`). -/
+/-- A word of one of the inner claims the contract encodes (`claim_words`' `word`). -/
 def callWord (spec : VerifierSpec) (reduced : Reduced) : Layout.CallWord → Bytes
   | .const bytes => bytes
   | .root i => (reduced.publicRoots.getD i []).take 32
@@ -466,17 +466,17 @@ def callWord (spec : VerifierSpec) (reduced : Reduced) : Layout.CallWord → Byt
     let (y0, y1) := reduced.pairPoints.getD ((elementIndices spec.reads).getD e 0) (0, 0)
     elementWord (if k = 0 then y0 else y1)
 
-/-- **The claims the contract encodes**, in order (`expected_claims`): π1's it does not hash (from their words), then
-π2's: `W`, the setup, `Q`. -/
+/-- **The claims the contract encodes**, in order (`expected_claims`): the inner claims it does not hash (from their
+words), then π2's: `W`, the setup, `Q`. -/
 def Instance.claims (inst : Instance) (reduced : Reduced) : List Bytes :=
   let spec := inst.spec
-  let pi1 := inst.pi1Calls.map fun c ↦
+  let inner := inst.innerCalls.map fun c ↦
     let w := c.map (callWord spec reduced)
     claimOfWords (w.getD 0 []) (w.getD 1 []) ((w.drop 2).take (w.length - 3)) (w.getD (w.length - 1) [])
   let pi2 := [claimBytesOf reduced.witnessRoot reduced.witness,
     claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) reduced.setup,
     claimBytesOf reduced.quotientRoot reduced.quotient]
-  pi1 ++ pi2
+  inner ++ pi2
 
 section Frame
 
@@ -489,14 +489,14 @@ def Instance.verifyWith (inst : Instance) (claim stream : Bytes) : m (Option Red
   | none => return none
   | some publicInput =>
     let spec := inst.spec
-    let seed ← Pi1.seedWith π spec.fold.name inst.iv claim
+    let seed ← Transcript.seedWith π spec.fold.name inst.iv claim
     let run : ChanM m Reduced := do
       let reduced ← reduceAnyWith π spec (statementWords publicInput)
       finish
       return reduced
     return (← (run.run (Chan.init seed stream)).run).map (·.1)
 
-/-- **The PIOP contract's function** over `π` on `claim ‖ transcript`: the statement, `pcs_statement` of π1's claim
+/-- **The PIOP contract's function** over `π` on `claim ‖ transcript`: the statement, `pcs_statement` of the inner claim
 hashes as the stream carries them and of the claims it encodes (`Instance::claims`), or `none` (it reverts). -/
 def Instance.verifyFrameWith (inst : Instance) (input : Bytes) : m (Option Bytes) := do
   match ← inst.verifyWith π (input.take claimBytesLen) (input.drop claimBytesLen) with

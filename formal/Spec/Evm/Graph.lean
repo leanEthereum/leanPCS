@@ -23,7 +23,8 @@ calldata offsets made absolute:
 * `Seed` (both, the chain's hash (`Spec.Chain`) of the name, then the circuit's commitment or the IV, then the bytes
   before the stream): `shakeSeed` (`Graph.seedPrefix`, `Graph.seedLen`);
 * `Hash(state, from, to)` (both: the chain's hash of the state's 40 bytes and a run of the stream): `hash`;
-* `Low`, `Wide` (both), leanVM's `Bits`, `RingWeight`: `low`, `wide`, `bits`, `ringWeight`.
+* `Low`, `Wide` (both), leanVM's `Bits`: `low`, `wide`, `bits`;
+* leanVM's `RingWeight` of commit `9c933c59a`, which the present recorder does not make: `ringWeight`.
 
 The outputs are `codegen::Word`s (membership's `Calldata` and `Index`, leanVM's `Stream` and `Const`), and the claims
 `evm_link::LeanClaim`s of them (`crates/evm_link/src/lib.rs`). `Spec.Evm.run` gives a graph its meaning.
@@ -59,7 +60,7 @@ inductive Node where
   /-- A state's low 192 bits: a challenge. -/
   | low (h : Nat)
   /-- Challenge `k` (`1 ≤ k < 5`) of the wide draw whose hash is the node `h`: the sponge's rate bytes
-  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1-rec4's draws, membership's `r`, π2's `γ`; the
+  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1's draws, membership's `r`, π2's `γ`; the
   hash's code copies it out of the sponge, `codegen`'s `WideWord`). -/
   | wide (h k : Nat)
   /-- `(v >> shift) mod 2^width` of the word `v` (no mask when `width ≥ 64`). -/
