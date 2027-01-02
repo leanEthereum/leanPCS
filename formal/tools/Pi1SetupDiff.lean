@@ -99,7 +99,7 @@ def check (ok : IO.Ref Bool) (what : String) (b : Bool) : IO Unit := do
 /-- F's root is leanPCS's commitment with Keccak-f[1600] of the setup's words of `F` at its stack's shape
 (`Pi1.Statement.stackShape`). -/
 def fixedRootHolds (st : Setup) (root : Bytes) : Bool :=
-  decide (Security.Contracts.keccakCommitment ⟨st.layout.stacks.getD f 0⟩
+  decide (Security.Contracts.keccakCommitment (st.layout.stacks.getD f 0)
     (Vector.ofFn fun x => st.fixed.getD x 0) = some ⟨LeanPcs.digestOfBytes root⟩)
 
 /-- `Setup.new` and its time. -/
