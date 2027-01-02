@@ -20,37 +20,38 @@ words at 8 signatures and `2^27` at 128, the setup `2^23` at both; each valid. T
 namespace Pi1.Complete
 
 open Spec Spec.Pi1 Spec.Pi1.Prover LeanPcs.Zk.Masked.Calls
+open Spec.LeanPcs (ValidSize)
 
-/-- `C1`'s shape at `bench8` is `⟨23⟩`. -/
-theorem c1Shape_bench8 : c1Shape Data.bench8 = ⟨23⟩ := by
+/-- `C1`'s shape at `bench8` is `23`. -/
+theorem c1Shape_bench8 : c1Shape Data.bench8 = 23 := by
   unfold c1Shape; rw [Pi1.Sound.Link.c1Vars_bench8]
 
-/-- `C1`'s shape at `reference` is `⟨27⟩`. -/
-theorem c1Shape_reference : c1Shape Data.reference = ⟨27⟩ := by
+/-- `C1`'s shape at `reference` is `27`. -/
+theorem c1Shape_reference : c1Shape Data.reference = 27 := by
   unfold c1Shape; rw [Pi1.Sound.Link.c1Vars_reference]
 
-/-- The setup's shape at `bench8` is `⟨23⟩`. -/
-theorem setupShape_bench8 : setupShape Data.bench8 = ⟨23⟩ := by
+/-- The setup's shape at `bench8` is `23`. -/
+theorem setupShape_bench8 : setupShape Data.bench8 = 23 := by
   unfold setupShape; rw [Pi1.Sound.Link.setupVars_bench8]
 
-/-- The setup's shape at `reference` is `⟨23⟩`. -/
-theorem setupShape_reference : setupShape Data.reference = ⟨23⟩ := by
+/-- The setup's shape at `reference` is `23`. -/
+theorem setupShape_reference : setupShape Data.reference = 23 := by
   unfold setupShape; rw [Pi1.Sound.Link.setupVars_reference]
 
-/-- The shape `⟨23⟩` is valid. -/
-theorem valid_23 : (⟨23⟩ : Spec.LeanPcs.Shape).Valid := by decide
+/-- The size `23` is valid. -/
+theorem valid_23 : ValidSize 23 := by decide
 
-/-- The shape `⟨27⟩` is valid. -/
-theorem valid_27 : (⟨27⟩ : Spec.LeanPcs.Shape).Valid := by decide
+/-- The size `27` is valid. -/
+theorem valid_27 : ValidSize 27 := by decide
 
-theorem commitCost_27 : commitCost ⟨27⟩ ≤ 2 ^ 25 := by decide +kernel
+theorem commitCost_27 : commitCost 27 ≤ 2 ^ 25 := by decide +kernel
 
-theorem openCost_27 : openCost LeanVM.Prover.grindTries ⟨27⟩ ≤ 2 ^ 31 := by decide +kernel
+theorem openCost_27 : openCost LeanVM.Prover.grindTries 27 ≤ 2 ^ 31 := by decide +kernel
 
 /-- **At each reference shape**: `C1`'s and the setup's shapes valid, their commitments within `2^25` calls,
 `C1`'s opening within `2^31`. -/
 theorem shapes_facts (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
-    (c1Shape s).Valid ∧ (setupShape s).Valid ∧ commitCost (setupShape s) ≤ 2 ^ 25 ∧
+    ValidSize (c1Shape s) ∧ ValidSize (setupShape s) ∧ commitCost (setupShape s) ≤ 2 ^ 25 ∧
       commitCost (c1Shape s) ≤ 2 ^ 25 ∧ openCost LeanVM.Prover.grindTries (c1Shape s) ≤ 2 ^ 31 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl

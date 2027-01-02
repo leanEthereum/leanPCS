@@ -262,11 +262,11 @@ def pcsCheck (n : ℕ) : Bool :=
   | none => false
 
 /-- **The levels of every valid shape are admitted and cost at most `2^20`.** -/
-theorem pcsCheck_of_valid {shape : Shape} (h : shape.Valid) :
-    pcsCheck shape.n = true := by
-  have key : ∀ n < maxVariables + 1, Shape.Valid ⟨n⟩ → pcsCheck n = true := by
+theorem pcsCheck_of_valid {shape : Nat} (h : ValidSize shape) :
+    pcsCheck shape = true := by
+  have key : ∀ n < maxVariables + 1, ValidSize n → pcsCheck n = true := by
     decide +kernel
-  exact key shape.n (Nat.lt_succ_of_le h.2) h
+  exact key shape (Nat.lt_succ_of_le h.2) h
 
 end LeanPcs.Complete
 

@@ -246,7 +246,6 @@ theorem plantedCollide_le {n : Nat} (hv : ZkValid n)
     Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n data masks] ≤
       ENNReal.ofReal m2Error := by
   obtain ⟨⟨h1, h2⟩, h5⟩ := hv
-  dsimp only at h1 h2
   have hr : logInvRate = 1 := rfl
   unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5

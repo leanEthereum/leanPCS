@@ -44,11 +44,11 @@ theorem queryCostAtMost_recorded {α : Type} {c : Rpm.Comp α} {a : ℕ}
   queryCostAtMost_recorded_run [] h
 
 /-- **An honest commitment makes at most `2^40` calls.** -/
-theorem honestCommitment_cost (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    (Security.Frame.honestCommitment shape words).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) :=
+theorem honestCommitment_cost (n : Nat) (words : Vector K (2 ^ n)) :
+    (Security.Frame.honestCommitment n words).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) :=
   queryCostAtMost_recorded (by
     rw [map_eq_bind_pure_comp]
-    exact queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (b := 0) (commit_cost shape words)
+    exact queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (b := 0) (commit_cost n words)
       (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by omega))
 
 /-! ## Two recorded parts -/

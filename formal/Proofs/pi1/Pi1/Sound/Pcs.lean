@@ -26,6 +26,7 @@ open Security
 namespace Pi1.Sound
 
 open Spec Security.Pi1
+open Spec.LeanPcs (ValidSize)
 open Security.Frame (recorded)
 open PcsUse (Always)
 
@@ -136,12 +137,12 @@ theorem game_eq_setupGame (adversary : Adversary) :
 /-- **The setup's bound.** -/
 theorem Pr_setupNotExtracted_le (adversary : Adversary) {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) (hQ : Q < 2 ^ 250)
-    (hs : (Spec.Pi1.setupShape deployment.shape).Valid)
+    (hs : ValidSize (Spec.Pi1.setupShape deployment.shape))
     (hc : LeanPcs.Zk.Masked.Calls.commitCost (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 21)
     (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 31) :
     Rpm.Pr (Rpm.run (experimentO deployment (preC deployment) adversary)) (SetupNotExtracted deployment) ≤
       Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 21 + (Q + 2 ^ 31))) +
-        ((Spec.Pi1.setupShape deployment.shape).n : ℚ) / 2 ^ 192 := by
+        (Spec.Pi1.setupShape deployment.shape : ℚ) / 2 ^ 192 := by
   unfold experimentO
   rw [PcsUse.openingExperiment_eq]
   refine (PcsUse.Pr_bind_le_prefix _ _ (fun p ↦ ∃ setup, p.1.1 = some setup ∧

@@ -9,11 +9,11 @@ public import LeanVM.Protocol.LeanPcs.RunWithHash
 # leanPCS's verifier with its fold challenges
 
 The proofs read upstream's verifier (`LeanPcs.verifyReadWith`) in the form of this file, at the rate `1/2`: its levels
-(`whirLevels`) also return the fold challenges, those of level `0` first, and a claim (`PcsClaim`) has a point of `n`
-coordinates. The program is upstream's up to its result (`verifyWhir_map`). So the verifier accepts what upstream's
-accepts (`verifyReadWith_bind`, `verifyWith_eq`, `verifyBytesWith_eq`), the honest prover runs it beside its script
-(`prove_eq`), and an accepted opening gives the fold challenges of level `0` that `Prover.Zk.firstFolds` reads
-(`firstFolds_of_runWithHash`).
+(`whirLevels`) also return the fold challenges, those of level `0` first, and the number of variables `n` of the claim
+(`Claim`) is given beside it. The program is upstream's up to its result (`verifyWhir_map`). So the verifier accepts
+what upstream's accepts (`verifyReadWith_bind`, `verifyWith_eq`, `verifyBytesWith_eq`), the honest prover runs it beside
+its script (`prove_eq`), and an accepted opening gives the fold challenges of level `0` that `Prover.Zk.firstFolds`
+reads (`firstFolds_of_runWithHash`).
 -/
 
 @[expose] public section
@@ -22,12 +22,6 @@ namespace Spec.LeanPcs
 
 open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
   LeanVM.Protocol.Compile
-
-/-- `ν_0`, the rate exponent of level `0`: upstream's rate `1/2`. -/
-abbrev Shape.logInvRate (_ : Shape) : Nat := _root_.LeanPcs.logInvRate
-
-/-- `2^(ℓ_0)`, the number of lanes of level `0`. -/
-abbrev Shape.lanes (_ : Shape) : Nat := _root_.LeanPcs.lanes
 
 /-! ## The levels -/
 
@@ -105,78 +99,31 @@ theorem verifyWhir_map (levels : List Level) (n : Nat) (point : List E) (value :
     (fun _ ↦ ()) <$> Spec.LeanPcs.verifyWhir levels n point value = _root_.LeanPcs.verifyWhir levels n point value :=
   whirLevels_map _ _ _ _ _ _
 
-/-! ## The claim -/
-
-/-- **The claim that `bytes` encode**: the valid shape, the commitment and the claim whose `claimBytes` are `bytes`, if
-there are any. -/
-def decodeClaim (bytes : Bytes) : Option ((shape : Shape) × Commitment × PcsClaim shape.n) := do
-  let _ :: n :: rest := bytes | none
-  let shape : Shape := ⟨n.toNat⟩
-  let (root, rest) ← takeBytes 40 rest
-  let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
-  let commitment : Commitment := ⟨digestOfBytes root⟩
-  let claim : PcsClaim shape.n := ⟨Vector.ofFn fun j ↦ element j, element shape.n⟩
-  guard (shape.Valid ∧ claimBytes shape commitment claim = bytes)
-  pure ⟨shape, commitment, claim⟩
-
-/-- The claim that `bytes` encode is upstream's (`Claim.decode`). -/
-theorem decodeClaim_map (bytes : Bytes) :
-    (decodeClaim bytes).map (fun decoded ↦ (⟨decoded.2.1, decoded.2.2.point.toList, decoded.2.2.value⟩ : Claim)) =
-      _root_.LeanPcs.Claim.decode bytes := by
-  have hPoint (n : Nat) (data : Bytes) :
-      (Vector.ofFn fun j : Fin n ↦ elementOfBytes ((data.drop (24 * j)).take 24)).toList =
-        (List.range n).map fun k ↦ elementOfBytes ((data.drop (24 * k)).take 24) := by
-    apply List.ext_getElem <;> simp
-  unfold decodeClaim _root_.LeanPcs.Claim.decode
-  rcases bytes with _ | ⟨b0, _ | ⟨n, rest⟩⟩
-  · rfl
-  · rfl
-  · dsimp only
-    cases takeBytes 40 rest with
-    | none => rfl
-    | some taken =>
-      simp only [Option.bind_eq_bind, Option.bind_some, claimBytes, Shape.Valid, hPoint]
-      by_cases hCheck : ValidSize n.toNat ∧
-          (⟨⟨digestOfBytes taken.1⟩, (List.range n.toNat).map
-            (fun k ↦ elementOfBytes ((taken.2.drop (24 * k)).take 24)),
-            elementOfBytes ((taken.2.drop (24 * n.toNat)).take 24)⟩ : Claim).encode = b0 :: n :: rest
-      · simp only [guard, hCheck, and_self, ↓reduceIte, Option.pure_def, Option.bind_some, Option.map_some,
-          hPoint]
-      · simp only [guard, hCheck, ↓reduceIte]
-        rfl
-
 /-! ## The verifier -/
 
 section Verify
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- **The sponge's seed of an opening**, over `π`: upstream's (`LeanPcs.claimSeedWith`) on the claim. -/
-def claimSeedWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) : M KeccakState := do
-  let digest ← shake256_320With π (claimBytes shape commitment claim)
-  π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
-
-/-- **The fold challenges of an accepted opening** of `claim` on `commitment` at a shape, over
-`π`, those of level `0` first, or none if the opening is rejected. It rejects a shape with no
-levels, and otherwise runs `verifyWhir` from `claimSeedWith`, the root of level `0` as commitment
-`0`, its leaves of `2^(ℓ_0)` words. Every byte of the proof must be read. -/
-def verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) : M (Option (List E)) :=
-  match ladder shape.n with
+/-- **The fold challenges of an accepted opening** of `claim` at `n` variables, over `π`, those of
+level `0` first, or none if the opening is rejected. It rejects a size with no levels, and otherwise
+runs `verifyWhir` from `claimSeedWith`, the root of level `0` as commitment `0`, its leaves of
+`2^(ℓ_0)` words. Every byte of the proof must be read. -/
+def verifyFoldsWith (n : Nat) (claim : Claim) (proof : Proof) : M (Option (List E)) :=
+  match ladder n with
   | some levels@(first :: _) => do
-    let seed ← Spec.LeanPcs.claimSeedWith π shape commitment claim
-    let program := Spec.LeanPcs.verifyWhir levels shape.n claim.point.toList claim.value
-    let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes)]
+    let seed ← claimSeedWith π claim
+    let program := Spec.LeanPcs.verifyWhir levels n claim.point claim.value
+    let roots := [(claim.commitment.root, levelHeight n first.whir, LeanPcs.lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
     | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
     | none => pure none
   | _ => pure none
 
-/-- **The verifier of an opening** of `claim` on `commitment` at a shape, over `π`: whether the
-opening is accepted (`verifyFoldsWith`). -/
-def verifyWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) : M Bool := do
-  pure (← verifyFoldsWith π shape commitment claim proof).isSome
+/-- **The verifier of an opening** of `claim` at `n` variables, over `π`: whether the opening is
+accepted (`verifyFoldsWith`). -/
+def verifyWith (n : Nat) (claim : Claim) (proof : Proof) : M Bool := do
+  pure (← verifyFoldsWith π n claim proof).isSome
 
 end Verify
 
@@ -234,13 +181,12 @@ theorem run_map {A B : Type} (f : A → B) (P : VerifierProgram A) : ∀ s : Lea
 
 /-- **The verifier accepts what upstream's verifier accepts**: a continuation that reads only whether an opening is
 accepted follows upstream's verifier (`verifyReadWith`) as it follows `verifyFoldsWith`. -/
-theorem verifyReadWith_bind {n : Nat} {C : Type} (commitment : Commitment) (claim : PcsClaim n) (proof : Proof)
+theorem verifyReadWith_bind {n : Nat} {C : Type} (claim : Claim) (proof : Proof) (hn : claim.point.length = n)
     (f : Bool → M C) :
-    (verifyReadWith π ⟨commitment, claim.point.toList, claim.value⟩ proof >>= fun r ↦ f r.isSome) =
-      (verifyFoldsWith π ⟨n⟩ commitment claim proof >>= fun r ↦ f r.isSome) := by
-  have hLength : claim.point.toList.length = n := by simp
+    (verifyReadWith π claim proof >>= fun r ↦ f r.isSome) =
+      (verifyFoldsWith π n claim proof >>= fun r ↦ f r.isSome) := by
   unfold verifyReadWith verifyFoldsWith
-  simp only [hLength]
+  simp only [hn]
   rcases ladder n with _ | _ | ⟨first, rest⟩
   · simp only [pure_bind, Option.isSome_none]
   · simp only [pure_bind, Option.isSome_none]
@@ -254,31 +200,28 @@ theorem verifyReadWith_bind {n : Nat} {C : Type} (commitment : Commitment) (clai
       cases s.proof.isEmpty <;> rfl
 
 /-- **The verifier is upstream's**, followed by a continuation on its verdict. -/
-theorem verifyReadWith_bind_verifyWith {n : Nat} {C : Type} (commitment : Commitment) (claim : PcsClaim n)
-    (proof : Proof) (f : Bool → M C) :
-    (verifyReadWith π ⟨commitment, claim.point.toList, claim.value⟩ proof >>= fun r ↦ f r.isSome) =
-      (verifyWith π ⟨n⟩ commitment claim proof >>= f) := by
-  rw [verifyReadWith_bind, verifyWith, bind_assoc]
+theorem verifyReadWith_bind_verifyWith {n : Nat} {C : Type} (claim : Claim) (proof : Proof)
+    (hn : claim.point.length = n) (f : Bool → M C) :
+    (verifyReadWith π claim proof >>= fun r ↦ f r.isSome) = (verifyWith π n claim proof >>= f) := by
+  rw [verifyReadWith_bind π claim proof hn, verifyWith, bind_assoc]
   simp only [pure_bind]
 
 /-- **The verifier is upstream's** (`verifyReadWith`). -/
-theorem verifyWith_eq {n : Nat} (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) :
-    verifyWith π ⟨n⟩ commitment claim proof =
-      (do pure (← verifyReadWith π ⟨commitment, claim.point.toList, claim.value⟩ proof).isSome) :=
-  (verifyReadWith_bind π commitment claim proof pure).symm
+theorem verifyWith_eq {n : Nat} (claim : Claim) (proof : Proof) (hn : claim.point.length = n) :
+    verifyWith π n claim proof = (do pure (← verifyReadWith π claim proof).isSome) :=
+  (verifyReadWith_bind π claim proof hn pure).symm
 
-/-- **The verifier on bytes is upstream's** (`verifyBytesWith`): it decodes the claim (`decodeClaim`) and verifies
+/-- **The verifier on bytes is upstream's** (`verifyBytesWith`): it decodes the claim (`Claim.decode`) and verifies
 the opening of it. -/
 theorem verifyBytesWith_eq (bytes proof : Bytes) :
     verifyBytesWith π bytes proof =
-      match decodeClaim bytes with
+      match _root_.LeanPcs.Claim.decode bytes with
       | none => pure false
-      | some ⟨shape, commitment, claim⟩ => verifyWith π shape commitment claim proof := by
+      | some claim => verifyWith π claim.point.length claim proof := by
   unfold verifyBytesWith
-  rw [← decodeClaim_map]
-  rcases decodeClaim bytes with _ | ⟨⟨n⟩, commitment, claim⟩
+  rcases _root_.LeanPcs.Claim.decode bytes with _ | claim
   · rfl
-  · exact (verifyWith_eq π commitment claim proof).symm
+  · exact (verifyWith_eq π claim proof rfl).symm
 
 omit [LawfulMonad M] in
 /-- A prover's run on a program whose result is mapped is its run on the program. -/
@@ -311,18 +254,18 @@ theorem runFrom_map {A B C : Type} (f : A → B) (P : VerifierProgram A) :
 
 omit [LawfulMonad M] in
 /-- **The honest opening runs the prover's program beside `verifyWhir`**, from `claimSeedWith`. -/
-theorem prove_eq {shape : Shape} (committed : Prover.Committed shape) (point : Vector E shape.n) :
+theorem prove_eq {n : Nat} (committed : Prover.Committed n) (point : Vector E n) :
     Prover.prove π committed point =
-      match ladder shape.n with
+      match ladder n with
       | some levels => do
         let claim := committed.claimAt point
-        let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
-        let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
-        let prover := Prover.proveWhir levels shape.n committed.words.toArray point.toList
+        let seed ← claimSeedWith π claim
+        let verifier := Spec.LeanPcs.verifyWhir levels n point.toList claim.value
+        let prover := Prover.proveWhir levels n committed.words.toArray point.toList
         Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [committed.tree]
       | none => pure none := by
   unfold Prover.prove
-  rcases ladder shape.n with _ | levels
+  rcases ladder n with _ | levels
   · rfl
   · refine bind_congr fun seed ↦ ?_
     rw [← verifyWhir_map, runFrom_map]
@@ -674,18 +617,17 @@ theorem firstFolds_of_runWithHash (claim : Claim) (proof : Proof) {n : Nat} (hn 
 
 /-- **The fold challenges of level `0` that `Prover.Zk.firstFolds` reads** are the first ones that `verifyFoldsWith`
 gives. -/
-theorem firstFolds_of_verifyFoldsWith {n : Nat} (commitment : Commitment) (claim : PcsClaim n) (proof : Proof)
-    {folds : List E} (h : verifyFoldsWith (M := Id) π ⟨n⟩ commitment claim proof = some folds) :
-    Prover.Zk.firstFolds π ⟨commitment, claim.point.toList, claim.value⟩ proof =
-      some (folds.take LeanVM.Parameters.Whir.initialFold) := by
+theorem firstFolds_of_verifyFoldsWith {n : Nat} (claim : Claim) (proof : Proof) (hn : claim.point.length = n)
+    {folds : List E} (h : verifyFoldsWith (M := Id) π n claim proof = some folds) :
+    Prover.Zk.firstFolds π claim proof = some (folds.take LeanVM.Parameters.Whir.initialFold) := by
   unfold verifyFoldsWith at h
   rcases hl : ladder n with _ | _ | ⟨first, rest⟩
   · simp [hl] at h
   · simp [hl] at h
   · simp only [hl, id_bind] at h
-    rcases hrun : run π (Spec.LeanPcs.verifyWhir (first :: rest) n claim.point.toList claim.value)
-      ⟨⟨Spec.LeanPcs.claimSeedWith π ⟨n⟩ commitment claim, [], none⟩, proof,
-        [(commitment.root, levelHeight n first.whir, Shape.lanes ⟨n⟩)], {}⟩ with _ | ⟨folds', s⟩
+    rcases hrun : run π (Spec.LeanPcs.verifyWhir (first :: rest) n claim.point claim.value)
+      ⟨⟨claimSeedWith π claim, [], none⟩, proof,
+        [(claim.commitment.root, levelHeight n first.whir, LeanPcs.lanes)], {}⟩ with _ | ⟨folds', s⟩
     · rw [hrun] at h
       cases h
     · rw [hrun] at h
@@ -696,7 +638,7 @@ theorem firstFolds_of_verifyFoldsWith {n : Nat} (commitment : Commitment) (claim
         · simp [he] at h
       subst hf
       rw [_root_.LeanPcs.run_eq_withHash] at hrun
-      exact firstFolds_of_runWithHash (shake256_320With π) π _ proof (by simp) hl hrun
+      exact firstFolds_of_runWithHash (shake256_320With π) π _ proof hn hl hrun
 
 end RunId
 
@@ -705,16 +647,14 @@ section Good
 variable {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
 
 /-- **An opening is good** as the verifier's run, then, if it accepts, the fold challenges of level `0`. -/
-theorem goodOpening_eq {n : Nat} (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) :
-    Prover.Zk.goodOpening π ⟨commitment, claim.point.toList, claim.value⟩ proof =
-      verifyFoldsWith π ⟨n⟩ commitment claim proof >>= fun r ↦
+theorem goodOpening_eq {n : Nat} (claim : Claim) (proof : Proof) (hn : claim.point.length = n) :
+    Prover.Zk.goodOpening π claim proof =
+      verifyFoldsWith π n claim proof >>= fun r ↦
         if r.isSome then
-          (Option.map fun folds ↦ folds.all fun x ↦ !inK x) <$>
-            Prover.Zk.firstFolds π ⟨commitment, claim.point.toList, claim.value⟩ proof
+          (Option.map fun folds ↦ folds.all fun x ↦ !inK x) <$> Prover.Zk.firstFolds π claim proof
         else pure none := by
-  refine Eq.trans ?_ (verifyReadWith_bind π commitment claim proof fun good ↦ if good then
-    (Option.map fun folds ↦ folds.all fun x ↦ !inK x) <$>
-      Prover.Zk.firstFolds π ⟨commitment, claim.point.toList, claim.value⟩ proof
+  refine Eq.trans ?_ (verifyReadWith_bind π claim proof hn fun good ↦ if good then
+    (Option.map fun folds ↦ folds.all fun x ↦ !inK x) <$> Prover.Zk.firstFolds π claim proof
     else pure none)
   unfold Prover.Zk.goodOpening
   refine bind_congr fun r ↦ ?_
@@ -727,16 +667,16 @@ theorem goodOpening_eq {n : Nat} (commitment : Commitment) (claim : PcsClaim n) 
 end Good
 
 /-- **In `Id` an opening is good** when the verifier accepts it and no fold challenge of level `0` lies in `K`. -/
-theorem goodOpening_id (π : KeccakState → Id KeccakState) {n : Nat} (commitment : Commitment) (claim : PcsClaim n)
-    (proof : Proof) :
-    Prover.Zk.goodOpening π ⟨commitment, claim.point.toList, claim.value⟩ proof =
-      (verifyFoldsWith (M := Id) π ⟨n⟩ commitment claim proof).map fun folds ↦
+theorem goodOpening_id (π : KeccakState → Id KeccakState) {n : Nat} (claim : Claim) (proof : Proof)
+    (hn : claim.point.length = n) :
+    Prover.Zk.goodOpening π claim proof =
+      (verifyFoldsWith (M := Id) π n claim proof).map fun folds ↦
         (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x := by
-  rw [goodOpening_eq]
-  rcases h : verifyFoldsWith (M := Id) π ⟨n⟩ commitment claim proof with _ | folds
+  rw [goodOpening_eq π claim proof hn]
+  rcases h : verifyFoldsWith (M := Id) π n claim proof with _ | folds
   · rfl
   · show Option.map _ (Prover.Zk.firstFolds (M := Id) π _ proof) = _
-    rw [firstFolds_of_verifyFoldsWith π commitment claim proof h]
+    rw [firstFolds_of_verifyFoldsWith π claim proof hn h]
     rfl
 
 end Spec.LeanPcs

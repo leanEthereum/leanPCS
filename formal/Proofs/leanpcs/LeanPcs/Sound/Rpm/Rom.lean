@@ -47,13 +47,13 @@ structure RomCommit (Q : Nat) where
   n : Nat
   commitment : Commitment
   transcript : LeanVM.PermutationTranscript
-  opening : OracleComp PcsCalls (PcsClaim n × Proof)
+  opening : OracleComp PcsCalls (Claim × Proof)
   bound : opening.IsTotalQueryBound Q
 
 /-- The opening phase of a commit phase's output: its opening, read as the verifier's input. -/
 def romOpening {Q : Nat} (c : RomCommit Q) :
     OracleComp PcsCalls ExtractionInput :=
-  (fun r ↦ ⟨⟨c.n⟩, c.commitment, c.transcript, r.1, r.2⟩) <$> c.opening
+  (fun r ↦ ⟨c.n, c.commitment, c.transcript, r.1, r.2⟩) <$> c.opening
 
 /-- **What the extractor reads is the log's prefix at the commitment**: the hash evaluations
 of the commit transcript are the hash answers of the log's first `k` entries. -/
@@ -71,17 +71,17 @@ noncomputable def romCommitPhase (A : ExtractionAdversaryDet) :
 /-- The opening phase of the transfer's random-oracle adversary, on lanes, with coins, from the
 commit phase's output `x` and the simulator's state `σ`. -/
 noncomputable def romOpenPhase (x : CommitmentAndOpeningDet × LeanVM.PermutationTranscript) (σ : PcsSim) :
-    OracleComp (CSpecOf Digest320) (PcsClaim x.1.n × Proof) :=
+    OracleComp (CSpecOf Digest320) (Claim × Proof) :=
   simulateQ pcsKit.ofRHF (Prod.fst <$> (simulateQ (Common.advImpl2 pcsKit.pad)
     ((simulateQ pcsKit.logRel x.1.opening).run x.2)).run' σ)
 
 /-- What follows the opening in the random-oracle game: the verifier from the cache `c'`, and the
 cache `c` at the commitment kept. -/
 noncomputable def romVerify (n : Nat) (commitment : Commitment)
-    (T : LeanVM.PermutationTranscript) (c : PcsCalls.QueryCache) (r : PcsClaim n × Proof)
+    (T : LeanVM.PermutationTranscript) (c : PcsCalls.QueryCache) (r : Claim × Proof)
     (c' : PcsCalls.QueryCache) : ProbComp ((ExtractionInput × Bool) × PcsCalls.QueryCache) :=
-  (fun v ↦ ((⟨⟨n⟩, commitment, T, r.1, r.2⟩, v), c)) <$>
-    (simulateQ PcsCalls.randomOracle (W.V ⟨⟨n⟩, commitment, T, r.1, r.2⟩)).run' c'
+  (fun v ↦ ((⟨n, commitment, T, r.1, r.2⟩, v), c)) <$>
+    (simulateQ PcsCalls.randomOracle (W.V ⟨n, commitment, T, r.1, r.2⟩)).run' c'
 
 /-- **The random-oracle game with coins**: the commit phase, then the opening, then the verifier,
 the cache at the commitment kept. -/
@@ -117,8 +117,8 @@ theorem romGameCoins_eq (A : ExtractionAdversaryDet)
     refine EvalDistEq.bind_right _ fun a ↦ ?_
     simp only [romVerify, SpongeKit.postG, simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map,
       Prod.map_fst, Prod.map_snd, id]
-    have h := ((pcsKit.run'_toRHF (W.V ⟨⟨y.1.1.1.n⟩, y.1.1.1.commitment, y.1.1.2, a.1.1.1.1,
-      a.1.1.1.2⟩) a.2).map fun v ↦ ((⟨⟨y.1.1.1.n⟩, y.1.1.1.commitment, y.1.1.2,
+    have h := ((pcsKit.run'_toRHF (W.V ⟨y.1.1.1.n, y.1.1.1.commitment, y.1.1.2, a.1.1.1.1,
+      a.1.1.1.2⟩) a.2).map fun v ↦ ((⟨y.1.1.1.n, y.1.1.1.commitment, y.1.1.2,
         a.1.1.1.1, a.1.1.1.2⟩ : ExtractionInput), v)).symm
     simp only [StateT.run'_eq, Functor.map_map] at h
     exact h
@@ -161,7 +161,7 @@ phase whose output holds a deterministic opening, of at most `B` queries togethe
 continuation `h` and any event. -/
 theorem exists_det_twoPhaseRom {γ : Type}
     (h : (n : Nat) → Commitment → LeanVM.PermutationTranscript → PcsCalls.QueryCache →
-      PcsClaim n × Proof → PcsCalls.QueryCache → ProbComp γ) (E : γ → Prop) (Q : Nat) :
+      Claim × Proof → PcsCalls.QueryCache → ProbComp γ) (E : γ → Prop) (Q : Nat) :
     ∀ (X : OracleComp (CSpecOf Digest320) ((CommitmentAndOpeningDet × LeanVM.PermutationTranscript) × PcsSim))
       (B : Nat), B ≤ Q →
       Common.QueryCostAtMost (X >>= fun y ↦ (fun _ ↦ ()) <$> romOpenPhase y.1 y.2) oracleCalls B →
@@ -238,9 +238,9 @@ theorem det_le_commitExperiment {Q : Nat}
   rw [← Rom.map_run_simulateQ_loggedRO_nil A₁, bind_map_left]
   refine prEvent_bind_mono_of_forall_le_of_support _ _ _ _ _ fun p _ ↦ ?_
   dsimp only
-  let build : PcsClaim p.1.n × Proof → ExtractionInput :=
-    fun r ↦ ⟨⟨p.1.n⟩, p.1.commitment, p.1.transcript, r.1, r.2⟩
-  let K : OracleComp PcsCalls ((PcsClaim p.1.n × Proof) × Bool) :=
+  let build : Claim × Proof → ExtractionInput :=
+    fun r ↦ ⟨p.1.n, p.1.commitment, p.1.transcript, r.1, r.2⟩
+  let K : OracleComp PcsCalls ((Claim × Proof) × Bool) :=
     p.1.opening >>= fun r ↦ (r, ·) <$> W.V (build r)
   have eR : (romOpening p.1 >>= fun a ↦ (a, ·) <$> W.V a) =
       (fun w ↦ (build w.1, w.2)) <$> K := by

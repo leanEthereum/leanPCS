@@ -136,13 +136,13 @@ theorem flockGood_fdD {n0 nV np : ℕ} (D : Dep) (done : Done) (hd : DoneFits (r
 /-! ## The claims -/
 
 /-- **`HoldsW` is leanPCS's `Holds`** on the claim at the point. -/
-theorem holdsW_iff (w : Pi1.Sound.Chain.Words) (pt : List E) (v : E) :
-    HoldsW w pt v ↔ ∃ h : pt.length = w.1, (⟨⟨pt.toArray, by simp [h]⟩, v⟩ : Spec.LeanPcs.PcsClaim w.1).Holds w.2 := by
+theorem holdsW_iff (w : Pi1.Sound.Chain.Words) (c : Spec.LeanPcs.Commitment) (pt : List E) (v : E) :
+    HoldsW w pt v ↔ pt.length = w.1 ∧ (⟨c, pt, v⟩ : Spec.LeanPcs.Claim).Holds w.2 := by
   constructor
   · rintro ⟨h, he⟩
-    exact ⟨h.symm, by simpa [Spec.LeanPcs.PcsClaim.Holds] using he⟩
+    exact ⟨h.symm, he⟩
   · rintro ⟨h, he⟩
-    exact ⟨h.symm, by simpa [Spec.LeanPcs.PcsClaim.Holds] using he⟩
+    exact ⟨h.symm, he⟩
 
 theorem wordsFor_setup (D : Dep) (w1 w2 : Pi1.Sound.Chain.Words) :
     wordsFor D w1 w2 .setup = ⟨_, setupWords D.program D.shape⟩ := rfl

@@ -42,8 +42,8 @@ theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Chain.chainSum L B n 
     mul_le_mul_of_nonneg_left (by nlinarith) hQ
   linarith [div_le_div_of_nonneg_right key (by positivity : (0 : ℚ) ≤ 2 ^ 1088)]
 
-theorem setupN_le {S : Shape} (hd : S ∈ shapes) : ((setupShape S).n : ℚ) ≤ 32 := by
-  have : (setupShape S).n = 23 := by
+theorem setupN_le {S : Shape} (hd : S ∈ shapes) : (setupShape S : ℚ) ≤ 32 := by
+  have : setupShape S = 23 := by
     rcases shape_cases hd with rfl | rfl
     · exact setupVars_reference
     · exact setupVars_bench8

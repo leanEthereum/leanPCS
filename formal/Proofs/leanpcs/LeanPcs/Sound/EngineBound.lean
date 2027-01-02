@@ -33,24 +33,24 @@ theorem pcsEps_lt_one : pcsEps < 1 :=
   pow_lt_one' (ENNReal.inv_lt_one.mpr ENNReal.one_lt_two) (by decide)
 
 /-- **The engine's bound for leanPCS.** For an adversary of at most `QA`
-queries to the two random oracles whose output `f` reads as a statement and a proof: the
+queries to the two random oracles whose output `f` reads as a claim and a proof: the
 probability that the verifier accepts while the final log fails (`Fail pcsRefs`) or is not good
 for the opening (`GoodLog`) is at most `N · pcsEps + N (N + 1) / 2^319`,
 `N = QA + verifierCallBound`. -/
 theorem lintegral_engine_le {α : Type} (A : OracleComp PcsCalls α)
-    (f : α → PcsStatement × Proof) (QA : ℕ) (hA : IsTotalQueryBound A QA)
+    (f : α → Claim × Proof) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     [MeasurableSpace ((α × Bool) × LeanPcs.Protocol.Compile.Rom.Log 5)]
     [DiscreteMeasurableSpace ((α × Bool) × LeanPcs.Protocol.Compile.Rom.Log 5)] :
     ∫⁻ z, Rom.ind (z.1.2 = true ∧ (Fail pcsRefs z.2 ∨ ¬ GoodLog (f z.1.1).1 z.2))
-        ∂𝒟[logExperiment A fun a ↦ pcsV (PcsStatement.input (f a))] ≤
+        ∂𝒟[logExperiment A fun a ↦ pcsV (openingInput (f a))] ≤
       ((QA + verifierCallBound : ℕ) : ℝ≥0∞) * pcsEps +
         (((QA + verifierCallBound) * (QA + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 := by
-  let _ : MeasurableSpace (((PcsStatement × Proof) × Bool) × LeanPcs.Protocol.Compile.Rom.Log 5) := ⊤
+  let _ : MeasurableSpace (((Claim × Proof) × Bool) × LeanPcs.Protocol.Compile.Rom.Log 5) := ⊤
   have h := romSound_logGen_lintegral pcsAnyProgram pcsAnyCert pcsSeeds
     Completion.stock (Completion.fits_stock _) rootOkGen_pcs
     pcsEps pcsEps_lt_one pcsAnyCert_bound (f <$> A) QA
     ((isTotalQueryBound_map_iff _ _ _).mpr hA)
-    (fun z ↦ pcsV (PcsStatement.input z)) verifierCallBound (fun z ↦ pcsV_queries _)
+    (fun z ↦ pcsV (openingInput z)) verifierCallBound (fun z ↦ pcsV_queries _)
     (fun z ℓ _ hv ↦ acceptsGen_pcs (x := z.1) (π := z.2) ((pcsV_look ℓ _).symm.trans hv))
     (fun z ℓ ↦ Fail pcsRefs ℓ ∨ ¬ GoodLog z.1 ℓ)
     (fun z ℓ hf hv hb ↦ doomedGen_pcs (x := z.1) (π := z.2)

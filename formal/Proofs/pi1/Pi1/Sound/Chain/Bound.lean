@@ -72,7 +72,7 @@ theorem ncard_rootBad_le (H : RateEvals) (m : Spec.Bytes) :
   have hround : ∀ (x : Spec.Bytes) (k : ℕ), {a : RateAns |
       ∃ sh cm, S.commit k x = some (sh, cm) ∧ cm.root = a.digest}.ncard ≤ 2 ^ 768 := fun x k ↦ by
     rcases hc : S.commit k x with _ | ⟨sh, cm⟩
-    · have he : {a : RateAns | ∃ sh cm, (none : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment)) = some (sh, cm) ∧
+    · have he : {a : RateAns | ∃ sh cm, (none : Option (Nat × Spec.LeanPcs.Commitment)) = some (sh, cm) ∧
           cm.root = a.digest} = ∅ := Set.eq_empty_iff_forall_notMem.mpr fun a ⟨_, _, h, _⟩ ↦ by cases h
       rw [he, Set.ncard_empty]
       exact Nat.zero_le _

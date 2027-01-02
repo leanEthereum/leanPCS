@@ -42,7 +42,7 @@ def ChainIn (T : LeanVM.PermutationTranscript) (lab : Spec.Bytes) (msgs : List (
 def WordsAt (log : Rpm.Log) (k : ℕ) (x : Spec.Bytes) (w : Option Words) : Prop :=
   match S.commit k (x.drop Spec.Pi1.stateBytes) with
   | none => w = none
-  | some (sh, cm) => ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
+  | some (sh, cm) => ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh, W⟩
 
 /-- A message starting with a state starts with it with its suffix byte. -/
 theorem take_append_tag {x : Spec.Bytes} {a : RateAns} (h : x.take Spec.Pi1.stateBytes = stateOfA a) :

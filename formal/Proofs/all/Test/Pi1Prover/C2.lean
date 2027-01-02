@@ -92,8 +92,8 @@ def check (d : Dump) : IO Bool := do
       ((stream.drop (d.offset "flock")).take 40)
     let t3 ← IO.monoMsNow
     let pad := fun (n : Nat) (a : Array K) ↦ Array.ofFn (n := 2 ^ n) fun i ↦ a.getD i.val 0
-    let c1 := pad (c1Shape trace.shape).n (← d.kWords "c1.bin")
-    let setup := pad (setupShape trace.shape).n (← d.kWords "setup.bin")
+    let c1 := pad (c1Shape trace.shape) (← d.kWords "c1.bin")
+    let setup := pad (setupShape trace.shape) (← d.kWords "setup.bin")
     let t := (d.challenges "point").getD 0 0
     let values := valuesAt trace c1 setup c2 alphas beta t
     let okValues ← report s!"c2: the values at t ({(← IO.monoMsNow) - t3} ms)" (values.flatMap scalarBytes)

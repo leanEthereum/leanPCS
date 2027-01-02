@@ -156,15 +156,15 @@ theorem foldTail_block {inst : Instance} (hf : inst.spec.fold = .block) (claim r
 /-- **The honest stream in closed form**: the reads, the two commitments, the fold's tail. -/
 def streamOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
     Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩) :=
+      Spec.LeanPcs.Prover.Committed ((stackVars inst.circuit.logN).2.1)) :=
   let c := inst.circuit
   let seed := kg g (inst.spec.fold.name ++ inst.iv ++ claim)
-  match Id.run (Spec.LeanPcs.Prover.commit (pg g) c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w))) with
+  match Id.run (Spec.LeanPcs.Prover.commit (pg g) c.witnessShape (stackOf c.witnessShape (wWordsOf c w))) with
   | none => none
   | some wCom =>
     let st1 := kg g (seed ++ (reads ++ comBytes wCom.commitment))
     let r1 := rg g (seed ++ (reads ++ comBytes wCom.commitment))
-    match Id.run (Spec.LeanPcs.Prover.commit (pg g) ⟨(stackVars c.logN).2.1⟩
+    match Id.run (Spec.LeanPcs.Prover.commit (pg g) ((stackVars c.logN).2.1)
         (stackOf _ (qWordsOf c w (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)))) with
     | none => none
     | some qCom =>
@@ -189,7 +189,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
     gammasAt, kg, comBytes, Instance.spec, Pi1.seedWith]
   obtain ⟨F, hF⟩ : ∃ F, (VerifierSpec.of inst.circuit).fold = F := ⟨_, rfl⟩
   rw [hF]
-  rcases hW : Spec.LeanPcs.Prover.commit (pg g) inst.circuit.witnessShape (stackOf inst.circuit.witnessShape.n
+  rcases hW : Spec.LeanPcs.Prover.commit (pg g) inst.circuit.witnessShape (stackOf inst.circuit.witnessShape
     (subsetSums inst.circuit.logN (Membership.coefficients inst.circuit.logN 0
       (Membership.padTo w (2 ^ inst.circuit.logN))))) with _ | wCom
   · simp only [runC_failure, Base.id_pure, Option.map_none]

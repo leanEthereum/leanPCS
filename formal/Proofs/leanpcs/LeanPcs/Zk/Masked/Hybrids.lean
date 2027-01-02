@@ -266,25 +266,24 @@ history of the prover's moves. -/
 def lazyProve {n : Nat} (pick : Pick n) (committed : LazyCommitted n)
     (p : Vector E n) (value : E) : M (Option Proof × History) := do
   if !L.hides p then return (none, [])
-  let shape : Shape := ⟨n + 2⟩
   let point := L.point p
-  let some levels := Spec.LeanPcs.ladder shape.n | pure (none, [])
-  let claim : PcsClaim shape.n := ⟨point, value⟩
-  let seed ← Spec.LeanPcs.claimSeedWith ops.perm shape committed.commitment claim
-  let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList value
+  let some levels := Spec.LeanPcs.ladder (n + 2) | pure (none, [])
+  let claim : Claim := ⟨committed.commitment, point.toList, value⟩
+  let seed ← Spec.LeanPcs.claimSeedWith ops.perm claim
+  let verifier := Spec.LeanPcs.verifyWhir levels (n + 2) point.toList value
   let table := pick.opened committed.masks p value
-  let prover := proveWhir levels shape.n table.toArray point.toList
-  let height := levelHeight shape.n ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
+  let prover := proveWhir levels (n + 2) table.toArray point.toList
+  let height := levelHeight (n + 2) ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
   let planted : Tree := ⟨height, fun _ ↦ [], committed.levels⟩
   let start : LazyDriver (List E) :=
     ⟨stopInK 0 LeanVM.Parameters.Whir.initialFold verifier, ⟨seed, [], none⟩, [planted], [], [],
       [], false, false, false⟩
   let (_, driver) ←
     (((stopScript 0 LeanVM.Parameters.Whir.initialFold prover).moves id
-        [stackWordFast shape.n shape.logInvRate 64 table.toArray]).interp
+        [stackWordFast (n + 2) logInvRate 64 table.toArray]).interp
       (driveLazy ops grindTries fun _ ↦ (0, []))).run start
   let some proof := driver.proof | pure (none, driver.heard)
-  let some folds ← verifyFoldsH ops.hash ops.perm shape committed.commitment claim proof
+  let some folds ← verifyFoldsH ops.hash ops.perm (n + 2) claim proof
     | pure (none, driver.heard)
   return (if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none,
     driver.heard)

@@ -85,7 +85,7 @@ theorem zkCommitH_cost {n : Nat} (hv : ZkValid n)
 
 /-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
 theorem zkProveStopH_cost' {n : Nat} (hv : ZkValid n)
-    (committed : Prover.Committed ⟨n + 2⟩) (p : Vector E n) (fuel : Nat) :
+    (committed : Prover.Committed (n + 2)) (p : Vector E n) (fuel : Nat) :
     Common.QueryCostAtMost (zkProveStopH L H F committed p fuel) w
       ((8 + 7 * levelCost (proverCosts fuel 192 54 192)) +
         (8 + 7 * levelCost (verifierCosts 54 192))) := by
@@ -96,7 +96,7 @@ theorem zkProveStopH_cost' {n : Nat} (hv : ZkValid n)
       levelCost (verifierCosts 54 192)) le_rfl
     rcases r with _ | proof
     · exact cost_pure _ _
-    · refine cost_bind (verifyFoldsH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0)
+    · refine cost_bind (verifyFoldsH_cost hc hv.1 _ Vector.length_toList _) (fun r ↦ ?_) (b := 0)
         (by omega)
       rcases r with _ | folds
       · exact cost_pure _ _

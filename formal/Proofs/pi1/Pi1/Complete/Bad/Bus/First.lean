@@ -149,8 +149,8 @@ theorem treeFirst : TreeFirst := by
   split at hcm
   next first rest hl =>
     simp only [hl] at hcalls ⊢
-    set h := LeanVM.Protocol.Verifier.levelHeight (c1Shape T.shape).n first.whir with hh
-    set word := LeanVM.Prover.stackWordFast (c1Shape T.shape).n (c1Shape T.shape).logInvRate (c1Shape T.shape).lanes
+    set h := LeanVM.Protocol.Verifier.levelHeight (c1Shape T.shape) first.whir with hh
+    set word := LeanVM.Prover.stackWordFast (c1Shape T.shape) LeanPcs.logInvRate LeanPcs.lanes
       (c1Words T (qflockOf T)).toArray with hword
     have hlog : ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) h word).run []).2 =
         treeLog g h word := by

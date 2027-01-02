@@ -90,9 +90,9 @@ def check (d : Dump) : IO Bool := do
   for (c, _) in out.combined do
     let words := stackOf c
     let layout := ((out.layouts.find? (·.1 == c)).map (·.2)).getD default
-    let shape : Spec.LeanPcs.Shape := ⟨layout.vars⟩
     let start ← IO.monoMsNow
-    let some committed := Id.run (Spec.LeanPcs.Prover.commit perm shape (Vector.ofFn fun i ↦ words.getD i.val 0)) | do
+    let some committed := Id.run (Spec.LeanPcs.Prover.commit perm layout.vars
+        (Vector.ofFn fun i ↦ words.getD i.val 0)) | do
       say s!"FAIL batch: {commitmentName c} not committed"
       return false
     let committedMs ← since start

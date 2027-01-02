@@ -29,11 +29,12 @@ open Security
 namespace Pi1.Sound
 
 open Spec Security.Pi1 LeanVM.Parameters
+open Spec.LeanPcs (ValidSize)
 
 /-- The decoding of `C1`'s words into a witness, with the deployment (the shape and the program) and the stream's
 row counts. -/
 abbrev Decode : Type :=
-  (deployment : Deployment) → Bytes → Vector K (2 ^ (c1Shape deployment.shape).n) → Spec.KeccakVm.Witness
+  (deployment : Deployment) → Bytes → Vector K (2 ^ (c1Shape deployment.shape)) → Spec.KeccakVm.Witness
 
 variable (deployment : Deployment)
 
@@ -58,7 +59,7 @@ def pcsTerm (Qv Q : ℕ) : ℚ := 3 * Security.LeanPcs.extractionBound (2 ^ 40 +
 /-- The setup's term: its commitment's `2^21` calls and its honest opening's `2^31` (`setupCosts`). -/
 def setupTerm (Q : ℕ) : ℚ :=
   Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 21 + (Q + 2 ^ 31))) +
-    ((Spec.Pi1.setupShape deployment.shape).n : ℚ) / 2 ^ 192
+    (Spec.Pi1.setupShape deployment.shape : ℚ) / 2 ^ 192
 
 /-- **A break is one of the three events.** -/
 theorem breaks_imp (decode : Decode) {z : GOutcome}
@@ -74,7 +75,7 @@ theorem breaks_imp (decode : Decode) {z : GOutcome}
 /-- **π1's knowledge soundness from the rounds' bound**, at a deployment, its bound the three terms'. -/
 theorem knowledgeSoundness_le {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
     (hr : RoundsBound decode err) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid)
-    (hs : (Spec.Pi1.setupShape deployment.shape).Valid)
+    (hs : ValidSize (Spec.Pi1.setupShape deployment.shape))
     (hc : LeanPcs.Zk.Masked.Calls.commitCost (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 21)
     (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 31)
     (adversary : Adversary) {Q : ℕ}
@@ -112,7 +113,7 @@ theorem vars_new (columns : List (Spec.Pi1.Column × Nat × Bool)) :
   rw [foldl_offset, Nat.zero_add, ((List.mergeSort_perm _ _).map _).sum_eq]
 
 /-- The setup's shape is valid at the reference shapes. -/
-theorem setupShape_valid : ∀ shape ∈ shapes, (Spec.Pi1.setupShape shape).Valid := by
+theorem setupShape_valid : ∀ shape ∈ shapes, ValidSize (Spec.Pi1.setupShape shape) := by
   intro shape hs
   unfold Spec.Pi1.setupShape
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -121,8 +122,8 @@ theorem setupShape_valid : ∀ shape ∈ shapes, (Spec.Pi1.setupShape shape).Val
     rw [vars_new]
     decide
 
-/-- The setup's shape at the reference shapes: `⟨23⟩`. -/
-theorem setupShape_23 : ∀ shape ∈ shapes, Spec.Pi1.setupShape shape = ⟨23⟩ := by
+/-- The setup's shape at the reference shapes: `23`. -/
+theorem setupShape_23 : ∀ shape ∈ shapes, Spec.Pi1.setupShape shape = 23 := by
   intro shape hs
   unfold Spec.Pi1.setupShape
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -130,11 +131,11 @@ theorem setupShape_23 : ∀ shape ∈ shapes, Spec.Pi1.setupShape shape = ⟨23�
   · rw [vars_new]
     decide
 
-/-- Committing at `⟨23⟩` costs at most `2^21`. -/
-theorem commitCost_23 : LeanPcs.Zk.Masked.Calls.commitCost ⟨23⟩ ≤ 2 ^ 21 := by decide +kernel
+/-- Committing at `23` costs at most `2^21`. -/
+theorem commitCost_23 : LeanPcs.Zk.Masked.Calls.commitCost 23 ≤ 2 ^ 21 := by decide +kernel
 
-/-- Opening at `⟨23⟩` costs at most `2^31`. -/
-theorem openCost_23 : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries ⟨23⟩ ≤ 2 ^ 31 := by decide +kernel
+/-- Opening at `23` costs at most `2^31`. -/
+theorem openCost_23 : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries 23 ≤ 2 ^ 31 := by decide +kernel
 
 /-- **The setup's commitment and honest opening** at the reference shapes: at most `2^21` and `2^31` calls. -/
 theorem setupCosts : ∀ shape ∈ shapes,

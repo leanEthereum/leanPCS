@@ -135,17 +135,17 @@ theorem stackWordP_eq (μ R : Nat) (stack : Array K) :
   simp [Array.getD_eq_getD_getElem?, hs, hu]
 
 /-- `Spec.LeanPcs.Prover.commit` on packed codewords (`stackWordP`). -/
-def commitP {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : Spec.LeanPcs.Shape)
-    (words : Vector K (2 ^ shape.n)) : M (Option (Spec.LeanPcs.Prover.Committed shape)) := do
-  let some (first :: _) := ladder shape.n | pure none
-  let codes := stackCodesP shape.n LeanPcs.logInvRate (packK words.toArray)
-  let tree ← Spec.LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir) (stackWordP codes)
+def commitP {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (n : Nat)
+    (words : Vector K (2 ^ n)) : M (Option (Spec.LeanPcs.Prover.Committed n)) := do
+  let some (first :: _) := ladder n | pure none
+  let codes := stackCodesP n LeanPcs.logInvRate (packK words.toArray)
+  let tree ← Spec.LeanPcs.Prover.buildTreeM π (levelHeight n first.whir) (stackWordP codes)
   return some ⟨words, ⟨tree.root⟩, tree⟩
 
 @[csimp] theorem commit_eqP : @Spec.LeanPcs.Prover.commit = @commitP := by
-  funext M _ π shape words
+  funext M _ π n words
   simp only [Spec.LeanPcs.Prover.commit, commitP, stackWordP_eq]
-  cases ladder shape.n with
+  cases ladder n with
   | none => rfl
   | some l => cases l <;> rfl
 

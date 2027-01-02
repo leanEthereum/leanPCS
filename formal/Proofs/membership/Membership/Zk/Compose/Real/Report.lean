@@ -34,12 +34,12 @@ theorem idPure_bind {α β : Type} (x : Id α) (f : α → Id β) :
   rfl
 
 /-- With pure oracles, `openBad` is the value of its run in `Id`. -/
-theorem openBad_pure {shape : Spec.LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
+theorem openBad_pure {shape : Nat} {k : Nat} (c : Committed shape) (point : Vector E shape)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
     openBad (m := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c point dataPoint proof =
       pure (openBad (m := Id) h p c point dataPoint proof).run := by
   have e := LeanPcs.verifyFoldsH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) h p shape c.commitment (c.claimAt point) proof
+    (fun x f ↦ idPure_bind x f) h p shape (c.claimAt point) proof
   unfold openBad
   rw [show (fun x ↦ (pure (p x) : m KeccakState)) = fun x ↦ pure (Id.run (p x)) from rfl,
     show (fun x ↦ (pure (h x) : m Digest320)) = fun x ↦ pure (Id.run (h x)) from rfl, ← e, pure_bind]
@@ -66,7 +66,7 @@ variable {m' n' : Type → Type} [Monad m'] [Monad n'] [LawfulMonad m'] [LawfulM
 
 include hpure hbind
 
-theorem openBad_natural {shape : Spec.LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
+theorem openBad_natural {n : Nat} {k : Nat} (c : Committed n) (point : Vector E n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
     φ (openBad H π c point dataPoint proof) = openBad (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c point dataPoint proof := by
   simp only [openBad, hbind, hpure, LeanPcs.verifyFoldsH_natural φ hpure hbind]

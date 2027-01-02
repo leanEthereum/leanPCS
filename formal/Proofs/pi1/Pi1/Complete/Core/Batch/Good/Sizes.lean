@@ -28,7 +28,7 @@ namespace Pi1.Complete.Core.Batch.Good
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
 
 /-- **The prover's stacks** (`proveWith`'s `stacks`): `C1`'s and the setup's committed words, `C2`'s words. -/
-def proverStacks {s1 sf : Spec.LeanPcs.Shape} (c1 : Spec.LeanPcs.Prover.Committed s1) (f : Spec.LeanPcs.Prover.Committed
+def proverStacks {s1 sf : Nat} (c1 : Spec.LeanPcs.Prover.Committed s1) (f : Spec.LeanPcs.Prover.Committed
     sf)
     (c2 : C2Data) : Commitment → Array K
   | .c1 => c1.words.toArray

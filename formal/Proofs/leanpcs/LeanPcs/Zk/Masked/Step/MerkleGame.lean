@@ -56,7 +56,7 @@ variable (L) in
 masks, commitment and levels, the real tree the tree of level `0` of the table, and its leaves in
 the real cache and in the log. -/
 def CommitRel {n : Nat} (data : Vector K (L.dataLen n)) (c : RomCache) (log : List LazyEvent) :
-    Option (Committed ⟨n + 2⟩) → Option (LazyCommitted n) → Prop
+    Option (Committed (n + 2)) → Option (LazyCommitted n) → Prop
   | none, none => True
   | some cm, some lc =>
     cm.words = L.table data lc.masks ∧ cm.commitment = lc.commitment ∧
@@ -67,20 +67,17 @@ def CommitRel {n : Nat} (data : Vector K (L.dataLen n)) (c : RomCache) (log : Li
   | _, _ => False
 
 /-- The seed of an opening is a computation of `ZSpec`. -/
-theorem isZ_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    IsZ (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim) :=
-  ⟨Spec.LeanPcs.claimSeedWith callPi shape commitment claim, by
+theorem isZ_claimSeed (claim : Claim) : IsZ (Spec.LeanPcs.claimSeedWith lazyOps.perm claim) :=
+  ⟨Spec.LeanPcs.claimSeedWith callPi claim, by
     rw [lazyOps_perm]
-    exact (claimSeedWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind callPi shape commitment
-      claim).symm⟩
+    exact (claimSeedWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind callPi claim).symm⟩
 
 /-- The verifier's folds are a computation of `ZSpec`. -/
-theorem isZ_verifyFoldsH (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) : IsZ (verifyFoldsH lazyOps.hash lazyOps.perm shape commitment claim proof) :=
-  ⟨verifyFoldsH callH callPi shape commitment claim proof, by
+theorem isZ_verifyFoldsH (n : Nat) (claim : Claim) (proof : Proof) :
+    IsZ (verifyFoldsH lazyOps.hash lazyOps.perm n claim proof) :=
+  ⟨verifyFoldsH callH callPi n claim proof, by
     rw [lazyOps_hash, lazyOps_perm]
-    exact (verifyFoldsH_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind callH callPi shape
-      commitment claim proof).symm⟩
+    exact (verifyFoldsH_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind callH callPi n claim proof).symm⟩
 
 /-- The building of a tree is a computation of `ZSpec`. -/
 theorem isZ_buildTreeH (height : ℕ) (word : Word) :
@@ -127,7 +124,6 @@ theorem Coupled.zkCommit {n : Nat} (data : Vector K (L.dataLen n))
     exact Coupled.pure_pure fun c s h ↦ ⟨h, trivial, fun _ h ↦ nomatch h⟩
   · simp only [hmin, ↓reduceIte]
     unfold Prover.commitH
-    dsimp only
     cases hl : Spec.LeanPcs.ladder (n + 2) with
     | none => exact Coupled.pure_pure fun c s h ↦ ⟨h, trivial, fun _ h ↦ nomatch h⟩
     | some levels =>
@@ -170,7 +166,7 @@ theorem Coupled.zkCommit {n : Nat} (data : Vector K (L.dataLen n))
 /-- **The openings side by side**: from related caches and the commitments related, the same proof
 and the caches related. -/
 theorem Coupled.zkProve [ZkLayoutFacts L] {n : Nat} (hz : L.Valid n) (data : Vector K (L.dataLen n))
-    (cm : Committed ⟨n + 2⟩) (lc : LazyCommitted n) (p : Vector E n) :
+    (cm : Committed (n + 2)) (lc : LazyCommitted n) (p : Vector E n) :
     Coupled [] (zkProveStopH L lazyOps.hash lazyOps.perm cm p grindTries)
       (lazyProve L lazyOps (realPick L n data) lc p
         (L.value data p))
@@ -193,16 +189,16 @@ theorem Coupled.zkProve [ZkLayoutFacts L] {n : Nat} (hz : L.Valid n) (data : Vec
     dsimp only
     simp only [hl, bind_assoc]
     have hv : cm.claimAt (L.point p) =
-        ⟨L.point p, L.value data p⟩ := by
+        ⟨cm.commitment, (L.point p).toList, L.value data p⟩ := by
       unfold Committed.claimAt
       rw [hw, show multilinearEval ((L.table data lc.masks).toList.map ofK)
         (L.point p).toList = L.value data p from
         ZkLayoutFacts.layoutEval hz data lc.masks p]
     rw [hv, hw, hcomm, htree]
     simp only [realPick, List.head?_cons, Option.map_some, Option.getD_some]
-    refine Coupled.bindZ (isZ_claimSeed _ _ _) TreesOK.mono fun seed ↦ ?_
+    refine Coupled.bindZ (isZ_claimSeed _) TreesOK.mono fun seed ↦ ?_
     have hF := weakFollows_stopScript _ _ 0 LeanVM.Parameters.Whir.initialFold _
-      (proveWhir_weakFollows (shape := ⟨n + 2⟩) hz.zk.1 hl (L.table data lc.masks)
+      (proveWhir_weakFollows (n := n + 2) hz.zk.1 hl (L.table data lc.masks)
         (L.point p).toList (by simp) (L.value data p))
     have hwalk := Coupled.walk grindTries (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))
       (stopScript 0 LeanVM.Parameters.Whir.initialFold
@@ -219,7 +215,7 @@ theorem Coupled.zkProve [ZkLayoutFacts L] {n : Nat} (hz : L.Valid n) (data : Vec
     cases rb with
     | none => exact Coupled.pure_pure fun c s h ↦ ⟨rfl, h.1⟩
     | some proof =>
-      refine (Coupled.bindZ (isZ_verifyFoldsH _ _ _ _) (I := fun _ _ ↦ True)
+      refine (Coupled.bindZ (isZ_verifyFoldsH _ _ _) (I := fun _ _ ↦ True)
         (fun _ _ _ _ _ _ _ ↦ trivial) fun folds ↦ ?_).mono (fun c s h ↦ ⟨h.1, trivial⟩)
         fun _ _ _ _ h ↦ h
       rcases folds with _ | folds

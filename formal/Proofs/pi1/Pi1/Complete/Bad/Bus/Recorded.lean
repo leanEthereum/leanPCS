@@ -103,9 +103,9 @@ theorem buildTreeM_log (g : KeccakState → KeccakState) (height : ℕ) (word : 
   rfl
 
 /-- **A call of the commitment's tree is a forward input of the commitment**, at any tape. -/
-theorem treeCalls_mem {g : KeccakState → KeccakState} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    {c : KeccakState} (h : c ∈ treeCalls g shape w) (t : List ℕ) :
-    c ∈ fwdLog g (Spec.LeanPcs.Prover.commit fwdF shape w) t := by
+theorem treeCalls_mem {g : KeccakState → KeccakState} {n : Nat} {w : Vector K (2 ^ n)}
+    {c : KeccakState} (h : c ∈ treeCalls g n w) (t : List ℕ) :
+    c ∈ fwdLog g (Spec.LeanPcs.Prover.commit fwdF n w) t := by
   unfold treeCalls at h
   unfold Spec.LeanPcs.Prover.commit
   split at h
@@ -150,10 +150,10 @@ end Writer
 variable (g : KeccakState → KeccakState)
 
 /-- A forward input of a commitment is one of its staged commitment followed by anything. -/
-theorem mem_commitS_left {ε β : Type} {err : Fail → ε} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    {f : Spec.LeanPcs.Prover.Committed shape → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
-    (h : y ∈ fwdLog g (Spec.LeanPcs.Prover.commit fwdF shape w) t) :
-    y ∈ fwdLog g ((commitS fwdF err shape w >>= f).run) t := by
+theorem mem_commitS_left {ε β : Type} {err : Fail → ε} {n : Nat} {w : Vector K (2 ^ n)}
+    {f : Spec.LeanPcs.Prover.Committed n → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
+    (h : y ∈ fwdLog g (Spec.LeanPcs.Prover.commit fwdF n w) t) :
+    y ∈ fwdLog g ((commitS fwdF err n w >>= f).run) t := by
   unfold commitS someOrS
   rw [bind_assoc]
   exact mem_lift_bind_left g h

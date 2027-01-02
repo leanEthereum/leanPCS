@@ -105,7 +105,7 @@ flag. -/
 def UnifFlags : Prop :=
   ∀ (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakState) (index : Index)
     (_ : index.circuit.logRows = logRows)
-    (_ : (⟨index.vars⟩ : Spec.LeanPcs.Shape).Valid) (st : Statement) (cells : Array K),
+    (_ : ValidSize index.vars) (st : Statement) (cells : Array K),
     RelTriple (proveCellsHFG2 (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run) (fun x ↦ pure (p x))
         (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) wDataVars index st
         cells)

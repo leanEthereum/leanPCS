@@ -49,18 +49,18 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
 
 /-- **An opening made where the stopped opening gives none**: its point does not hide the data, or the verifier's
 run on it gives no fold values or a fold challenge of level `0` in `K`. -/
-def openBad {shape : Spec.LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shape) (point : Vector E shape.n)
+def openBad {n : Nat} {k : Nat} (committed : Prover.Committed n) (point : Vector E n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) : m Bool := do
-  let folds ← verifyFoldsH H π shape committed.commitment (committed.claimAt point) proof
+  let folds ← verifyFoldsH H π n (committed.claimAt point) proof
   return !wHides dataPoint || match folds with
     | none => true
     | some folds => !((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x)
 
 /-- **The reporting prover's openings** (`proveCellsHFG`'s last step): `W`'s, the index's and `T`'s at the verifier's
 claims, with the transcript into the proof; `true` where `openBad` holds of `W`'s or `T`'s opening. -/
-def openingsHFG {nI nW nT : Nat} (indexCommitted : Prover.Committed ⟨nI⟩)
-    (wCommitted : Prover.Committed ⟨nW⟩)
-    (tCommitted : Prover.Committed ⟨nT⟩) (commitments : Commitments) (claims : Claims)
+def openingsHFG {nI nW nT : Nat} (indexCommitted : Prover.Committed nI)
+    (wCommitted : Prover.Committed nW)
+    (tCommitted : Prover.Committed nT) (commitments : Commitments) (claims : Claims)
     (transcript : Spec.Bytes) : m (Option Proof × Bool) := do
   let some wOpening ← LeanPcs.Prover.proveH H π wCommitted (toPoint _ claims.witness.point) grindTries
     | return (none, false)
@@ -82,14 +82,14 @@ def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)
     (statement : Statement) (cells : Array K) : m (Option Proof × Bool) := do
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
-  let some indexCommitted ← LeanPcs.Prover.commitH H ⟨index.vars⟩
+  let some indexCommitted ← LeanPcs.Prover.commitH H index.vars
       (toWords index.vars index.table) | return (none, true)
   let indexCom := indexCommitted.commitment
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
   let wWords ← wTbl (uC ++ vC)
-  let some wCommitted ← LeanPcs.Prover.commitH H ⟨mv + 2⟩ (toWords (mv + 2) wWords)
+  let some wCommitted ← LeanPcs.Prover.commitH H (mv + 2) (toWords (mv + 2) wWords)
     | return (none, true)
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let chain ← Chain.initWith π (label indexCom statement)
@@ -99,7 +99,7 @@ def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
     | return (none, true)
   let tWords ← tTbl data
-  let some tCommitted ← LeanPcs.Prover.commitH H ⟨mv + 4⟩ (toWords (mv + 4) tWords)
+  let some tCommitted ← LeanPcs.Prover.commitH H (mv + 4) (toWords (mv + 4) tWords)
     | return (none, true)
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let (s, _) ← (chain.absorb tRoot).sampleWith π

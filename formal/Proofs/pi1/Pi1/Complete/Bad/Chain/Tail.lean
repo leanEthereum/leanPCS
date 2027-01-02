@@ -32,14 +32,14 @@ theorem evalAt_run_of_eq {α : Type} {g : KeccakState → KeccakState} {X : FCom
     (t : List ℕ) : (evalAt g X).run t = (v, t) := by
   rw [h]; rfl
 
-theorem evalAt_commit (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
-    evalAt g (Spec.LeanPcs.Prover.commit fwdF shape w) = pure (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape
+theorem evalAt_commit (g : KeccakState → KeccakState) (n : Nat) (w : Vector K (2 ^ n)) :
+    evalAt g (Spec.LeanPcs.Prover.commit fwdF n w) = pure (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g n
       w)) := by
   rw [LeanPcs.Natural.commit_natural (fun {_} x ↦ evalAt g x) (fun a ↦ evalAt_morphism_pure g a)
     (fun x f ↦ evalAt_bind g x f)]
   have h : (fun x ↦ evalAt g (fwdF x)) = fun x ↦ pure (g x) := funext (evalAt_fwdF g)
   rw [h]
-  exact PcsUse.Honest.commit_pure g shape w
+  exact PcsUse.Honest.commit_pure g n w
 
 /-- `seedOf` over forward calls evaluates at `g` to its pure value. -/
 theorem evalAt_seedOf (g : KeccakState → KeccakState) (shape : Shape) (programIv publicInput : Bytes)
@@ -83,10 +83,10 @@ theorem mem_lift_bind_left {x : FComp α} {f : α → ExceptT ε FComp β} {t : 
   exact mem_fwdLog_bind_left g h
 
 /-- A forward call of the continuation on `c` is one of `commitS` followed by it. -/
-theorem mem_commitS_bind {err : Fail → ε} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    {c : Spec.LeanPcs.Prover.Committed shape} (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape w) = some c)
-    {f : Spec.LeanPcs.Prover.Committed shape → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
-    (h : y ∈ fwdLog g (f c).run t) : y ∈ fwdLog g ((commitS fwdF err shape w >>= f).run) t := by
+theorem mem_commitS_bind {err : Fail → ε} {n : Nat} {w : Vector K (2 ^ n)}
+    {c : Spec.LeanPcs.Prover.Committed n} (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g n w) = some c)
+    {f : Spec.LeanPcs.Prover.Committed n → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
+    (h : y ∈ fwdLog g (f c).run t) : y ∈ fwdLog g ((commitS fwdF err n w >>= f).run) t := by
   unfold commitS someOrS
   rw [bind_assoc]
   refine mem_lift_bind g (evalAt_run_of_eq (by rw [evalAt_commit, hc]) t) ?_

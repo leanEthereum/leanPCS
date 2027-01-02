@@ -87,15 +87,15 @@ def alphaBad (c : Circuit) : Finset E :=
 the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s (`Committed.claimAt`) and the
 setup's words (`setupWords`, their multilinear extension at the point). -/
 def HonestClaims (inst : Instance) (reads : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩) (reduced :
+    (qCom : Spec.LeanPcs.Prover.Committed ((stackVars inst.circuit.logN).2.1)) (reduced :
       Reduced) :
     Prop :=
   reduced.witnessRoot = Spec.LeanPcs.digestBytes wCom.commitment.root ∧
     reduced.quotientRoot = Spec.LeanPcs.digestBytes qCom.commitment.root ∧
     reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
-    reduced.witness.1.length = inst.circuit.witnessShape.n ∧
+    reduced.witness.1.length = inst.circuit.witnessShape ∧
     reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
-    reduced.setup.1.length = inst.circuit.setupShape.n ∧
+    reduced.setup.1.length = inst.circuit.setupShape ∧
     reduced.setup.2 = multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
     reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
     reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value

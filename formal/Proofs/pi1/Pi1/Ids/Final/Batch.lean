@@ -31,7 +31,7 @@ open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset L
 
 /-- **A claim holds of words**: as many variables as the point's coordinates, and their multilinear extension
 (`multilinearEval`, word `t` at the bits of `t`, bit `0` first) at the point is the value
-(`Spec.LeanPcs.PcsClaim.Holds`). -/
+(`LeanPcs.Claim.Holds`). -/
 def HoldsW (w : Pi1.Sound.Chain.Words) (pt : List E) (v : E) : Prop :=
   w.1 = pt.length ∧ LeanVM.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) pt = v
 

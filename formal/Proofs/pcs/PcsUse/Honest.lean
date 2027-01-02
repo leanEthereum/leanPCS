@@ -59,7 +59,7 @@ the model by `embed`) run against the lazily sampled permutation is its run at a
 edges (`evalAt`, **`bridge`**); staged games in `ExceptT`, each stop named: `someOr`, `AlwaysE` (every stop satisfies a
 predicate), `AlwaysR` (with the transcript), `AlwaysOk`, the costs `CostE`, the merge `mergeE`; a game's probability
 compared step by step on the lazy permutation (`Pr_runFrom_bind_mono_always`); the honest frame's facts
-(`wellFormed_claimBytes`, `pcsStatement_length`, `toPoint_eq`).
+(`wellFormed_encode`, `pcsStatement_length`, `toPoint_eq`).
 -/
 
 @[expose] public section
@@ -126,8 +126,8 @@ theorem pcsStatement_length (g : KeccakState → KeccakState) (claims : List Byt
   simp [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.h40With, LeanPcs.digestBytes_length]
 
 /-- An honest commitment holds the words it was given. -/
-theorem commit_words_id (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    {c : Spec.LeanPcs.Prover.Committed shape} (h : Spec.LeanPcs.Prover.commit (M := Id) g shape w = some c) : c.words =
+theorem commit_words_id (g : KeccakState → KeccakState) {n : Nat} {w : Vector K (2 ^ n)}
+    {c : Spec.LeanPcs.Prover.Committed n} (h : Spec.LeanPcs.Prover.commit (M := Id) g n w = some c) : c.words =
       w := by
   unfold Spec.LeanPcs.Prover.commit at h
   split at h
@@ -141,21 +141,22 @@ theorem toPoint_eq (point : List E) : toPoint point.length point = ⟨point.toAr
   intro i hi
   simp [toPoint]
 
-/-- **A claim's bytes at a valid shape are well-formed.** -/
-theorem wellFormed_claimBytes {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Commitment)
-    (cl : Spec.LeanPcs.PcsClaim shape.n) : Frame.wellFormed (Spec.LeanPcs.claimBytes shape c cl) = true := by
-  obtain ⟨n⟩ := shape
+/-- **A claim's bytes at a valid size are well-formed.** -/
+theorem wellFormed_encode {claim : LeanPcs.Claim} (hv : ValidSize claim.point.length) :
+    Frame.wellFormed claim.encode = true := by
+  obtain ⟨n, hn'⟩ : ∃ n, claim.point.length = n := ⟨_, rfl⟩
+  rw [hn'] at hv
   have hn : n.toUInt8.toNat = n := by
     have : n ≤ 32 := hv.2
     interval_cases n <;> rfl
   have h16 : 16 ≤ n := hv.1
   have h32 : n ≤ 32 := hv.2
-  simp only [LeanPcs.claimBytes_eq, List.cons_append, List.nil_append,
+  simp only [LeanPcs.Claim.encode, hn', List.cons_append, List.nil_append,
     Frame.wellFormed,
     hn, LeanPcs.digestBytes_length, Frame.claimLen, Frame.rootLen, Frame.elementLen,
     List.length_cons, List.length_append, List.length_flatMap, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
   refine ⟨⟨⟨rfl, by omega⟩, by unfold Frame.maxPcsVariables; omega⟩, ?_⟩
-  simp [LeanPcs.length_elementBytes]
+  simp [LeanPcs.length_elementBytes, hn']
   ring
 
 end
@@ -182,10 +183,10 @@ theorem liftId_bind {α β : Type} (x : Id α) (f : α → Id β) :
   simp [liftId]
 
 /-- With a pure permutation `g`, `commit` in any lawful monad is `pure` of its run in `Id`. -/
-theorem commit_pure (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
-    Spec.LeanPcs.Prover.commit (M := m) (fun x ↦ pure (g x)) shape w =
-      pure (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape w)) :=
-  (LeanPcs.Natural.commit_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g shape w).symm
+theorem commit_pure (n : Nat) (w : Vector K (2 ^ n)) :
+    Spec.LeanPcs.Prover.commit (M := m) (fun x ↦ pure (g x)) n w =
+      pure (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g n w)) :=
+  (LeanPcs.Natural.commit_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g n w).symm
 
 end Pure
 section Walk
@@ -710,8 +711,8 @@ open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
 open LeanVM.Protocol (Digest256)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 /-- A commitment at a valid shape is always `some`. -/
-theorem always_commit_some {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
-    PcsUse.Always (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape w) fun o ↦ o.isSome := by
+theorem always_commit_some {n : Nat} (hv : ValidSize n) (w : Vector K (2 ^ n)) :
+    PcsUse.Always (Spec.LeanPcs.Prover.commit Rpm.queryPermutation n w) fun o ↦ o.isSome := by
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hv
   unfold Spec.LeanPcs.Prover.commit
   rw [hl]

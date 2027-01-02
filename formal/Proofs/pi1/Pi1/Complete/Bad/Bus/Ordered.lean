@@ -71,8 +71,8 @@ theorem buildTreeM_congr {g g' : KeccakState → KeccakState} {height : ℕ} {wo
   rw [buildTreeM_log g height word [], buildTreeM_log g' height word [], hc.2]
 
 /-- **The tree's calls at two functions agreeing on them** are the same. -/
-theorem treeCalls_congr {g g' : KeccakState → KeccakState} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    (h : ∀ x ∈ treeCalls g shape w, g' x = g x) : treeCalls g' shape w = treeCalls g shape w := by
+theorem treeCalls_congr {g g' : KeccakState → KeccakState} {n : Nat} {w : Vector K (2 ^ n)}
+    (h : ∀ x ∈ treeCalls g n w, g' x = g x) : treeCalls g' n w = treeCalls g n w := by
   unfold treeCalls at h ⊢
   split
   next first rest hl =>
@@ -81,10 +81,10 @@ theorem treeCalls_congr {g g' : KeccakState → KeccakState} {shape : Spec.LeanP
   · rfl
 
 /-- **A commitment's root at two functions agreeing on its tree's calls** is the same. -/
-theorem root_congr {g g' : KeccakState → KeccakState} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    (h : ∀ x ∈ treeCalls g shape w, g' x = g x) {c : Spec.LeanPcs.Prover.Committed shape}
-    (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape w) = some c) :
-    ∃ c', Id.run (Spec.LeanPcs.Prover.commit (M := Id) g' shape w) = some c' ∧ c'.commitment.root = c.commitment.root :=
+theorem root_congr {g g' : KeccakState → KeccakState} {n : Nat} {w : Vector K (2 ^ n)}
+    (h : ∀ x ∈ treeCalls g n w, g' x = g x) {c : Spec.LeanPcs.Prover.Committed n}
+    (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g n w) = some c) :
+    ∃ c', Id.run (Spec.LeanPcs.Prover.commit (M := Id) g' n w) = some c' ∧ c'.commitment.root = c.commitment.root :=
       by
   unfold treeCalls at h
   unfold Spec.LeanPcs.Prover.commit at hc ⊢

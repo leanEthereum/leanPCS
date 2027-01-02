@@ -64,7 +64,7 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n : ℕ} (hvalid : L.Valid n)
     (levels : Array (Array Digest320)) (p : Vector E n) (seed : KeccakState) (σ : RomSim)
     (c : RomCache)
     (hseed : ∀ π : KeccakState → Id KeccakState, PermExt σ π →
-      Spec.LeanPcs.claimSeedWith (M := Id) π ⟨n + 2⟩ ⟨plantedRoot n levels⟩ ⟨L.point p, L.value data p⟩ =
+      Spec.LeanPcs.claimSeedWith (M := Id) π ⟨⟨plantedRoot n levels⟩, (L.point p).toList, L.value data p⟩ =
         seed)
     (hnodes : NodesIn c (zkHeight n) levels)
     (hnd : (plantedLeaves L n data masks).Nodup) :
@@ -74,8 +74,8 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n : ℕ} (hvalid : L.Valid n)
       z.1.1.2.failed = true ∨
         (∃ x ∈ (challengesOf z.1.1.2.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true) ∨
         ∃ proof, z.1.1.2.proof = some proof ∧
-          ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2⟩
-              ⟨plantedRoot n levels⟩ ⟨L.point p, L.value data p⟩ proof) z.1.2 z.2),
+          ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm (n + 2)
+              ⟨⟨plantedRoot n levels⟩, (L.point p).toList, L.value data p⟩ proof) z.1.2 z.2),
             ∃ folds, w.1.1 = some folds ∧ folds.take LeanVM.Parameters.Whir.initialFold =
               (challengesOf z.1.1.2.heard).take LeanVM.Parameters.Whir.initialFold := by
   intro z hz
@@ -91,7 +91,7 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n : ℕ} (hvalid : L.Valid n)
     simp only [Zk.minVariables] at this
     omega
   have hshape : WellShaped (2 ^ laneBits) (stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray) :=
-    LeanPcs.Complete.wellShaped_word0 (shape := ⟨n + 2⟩) hvalid.zk.1 (L.table data masks)
+    LeanPcs.Complete.wellShaped_word0 (n := n + 2) hvalid.zk.1 (L.table data masks)
   have hlen : ∀ x, (leafBytesOf ⟨zkHeight n,
       stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩ x).length = 512 := by
     intro x
@@ -117,7 +117,7 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n : ℕ} (hvalid : L.Valid n)
       (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (L.point p).toList (L.value data p))
       (cmts ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩
         (2 ^ laneBits) []) := by
-    have h := LeanPcs.Complete.follows_verifyWhir (shape := ⟨n + 2⟩) hvalid.zk.1 hl'
+    have h := LeanPcs.Complete.follows_verifyWhir (n := n + 2) hvalid.zk.1 hl'
       (L.table data masks) (L.point p).toList (by simp)
     have hcm : cmts ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray, levels⟩
         (2 ^ laneBits) [] =
@@ -152,15 +152,15 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n : ℕ} (hvalid : L.Valid n)
   · refine Or.inr (Or.inr ⟨F ++ Bk, ?_, fun w hw ↦ ?_⟩)
     · rw [LazyDriver.proof, hnf, hfront, hback]
       simp
-    · obtain ⟨he', hc', hfz⟩ := (isHP_verifyFoldsH ⟨n + 2⟩ ⟨plantedRoot n levels⟩
-        ⟨L.point p, L.value data p⟩ (F ++ Bk)).frozen z.1.2 z.2 w hw
+    · obtain ⟨he', hc', hfz⟩ := (isHP_verifyFoldsH (n + 2)
+        ⟨⟨plantedRoot n levels⟩, (L.point p).toList, L.value data p⟩ (F ++ Bk)).frozen z.1.2 z.2 w hw
       obtain ⟨H, π, hH, hπ⟩ := exists_ext w.1.2 w.2
       have hπσ : PermExt σ π := (hπ.mono he').mono he
       have hrun' := hrun H π (hH.mono hc') (hπ.mono he')
       have hroots : vRoots ⟨zkHeight n, stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray,
           levels⟩ (2 ^ laneBits) [] =
-          [(plantedRoot n levels, levelHeight (n + 2) first'.whir, (⟨n + 2⟩ : Shape).lanes)] := by
-        show [(plantedRoot n levels, zkHeight n, (⟨n + 2⟩ : Shape).lanes)] = _
+          [(plantedRoot n levels, levelHeight (n + 2) first'.whir, LeanPcs.lanes)] := by
+        show [(plantedRoot n levels, zkHeight n, LeanPcs.lanes)] = _
         rw [hzh]
       rw [hroots, ← hseed π hπσ] at hrun'
       refine ⟨a, ?_, hQ⟩
@@ -181,8 +181,8 @@ theorem mem_support_runS_openStep {n : ℕ} {commitment : Commitment} {p : Vecto
     {σ : RomSim} {c : RomCache} {y : (KeccakState × RomSim) × RomCache}
     (hy : y ∈ support (runS (openStep L n commitment p value) σ c)) :
     c ≤ y.2 ∧ ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
-      Spec.LeanPcs.claimSeedWith (M := Id) π ⟨n + 2⟩ commitment ⟨L.point p, value⟩ = y.1.1 := by
-  obtain ⟨-, hc, hf⟩ := (isHP_claimSeed ⟨n + 2⟩ commitment ⟨L.point p, value⟩).frozen_perm σ c
+      Spec.LeanPcs.claimSeedWith (M := Id) π ⟨commitment, (L.point p).toList, value⟩ = y.1.1 := by
+  obtain ⟨-, hc, hf⟩ := (isHP_claimSeed ⟨commitment, (L.point p).toList, value⟩).frozen_perm σ c
     y hy
   exact ⟨hc, hf⟩
 
@@ -196,8 +196,8 @@ theorem lazyEnd_none {n : ℕ} {commitment : Commitment} {p : Vector E n} {value
     (hacc : driver.failed = true ∨
       (∃ x ∈ (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true) ∨
       ∃ proof, driver.proof = some proof ∧
-      ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2⟩ commitment
-          ⟨L.point p, value⟩ proof) σ c),
+      ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm (n + 2)
+          ⟨commitment, (L.point p).toList, value⟩ proof) σ c),
         ∃ folds, w.1.1 = some folds ∧ folds.take LeanVM.Parameters.Whir.initialFold =
           (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold) :
     ∀ u ∈ support (runS (lazyEnd L n commitment p value driver) σ c), u.1.1 = none →

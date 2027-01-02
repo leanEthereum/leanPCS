@@ -211,7 +211,6 @@ theorem commit_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
       commitBoundG (n - 4 + logInvRate) N Kl := by
   obtain ⟨hs, L, hLN, hL⟩ := h
   obtain ⟨⟨-, h2⟩, h5⟩ := hv.zk
-  dsimp only at h2
   unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩

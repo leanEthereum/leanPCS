@@ -64,10 +64,10 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
 /-- **The words the extractor reads under a named commitment** are the sole candidate's there, from the naming
 message's birth on (`PcsUse.Words.mem_survOf`). -/
 theorem mem_survOf {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) d k)
-    {sh : Spec.LeanPcs.Shape} {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
+    {n : Nat} {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
     {log : Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
-    {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh ⟨r⟩ log = some W) :
-    W ∈ survOf sh (LeanPcs.pcsEvaluations (T.take j)) r :=
+    {W : Vector K (2 ^ n)} (hW : LeanPcs.pcsExtractor n ⟨r⟩ log = some W) :
+    W ∈ survOf n (LeanPcs.pcsEvaluations (T.take j)) r :=
   PcsUse.Words.mem_survOf (not_stable hf) hjT (known_of_named hf hb hr hkj hjT) hlog htc hW
 
 end Bad

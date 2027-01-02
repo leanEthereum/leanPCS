@@ -442,7 +442,7 @@ theorem endOf_none {p : ℕ → Prop} (V : VerifierProgram (List E))
 SHAKE256-320 over it, on an admitted layout: where no fold challenge of level `0` is in `K` the
 two runs are one, and where one is both give none. -/
 theorem zkProveH_eq_stop {n : ℕ} (hvalid : ZkValid n)
-    (committed : Committed ⟨n + 2⟩) (p : Vector E n) (fuel : ℕ) :
+    (committed : Committed (n + 2)) (p : Vector E n) (fuel : ℕ) :
     Prover.Zk.proveH (M := Id) (shake256_320With π) π committed p fuel =
       zkProveStopH (M := Id) (shake256_320With π) π committed p fuel := by
   obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid
@@ -451,7 +451,7 @@ theorem zkProveH_eq_stop {n : ℕ} (hvalid : ZkValid n)
   split
   · rfl
   · simp only [Prover.proveH, proveStopH, verifyFoldsH, hl, id_bind_eq]
-    generalize Spec.LeanPcs.claimSeedWith π _ _ _ = seed
+    generalize Spec.LeanPcs.claimSeedWith π _ = seed
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
       (point p).toList (committed.claimAt (point p)).value
     rcases runFromH_stop_cases (shake256_320With π) π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2)
@@ -468,7 +468,7 @@ theorem zkProveH_eq_stop {n : ℕ} (hvalid : ZkValid n)
       have e := endOf_none (shake256_320With π) π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2)
         (point p).toList (committed.claimAt (point p)).value) hT
         ⟨seed, [], none⟩
-        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2⟩)]
+        [(committed.commitment.root, levelHeight (n + 2) first.whir, LeanPcs.lanes)]
         front (fun back roots ↦ hb back roots {})
       have e0 := e []
       rw [List.append_nil] at e0
@@ -485,7 +485,7 @@ stopped one are, whatever the monad. -/
 theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
     (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α)
     (distinguisher : ZeroKnowledgeDistinguisher)
-    (h : ∀ (n : ℕ), ZkValid n → ∀ (committed : Committed ⟨n + 2⟩)
+    (h : ∀ (n : ℕ), ZkValid n → ∀ (committed : Committed (n + 2))
       (p : Vector E n) (fuel : ℕ),
       Prover.Zk.proveH H π committed p fuel = zkProveStopH H π committed p fuel) :
     realWorldWith H π lift distinguisher = realWorldStopWith H π lift distinguisher := by

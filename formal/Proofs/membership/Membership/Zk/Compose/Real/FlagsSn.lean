@@ -38,8 +38,8 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
   (lift : ∀ {α : Type}, Rpm.Comp α → m α) (index : Index)
 
 /-- `maskedFl` after the verifier's claims: the openings' flags. -/
-noncomputable def flOpen (idx : Option (Prover.Committed ⟨index.vars⟩))
-    (wC : Committed ⟨wDataVars + 2⟩) (tC : Committed ⟨tDataVars + 2⟩) :
+noncomputable def flOpen (idx : Option (Prover.Committed index.vars))
+    (wC : Committed (wDataVars + 2)) (tC : Committed (tDataVars + 2)) :
     Option (Commitments × Claims) → m KFlags
   | none => pure KFlags.none
   | some (cm, claims) => do
@@ -50,9 +50,9 @@ noncomputable def flOpen (idx : Option (Prover.Committed ⟨index.vars⟩))
       wHides (tPointOf claims.copy.point) && tO.isNone⟩
 
 /-- `maskedFl` after `T`'s commitment. -/
-noncomputable def flAfterT (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars⟩))
-    (cols : Columns) (wC : Committed ⟨wDataVars + 2⟩) (ch : Chain) :
-    Option (Committed ⟨tDataVars + 2⟩) → m KFlags
+noncomputable def flAfterT (statement : Statement) (idx : Option (Prover.Committed index.vars))
+    (cols : Columns) (wC : Committed (wDataVars + 2)) (ch : Chain) :
+    Option (Committed (tDataVars + 2)) → m KFlags
   | none => pure KFlags.none
   | some tC => do
     let (s, _) ← (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root)).sampleWith π
@@ -62,8 +62,8 @@ noncomputable def flAfterT (statement : Statement) (idx : Option (Prover.Committ
     (fun f ↦ { f with sn := decide (s ∈ sNear) || f.sn }) <$> flOpen H π index idx wC tC r
 
 /-- `maskedFl` after `W`'s commitment. -/
-noncomputable def flAfterW (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars⟩))
-    (cols : Columns) : Option (Committed ⟨wDataVars + 2⟩) → m KFlags
+noncomputable def flAfterW (statement : Statement) (idx : Option (Prover.Committed index.vars))
+    (cols : Columns) : Option (Committed (wDataVars + 2)) → m KFlags
   | none => pure KFlags.none
   | some wC => do
     let (alpha, ch) ← alphaWith π statement (indexComOfG index idx) wC.commitment
@@ -94,8 +94,8 @@ theorem maskedFl_eq (statement : Statement) (cells : Array K) :
 variable [LawfulMonad m]
 
 /-- The openings raise no flag but `ws`, `ts`. -/
-theorem flOpen_proj (idx : Option (Prover.Committed ⟨index.vars⟩))
-    (wC : Committed ⟨wDataVars + 2⟩) (tC : Committed ⟨tDataVars + 2⟩)
+theorem flOpen_proj (idx : Option (Prover.Committed index.vars))
+    (wC : Committed (wDataVars + 2)) (tC : Committed (tDataVars + 2))
     (r : Option (Commitments × Claims)) :
     (fun f : KFlags ↦ f.sn) <$> flOpen H π index idx wC tC r =
       (fun _ ↦ false) <$> flOpen H π index idx wC tC r := by
@@ -153,8 +153,8 @@ noncomputable def preSn {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (St
       pure (tWordsOf (tDataAt st cols alpha), ch.state)
 
 /-- After the claims, the flag `sn` is `s`'s. -/
-theorem sn_open (d : Bool) (idx : Option (Prover.Committed ⟨(deployedIndex ()).vars⟩))
-    (wC : Committed ⟨wDataVars + 2⟩) (tC : Committed ⟨tDataVars + 2⟩)
+theorem sn_open (d : Bool) (idx : Option (Prover.Committed ((deployedIndex ()).vars)))
+    (wC : Committed (wDataVars + 2)) (tC : Committed (tDataVars + 2))
     (r : Option (Commitments × Claims)) :
     (fun f : KFlags ↦ d || f.sn) <$> flOpen lazyOps.hash lazyOps.perm (deployedIndex ()) idx wC tC r =
       (fun _ ↦ d) <$> flOpen lazyOps.hash lazyOps.perm (deployedIndex ()) idx wC tC r := by

@@ -33,12 +33,13 @@ open Security
 namespace Pi1.Sound.Inst
 
 open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1 LeanPcs.Field
+open Spec.LeanPcs (ValidSize)
 
 /-- Words read at a shape equal to another are read at it. -/
-theorem extracted_at {n : ℕ} {sh : Spec.LeanPcs.Shape} (h : (⟨n⟩ : Spec.LeanPcs.Shape) = sh)
+theorem extracted_at {n : ℕ} {sh : Nat} (h : n = sh)
     {c : Spec.LeanPcs.Commitment} {log : Rpm.Log} {W : Vector K (2 ^ n)}
-    (hW : LeanPcs.pcsExtractor ⟨n⟩ c log = some W) :
-    ∃ W', LeanPcs.pcsExtractor sh c log = some W' ∧ (⟨n, W⟩ : Chain.Words) = ⟨sh.n, W'⟩ := by
+    (hW : LeanPcs.pcsExtractor n c log = some W) :
+    ∃ W', LeanPcs.pcsExtractor sh c log = some W' ∧ (⟨n, W⟩ : Chain.Words) = ⟨sh, W'⟩ := by
   subst h
   exact ⟨W, hW, rfl⟩
 
@@ -69,20 +70,20 @@ theorem wsOf_getD_other (κ : ℕ) (w1 w2 : Chain.Words) {k : ℕ} (h0 : k ≠ 0
 theorem heights_le {S : Shape} (hd : S ∈ shapes) : ∀ r ∈ S.heights, r ≤ 31 := by
   rcases shape_cases hd with rfl | rfl <;> decide +kernel
 
-theorem valid_of {sh : Spec.LeanPcs.Shape} (h1 : 16 ≤ sh.n) (h2 : sh.n ≤ 32) : sh.Valid :=
+theorem valid_of {n : Nat} (h1 : 16 ≤ n) (h2 : n ≤ 32) : ValidSize n :=
   ⟨h1, h2⟩
 
 /-- `C1`'s PCS shape is valid at the reference shapes. -/
-theorem c1Shape_valid {S : Shape} (hd : S ∈ shapes) : (c1Shape S).Valid := by
-  have h : (c1Shape S).n = 27 ∨ (c1Shape S).n = 23 := by
+theorem c1Shape_valid {S : Shape} (hd : S ∈ shapes) : ValidSize (c1Shape S) := by
+  have h : c1Shape S = 27 ∨ c1Shape S = 23 := by
     rcases shape_cases hd with rfl | rfl
     · exact Or.inl c1Vars_reference
     · exact Or.inr c1Vars_bench8
   exact valid_of (by rcases h with h | h <;> rw [h] <;> decide) (by rcases h with h | h <;> rw [h] <;> decide)
 
 /-- `C2`'s PCS shape is valid at the reference shapes. -/
-theorem c2Shape_valid {S : Shape} (hd : S ∈ shapes) : (c2Shape S).Valid := by
-  have h : (c2Shape S).n = 26 ∨ (c2Shape S).n = 23 := by
+theorem c2Shape_valid {S : Shape} (hd : S ∈ shapes) : ValidSize (c2Shape S) := by
+  have h : c2Shape S = 26 ∨ c2Shape S = 23 := by
     rcases shape_cases hd with rfl | rfl
     · exact Or.inl c2Vars_reference
     · exact Or.inr c2Vars_bench8
@@ -104,18 +105,18 @@ theorem words_at {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = true)
     (h1 : s.nv - L.ints j - L.pre j = 0) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E}
     (hroot : (parseRound L j s chunk).1 = some roots)
-    {log : Rpm.Log} {sh : Spec.LeanPcs.Shape} {pt : List E} {v : E}
-    (hsh : (⟨pt.length⟩ : Spec.LeanPcs.Shape) = sh) (hv : sh.Valid)
+    {log : Rpm.Log} {n : Nat} {pt : List E} {v : E}
+    (hsh : pt.length = n) (hv : ValidSize n)
     (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) pt v)) :
-    ∃ W, LeanPcs.pcsExtractor sh (chunkCommitment L j chunk) log = some W ∧ Pi1.Ids.HoldsW ⟨sh.n, W⟩ pt v := by
+    ∃ W, LeanPcs.pcsExtractor n (chunkCommitment L j chunk) log = some W ∧ Pi1.Ids.HoldsW ⟨n, W⟩ pt v := by
   obtain ⟨W, hW, hH⟩ := words_of_claim hr h1 hb hfit hroot (by rw [hsh]; exact hv) hext
   obtain ⟨W', hW', heq⟩ := extracted_at hsh hW
-  exact ⟨W', hW', by rw [← heq]; exact (Pi1.Ids.holdsW_iff _ _ _).mpr ⟨rfl, hH⟩⟩
+  exact ⟨W', hW', by rw [← heq]; exact (Pi1.Ids.holdsW_iff _ _ _ _).mpr ⟨rfl, hH⟩⟩
 
 /-- **The words on the chunks**, as the chain's spec asks: `C1`'s under round `0`'s chunk, `C2`'s under
 `c2Round`'s, none elsewhere. -/
-theorem wordsOn_wsOf {S : Shape} {log : Rpm.Log} {stream : Bytes} {W1 : Vector K (2 ^ (c1Shape S).n)}
-    {W2 : Vector K (2 ^ (c2Shape S).n)}
+theorem wordsOn_wsOf {S : Shape} {log : Rpm.Log} {stream : Bytes} {W1 : Vector K (2 ^ (c1Shape S))}
+    {W2 : Vector K (2 ^ (c2Shape S))}
     (hW1 : LeanPcs.pcsExtractor (c1Shape S)
       (chunkCommitment (layout S) 0 ((chunksFrom (layout S) 0 (rounds S) stream).getD 0 [])) log = some W1)
     (hW2 : LeanPcs.pcsExtractor (c2Shape S) (chunkCommitment (layout S) (c2Round S)

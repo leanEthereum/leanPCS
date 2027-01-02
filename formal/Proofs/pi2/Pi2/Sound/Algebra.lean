@@ -31,16 +31,16 @@ open Security.Recursion (StreamCells deployments instanceAt programIv)
 /-! ## The words and the claims -/
 
 /-- The shape of `Q`'s commitment for a circuit (`stack_vars`), at leanPCS's rate. -/
-abbrev quotientShape (c : Spec.Pi2.Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.1⟩
+abbrev quotientShape (c : Spec.Pi2.Circuit) : Nat := (stackVars c.logN).2.1
 
 /-- `W`'s words of an instance. -/
-abbrev WWords (inst : Instance) : Type := Vector K (2 ^ inst.circuit.witnessShape.n)
+abbrev WWords (inst : Instance) : Type := Vector K (2 ^ inst.circuit.witnessShape)
 
 /-- `Q`'s words of an instance. -/
-abbrev QWords (inst : Instance) : Type := Vector K (2 ^ (quotientShape inst.circuit).n)
+abbrev QWords (inst : Instance) : Type := Vector K (2 ^ (quotientShape inst.circuit))
 
 /-- **A claim holds of words**: their multilinear extension takes its value at its point (leanPCS's
-`PcsClaim.Holds`). -/
+`Claim.Holds`). -/
 def Holds {n : Nat} (words : Vector K (2 ^ n)) (c : Spec.Pi2.Claim) : Prop :=
   multilinearEval (words.toList.map ofK) c.1 = c.2
 

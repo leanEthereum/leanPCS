@@ -166,7 +166,7 @@ theorem setup_addressLimbs : (StackLayout.new (setupColumns shape)).limbs .addre
   rw [setupLayout_gen shape hlm]
   simp [StackLayout.limbs]
 
-theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape).n := by
+theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape) := by
   unfold setupShape
   rw [setupLayout_gen shape hlm]
   refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
@@ -188,7 +188,7 @@ theorem setupTuple_block (program : Spec.KeccakVm.Program) :
   have hfit := setup_fits shape hlm
   refine Array.ext (by simp; omega) fun j h1 h2 ↦ ?_
   have hj : j < 2 ^ (shape.logBytecode + 4) := by simpa using h2
-  have hj' : j < 2 ^ (setupShape shape).n := lt_of_lt_of_le hj hfit
+  have hj' : j < 2 ^ (setupShape shape) := lt_of_lt_of_le hj hfit
   simp only [Array.getElem_extract, Nat.zero_add, Array.getElem_ofFn, Vector.getElem_toArray]
   unfold setupWords
   simp only [Vector.getElem_ofFn]

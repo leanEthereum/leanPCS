@@ -44,16 +44,16 @@ open OracleComp OracleSpec
 
 /-- **The cost of `verifyWhir` on a valid shape**: at most `2^20` quarters of a query, its
 commitments of height at most `36` and rows of at most `96` words. -/
-theorem costLE_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Level}
-    (hl : Spec.LeanPcs.ladder shape.n = some levels) (point : List E) (value : E) :
-    RCostLE 96 36 (Spec.LeanPcs.verifyWhir levels shape.n point value) (2 ^ 20) := by
+theorem costLE_verifyWhir {n : Nat} (hs : ValidSize n) {levels : List Level}
+    (hl : Spec.LeanPcs.ladder n = some levels) (point : List E) (value : E) :
+    RCostLE 96 36 (Spec.LeanPcs.verifyWhir levels n point value) (2 ^ 20) := by
   have hc := pcsCheck_of_valid hs
   unfold pcsCheck at hc
   rw [hl] at hc
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨hH, hD⟩, hcost⟩ := hc
   unfold Spec.LeanPcs.verifyWhir
-  exact (costs_whirLevels shape.n _ _ levels 0 _ shape.n (by simp) hH hD).mono (by omega)
+  exact (costs_whirLevels n _ _ levels 0 _ n (by simp) hH hD).mono (by omega)
     fun _ h ↦ h
 
 /-! ## The run with the roots given -/
@@ -179,33 +179,33 @@ theorem duplexP_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S
 /-! ## The commitment, the opening and the verifier over the permutation call -/
 
 /-- **The commitment makes at most `2^40` permutation calls.** -/
-theorem qc_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
+theorem qc_commit (n : Nat) (words : Vector K (2 ^ n)) :
     Common.QueryCostAtMost
-      (Prover.commit (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 shape words) hashBlocks
+      (Prover.commit (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 n words) hashBlocks
       (2 ^ 40) := by
   unfold Prover.commit
-  by_cases hv : shape.Valid
+  by_cases hv : ValidSize n
   · obtain ⟨first, rest, hl, hf, hr, -, -⟩ := exists_ladder hv
     rw [hl]
-    have hh : levelHeight shape.n first.whir ≤ 30 := by
-      have h1 : shape.n ≤ 32 := hv.2
-      have h4 : shape.logInvRate = 1 := rfl
+    have hh : levelHeight n first.whir ≤ 30 := by
+      have h1 : n ≤ 32 := hv.2
+      have h4 : LeanPcs.logInvRate = 1 := rfl
       have hlb : EndToEnd.laneBits = 6 := rfl
       unfold levelHeight
       rw [hf, hr, hlb]
       omega
-    have hT := calls_buildTree (levelHeight shape.n first.whir) 64
-      (LeanVM.Prover.stackWordFast shape.n shape.logInvRate 64 words.toArray) (by
+    have hT := calls_buildTree (levelHeight n first.whir) 64
+      (LeanVM.Prover.stackWordFast n LeanPcs.logInvRate 64 words.toArray) (by
         intro x
         simp [LeanVM.Prover.stackWordFast, LeanVM.Prover.stackWordFast.stackWordOf, LeanVM.Prover.stackCodes])
-    have hp : 2 ^ levelHeight shape.n first.whir ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hh
-    have hn : shape.n ≤ 32 := hv.2
-    refine Calls.mono (N := (2 ^ levelHeight shape.n first.whir * (8 * 64 / 136 + 1) +
-      2 ^ levelHeight shape.n first.whir) + 0)
+    have hp : 2 ^ levelHeight n first.whir ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hh
+    have hn : n ≤ 32 := hv.2
+    refine Calls.mono (N := (2 ^ levelHeight n first.whir * (8 * 64 / 136 + 1) +
+      2 ^ levelHeight n first.whir) + 0)
       (hT.bind fun tree ↦ Calls.pure' _ 0) ?_
     norm_num
     omega
-  · have : Spec.LeanPcs.ladder shape.n = none := by
+  · have : Spec.LeanPcs.ladder n = none := by
       unfold Spec.LeanPcs.ladder
       exact ite_eq_right_iff.mpr (fun h ↦ absurd h hv)
     rw [this]
@@ -213,31 +213,32 @@ theorem qc_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
 
 /-- **The opening with its hints makes at most `2^60` permutation calls**, for a fuel of at most
 `2^25`. -/
-theorem qc_proveLog {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 25) :
+theorem qc_proveLog {n : Nat} (committed : Prover.Committed n)
+    (point : Vector E n) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 25) :
     Common.QueryCostAtMost
       (proveLog (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 committed point fuel) hashBlocks
       (2 ^ 60) := by
   unfold proveLog
-  by_cases hv : shape.Valid
+  by_cases hv : ValidSize n
   · obtain ⟨first, rest, hl, -⟩ := exists_ladder hv
     rw [hl]
     have hc := pcsCheck_of_valid hv
     unfold pcsCheck at hc
     rw [hl] at hc
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-    have hn : shape.n ≤ 32 := hv.2
+    have hn : n ≤ 32 := hv.2
     have hU : runUnit fuel ≤ 2 ^ 39 := by unfold runUnit; omega
     have hU2 : 2 ^ 20 * runUnit fuel ≤ 2 ^ 20 * 2 ^ 39 := Nat.mul_le_mul_left _ hU
     refine Calls.mono (N := 7 + (1 + (2 ^ 20 * runUnit fuel + 0)))
       (((calls_shake256_320 _).mono (M := 7) (by
-        rw [length_claimBytes]; omega)).bind fun digest ↦ ((Calls.queryF _).mono (M := 1)
+        rw [Claim.encode_length (committed.claimAt point) (Vector.length_toList (xs := point))]; omega)).bind
+        fun digest ↦ ((Calls.queryF _).mono (M := 1)
         le_rfl).bind fun seed ↦
           (calls_runFromLog fuel 36 le_rfl _ _ _ _ _ _
             (costLE_verifyWhir hv hl point.toList _)
             (wordsLE_proveWhir 36 _ _ _ _ hc.1.1)).bind fun _ ↦ Calls.pure' _ 0) ?_
     omega
-  · have : Spec.LeanPcs.ladder shape.n = none := by
+  · have : Spec.LeanPcs.ladder n = none := by
       unfold Spec.LeanPcs.ladder
       exact ite_eq_right_iff.mpr (fun h ↦ absurd h hv)
     rw [this]

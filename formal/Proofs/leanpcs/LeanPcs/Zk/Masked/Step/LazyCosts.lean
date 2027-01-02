@@ -83,7 +83,6 @@ theorem lazyCommit_callCost {n : Nat} (hv : L.Valid n) (pick : Pick n)
   have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   have hh := levelHeight_first hv.zk hl
   obtain ⟨⟨-, h2⟩, -⟩ := hv.zk
-  dsimp only at h2
   unfold Spec.LeanPcs.maxVariables at h2
   have hr : logInvRate = 1 := rfl
   have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 30 := by

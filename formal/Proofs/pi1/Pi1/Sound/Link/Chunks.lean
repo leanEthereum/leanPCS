@@ -87,7 +87,7 @@ theorem chainIn_of_trace {T : LeanVM.PermutationTranscript} (hc : ¬ PcsUse.CapB
     · simp [statesOf, stateOfA]
 
 /-- **The chain specification's opened transcript of a traced run's messages is the run's.** -/
-theorem opened_eq {St : Type} (rounds : List RoundSpec) (shapes : Nat → Option Spec.LeanPcs.Shape)
+theorem opened_eq {St : Type} (rounds : List RoundSpec) (shapes : Nat → Option Nat)
     (label : Bytes → Option St) (ws : List (Option Words)) (xs : List (Bytes × SpSt))
     (hl : xs.length = rounds.length) :
     (specOf rounds L shapes label).opened ws (xs.map fun p ↦ (p.1, p.2.1)) = openedOf ws (doneOf L [] rounds xs) := by

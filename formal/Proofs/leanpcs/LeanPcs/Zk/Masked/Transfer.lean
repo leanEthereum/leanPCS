@@ -63,13 +63,12 @@ variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakS
 variable (L) in
 /-- **`maskedProveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
-def zkProveStopH {n : Nat} (committed : Committed ⟨n + 2⟩) (p : Vector E n)
+def zkProveStopH {n : Nat} (committed : Committed (n + 2)) (p : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
   if !L.hides p then return none
   let point := L.point p
   let some proof ← proveStopH H π committed point fuel | pure none
-  let some folds ← verifyFoldsH H π ⟨n + 2⟩ committed.commitment
-    (committed.claimAt point) proof | pure none
+  let some folds ← verifyFoldsH H π (n + 2) (committed.claimAt point) proof | pure none
   return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs
@@ -86,7 +85,7 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 /-- A monad morphism commutes with the stopped opening in the layout. -/
-theorem zkProveStopH_natural {n' : Nat} (committed : Committed ⟨n' + 2⟩)
+theorem zkProveStopH_natural {n' : Nat} (committed : Committed (n' + 2))
     (p : Vector E n') (fuel : Nat) :
     φ (zkProveStopH L H π committed p fuel) =
       zkProveStopH L (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by

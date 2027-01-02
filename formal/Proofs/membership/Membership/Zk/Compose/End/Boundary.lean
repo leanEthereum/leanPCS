@@ -111,7 +111,7 @@ theorem embedE_maskedCommitH {n : Nat} (data : Vector K (tZkLayout.dataLen n))
     (fun x f ↦ embedE_bind' x f), embedE_envOps_hash]
 
 /-- `T`'s honest opening as an environment's, in the game. -/
-theorem embedE_zkProveStopH {n : Nat} (committed : Prover.Committed ⟨n + 2⟩)
+theorem embedE_zkProveStopH {n : Nat} (committed : Prover.Committed (n + 2))
     (p : Vector E n) (fuel : Nat) :
     embedE (zkProveStopH tZkLayout envOps.hash envOps.perm (n := n) committed p fuel) =
       zkProveStopH tZkLayout lazyOps.hash lazyOps.perm (n := n) committed p fuel := by

@@ -42,9 +42,8 @@ theorem seedLike_seedInput (iv : Digest256) (a : UInt64) :
   · simp only [show ¬i < 4 by omega, h8, ↓reduceDIte]
 
 /-- **The seed of a claim is held by the simulator** once it is computed. -/
-theorem seedAt_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (s : RomSim) (c : RomCache) :
-    ∀ w ∈ support (runS (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim) s c),
+theorem seedAt_claimSeed (claim : Claim) (s : RomSim) (c : RomCache) :
+    ∀ w ∈ support (runS (Spec.LeanPcs.claimSeedWith lazyOps.perm claim) s c),
       SeedAt w.1.2 w.1.1 := by
   intro w hw
   rw [Spec.LeanPcs.claimSeedWith, runS_bind, mem_support_bind_iff] at hw
@@ -93,7 +92,7 @@ theorem announce_step_proved {choice : EnvChoice L}
     obtain ⟨u, hu, hr⟩ := hr
     rw [runS_pure, support_pure, Set.mem_singleton_iff] at hr
     subst hr
-    exact hpost ⟨hsize, hinv', rfl, hh, u.1.1, rfl, seedAt_claimSeed _ _ _ _ _ u hu⟩
+    exact hpost ⟨hsize, hinv', rfl, hh, u.1.1, rfl, seedAt_claimSeed _ _ _ u hu⟩
 
 end LeanPcs.Zk.Masked
 

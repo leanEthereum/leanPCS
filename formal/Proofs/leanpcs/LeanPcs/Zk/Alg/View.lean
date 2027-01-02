@@ -9,7 +9,7 @@ public import Mathlib.Data.Nat.Notation
 What an opening of leanPCS shows of the committed words besides what it computes from the folded
 table: the claim's value, the round polynomials of level `0`, the folded table, and the rows of
 level `0` at the queried positions. `ViewVanishes` says that all of them are zero, in the terms of
-the honest prover (`Spec.LeanPcs.Prover.proveWhir`, `groundFoldRounds`).
+the honest prover (`Spec.LeanPcs.Prover.proveWhir`, `foldRoundsA`).
 -/
 
 @[expose] public section

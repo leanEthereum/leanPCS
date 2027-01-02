@@ -65,9 +65,8 @@ theorem hOnly_openWithHashC (root : Digest320) (height width : ℕ)
     (fun _ _ _ _ ↦ hOnly_callShake _) (fun _ _ ↦ hOnly_callShake _)
 
 /-- The seed: the hash of the claim, then the permutation of `seedInput`, an answer. -/
-theorem duplexP_claimSeedWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (h : List KeccakState) :
-    DuplexP (claimSeedWithHash callShake callPermutation shape commitment claim) h
+theorem duplexP_claimSeedWithHash (claim : Claim) (h : List KeccakState) :
+    DuplexP (claimSeedWithHash callShake callPermutation claim) h
       fun seed h' ↦ seed ∈ h' := by
   simp only [claimSeedWithHash]
   refine ((hOnly_callShake _).duplexP h).bind fun iv h' hh ↦ ?_
@@ -126,7 +125,7 @@ theorem pcsV_duplex (z : ExtractionInput) : DuplexVm (pcsV z) [] := by
   unfold pcsV verifyWithHash verifyFoldsWithHash
   split
   · refine DuplexP.bind (Q := fun _ _ ↦ True) (R := fun _ _ ↦ True) ?_ fun _ _ _ ↦ trivial
-    refine DuplexP.bind (duplexP_claimSeedWithHash z.shape z.commitment z.claim []) fun seed h' hs ↦ ?_
+    refine DuplexP.bind (duplexP_claimSeedWithHash z.claim []) fun seed h' hs ↦ ?_
     refine (duplexP_runWithHashC _ _ _ h' hs).bind fun r _ _ ↦ ?_
     split <;> trivial
   · trivial

@@ -23,7 +23,7 @@ open Pi2.Sound (quotientShape)
 open Pi2.Complete.Alg (wWordsOf comBytes)
 
 /-- **`Q`'s words** at `α, γ` (`streamWith`'s `h`, `q` and slots). -/
-def qWordsOf (inst : Instance) (w : Array K) (alpha gamma : E) : Vector K (2 ^ (quotientShape inst.circuit).n) :=
+def qWordsOf (inst : Instance) (w : Array K) (alpha gamma : E) : Vector K (2 ^ (quotientShape inst.circuit)) :=
   let c := inst.circuit
   let spec := inst.spec
   let mm := c.logN
@@ -110,7 +110,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
     streamWith π inst claim reads w = (do
       let seed ← Spec.Pi1.chainStateWith π (inst.spec.fold.name ++ inst.iv ++ claim)
       match ← Spec.LeanPcs.Prover.commit π inst.circuit.witnessShape
-          (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
+          (stackOf inst.circuit.witnessShape (wWordsOf inst.circuit w)) with
       | none => pure none
       | some wCom =>
         match ← ((midWQ π wCom.commitment).run (chan0 seed reads)).run with
@@ -153,7 +153,7 @@ theorem streamWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w :
     streamWith π inst claim reads w >>= k = (do
       let seed ← Spec.Pi1.chainStateWith π (inst.spec.fold.name ++ inst.iv ++ claim)
       match ← Spec.LeanPcs.Prover.commit π inst.circuit.witnessShape
-          (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
+          (stackOf inst.circuit.witnessShape (wWordsOf inst.circuit w)) with
       | none => k none
       | some wCom =>
         match ← ((midWQ π wCom.commitment).run (chan0 seed reads)).run with

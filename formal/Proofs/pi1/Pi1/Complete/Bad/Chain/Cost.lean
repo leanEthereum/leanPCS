@@ -26,6 +26,7 @@ open OracleComp OracleSpec LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Secur
 open PcsUse.Honest (CostE costE_bind costE_lift costE_pure costE_throw costE_mono costE_someOr AlwaysOk
   alwaysOk_bind alwaysOk_lift alwaysOk_true alwaysOk_pure alwaysOk_throw costE_bind_always mergeE)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
+open Spec.LeanPcs (ValidSize)
 /-- The setup's opening makes at most `2^31` calls. -/
 theorem openCost_setup (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
     openCost LeanVM.Prover.grindTries (setupShape s) ≤ 2 ^ 31 := by
@@ -37,7 +38,7 @@ theorem openCost_setup (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
 /-- `C2`'s shape valid and its opening within `2^31` calls on every value of the prover up to the batch's point. -/
 theorem alwaysOk_mid1 (deployment : Deployment) (hd : deployment.shape ∈ shapes) (x : B1)
     (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2) (c1com : Spec.LeanPcs.Commitment) :
-    AlwaysOk (mid1 deployment x c1com) fun p ↦ (c2Shape deployment.shape p.1.c2).Valid ∧
+    AlwaysOk (mid1 deployment x c1com) fun p ↦ ValidSize (c2Shape deployment.shape p.1.c2) ∧
       openCost LeanVM.Prover.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31 := by
   unfold mid1
   refine alwaysOk_bind (alwaysOk_true _) fun f _ ↦ ?_
@@ -69,8 +70,8 @@ theorem acceptsG_cost (deployment : Deployment) (hd : deployment.shape ∈ shape
 verifierCallBound` for the check. -/
 theorem rest1_cost (deployment : Deployment) (hd : deployment.shape ∈ shapes) (x : B1)
     (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2) (c1 : Spec.LeanPcs.Prover.Committed (shape1 x))
-    (p : Mid1 deployment.shape × Vector E (shape1 x).n)
-    (hp : (c2Shape deployment.shape p.1.c2).Valid ∧
+    (p : Mid1 deployment.shape × Vector E (shape1 x))
+    (hp : ValidSize (c2Shape deployment.shape p.1.c2) ∧
       openCost LeanVM.Prover.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31) (o : Option Bytes) :
     CostE (rest1 deployment x c1 p o) (2 ^ 31 + (2 ^ 31 + ((2 ^ 8 + 2) + 3 * LeanPcs.verifierCallBound))) := by
   unfold rest1
@@ -95,7 +96,7 @@ theorem expCost : ExpCost (2 ^ 34) := by
     unfold PcsUse.Opening.openingGameD
     refine costE_bind_always (pre1_cost deployment hQ) (alwaysOk_pre1 phaseFacts deployment adversary)
       fun x hx ↦ ?_
-    have hv1 : (shape1 x).Valid := by simpa only [shape1, hx.1] using hf.1
+    have hv1 : ValidSize (shape1 x) := by simpa only [shape1, hx.1] using hf.1
     refine costE_bind (costE_mono (costE_someOr (PcsUse.commit_cost' _ _) _) (by
       simpa only [shape1, hx.1] using hf.2.2.2.1)) fun c ↦ ?_
     refine costE_bind_always (mid1_cost phaseFacts deployment hd x hx.2 c.commitment)

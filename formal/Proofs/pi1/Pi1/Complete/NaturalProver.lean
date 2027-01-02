@@ -59,8 +59,8 @@ theorem back_natural (fs : KeccakState → m KeccakState) (shape : Shape) (seed 
     | exact natW_lift @φ hpure hbind (combinedOn_natural @φ hpure hbind fs _ _ _ _))
 
 /-- **An opening through a monad morphism.** -/
-theorem openingWith_natural (pcs : KeccakState → m KeccakState) {shape : Spec.LeanPcs.Shape}
-    (committed : Spec.LeanPcs.Prover.Committed shape) (point : List E) :
+theorem openingWith_natural (pcs : KeccakState → m KeccakState) {n : Nat}
+    (committed : Spec.LeanPcs.Prover.Committed n) (point : List E) :
     φ (openingWith pcs committed point) = openingWith (fun x ↦ φ (pcs x)) committed point := by
   unfold openingWith
   rw [hbind, LeanPcs.Natural.prove_natural φ hpure hbind]

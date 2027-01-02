@@ -109,14 +109,14 @@ end ScriptWordsLE
 /-! ## The honest script -/
 
 /-- **The fold rounds with their grinds commit nothing.** -/
-theorem wordsLE_groundFoldRounds {B : ℕ} (bits : ℕ) :
-    ∀ (k : ℕ) (w p : Array E), ScriptWordsLE B (Prover.groundFoldRounds bits k w p)
-  | 0, _, _ => by unfold Prover.groundFoldRounds; trivial
+theorem wordsLE_foldRoundsA {B : ℕ} (bits : ℕ) :
+    ∀ (k : ℕ) (w p : Array E), ScriptWordsLE B (Prover.foldRoundsA bits k w p)
+  | 0, _, _ => by unfold Prover.foldRoundsA; trivial
   | k + 1, w, p => by
-    unfold Prover.groundFoldRounds
+    unfold Prover.foldRoundsA
     refine ScriptWordsLE.bind (ScriptWordsLE.sendList _) fun _ ↦ ScriptWordsLE.bind
       (ScriptWordsLE.grindBits _) fun _ ↦ ScriptWordsLE.bind ScriptWordsLE.sampleE fun _ ↦ ?_
-    exact wordsLE_groundFoldRounds bits k _ _
+    exact wordsLE_foldRoundsA bits k _ _
 
 /-- Three entries per index give three times the length. -/
 theorem length_flatMap_three {γ : Type} (f g h : ℕ → γ) :
@@ -135,7 +135,7 @@ theorem wordsLE_levelsA (height : ℕ) :
   | [], _, _, _, _ => by unfold Prover.levelsA; trivial
   | ⟨level, bits⟩ :: rest, mu, w, p, h => by
     unfold Prover.levelsA
-    refine ScriptWordsLE.bind (wordsLE_groundFoldRounds _ _ _ _) fun r ↦ ?_
+    refine ScriptWordsLE.bind (wordsLE_foldRoundsA _ _ _ _) fun r ↦ ?_
     obtain ⟨w, p⟩ := r
     cases rest with
     | nil =>

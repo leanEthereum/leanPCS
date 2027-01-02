@@ -320,17 +320,15 @@ theorem quiet_buildTreeH (height : Nat) (word : Word) :
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ height word)
 
 /-- The claim's seed plants nothing. -/
-theorem quiet_claimSeedWith (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) : Quiet (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim) :=
+theorem quiet_claimSeedWith (claim : Claim) : Quiet (Spec.LeanPcs.claimSeedWith lazyOps.perm claim) :=
   QuietComp.quiet _ (claimSeedWith_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ shape commitment claim)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ claim)
 
 /-- The verifier's folds plant nothing. -/
-theorem quiet_verifyFoldsH (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) :
-    Quiet (verifyFoldsH lazyOps.hash lazyOps.perm shape commitment claim proof) :=
+theorem quiet_verifyFoldsH (n : Nat) (claim : Claim) (proof : Proof) :
+    Quiet (verifyFoldsH lazyOps.hash lazyOps.perm n claim proof) :=
   QuietComp.quiet _ (verifyFoldsH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ permQ shape commitment claim proof)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ permQ n claim proof)
 
 /-- A list of computations that plant nothing, run for their effects, plants nothing. -/
 theorem quiet_forM {γ : Type} (f : γ → OracleComp LSpec PUnit) (hf : ∀ a, Quiet (f a)) :
@@ -354,8 +352,8 @@ local macro "quiet_steps" : tactic => `(tactic| repeat' first
   | exact quiet_absorbNonce _ _
   | exact quiet_findNonceBelow _ _ _
   | exact quiet_buildTreeH _ _
-  | exact quiet_claimSeedWith _ _ _
-  | exact quiet_verifyFoldsH _ _ _ _
+  | exact quiet_claimSeedWith _
+  | exact quiet_verifyFoldsH _ _ _
   | exact quiet_lift _
   | exact quiet_forM _ (fun ⟨_, _⟩ ↦ quiet_program _ _) _
   | refine Quiet.bind ?_ fun _ ↦ ?_
@@ -385,11 +383,11 @@ theorem quiet_lazyProve {n : Nat} (pick : Pick n)
   · exact quiet_pure _
   · dsimp only
     split
-    · refine (quiet_claimSeedWith _ _ _).bind fun seed ↦ ?_
+    · refine (quiet_claimSeedWith _).bind fun seed ↦ ?_
       refine (quiet_interp _ (quiet_driveLazy _ _) _ _).bind fun ⟨_, driver⟩ ↦ ?_
       dsimp only
       split
-      · refine (quiet_verifyFoldsH _ _ _ _).bind fun r ↦ ?_
+      · refine (quiet_verifyFoldsH _ _ _).bind fun r ↦ ?_
         split <;> exact quiet_pure _
       · exact quiet_pure _
     · exact quiet_pure _

@@ -181,7 +181,7 @@ theorem evalF_shake_fun (f : KeccakState → KeccakState) :
       fun x ↦ some (shake256_320With (M := Id) f x).run :=
   funext (evalF_shake f)
 
-theorem evalF_commitH (f : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem evalF_commitH (f : KeccakState → KeccakState) (shape : Nat) (words : Vector K (2 ^ shape)) :
     evalF f (LeanPcs.Prover.commitH (shake256_320With Rpm.queryPermutation) shape words) =
       some (LeanPcs.Prover.commitH (M := Id) (shake256_320With (M := Id) f) shape words).run := by
   rw [LeanPcs.Prover.commitH_natural (fun x ↦ evalF f x) (fun _ ↦ rfl) (fun x g ↦ evalF_bind f x g),
@@ -189,8 +189,8 @@ theorem evalF_commitH (f : KeccakState → KeccakState) (shape : Spec.LeanPcs.Sh
   exact (LeanPcs.Prover.commitH_natural (m := Id) (n := Option) (fun x ↦ some x.run) (fun _ ↦ rfl)
     (fun x g ↦ idSome_bind x g) (shake256_320With (M := Id) f) shape words).symm
 
-theorem evalF_proveH (f : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) (fuel : Nat) :
+theorem evalF_proveH (f : KeccakState → KeccakState) {shape : Nat} (committed : Prover.Committed shape)
+    (point : Vector E shape) (fuel : Nat) :
     evalF f (LeanPcs.Prover.proveH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation committed point
         fuel) =
       some (LeanPcs.Prover.proveH (M := Id) (shake256_320With (M := Id) f) f committed point fuel).run := by
@@ -199,57 +199,53 @@ theorem evalF_proveH (f : KeccakState → KeccakState) {shape : Spec.LeanPcs.Sha
   exact (LeanPcs.Prover.proveH_natural (m := Id) (n := Option) (fun x ↦ some x.run) (fun _ ↦ rfl)
     (fun x g ↦ idSome_bind x g) (shake256_320With (M := Id) f) f committed point fuel).symm
 
-theorem evalF_verifyFoldsH (f : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
-    evalF f (LeanPcs.verifyFoldsH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation shape commitment
-        claim proof) =
-      some (LeanPcs.verifyFoldsH (M := Id) (shake256_320With (M := Id) f) f shape commitment claim proof).run := by
+theorem evalF_verifyFoldsH (f : KeccakState → KeccakState) (n : Nat) (claim : Claim) (proof : Proof) :
+    evalF f (LeanPcs.verifyFoldsH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation n claim proof) =
+      some (LeanPcs.verifyFoldsH (M := Id) (shake256_320With (M := Id) f) f n claim proof).run := by
   rw [LeanPcs.verifyFoldsH_natural (fun x ↦ evalF f x) (fun _ ↦ rfl) (fun x g ↦ evalF_bind f x g),
     evalF_shake_fun]
   exact (LeanPcs.verifyFoldsH_natural (m := Id) (n := Option) (fun x ↦ some x.run) (fun _ ↦ rfl)
-    (fun x g ↦ idSome_bind x g) (shake256_320With (M := Id) f) f shape commitment claim proof).symm
+    (fun x g ↦ idSome_bind x g) (shake256_320With (M := Id) f) f n claim proof).symm
 
 /-- **The commitment computed in a game** is its run in `Id` over any function agreeing with the transcript. -/
-theorem always_recorded_commitH_agree (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (recorded (LeanPcs.Prover.commitH (shake256_320With Rpm.queryPermutation) shape
+theorem always_recorded_commitH_agree (n : Nat) (words : Vector K (2 ^ n)) :
+    Always (recorded (LeanPcs.Prover.commitH (shake256_320With Rpm.queryPermutation) n
         words)) fun p ↦ ∀ f, FwdAgree f (commitQueries p.2) →
-          p.1 = (LeanPcs.Prover.commitH (M := Id) (shake256_320With (M := Id) f) shape words).run :=
-  always_recorded_agree _ _ fun f ↦ evalF_commitH f shape words
+          p.1 = (LeanPcs.Prover.commitH (M := Id) (shake256_320With (M := Id) f) n words).run :=
+  always_recorded_agree _ _ fun f ↦ evalF_commitH f n words
 
 /-- **The opening computed in a game** is its run in `Id` over any function agreeing with the transcript. -/
-theorem always_recorded_proveH_agree {shape : Spec.LeanPcs.Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) (fuel : Nat) :
+theorem always_recorded_proveH_agree {n : Nat} (committed : Prover.Committed n)
+    (point : Vector E n) (fuel : Nat) :
     Always (recorded (LeanPcs.Prover.proveH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation committed
         point fuel)) fun p ↦ ∀ f, FwdAgree f (commitQueries p.2) →
           p.1 = (LeanPcs.Prover.proveH (M := Id) (shake256_320With (M := Id) f) f committed point fuel).run :=
   always_recorded_agree _ _ fun f ↦ evalF_proveH f committed point fuel
 
 /-- **The verifier's run computed in a game** is its run in `Id` over any function agreeing with the transcript. -/
-theorem always_recorded_verifyFoldsH_agree (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim
-    shape.n)
-    (proof : Proof) :
-    Always (recorded (LeanPcs.verifyFoldsH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation shape
-        commitment claim proof)) fun p ↦ ∀ f, FwdAgree f (commitQueries p.2) →
-          p.1 = (LeanPcs.verifyFoldsH (M := Id) (shake256_320With (M := Id) f) f shape commitment claim proof).run :=
-  always_recorded_agree _ _ fun f ↦ evalF_verifyFoldsH f shape commitment claim proof
+theorem always_recorded_verifyFoldsH_agree (n : Nat) (claim : Claim) (proof : Proof) :
+    Always (recorded (LeanPcs.verifyFoldsH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation n
+        claim proof)) fun p ↦ ∀ f, FwdAgree f (commitQueries p.2) →
+          p.1 = (LeanPcs.verifyFoldsH (M := Id) (shake256_320With (M := Id) f) f n claim proof).run :=
+  always_recorded_agree _ _ fun f ↦ evalF_verifyFoldsH f n claim proof
 
 /-! ## In `Id`: the commitment is made and its honest opening accepted -/
 
 /-- **On a valid shape the commitment is made**, over any function. -/
-theorem commitH_id_isSome {shape : Spec.LeanPcs.Shape} (hs : shape.Valid) (f : KeccakState → KeccakState)
-    (words : Vector K (2 ^ shape.n)) :
-    (LeanPcs.Prover.commitH (M := Id) (shake256_320With (M := Id) f) shape words).run.isSome := by
+theorem commitH_id_isSome {n : Nat} (hs : ValidSize n) (f : KeccakState → KeccakState)
+    (words : Vector K (2 ^ n)) :
+    (LeanPcs.Prover.commitH (M := Id) (shake256_320With (M := Id) f) n words).run.isSome := by
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hs
   rw [← LeanPcs.Prover.commit_eq_commitH, LeanPcs.Complete.commit_eq f hl words]
   rfl
 
 /-- **On a valid shape the verifier accepts the honest opening**, over any function. -/
-theorem verifyFoldsH_id_proveH {shape : Spec.LeanPcs.Shape} (hs : shape.Valid) (f : KeccakState → KeccakState)
-    (words : Vector K (2 ^ shape.n)) {c : Prover.Committed shape}
-    (hc : (LeanPcs.Prover.commitH (M := Id) (shake256_320With (M := Id) f) shape words).run = some c)
-    (point : Vector E shape.n) {proof : Proof}
+theorem verifyFoldsH_id_proveH {n : Nat} (hs : ValidSize n) (f : KeccakState → KeccakState)
+    (words : Vector K (2 ^ n)) {c : Prover.Committed n}
+    (hc : (LeanPcs.Prover.commitH (M := Id) (shake256_320With (M := Id) f) n words).run = some c)
+    (point : Vector E n) {proof : Proof}
     (hp : (LeanPcs.Prover.proveH (M := Id) (shake256_320With (M := Id) f) f c point grindTries).run = some proof) :
-    ∃ folds, (LeanPcs.verifyFoldsH (M := Id) (shake256_320With (M := Id) f) f shape c.commitment (c.claimAt point)
+    ∃ folds, (LeanPcs.verifyFoldsH (M := Id) (shake256_320With (M := Id) f) f n (c.claimAt point)
       proof).run = some folds := by
   obtain ⟨folds, h⟩ := LeanPcs.Complete.verifyFoldsWith_prove f hs words
     (by rw [LeanPcs.Prover.commit_eq_commitH]; exact hc) point

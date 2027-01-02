@@ -30,6 +30,7 @@ open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithm
   Security.Pi1 LeanPcs.Field
 open PcsUse (Always always_bind always_pure)
 open PcsUse.Honest (mergeE)
+open Spec.LeanPcs (ValidSize)
 
 /-! ## At a function -/
 
@@ -94,26 +95,26 @@ theorem back_order_at (g : KeccakState → KeccakState) (shape : Shape) (seed pu
 /-! ## The openings at a function -/
 
 /-- **An honest opening at `g` is accepted at `g`**, at a valid shape. -/
-theorem openingWith_verifies (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
-    {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Prover.Committed shape}
-    (hc : Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape words = some c) (point : List E)
+theorem openingWith_verifies (g : KeccakState → KeccakState) {n : Nat} (hv : ValidSize n)
+    {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Prover.Committed n}
+    (hc : Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) n words = some c) (point : List E)
     {o : Bytes × Bytes} (ho : openingWith (m := Id) (fun x ↦ pure (g x)) c point = some o) :
     Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) o.1 o.2) = true := by
   unfold openingWith at ho
   dsimp only at ho
-  generalize hp : Spec.LeanPcs.Prover.prove (M := Id) (fun x ↦ pure (g x)) c (pointVector point shape.n) = op at ho
+  generalize hp : Spec.LeanPcs.Prover.prove (M := Id) (fun x ↦ pure (g x)) c (pointVector point n) = op at ho
   rcases op with _ | proof
   · replace ho : (none : Option (Bytes × Bytes)) = some o := ho
     cases ho
-  · replace ho : some (Spec.LeanPcs.claimBytes shape c.commitment (c.claimAt (pointVector point shape.n)), proof) =
-      some o := ho
+  · replace ho : some ((c.claimAt (pointVector point n)).encode, proof) = some o := ho
     have ho' := (Option.some.inj ho).symm
     subst ho'
     obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove (fun x ↦ pure (g x)) hv words hc _ hp
     dsimp only
-    rw [PcsUse.verifyBytesWith_claimBytes (fun x ↦ (pure (g x) : Id KeccakState)) hv]
+    have hlen : (c.claimAt (pointVector point n)).point.length = n := by simp [Spec.LeanPcs.Prover.Committed.claimAt]
+    rw [PcsUse.verifyBytesWith_encode (fun x ↦ (pure (g x) : Id KeccakState)) (by rwa [hlen]), hlen]
     simp only [Spec.LeanPcs.verifyWith]
-    show (Spec.LeanPcs.verifyFoldsWith (M := Id) (fun x ↦ pure (g x)) shape c.commitment _ proof).isSome = true
+    show (Spec.LeanPcs.verifyFoldsWith (M := Id) (fun x ↦ pure (g x)) n _ proof).isSome = true
     rw [hf]
     rfl
 
@@ -142,10 +143,10 @@ theorem okIs_liftM {ε α : Type} (x : Id α) : OkIs (liftM x : ExceptT ε Id α
   cases hb
   rfl
 
-theorem okIs_commitS {ε : Type} (g : KeccakState → KeccakState) (err : Fail → ε) (shape : Spec.LeanPcs.Shape)
-    (w : Vector K (2 ^ shape.n)) :
-    OkIs (commitS (m := Id) (fun x ↦ pure (g x)) err shape w) fun c ↦
-      Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w = some c := by
+theorem okIs_commitS {ε : Type} (g : KeccakState → KeccakState) (err : Fail → ε) (n : Nat)
+    (w : Vector K (2 ^ n)) :
+    OkIs (commitS (m := Id) (fun x ↦ pure (g x)) err n w) fun c ↦
+      Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) n w = some c := by
   unfold commitS someOrS
   refine okIs_bind (okIs_liftM _) fun o ho ↦ ?_
   rcases o with _ | c
@@ -164,7 +165,7 @@ theorem proveAll_openings (g : KeccakState → KeccakState) (deployment : Deploy
   split
   next trace ht =>
     have hin := traceIn_of_traceOf ht
-    have hv1' : (c1Shape trace.shape).Valid := by rw [c1Shape_traceOf ht]; exact hv1
+    have hv1' : ValidSize (c1Shape trace.shape) := by rw [c1Shape_traceOf ht]; exact hv1
     refine okIs_bind (okIs_commitS _ _ _ _) fun c1 hc1 ↦ okIs_bind (okIs_commitS _ _ _ _) fun f hf ↦
       okIs_bind (okIs_liftM _) fun seed _ ↦ okIs_bind (okIs_liftM _) fun r hr ↦ ?_
     rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
@@ -172,7 +173,7 @@ theorem proveAll_openings (g : KeccakState → KeccakState) (deployment : Deploy
     have hfr := congrArg Prod.fst hr.symm
     obtain ⟨a, b, γ, hc2⟩ := front_c2_at g deployment.shape deployment.program trace (qflockOf trace)
       c1.commitment (KeccakChannel.writer seed) hfr
-    have hv2 : (c2Shape deployment.shape c2).Valid := by
+    have hv2 : ValidSize (c2Shape deployment.shape c2) := by
       rw [c2Shape_of_c2Of hin hc2]
       exact (c2Shape_facts _ hd).1
     refine okIs_bind (okIs_commitS _ _ _ _) fun c2c hc2c ↦ okIs_bind (okIs_liftM _) fun r' hr' ↦ ?_

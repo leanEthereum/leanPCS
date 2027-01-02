@@ -36,6 +36,7 @@ open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithm
   LeanPcs.Field
 open PcsUse.Honest (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
   evalAt_fwdF liftId liftId_pure liftId_bind)
+open Spec.LeanPcs (ValidSize)
 
 /-! ## The honest tail -/
 
@@ -200,8 +201,8 @@ theorem evalAt_setupF (g : KeccakState → KeccakState) (deployment : Deployment
   rfl
 
 /-- A commitment of a valid shape is made at every function. -/
-theorem commit_some_id {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (g : KeccakState → KeccakState)
-    (w : Vector K (2 ^ shape.n)) : ∃ c, Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape w) = some c := by
+theorem commit_some_id {n : Nat} (hv : ValidSize n) (g : KeccakState → KeccakState)
+    (w : Vector K (2 ^ n)) : ∃ c, Id.run (Spec.LeanPcs.Prover.commit (M := Id) g n w) = some c := by
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hv
   unfold Spec.LeanPcs.Prover.commit
   rw [hl]

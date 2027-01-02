@@ -365,9 +365,8 @@ theorem always_recorded_runWithHash (H : Bytes → Rpm.Comp Digest320) {A : Type
   | query i ps k ih => exact runReports_query H ih
 
 /-- **The seed of an opening** is a state of a duplex run. -/
-theorem always_recorded_claimSeedWith (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) :
-    Always (recorded (claimSeedWith Rpm.queryPermutation shape commitment claim)) fun p ↦
+theorem always_recorded_claimSeedWith (claim : Claim) :
+    Always (recorded (claimSeedWith Rpm.queryPermutation claim)) fun p ↦
       DuplexRooted (commitQueries p.2) p.1 := by
   unfold Spec.LeanPcs.claimSeedWith
   refine always_recorded_bind (always_true _) fun q _ ↦ ?_
@@ -377,10 +376,9 @@ theorem always_recorded_claimSeedWith (shape : Spec.LeanPcs.Shape) (commitment :
 
 /-- **The fold challenges of level `0` of an opening, computed in a recorded game, are duplex
 challenges of its transcript**, on a valid shape. -/
-theorem always_recorded_verifyFoldsH {shape : Spec.LeanPcs.Shape} (hs : shape.Valid) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
+theorem always_recorded_verifyFoldsH {n : Nat} (hs : ValidSize n) (claim : Claim) (proof : Proof) :
     Always (recorded (LeanPcs.verifyFoldsH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation
-        shape commitment claim proof))
+        n claim proof))
       fun p ↦ ∀ folds, p.1 = some folds → ∀ c ∈ folds.take LeanVM.Parameters.Whir.initialFold,
         DuplexChal (commitQueries p.2) c := by
   obtain ⟨first, rest, hl, hf, -, -, -⟩ := LeanPcs.Complete.exists_ladder hs
@@ -388,7 +386,7 @@ theorem always_recorded_verifyFoldsH {shape : Spec.LeanPcs.Shape} (hs : shape.Va
   have htr := @LeanPcs.Zk.tracks_verifyWhir (fun _ ↦ True) (fun _ ↦ trivial) first rest hfold
   unfold LeanPcs.verifyFoldsH
   simp only [hl]
-  refine always_recorded_bind (always_recorded_claimSeedWith shape commitment claim) fun q1 hq1 ↦ ?_
+  refine always_recorded_bind (always_recorded_claimSeedWith claim) fun q1 hq1 ↦ ?_
   refine always_recorded_bind (always_recorded_runWithHash _ _ [] _ (commitQueries q1.2) (htr _ _ _)
     ⟨hq1, fun c hc ↦ by cases hc⟩ fun c hc ↦ by cases hc) fun q2 hq2 ↦ ?_
   obtain ⟨o, L⟩ := q2

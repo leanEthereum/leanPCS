@@ -200,7 +200,6 @@ theorem idealOpening_not_goodStop_le {n : Nat} (hvalid : ZkValid n)
         (fun p coins ↦ ∃ c, StopView coins c ∧ ¬goodStop n p c) p queries}[b] ≤
       ENNReal.ofReal goodError := by
   obtain ⟨⟨-, hmax⟩, hmin⟩ := hvalid
-  dsimp only at hmax
   unfold Spec.LeanPcs.maxVariables at hmax
   unfold Zk.minVariables at hmin
   obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by omega⟩

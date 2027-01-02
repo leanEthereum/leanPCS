@@ -60,8 +60,8 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
 * `PcsUse.Complete`: **an honest opening is accepted, however late it is verified** (`honestOpening_accepted`,
   bound `completenessBound`), and **an honest commitment extracts to its words** (`honest_extracted`: leanPCS's
   extraction at a uniform point, its completeness and Schwartz–Zippel);
-* `PcsUse.Claim`: a claim's bytes decode to the claim (`decodeClaim_claimBytes`), so the verifier on them is the
-  verifier on the claim (`verifyBytesWith_claimBytes`);
+* `PcsUse.Claim`: a claim's bytes decode to the claim (`LeanPcs.Claim.decode_encode`), so the verifier on them is
+  the verifier on the claim (`verifyBytesWith_encode`);
 * `PcsUse.Games`: a protocol's experiment as a recorded game (`recorded_seq`: a recorded setup and a recorded
   adversary are one recorded game, the logs one after the other; `Pr_run_recorded`), and the calls
   (`queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);

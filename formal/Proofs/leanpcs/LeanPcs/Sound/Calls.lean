@@ -498,19 +498,17 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
   {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
 
 /-- **The claim's seed** costs the blocks of the claim's bytes and one call. -/
-theorem claimSeedWithHash_cost (hc : HashCost w S F) (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) :
-    Common.QueryCostAtMost (claimSeedWithHash S F shape commitment claim) w
-      (blocks (66 + 24 * shape.n) + 1) :=
+theorem claimSeedWithHash_cost (hc : HashCost w S F) (claim : Claim) :
+    Common.QueryCostAtMost (claimSeedWithHash S F claim) w (blocks (66 + 24 * claim.point.length) + 1) :=
   cost_bind (by
-    have := hc.hash (claimBytes shape commitment claim)
-    rwa [length_claimBytes] at this) (fun _ ↦ hc.perm _) le_rfl
+    have := hc.hash claim.encode
+    rwa [Claim.encode_length claim rfl] at this) (fun _ ↦ hc.perm _) le_rfl
 
 end Verify
 
-/-! ## The numbers at each shape -/
+/-! ## The numbers at each size -/
 
-/-- The bound on the heights of the commitments of a shape: level `0`'s, `n - ℓ_0 + ν_0`, at most
+/-- The bound on the heights of the commitments of a size: level `0`'s, `n - ℓ_0 + ν_0`, at most
 `n + ν_0`. -/
 def heightBound (n : Nat) : Nat := n + logInvRate
 
@@ -518,7 +516,7 @@ def heightBound (n : Nat) : Nat := n + logInvRate
 def totalCalls (n : Nat) (levels : List Level) : Nat :=
   (blocks (66 + 24 * n) + 1) + whirCost (heightBound n) 96 n 0 levels
 
-/-- Whether the levels of the shape `n` have commitments of heights at most
+/-- Whether the levels of the size `n` have commitments of heights at most
 `heightBound`, later commitments of at most `96` words a leaf, and the verifier at most `2^15 - 2`
 calls. -/
 def checkCalls (n : Nat) : Bool :=
@@ -532,17 +530,15 @@ def checkCalls (n : Nat) : Bool :=
 theorem checkCalls_all : (List.range' 16 17).all checkCalls = true := by
   decide +kernel
 
-/-- **The levels of a valid shape**: commitments of heights at most `heightBound`, later
+/-- **The levels of a valid size**: commitments of heights at most `heightBound`, later
 commitments of at most `96` words a leaf, and at most `2^15 - 2` calls. -/
-theorem calls_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {levels : List Level}
-    (hl : Spec.LeanPcs.ladder shape.n = some levels) :
-    heightsOk (heightBound shape.n) shape.n 0 levels = true ∧
-      (∀ l ∈ levels.take 1, levelHeight shape.n l.whir ≤ heightBound shape.n) ∧
+theorem calls_facts {n : Nat} (hv : ValidSize n) {levels : List Level}
+    (hl : Spec.LeanPcs.ladder n = some levels) :
+    heightsOk (heightBound n) n 0 levels = true ∧
+      (∀ l ∈ levels.take 1, levelHeight n l.whir ≤ heightBound n) ∧
       (∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 96) ∧
-      totalCalls shape.n levels ≤ 2 ^ 15 - 2 := by
-  obtain ⟨n⟩ := shape
+      totalCalls n levels ≤ 2 ^ 15 - 2 := by
   obtain ⟨h1, h2⟩ := hv
-  dsimp only at h1 h2 hl ⊢
   unfold minVariables at h1
   unfold maxVariables at h2
   have hc := List.all_eq_true.1 checkCalls_all n (List.mem_range'_1.2 (by omega))
@@ -554,27 +550,26 @@ theorem calls_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {levels : Li
 /-- **The verifier's run of an opening** makes at most `verifierCallBound` calls. -/
 theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
     {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
-    (hc : HashCost w S F) (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
-    Common.QueryCostAtMost (verifyFoldsWithHash S F shape commitment claim proof) w
+    (hc : HashCost w S F) (n : Nat) (claim : Claim) (hn : claim.point.length = n) (proof : Proof) :
+    Common.QueryCostAtMost (verifyFoldsWithHash S F n claim proof) w
       verifierCallBound := by
   unfold verifyFoldsWithHash
   split
   next levels first rest hl =>
-    have hv : shape.Valid := valid_of_ladder hl
+    have hv : ValidSize n := valid_of_ladder hl
     obtain ⟨hh, hf, hw, ht⟩ := calls_facts hv hl
     unfold totalCalls at ht
     unfold verifierCallBound
-    refine cost_bind (a := blocks (66 + 24 * shape.n) + 1)
-      (b := whirCost (heightBound shape.n) 96 shape.n 0 (first :: rest))
-      (claimSeedWithHash_cost hc shape commitment claim) (fun seed ↦ ?_) (by omega)
-    refine cost_bind (a := whirCost (heightBound shape.n) 96 shape.n 0
+    refine cost_bind (a := blocks (66 + 24 * n) + 1)
+      (b := whirCost (heightBound n) 96 n 0 (first :: rest))
+      (by subst hn; exact claimSeedWithHash_cost hc claim) (fun seed ↦ ?_) (by omega)
+    refine cost_bind (a := whirCost (heightBound n) 96 n 0
       (first :: rest)) (b := 0) (runWithHashC_cost hc (by norm_num) LeanPcs.kit
-      (heightBound shape.n) 96 (fun _ ↦ True) _ _ _ _
+      (heightBound n) 96 (fun _ ↦ True) _ _ _ _
       (verifyWhir_cost _ _ _ _ _ hh hw) ?_) (fun r ↦ ?_) (by omega)
     · intro r hr
       obtain rfl := List.mem_singleton.1 hr
-      exact ⟨hf first (by simp), by simp [Shape.lanes, LeanPcs.lanes, LeanVM.Parameters.Whir.initialFold]⟩
+      exact ⟨hf first (by simp), by simp [LeanPcs.lanes, LeanVM.Parameters.Whir.initialFold]⟩
     · rcases r with _ | ⟨⟨folds, s⟩⟩ <;> exact cost_pure _ _
   · exact cost_pure _ _
 

@@ -65,9 +65,9 @@ def streamOf (a b c : Bytes) : List E :=
     valueAt c 2, valueAt c 3, valueAt c 4]
 
 /-- **The words the extractor may read under a root** `r`, as far as `H` answers (`PcsUse.Words.survOf`). -/
-noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) :
-    Set (Vector K (2 ^ shape.n)) :=
-  PcsUse.Words.survOf shape (Rpm.lookupEval H) r
+noncomputable abbrev survOf (n : Nat) (H : Evals) (r : Digest320) :
+    Set (Vector K (2 ^ n)) :=
+  PcsUse.Words.survOf n (Rpm.lookupEval H) r
 
 /-! ## What the chain's bad answers depend on -/
 
@@ -75,14 +75,14 @@ noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest
 `Plain.Soundness.plainKit`): the statement its label names and the shapes of `W` and `T`. -/
 structure ChainKit where
   stOfLabel : Bytes → Statement
-  shapeW : Spec.LeanPcs.Shape
-  shapeT : Spec.LeanPcs.Shape
+  shapeW : Nat
+  shapeT : Nat
 
 /-- `W`'s words at a kit's shape. -/
-abbrev ChainKit.WWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeW.n)
+abbrev ChainKit.WWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeW)
 
 /-- `T`'s words at a kit's shape. -/
-abbrev ChainKit.TWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeT.n)
+abbrev ChainKit.TWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeT)
 
 /-- **v5g's chain kit**: its label's statement (`stOfLabel`), `W`'s `2^26` words and `T`'s `2^28`. -/
 def memKit : ChainKit := ⟨stOfLabel, shapeW, shapeT⟩

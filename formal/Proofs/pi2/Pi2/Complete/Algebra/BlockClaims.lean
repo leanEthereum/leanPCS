@@ -114,9 +114,9 @@ theorem block_witness_claim_honest {c : Circuit} (hr1 : 1 ≤ c.logRow) (hrm : c
       (at! (digits t c.logN) (c.logRow - 1) + μ))
     (hwit : red.witness = witnessByValues b ρ ((digits t c.logN).set! (c.logRow - 1)
       (at! (digits t c.logN) (c.logRow - 1) + μ)) (c.logRow - 1) c.logN) :
-    red.witness.2 = multilinearEval ((stackOf c.witnessShape.n (wWordsOf c w)).toList.map ofK) red.witness.1 := by
+    red.witness.2 = multilinearEval ((stackOf c.witnessShape (wWordsOf c w)).toList.map ofK) red.witness.1 := by
   rw [hwit, witnessByValues_value]
-  have hW := block_witness_claim (witnessShape_n h16) hr1 hrm h16 (stackOf c.witnessShape.n (wWordsOf c w)) b ρ μ t
+  have hW := block_witness_claim (witnessShape_n h16) hr1 hrm h16 (stackOf c.witnessShape (wWordsOf c w)) b ρ μ t
   rw [hW, foldAt_eq_mleAt, foldAt_eq_mleAt]
   refine mleAt_congr _ (fun j hj ↦ ?_) _
   rw [hb, bArray_at _ _ _ hj]
@@ -215,7 +215,7 @@ theorem blockTail_claims_honest {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logR
         (pubOf (VerifierSpec.of c) head.scalars.toArray (gammasOf (VerifierSpec.of c) head.gamma)) head.alpha) :
     red.setup = (padded ((digits head.t c.logN).toList.take c.logN) (stackVars c.logN).2.2,
         sigmaAt (foldInputsOf c w head.t)) ∧
-      red.witness.2 = multilinearEval ((stackOf c.witnessShape.n (wWordsOf c w)).toList.map ofK) red.witness.1 ∧
+      red.witness.2 = multilinearEval ((stackOf c.witnessShape (wWordsOf c w)).toList.map ofK) red.witness.1 ∧
       red.quotient.2 = multilinearEval
         ((stackOf (stackVars c.logN).2.1 (qWordsOf c w head.alpha head.gamma)).toList.map ofK) red.quotient.1 := by
   obtain ⟨-, hread⟩ := blockTail_sigma_honest hrel hd w head cs μ ρ red _ rfl hP htail

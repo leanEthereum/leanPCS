@@ -42,10 +42,10 @@ variable (sigma : Array Nat)
 /-! ## Shapes -/
 
 /-- Plain `W`'s shape: `2^24` words. -/
-def shapeW : Spec.LeanPcs.Shape := ⟨plainLogRows + 2⟩
+def shapeW : Nat := plainLogRows + 2
 
 /-- Plain `T`'s shape: `2^27` words. -/
-def shapeT : Spec.LeanPcs.Shape := ⟨plainLogRows + 5⟩
+def shapeT : Nat := plainLogRows + 5
 
 /-! ## The view of a traced outcome -/
 
@@ -111,7 +111,7 @@ export Membership.Soundness (witnessCommitment Budget)
 /-- **The plain extractor**: `W`'s words, extracted by `pcsExt` at the commitment the frame names from the calls of
 the setup and the adversary, decoded by `decode`. -/
 noncomputable def extractor (pcsExt : Security.LeanPcs.CommitmentExtractor)
-    (decode : Vector K (2 ^ shapeW.n) → Plain.Model.Cells) : Plain.Model.Extractor :=
+    (decode : Vector K (2 ^ shapeW) → Plain.Model.Cells) : Plain.Model.Extractor :=
   fun _ data log ↦
     match witnessCommitment data with
     | some cW =>
@@ -142,7 +142,7 @@ def PcsBreak (o : TraceOutcome) : Prop :=
 abbrev WWords : Type := Vector K (2 ^ (plainLogRows + 2))
 
 /-- Plain `T`'s words. -/
-abbrev TWords : Type := Vector K (2 ^ shapeT.n)
+abbrev TWords : Type := Vector K (2 ^ shapeT)
 
 /-- **A challenge falls in its bad set**: the frame is accepted, the words extracted at `W` and `T` are `W` and `T`,
 and `α` is in `bad₁` of the statement and `W`, or `s` in `bad₂` of those, `α` and `T`, or `t` in `bad₃t` of those, `s`

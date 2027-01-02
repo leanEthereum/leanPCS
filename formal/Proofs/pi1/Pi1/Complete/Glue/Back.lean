@@ -139,8 +139,8 @@ theorem layoutOf_c2 (S : Shape) :
 /-- **Every stack has variables**, at the reference shapes. -/
 theorem vars_pos (hD : deployment.shape ∈ shapes) (c : Commitment) :
     0 < (Sound.Code.layoutOf (layoutsOf deployment.shape) c).vars := by
-  have h1 : (StackLayout.new (c1Columns deployment.shape)).vars = (c1Shape deployment.shape).n := rfl
-  have h3 : (StackLayout.new (setupColumns deployment.shape)).vars = (setupShape deployment.shape).n := rfl
+  have h1 : (StackLayout.new (c1Columns deployment.shape)).vars = c1Shape deployment.shape := rfl
+  have h3 : (StackLayout.new (setupColumns deployment.shape)).vars = setupShape deployment.shape := rfl
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   cases c
   · rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_c1, h1]

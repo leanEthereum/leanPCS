@@ -77,8 +77,8 @@ theorem rootOf_mono {h : ℕ} {word : Word} {r : Spec.LeanPcs.Digest320} (hr : r
   exact ⟨ls, mapM_option_mono (fun _ _ ↦ hA _ _) hls, lv, levelsOf_mono hA _ _ _ hlv, he⟩
 
 /-- **More answers give the same commitment.** -/
-theorem honestCommitOf_mono {shape : Spec.LeanPcs.Shape} {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Commitment}
-    (h : honestCommitOf A shape words = some c) : honestCommitOf A' shape words = some c := by
+theorem honestCommitOf_mono {n : Nat} {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Commitment}
+    (h : honestCommitOf A n words = some c) : honestCommitOf A' n words = some c := by
   simp only [honestCommitOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h ⊢
   obtain ⟨⟨ht, w⟩, htr, r, hr, he⟩ := h
   exact ⟨⟨ht, w⟩, htr, r, rootOf_mono hA hr, he⟩
@@ -327,11 +327,11 @@ theorem always_recorded_buildTreeM_steps (height : ℕ) (word : Word) :
 
 /-- **An honest commitment, recorded**: its commitment is read off the answers of its runs, and its entries are steps
 of allowed runs. -/
-theorem always_recorded_commit_facts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)) fun p ↦
+theorem always_recorded_commit_facts (n : Nat) (words : Vector K (2 ^ n)) :
+    Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation n words)) fun p ↦
       ∀ cm, p.1 = some cm →
-        (∀ A, Answers A (LeanPcs.commitQueries p.2) → honestCommitOf A shape words = some cm.commitment) ∧
-        ∃ h word, treeOf shape words = some (h, word) ∧ StepOf (Allowed h word) (LeanPcs.commitQueries p.2) := by
+        (∀ A, Answers A (LeanPcs.commitQueries p.2) → honestCommitOf A n words = some cm.commitment) ∧
+        ∃ h word, treeOf n words = some (h, word) ∧ StepOf (Allowed h word) (LeanPcs.commitQueries p.2) := by
   unfold Spec.LeanPcs.Prover.commit
   split
   next first rest hl =>
@@ -341,8 +341,8 @@ theorem always_recorded_commit_facts (shape : Spec.LeanPcs.Shape) (words : Vecto
     intro cm hcm
     simp only [Option.some.injEq] at hcm
     subst hcm
-    have htree : treeOf shape words = some (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir,
-        LeanVM.Prover.stackWordFast shape.n LeanPcs.logInvRate shape.lanes words.toArray) := by
+    have htree : treeOf n words = some (LeanVM.Protocol.Verifier.levelHeight n first.whir,
+        LeanVM.Prover.stackWordFast n LeanPcs.logInvRate LeanPcs.lanes words.toArray) := by
       simp [treeOf, hl]
     refine ⟨fun A hA ↦ ?_, _, _, htree, ?_⟩
     · simp only [List.append_nil] at hA
@@ -500,20 +500,20 @@ theorem chain_eval_of_steps {h : ℕ} {word : Word} {Tc : LeanVM.PermutationTran
 
 /-- **What an honest commitment's record gives**: the commitment read off the answers of any clean transcript it
 starts; in the record alone, chain evaluations that begin a leaf. -/
-def CommitFacts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (c : Spec.LeanPcs.Commitment)
+def CommitFacts (n : Nat) (words : Vector K (2 ^ n)) (c : Spec.LeanPcs.Commitment)
     (Tc : LeanVM.PermutationTranscript) : Prop :=
   (∀ (T : LeanVM.PermutationTranscript) (Bad : PcsUse.BadSet), Tc <+: T → ¬ CapBad T → ¬ FreshBad Bad T →
-      honestCommitOf (answersOf T) shape words = some c) ∧
+      honestCommitOf (answersOf T) n words = some c) ∧
     (¬ CapBad Tc → ∀ t m d, (m, d) ∈ LeanPcs.pcsEvaluations (Tc.take t) →
-      m.getLast? = some LeanPcs.chainTag → 41 ≤ m.length → m.take 40 ∈ leafHeads shape words)
+      m.getLast? = some LeanPcs.chainTag → 41 ≤ m.length → m.take 40 ∈ leafHeads n words)
 
 /-- **An honest commitment in the model, recorded, has its facts.** -/
-theorem always_honestCommitment_facts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (Security.Frame.honestCommitment shape words) fun p ↦
-      ∀ c, p.1 = some c → CommitFacts shape words c (LeanPcs.commitQueries p.2) := by
+theorem always_honestCommitment_facts (n : Nat) (words : Vector K (2 ^ n)) :
+    Always (Security.Frame.honestCommitment n words) fun p ↦
+      ∀ c, p.1 = some c → CommitFacts n words c (LeanPcs.commitQueries p.2) := by
   unfold Security.Frame.honestCommitment
   rw [PcsUse.recorded_map]
-  refine PcsUse.always_map ((always_recorded_commit_facts shape words).mono fun p hp c hc ↦ ?_)
+  refine PcsUse.always_map ((always_recorded_commit_facts n words).mono fun p hp c hc ↦ ?_)
   obtain ⟨cm, hcm, rfl⟩ := Option.map_eq_some_iff.mp hc
   obtain ⟨ha, h, word, htree, hst⟩ := hp cm hcm
   refine ⟨fun T Bad hpre hcap hf ↦ ha _ fun x t hr ↦ PcsUse.answersOf_of_run hcap hf
@@ -524,8 +524,8 @@ theorem always_honestCommitment_facts (shape : Spec.LeanPcs.Shape) (words : Vect
   exact ⟨x, hx, he.symm⟩
 
 /-- **The leaves' heads are at most `2^64`.** -/
-theorem length_leafHeads_le (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    (leafHeads shape words).length ≤ 2 ^ 64 := by
+theorem length_leafHeads_le (n : Nat) (words : Vector K (2 ^ n)) :
+    (leafHeads n words).length ≤ 2 ^ 64 := by
   unfold leafHeads treeOf
   split
   next h word hl =>
@@ -535,13 +535,13 @@ theorem length_leafHeads_le (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ 
       obtain ⟨rfl, -⟩ := hl
       rw [List.length_map, List.length_range]
       refine Nat.pow_le_pow_right (by norm_num) ?_
-      have hfr : first.whir.logInvRate = LeanPcs.logInvRate ∧ shape.Valid := by
+      have hfr : first.whir.logInvRate = LeanPcs.logInvRate ∧ ValidSize n := by
         unfold _root_.LeanPcs.ladder at hlad
         split_ifs at hlad with hv
         refine ⟨?_, hv⟩
         revert hlad
-        generalize _root_.LeanPcs.queryTable.getD (shape.n - Spec.LeanPcs.minVariables) [] = qs
-        generalize _root_.LeanPcs.foldGrindingTable.getD (shape.n - Spec.LeanPcs.minVariables) [] = gs
+        generalize _root_.LeanPcs.queryTable.getD (n - Spec.LeanPcs.minVariables) [] = qs
+        generalize _root_.LeanPcs.foldGrindingTable.getD (n - Spec.LeanPcs.minVariables) [] = gs
         intro hlad
         rcases qs with _ | ⟨q, qs⟩ <;> rcases gs with _ | ⟨g, gs⟩ <;>
           simp only [_root_.LeanPcs.ladderShape, List.length_cons, List.length_nil, Nat.add_eq_zero_iff,

@@ -56,8 +56,7 @@ def zkRefusalExperiment (adversary : ZkCompletenessAdversary) : Rpm.Comp (Bool �
       | none => return (valid, true, false)
       | some proof =>
         let claim := committed.claimAt (Zk.point p)
-        let good ← Prover.Zk.goodOpening Rpm.queryPermutation
-          ⟨committed.commitment, claim.point.toList, claim.value⟩ proof
+        let good ← Prover.Zk.goodOpening Rpm.queryPermutation claim proof
         return (valid, true, good = some false)
     else return (valid, false, false)
 
@@ -81,16 +80,16 @@ theorem zkCommit_eq {n : ℕ} (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))) :
     Prover.Zk.commit π data masks =
       if n + 2 < Spec.LeanPcs.Zk.minVariables then pure none else
-        Prover.commit π ⟨n + 2⟩ (Spec.LeanPcs.Zk.table data masks) := by
+        Prover.commit π (n + 2) (Spec.LeanPcs.Zk.table data masks) := by
   rw [Prover.Zk.commit]
 
 end ZkCommit
 
 /-- **A commitment of the zero-knowledge layout is the commitment to the table of its masks.** -/
 theorem zkCommit_some (π : KeccakState → Id KeccakState) {n : ℕ}
-    (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2⟩)
+    (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) (c : Committed (n + 2))
     (h : Prover.Zk.commit (M := Id) π data masks = some c) :
-    Prover.commit (M := Id) π ⟨n + 2⟩ (Zk.table data masks) = some c := by
+    Prover.commit (M := Id) π (n + 2) (Zk.table data masks) = some c := by
   rw [zkCommit_eq] at h
   by_cases hmin : n + 2 < Spec.LeanPcs.Zk.minVariables
   · simp only [hmin, ↓reduceIte] at h
@@ -126,7 +125,7 @@ theorem toOracleComp_zkCommit {n : ℕ} (data : Vector K (2 ^ n))
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
 /-- The zero-knowledge proof in the random-permutation model is the simulated proof. -/
-theorem toOracleComp_zkProve {n : ℕ} (c : Committed ⟨n + 2⟩)
+theorem toOracleComp_zkProve {n : ℕ} (c : Committed (n + 2))
     (p : Vector E n) :
     Rpm.toOracleComp (Prover.Zk.prove Rpm.queryPermutation c p) =
       simulateQ LeanVM.keccakCallsOverQueryPermutation (Prover.Zk.prove LeanVM.callKeccakF1600 c p) := by
@@ -148,7 +147,7 @@ theorem toOracleComp_goodOpening (claim : Claim) (proof : Proof) :
 /-! ## The cut -/
 
 /-- A ticket of a shape that is not valid, which the cut experiment's event never meets. -/
-def badTicket : Ticket := ⟨⟨0⟩, Vector.replicate _ 0, Vector.replicate _ 0, ⟨default, []⟩⟩
+def badTicket : Ticket := ⟨0, Vector.replicate _ 0, Vector.replicate _ 0, ⟨default, []⟩⟩
 
 /-- **The adversary's side in the zero-knowledge layout**: the adversary's choice, the masks, the
 commitment over `π`, the point the adversary chooses from it, and, if the point hides the data,
@@ -162,17 +161,17 @@ def zkTicketOf (adversary : ZkCompletenessAdversary) : Rpm.Comp Ticket := do
     let p ← choice.choosePoint committed.commitment
     if Zk.hides p then do
       let r ← proveLog Rpm.queryPermutation committed (Zk.point p) grindTries
-      pure ⟨⟨choice.n + 2⟩, committed.words, Zk.point p, r.2⟩
+      pure ⟨choice.n + 2, committed.words, Zk.point p, r.2⟩
     else pure badTicket
 
 /-- Whether the claim on the table is the value of the data at the point. -/
 def claimsData (choice : ZkCompletenessChoice)
-    (c : Committed ⟨choice.n + 2⟩) (p : Vector E choice.n) : Bool :=
+    (c : Committed (choice.n + 2)) (p : Vector E choice.n) : Bool :=
   decide ((c.claimAt (Zk.point p)).value = multilinearEval (choice.data.toList.map ofK) p.toList)
 
 section Tails
 
-variable {n : ℕ} (c : Committed ⟨n + 2⟩) (p : Vector E n)
+variable {n : ℕ} (c : Committed (n + 2)) (p : Vector E n)
 
 /-- The statement's experiment after the inner opening: whether the opening is good, the
 prover's refusal if it is not, and the verdict; false if no opening. -/
@@ -181,10 +180,10 @@ noncomputable def sTail (o : Option Proof) : OracleComp Common.RandomPermutation
   | none => pure false
   | some proof =>
     simulateQ LeanVM.keccakCallsOverQueryPermutation (Prover.Zk.goodOpening LeanVM.callKeccakF1600
-      ⟨c.commitment, (c.claimAt (Zk.point p)).point.toList, (c.claimAt (Zk.point p)).value⟩ proof) >>= fun good ↦
+      (c.claimAt (Zk.point p)) proof) >>= fun good ↦
     if good = some true then
       simulateQ LeanVM.keccakCallsOverQueryPermutation (Spec.LeanPcs.verifyWith LeanVM.callKeccakF1600
-        ⟨n + 2⟩ c.commitment (c.claimAt (Zk.point p)) proof)
+        (n + 2) (c.claimAt (Zk.point p)) proof)
     else pure false
 
 /-- The refusal experiment after the inner opening: whether the verifier accepts the opening and
@@ -194,7 +193,7 @@ noncomputable def rTail (o : Option Proof) : OracleComp Common.RandomPermutation
   | none => pure false
   | some proof =>
     simulateQ LeanVM.keccakCallsOverQueryPermutation (Prover.Zk.goodOpening LeanVM.callKeccakF1600
-      ⟨c.commitment, (c.claimAt (Zk.point p)).point.toList, (c.claimAt (Zk.point p)).value⟩ proof) >>= fun good ↦
+      (c.claimAt (Zk.point p)) proof) >>= fun good ↦
     pure (good = some false)
 
 end Tails
@@ -236,20 +235,20 @@ noncomputable def zkInnerR (choice : ZkCompletenessChoice) :
 /-- The rest of the cut experiment after the choice: the ticket's shape and the honest side's
 verdict on it. -/
 noncomputable def zkInnerC (choice : ZkCompletenessChoice) :
-    OracleComp Common.RandomPermutationOracles (Shape × Bool) :=
+    OracleComp Common.RandomPermutationOracles (Nat × Bool) :=
   Rpm.toOracleComp (Rpm.liftCoins (uniformTable (choice.n + 2))) >>= fun masks ↦
   simulateQ LeanVM.keccakCallsOverQueryPermutation
     (Prover.Zk.commit LeanVM.callKeccakF1600 choice.data masks) >>= fun o ↦
   match o with
-  | none => (fun v ↦ (badTicket.shape, v)) <$> honestM badTicket
+  | none => (fun v ↦ (badTicket.n, v)) <$> honestM badTicket
   | some c =>
     Rpm.toOracleComp (choice.choosePoint c.commitment) >>= fun p ↦
     if Zk.hides p then
       simulateQ LeanVM.keccakCallsOverQueryPermutation
         (proveLog LeanVM.callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦
-      (fun v ↦ ((⟨choice.n + 2⟩ : Shape), v)) <$>
-        honestM ⟨⟨choice.n + 2⟩, c.words, Zk.point p, r.2⟩
-    else (fun v ↦ (badTicket.shape, v)) <$> honestM badTicket
+      (fun v ↦ (choice.n + 2, v)) <$>
+        honestM ⟨choice.n + 2, c.words, Zk.point p, r.2⟩
+    else (fun v ↦ (badTicket.n, v)) <$> honestM badTicket
 
 end LeanPcs.Complete
 

@@ -92,7 +92,7 @@ noncomputable def cpW (statement : Statement) (index : Option (Prover.Committed 
 /-- **`T`'s point from `T`'s commitment**: `s` and the claims, `W`'s stopped opening and the index's opening; none if
 the verifier gives no claims. -/
 noncomputable def cpT (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2⟩) (ch : Chain) (tCom : Commitment) :
+    (wC : Prover.Committed (wDataVars + 2)) (ch : Chain) (tCom : Commitment) :
     m (Option (Vector E tDataVars)) := do
   let (_, r) ← claimsWith π statement (indexComOf index) wC.commitment tCom ch cols
   match r with
@@ -129,7 +129,7 @@ theorem cpW_natural (statement : Statement) (index : Option (Prover.Committed in
 
 /-- A monad morphism commutes with `cpT`. -/
 theorem cpT_natural (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2⟩) (ch : Chain) (tCom : Commitment) :
+    (wC : Prover.Committed (wDataVars + 2)) (ch : Chain) (tCom : Commitment) :
     φ (cpT H π statement index cols wC ch tCom) =
       cpT (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) statement index cols wC ch tCom := by
   unfold cpT
@@ -155,7 +155,7 @@ theorem embedE_cpW (statement : Statement) (index : Option (Prover.Committed ind
 
 /-- **An environment's `cpT` is a computation of the transfer's oracles** in the game. -/
 theorem embedE_cpT (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2⟩) (ch : Chain) (tCom : Commitment) :
+    (wC : Prover.Committed (wDataVars + 2)) (ch : Chain) (tCom : Commitment) :
     embedE (cpT envOps.hash envOps.perm statement index cols wC ch tCom) =
       embedZ (cpT callH callPi statement index cols wC ch tCom) := by
   rw [cpT_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash, embedE_envOps_perm,
@@ -296,14 +296,14 @@ theorem cpW_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.le
     exact cost_pure _ _
 
 /-- **`W`'s honest stopped opening** costs at most `wOpenCallsD`. -/
-theorem wProve_cost (committed : Prover.Committed ⟨wDataVars + 2⟩) (p : Vector E wDataVars) :
+theorem wProve_cost (committed : Prover.Committed (wDataVars + 2)) (p : Vector E wDataVars) :
     Common.QueryCostAtMost (zkProveStopH wZkLayout envOps.hash envOps.perm committed p grindTries) envCost
       wOpenCallsD := by
   refine (LeanPcs.Zk.Masked.Calls.zkProveStopH_cost'' (L := wZkLayout) hashCost_envOps wValid committed p
     grindTries).mono ?_
   have h1 := LeanPcs.Zk.Masked.Calls.openCost_26
   have h2 := LeanPcs.Zk.Masked.Calls.foldsCost_26
-  show LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨26⟩ + LeanPcs.Zk.Masked.Calls.foldsCost ⟨26⟩ ≤
+  show LeanPcs.Zk.Masked.Calls.openCost grindTries 26 + LeanPcs.Zk.Masked.Calls.foldsCost 26 ≤
     wOpenCallsD
   unfold wOpenCallsD
   omega
@@ -318,7 +318,7 @@ theorem indexOpenWith_cost (index : Option (Prover.Committed indexShapeD)) (r : 
 
 theorem cpT_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ claimLen)
     (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2⟩) {ch : Chain} (hc1 : ch.state.length = 40)
+    (wC : Prover.Committed (wDataVars + 2)) {ch : Chain} (hc1 : ch.state.length = 40)
     (hc2 : ch.pending = []) (tCom : Commitment) :
     Common.QueryCostAtMost (cpT envOps.hash envOps.perm statement index cols wC ch tCom) envCost cpTCalls := by
   unfold cpT cpTCalls
@@ -512,7 +512,7 @@ theorem flL_ws_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
 
 /-- `cpT` of an environment, in the game. -/
 theorem embedE_cpT_lazy (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2⟩) (ch : Chain) (tCom : Commitment) :
+    (wC : Prover.Committed (wDataVars + 2)) (ch : Chain) (tCom : Commitment) :
     embedE (cpT envOps.hash envOps.perm statement index cols wC ch tCom) =
       cpT lazyOps.hash lazyOps.perm statement index cols wC ch tCom := by
   rw [cpT_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash, embedE_envOps_perm]

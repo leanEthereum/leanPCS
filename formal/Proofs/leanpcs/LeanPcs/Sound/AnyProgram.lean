@@ -60,7 +60,7 @@ open LeanPcs.Protocol.EndToEnd LeanVM.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Sound (wordE kNat limb_wordE kNat_ofBits reachable_drop esc_drop
   boundary_drop)
 
-theorem n_lt_of_valid {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) : shape.n < 2 ^ 64 :=
+theorem n_lt_of_valid {n : Nat} (hv : ValidSize n) : n < 2 ^ 64 :=
   lt_of_le_of_lt hv.2 (by decide)
 
 /-! ## The certificate of a shape, sealed
@@ -70,41 +70,41 @@ and its doom at root histories: `pcsCertS` is a certificate with these two prope
 that nothing unfolds it. -/
 
 /-- A valid shape has a certificate within `pcsEps` that is doomed at every root history. -/
-theorem exists_cert {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) :
-    ∃ C : CertG (pcsProgramI shape) (StaticG shape),
+theorem exists_cert {n : Nat} (hv : ValidSize n) :
+    ∃ C : CertG (pcsProgramI n) (StaticG n),
       (∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ pcsEps) ∧
         ∀ (W₀ : Word), WellShaped (2 ^ laneBits) W₀ → ∀ (point : List E) (value : E),
-          point.length = shape.n → C.D (rootHistory shape W₀ point value) :=
-  ⟨pcsCert shape hv, pcsCert_bound_min hv, fun W₀ hW point value hp ↦
+          point.length = n → C.D (rootHistory n W₀ point value) :=
+  ⟨pcsCert n hv, pcsCert_bound_min hv, fun W₀ hW point value hp ↦
     pcsCert_D_root hv W₀ hW point value hp⟩
 
 /-- **The certificate of a valid shape**, sealed. -/
-noncomputable def pcsCertS (shape : Spec.LeanPcs.Shape) (hv : shape.Valid) :
-    CertG (pcsProgramI shape) (StaticG shape) :=
+noncomputable def pcsCertS (n : Nat) (hv : ValidSize n) :
+    CertG (pcsProgramI n) (StaticG n) :=
   (exists_cert hv).choose
 
 /-- **The certificate's bound**: every group's escape, after the grind before it (at most `64`
 bits counted), is at most `pcsEps = 2^-160`. -/
-theorem pcsCertS_bound {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (h : List Ev) :
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (pcsCertS shape hv).ε h ≤ pcsEps :=
+theorem pcsCertS_bound {n : Nat} (hv : ValidSize n) (h : List Ev) :
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (pcsCertS n hv).ε h ≤ pcsEps :=
   (exists_cert hv).choose_spec.1 h
 
 /-- **Doom holds after the statement**, whatever it is. -/
-theorem pcsCertS_D_root {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (W₀ : Word)
+theorem pcsCertS_D_root {n : Nat} (hv : ValidSize n) (W₀ : Word)
     (hW : WellShaped (2 ^ laneBits) W₀) (point : List E) (value : E)
-    (hpoint : point.length = shape.n) :
-    (pcsCertS shape hv).D (rootHistory shape W₀ point value) :=
+    (hpoint : point.length = n) :
+    (pcsCertS n hv).D (rootHistory n W₀ point value) :=
   (exists_cert hv).choose_spec.2 W₀ hW point value hpoint
 
 /-! ## The program -/
 
 /-- **The shape a scalar names**: `n` is the value of its first limb. -/
-def shapeOf (e : E) : Spec.LeanPcs.Shape := ⟨kNat (e.limb 0)⟩
+def shapeOf (e : E) : Nat := kNat (e.limb 0)
 
 /-- **The scalar that names `n`**. -/
 def nScalar (n : ℕ) : E := wordE (K.ofBits n)
 
-theorem shapeOf_nScalar {n : ℕ} (hn : n < 2 ^ 64) : shapeOf (nScalar n) = ⟨n⟩ := by
+theorem shapeOf_nScalar {n : ℕ} (hn : n < 2 ^ 64) : shapeOf (nScalar n) = n := by
   rw [shapeOf, nScalar, limb_wordE, kNat_ofBits hn]
 
 /-- **The program of every shape**: read a scalar, then run the
@@ -121,12 +121,12 @@ theorem after_read_pcsAnyProgram (e : E) :
 /-- **Doom for every shape**: past the read of a valid shape, its certificate's doom on the
 rest. -/
 def pcsAnyD (h : List Ev) : Prop :=
-  ∃ e h', h = Ev.read e :: h' ∧ ∃ hv : (shapeOf e).Valid, (pcsCertS (shapeOf e) hv).D h'
+  ∃ e h', h = Ev.read e :: h' ∧ ∃ hv : ValidSize (shapeOf e), (pcsCertS (shapeOf e) hv).D h'
 
 /-- The escape bound for every shape: past the read of a valid shape, its certificate's on the
 rest, `0` elsewhere. -/
 noncomputable def pcsAnyε : List Ev → ℝ≥0∞
-  | Ev.read e :: h' => if hv : (shapeOf e).Valid then (pcsCertS (shapeOf e) hv).ε h' else 0
+  | Ev.read e :: h' => if hv : ValidSize (shapeOf e) then (pcsCertS (shapeOf e) hv).ε h' else 0
   | _ => 0
 
 /-- **The static condition for every shape**: past the read of a shape, its static condition on
@@ -135,7 +135,7 @@ def pcsAnyG (h : List Ev) : Prop :=
   ∃ e h', h = Ev.read e :: h' ∧ StaticG (shapeOf e) h'
 
 theorem pcsAnyD_cons {e : E} {h' : List Ev} :
-    pcsAnyD (Ev.read e :: h') ↔ ∃ hv : (shapeOf e).Valid, (pcsCertS (shapeOf e) hv).D h' := by
+    pcsAnyD (Ev.read e :: h') ↔ ∃ hv : ValidSize (shapeOf e), (pcsCertS (shapeOf e) hv).D h' := by
   constructor
   · rintro ⟨e', h'', he, hD⟩
     cases he
@@ -151,8 +151,8 @@ theorem pcsAnyG_cons {e : E} {h' : List Ev} :
   · exact fun hG ↦ ⟨e, h', rfl, hG⟩
 
 /-- Doom past the scalar of the `n` of a valid shape is the doom of its certificate. -/
-theorem pcsAnyD_nScalar {n : ℕ} (hv : Shape.Valid ⟨n⟩) (h' : List Ev) :
-    pcsAnyD (Ev.read (nScalar n) :: h') ↔ (pcsCertS ⟨n⟩ hv).D h' := by
+theorem pcsAnyD_nScalar {n : ℕ} (hv : ValidSize n) (h' : List Ev) :
+    pcsAnyD (Ev.read (nScalar n) :: h') ↔ (pcsCertS n hv).D h' := by
   rw [pcsAnyD_cons]
   have hs := shapeOf_nScalar (n_lt_of_valid hv)
   generalize shapeOf (nScalar n) = s at hs
@@ -160,8 +160,8 @@ theorem pcsAnyD_nScalar {n : ℕ} (hv : Shape.Valid ⟨n⟩) (h' : List Ev) :
   exact ⟨fun ⟨_, h⟩ ↦ h, fun h ↦ ⟨hv, h⟩⟩
 
 /-- The static condition past the scalar of the `n` of a valid shape is the shape's. -/
-theorem pcsAnyG_nScalar {n : ℕ} (hv : Shape.Valid ⟨n⟩) (h' : List Ev) :
-    pcsAnyG (Ev.read (nScalar n) :: h') ↔ StaticG ⟨n⟩ h' := by
+theorem pcsAnyG_nScalar {n : ℕ} (hv : ValidSize n) (h' : List Ev) :
+    pcsAnyG (Ev.read (nScalar n) :: h') ↔ StaticG n h' := by
   rw [pcsAnyG_cons, shapeOf_nScalar (n_lt_of_valid hv)]
 
 /-- **The certificate of every shape**: from doom, the program accepts only where the static
@@ -202,7 +202,7 @@ theorem pcsAnyCert_bound (h : List Ev) :
   show _ * pcsAnyε h ≤ _
   rcases h with _ | ⟨e | _ | _ | _ | _, h'⟩ <;> simp only [pcsAnyε, mul_zero, zero_le]
   rw [grindBits_read_cons]
-  by_cases hv : (shapeOf e).Valid
+  by_cases hv : ValidSize (shapeOf e)
   · simp only [hv, ↓reduceDIte]
     exact pcsCertS_bound hv h'
   · simp only [hv, ↓reduceDIte, mul_zero, zero_le]

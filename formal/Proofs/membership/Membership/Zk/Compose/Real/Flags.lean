@@ -53,9 +53,9 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
 
 /-- **The masked prover's run after `T`'s commitment, with its flags**: `s` (`sn`), the verifier's claims, the
 stopped openings of `W` and `T` (`ws`, `ts`) and the index's opening between them. -/
-noncomputable def tailFl (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars⟩))
-    (cols : Columns) (wC : Committed ⟨wDataVars + 2⟩)
-    (tC : Committed ⟨tDataVars + 2⟩) (ch : Chain) : m KFlags := do
+noncomputable def tailFl (statement : Statement) (idx : Option (Prover.Committed index.vars))
+    (cols : Columns) (wC : Committed (wDataVars + 2))
+    (tC : Committed (tDataVars + 2)) (ch : Chain) : m KFlags := do
   let (s, _) ← (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root)).sampleWith π
   let revealed := revealedAt index cols.uC cols.vC s
   (fun f ↦ { f with sn := decide (s ∈ sNear) || f.sn }) <$>

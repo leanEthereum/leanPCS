@@ -63,7 +63,7 @@ def drawChals : Draw → RateAns → List E
 /-- **The chain specification of a laid-out chain program**: its rounds; round `k`'s commitment the one its chunk
 names, at the shape `shapes k` (none where the round commits nothing); its values and challenges read as the channel
 reads them; the statement a label names. -/
-def specOf {St : Type} (rounds : List RoundSpec) (L : Layout) (shapes : Nat → Option Spec.LeanPcs.Shape)
+def specOf {St : Type} (rounds : List RoundSpec) (L : Layout) (shapes : Nat → Option Nat)
     (label : Bytes → Option St) : ChainSpec St where
   rounds := rounds
   commit k b := (shapes k).map fun sh ↦ (sh, chunkCommitment L k b)

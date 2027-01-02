@@ -323,7 +323,8 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (hv : L.Valid n)
     simp only [hl']
     refine cost_bind (a := 8) (b := 7 * Calls.levelCost lazyCosts +
         (8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))
-      ((Calls.claimSeedWith_cost hashCost_lazyOps _ _ _).mono (Calls.claimSeed_le hv.zk.1)) (fun _ ↦ ?_)
+      ((Calls.claimSeedWith_cost hashCost_lazyOps _ Vector.length_toList).mono (Calls.claimSeed_le hv.zk.1))
+      (fun _ ↦ ?_)
       (by omega)
     refine cost_bind (a := 7 * Calls.levelCost lazyCosts)
       (b := 8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))
@@ -342,7 +343,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (hv : L.Valid n)
     · rcases hp : r.2.proof with _ | proof
       · exact cost_pure _ _
       · refine cost_bind (a := 8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)) (b := 0)
-          (Calls.verifyFoldsH_cost hashCost_lazyOps hv.zk.1 _ _ _) (fun w ↦ ?_) (by omega)
+          (Calls.verifyFoldsH_cost hashCost_lazyOps hv.zk.1 _ Vector.length_toList _) (fun w ↦ ?_) (by omega)
         rcases w with _ | folds
         · exact cost_pure _ _
         · exact cost_pure _ _

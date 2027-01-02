@@ -105,7 +105,7 @@ variable (L) in
 /-- **The start of an opening**: the seed of the claim. -/
 def openStep (n : Nat) (commitment : Commitment) (p : Vector E n) (value : E) :
     OracleComp LSpec KeccakState :=
-  Spec.LeanPcs.claimSeedWith lazyOps.perm ⟨n + 2⟩ commitment ⟨L.point p, value⟩
+  Spec.LeanPcs.claimSeedWith lazyOps.perm ⟨commitment, (L.point p).toList, value⟩
 
 variable (L) in
 /-- **The first state of the Merkle-lazy run of an opening**: the verifier's program, ended at the
@@ -127,8 +127,8 @@ def lazyEnd (n : Nat) (commitment : Commitment) (p : Vector E n) (value : E)
   match driver.proof with
   | none => pure none
   | some proof => do
-    match ← verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2⟩ commitment
-        ⟨L.point p, value⟩ proof with
+    match ← verifyFoldsH lazyOps.hash lazyOps.perm (n + 2)
+        ⟨commitment, (L.point p).toList, value⟩ proof with
     | none => pure none
     | some folds =>
       pure (if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none)

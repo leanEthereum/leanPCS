@@ -181,11 +181,11 @@ theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp
       (es'.map (V d)).flatMap elementBytes := by
     rw [hes', List.map_cons, List.tail_cons, List.flatMap_map, List.flatMap_map]
     exact List.flatMap_congr fun i hi ↦ drop_wordBytes (hwe i (by rw [hes']; exact List.mem_cons_of_mem _ hi))
-  simp only [claimBytes, Spec.Membership.Claim.bytes, Spec.LeanPcs.claimBytes, hp, hv, List.length_map]
+  simp only [claimBytes, Spec.Membership.Claim.bytes, hp, hv, List.length_map]
   rw [hes, hhead, htail, List.append_assoc, List.append_assoc, ← List.append_assoc (wordBytes _), hroot,
     List.append_assoc, ← List.flatMap_cons (f := elementBytes), ← List.map_cons (f := V d), ← hes', hflat]
-  simp only [LeanPcs.Claim.encode, Vector.length_toList, List.length_map, List.flatMap_append, List.flatMap_cons,
-    List.flatMap_nil, List.append_nil, List.append_assoc]
+  simp only [LeanPcs.Claim.encode, List.length_map, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+    List.append_nil, List.append_assoc]
   rfl
 
 /-- The index root's tail word's 32 bytes: its last 8 bytes, then zeros. -/

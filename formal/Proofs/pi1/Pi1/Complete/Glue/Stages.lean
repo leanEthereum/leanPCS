@@ -26,20 +26,21 @@ namespace Pi1.Complete.Glue
 open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core
   Pi1.Sound.Code
 open LeanVM.Semantics (KeccakState)
+open Spec.LeanPcs (ValidSize)
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
 /-! ## The shapes -/
 
 /-- A deployed shape's `C1` shape is valid. -/
-theorem c1Shape_valid (hD : deployment.shape ∈ shapes) : (c1Shape deployment.shape).Valid := by
+theorem c1Shape_valid (hD : deployment.shape ∈ shapes) : ValidSize (c1Shape deployment.shape) := by
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   rcases hD with h | h <;> rw [h]
   · rw [c1Shape_reference]; exact valid_27
   · rw [c1Shape_bench8]; exact valid_23
 
 /-- A deployed shape's setup shape is valid. -/
-theorem setupShape_valid (hD : deployment.shape ∈ shapes) : (setupShape deployment.shape).Valid := by
+theorem setupShape_valid (hD : deployment.shape ∈ shapes) : ValidSize (setupShape deployment.shape) := by
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   rcases hD with h | h <;> rw [h]
   · rw [setupShape_reference]; exact valid_23
@@ -47,7 +48,7 @@ theorem setupShape_valid (hD : deployment.shape ∈ shapes) : (setupShape deploy
 
 /-- A deployed shape's `C2` shape is valid. -/
 theorem c2Vars_valid (hD : deployment.shape ∈ shapes) :
-    (⟨c2Vars deployment.shape⟩ : Spec.LeanPcs.Shape).Valid := by
+    ValidSize (c2Vars deployment.shape) := by
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   rcases hD with h | h <;> rw [h]
   · rw [Pi1.Sound.Link.c2Vars_reference]; decide
@@ -65,7 +66,7 @@ theorem c2_layout_vars (P : CorePieces) (hD : deployment.shape ∈ shapes) {trac
     (hlm : trace.shape.logMemory = deployment.shape.logMemory)
     (hlb : trace.shape.logBytecode = deployment.shape.logBytecode)
     (hh : trace.shape.heights = deployment.shape.heights) :
-    (c2Shape deployment.shape c2) = ⟨c2Vars deployment.shape⟩ := by
+    c2Shape deployment.shape c2 = c2Vars deployment.shape := by
   obtain ⟨h1, h2⟩ := P.c2Layout _ hD trace hlm hlb hh program z alphas beta gamma c2 hc2
   have hheap : trace.shape.heap = deployment.shape.heap := Pi1.heap_congr hlm hlb hh
   have hcv : constraintCount trace.shape = constraintCount deployment.shape := Pi1.constraintCount_congr hlm hh
@@ -85,7 +86,7 @@ theorem stagesA_of (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploym
   obtain ⟨_, -, htr0, -, -⟩ := Pi1.Complete.Core.Trace.traceOf_some hkv hfit hpi
   obtain ⟨trace, htr⟩ : ∃ trace, traceOf deployment.shape deployment.program choice.publicInput choice.witness =
     some trace := ⟨_, htr0⟩
-  have hvalid : (c1Shape trace.shape).Valid := by
+  have hvalid : ValidSize (c1Shape trace.shape) := by
     rw [c1Shape_traceOf htr]; exact c1Shape_valid hD
   obtain ⟨c1, hc1⟩ := commit_some_id hvalid g (c1Words trace (qflockOf trace))
   obtain ⟨f, hf⟩ := commit_some_id (setupShape_valid hD) g (setupWords deployment.program deployment.shape)
@@ -107,7 +108,7 @@ theorem stages_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   obtain ⟨c2, hc2, -⟩ := P.relations a.trace deployment.program choice.publicInput hTF
     ⟨deployment.shape, hD, hh, hlm, hlb⟩ (a.bus.getD 0 0)
     (a.bus.getD 1 0) (a.bus.getD 2 0) 0 hb
-  have hvalid : (c2Shape deployment.shape c2).Valid := by
+  have hvalid : ValidSize (c2Shape deployment.shape c2) := by
     rw [c2_layout_vars P hD hc2 hlm hlb hh]; exact c2Vars_valid hD
   obtain ⟨c2c, hc2c⟩ := commit_some_id hvalid g (c2Vector deployment.shape c2)
   exact ⟨⟨a, point, slices, cF, hrun, c2, hc2, c2c, hc2c, _, _, _, rfl⟩, rfl⟩

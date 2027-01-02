@@ -42,13 +42,13 @@ def logPerm (g : KeccakState → KeccakState) (x : KeccakState) : StateM (List K
 
 /-- **The calls of leanPCS's tree of `words` at `g`**: the inputs of its leaves' and nodes' hashes (`buildTreeM`), in
 the commitment. -/
-def treeCalls (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+def treeCalls (g : KeccakState → KeccakState) (n : Nat) (words : Vector K (2 ^ n)) :
     List KeccakState :=
-  match ladder shape.n with
+  match ladder n with
   | some (first :: _) =>
     ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g)
-      (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir)
-      (LeanVM.Prover.stackWordFast shape.n shape.logInvRate shape.lanes words.toArray)).run []).2
+      (LeanVM.Protocol.Verifier.levelHeight n first.whir)
+      (LeanVM.Prover.stackWordFast n LeanPcs.logInvRate LeanPcs.lanes words.toArray)).run []).2
   | _ => []
 
 /-- **A trace's `C1` commitment recorded in the edges, with a root**: every call of the commitment's tree at the
@@ -80,7 +80,7 @@ deployment's (the bus message carries the row counts and `C1`'s root, not these)
 most `31` variables. -/
 def BoundAt (d : Security.Pi1.Deployment) (E : PermutationEdges KeccakState) (msg : Bytes) (T : Trace) : Prop :=
   Bound E msg T ∧ T.shape.logMemory = d.shape.logMemory ∧ T.shape.logBytecode = d.shape.logBytecode ∧
-    (c1Shape T.shape).Valid ∧ T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31
+    ValidSize (c1Shape T.shape) ∧ T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31
 
 open Classical in
 /-- **The trace the edges bind a bus message to** at a deployment: one bound to it at its sizes, if any. -/

@@ -43,7 +43,7 @@ def labelOf (lab : Bytes) : Option Bytes := some (lab.drop (lab.length - 32))
 def WordsOn (S : ChainSpec Bytes) (log : Rpm.Log) (k : ℕ) (chunk : Bytes) (w : Option Words) : Prop :=
   (S.commit k chunk = none → w = none) ∧
     ∀ sh cm, S.commit k chunk = some (sh, cm) →
-      ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
+      ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh, W⟩
 
 /-- **What π1's instance of the chain provides**, at a deployment. -/
 structure Parts (deployment : Deployment) where
@@ -58,7 +58,7 @@ structure Parts (deployment : Deployment) where
   /-- **The code link**: the reduction is the chain program, observationally. -/
   obs : ∀ pw, ObsEq (m := Rpm.Comp) (reduce deployment.shape pw) (runW (prog pw) layout)
   /-- Round `k`'s commitment's shape, if it has one. -/
-  shapes : ℕ → Option Spec.LeanPcs.Shape
+  shapes : ℕ → Option Nat
   /-- The round-by-round PIOP. -/
   R : RbrPiop rounds Bytes Words
   /-- The decoding of `C1`'s words. -/

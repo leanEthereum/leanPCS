@@ -19,7 +19,7 @@ inputs (a message, then the suffix byte of its padding):
 1. the word level `0` commits to under the root, read off the answers by a reading `rd`: for
    leanPCS `wordUnder`, the Merkle tree inverted on the SHAKE256-320 answers (the engine's
    `Compile.Rom.extract`);
-2. its candidates at level `0`'s threshold (`Candidates … (thr0 shape) W`): level `0` is analysed
+2. its candidates at level `0`'s threshold (`Candidates … (thr0 n) W`): level `0` is analysed
    in the unique-decoding regime, so there is at most one (`candidates_subsingleton`);
 3. the words of that candidate, if there is one (`extractAt`).
 
@@ -64,36 +64,36 @@ theorem extractAt_eq_some {μ R A : ℕ} {W : Word} {q : Column μ}
   next hne =>
     exact absurd ⟨q, h⟩ hne
 
-/-- **The extractor is correct given the static condition**: at a valid shape, if some candidate
+/-- **The extractor is correct given the static condition**: at a valid size, if some candidate
 of `W` at level 0's threshold satisfies the claim, it is the only candidate, and the extractor
 returns its words, of which the claim holds. -/
-theorem extractAt_of_static {shape : Shape} (hv : shape.Valid) {W : Word}
-    {claim : PcsClaim shape.n} (hst : Static shape W claim.point.toList claim.value) :
-    ∃ words, extractAt shape.n shape.logInvRate (thr0 shape) W = some words ∧
+theorem extractAt_of_static {n : Nat} (hv : ValidSize n) {W : Word}
+    {claim : Claim} (hn : claim.point.length = n) (hst : Static n W claim.point claim.value) :
+    ∃ words, extractAt n LeanPcs.logInvRate (thr0 n) W = some words ∧
       claim.Holds words := by
   obtain ⟨q, hq, hclaim⟩ := hst
   exact ⟨q.values, extractAt_eq_some ((candidates_subsingleton hv W).eq_singleton_of_mem hq),
-    PcsClaim.holds_of_stackClaim hclaim⟩
+    holds_of_stackClaim hn hclaim⟩
 
 /-! ## The extractor on hash answers -/
 
-/-- **A reading of the committed word**: the word of a shape under a root, read off hash
+/-- **A reading of the committed word**: the word of `2^n` words under a root, read off hash
 answers. -/
-abbrev WordReading : Type := (Bytes → Option Digest320) → Shape → Digest320 → Word
+abbrev WordReading : Type := (Bytes → Option Digest320) → Nat → Digest320 → Word
 
 variable (rd : WordReading)
 
 /-- **The extractor on hash answers**, for a reading `rd` of the committed word: `extractAt` on
 the word under the commitment's root, at level `0`'s threshold. -/
-noncomputable def extractOn (shape : Shape) (commitment : Commitment)
-    (answers : Bytes → Option Digest320) : Option (Vector K (2 ^ shape.n)) :=
-  extractAt shape.n shape.logInvRate (thr0 shape) (rd answers shape commitment.root)
+noncomputable def extractOn (n : Nat) (commitment : Commitment)
+    (answers : Bytes → Option Digest320) : Option (Vector K (2 ^ n)) :=
+  extractAt n LeanPcs.logInvRate (thr0 n) (rd answers n commitment.root)
 
 /-- **The word under a root**: the word the Merkle tree of level `0` commits to under the
 SHAKE256-320 answers (the engine's `Compile.Rom.extract`), `2^(n - 6 + ν_0)` leaves of `2^6`
 words. -/
-noncomputable def wordUnder : WordReading := fun answers shape root ↦
-  Rom.extract (fun x ↦ answers (x ++ [shakeTag])) root (rootHeight shape) (2 ^ laneBits)
+noncomputable def wordUnder : WordReading := fun answers n root ↦
+  Rom.extract (fun x ↦ answers (x ++ [shakeTag])) root (rootHeight n) (2 ^ laneBits)
 
 /-! ## The event -/
 
@@ -108,37 +108,24 @@ after `k` (iii), if the static condition holds at the word under the root at the
 extractor on the prefix returns words of which the claim holds: the word under the root is stable
 from the commitment on, no entry of the root's tree coming after it
 (`Compile.Rom.extract_take_eq`). -/
-theorem extract_of_static {R : Rom.HashRefs kit} {shape : Shape} (hv : shape.Valid)
-    {commitment : Commitment} {claim : PcsClaim shape.n} {ℓ : Rom.Log 5} {k : ℕ}
+theorem extract_of_static {R : Rom.HashRefs kit} {n : Nat} (hv : ValidSize n)
+    {commitment : Commitment} {claim : Claim} (hn : claim.point.length = n) {ℓ : Rom.Log 5} {k : ℕ}
     (hfail : ¬ Rom.Fail R ℓ) (hroot : ¬ RootHit commitment.root k ℓ)
-    (hst : Static shape
-      (Rom.extract (kit.hashAt ℓ) commitment.root (rootHeight shape) (2 ^ laneBits))
-      claim.point.toList claim.value) :
-    ∃ words, extractOn wordUnder shape commitment (Rom.lookL (ℓ.take k)) = some words ∧
+    (hst : Static n
+      (Rom.extract (kit.hashAt ℓ) commitment.root (rootHeight n) (2 ^ laneBits))
+      claim.point claim.value) :
+    ∃ words, extractOn wordUnder n commitment (Rom.lookL (ℓ.take k)) = some words ∧
       claim.Holds words := by
-  have hstab : wordUnder (Rom.lookL (ℓ.take k)) shape commitment.root =
-      wordUnder (Rom.lookL ℓ) shape commitment.root := by
+  have hstab : wordUnder (Rom.lookL (ℓ.take k)) n commitment.root =
+      wordUnder (Rom.lookL ℓ) n commitment.root := by
     refine Rom.extract_take_eq hfail (fun i hi x hei ↦ ?_) _ _
     by_contra hki
     exact hroot ⟨i, hi, Nat.le_of_not_lt hki, x, hei⟩
   rw [extractOn, hstab]
-  exact extractAt_of_static hv hst
+  exact extractAt_of_static hv hn hst
 
 end LeanPcs
 end
-
-namespace Spec.LeanPcs
-
-@[expose] public section
-
-/-- A valid shape has fewer than `256` variables. -/
-theorem Shape.Valid.n_lt {shape : Shape} (h : shape.Valid) : shape.n < 256 := by
-  have := h.2
-  simp only [maxVariables] at this
-  omega
-
-end
-end Spec.LeanPcs
 
 @[expose] public section
 
