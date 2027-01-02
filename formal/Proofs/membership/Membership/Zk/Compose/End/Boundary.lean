@@ -23,12 +23,12 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
-  Spec.LeanIsa LeanPcs.Field
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs LeanVM.Parameters
+  LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LSpec LazyCommitted RomCache RomSim lazyImpl plainBase runRom runS runS_bind runS_pure)
 open LeanPcs.Zk (Pick)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -50,7 +50,7 @@ noncomputable def gameWith : OracleComp LSpec Bool := do
   let (alpha, ch) ← embedE (alphaE statement (indexComOf index) wCommitted.commitment)
   let data := tDataAt statement cols alpha
   let tMasks ← lazyOps.lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-  match ← maskedCommitH tZkLayout lazyOps.hash (n := tDataVars) Spec.Frame.logInvRate
+  match ← maskedCommitH tZkLayout lazyOps.hash (n := tDataVars)
       (tWordsOf data) tMasks with
   | none => refused wCommitted cols
   | some tCommitted =>
@@ -71,10 +71,10 @@ end Game
 
 /-- **On an admitted shape the Merkle-lazy commitment is made**: a continuation reads it as `some` of the commitment
 that stands for none in the other case. -/
-theorem lazyCommit_bind_some {β : Type} {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) (pick : Pick n)
+theorem lazyCommit_bind_some {β : Type} {n : Nat} (hvalid : ZkValid n) (pick : Pick n)
     (masks : Vector K (2 ^ (n + 2))) (g : Option (LazyCommitted n) → OracleComp LSpec β) :
-    lazyCommit lazyOps pick logInvRate masks >>= g =
-      lazyCommit lazyOps pick logInvRate masks >>= fun made ↦ g (some (made.getD (LazyCommitted.none n))) := by
+    lazyCommit lazyOps pick masks >>= g =
+      lazyCommit lazyOps pick masks >>= fun made ↦ g (some (made.getD (LazyCommitted.none n))) := by
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Zk.ladder_zkValid hvalid
   have hmin : ¬(n + 2 < Spec.LeanPcs.Zk.minVariables) := Nat.not_lt.mpr hvalid.2
   simp only [lazyCommit, hmin, ↓reduceIte, hl, bind_assoc, pure_bind, Option.getD_some]
@@ -103,18 +103,18 @@ theorem embedE_liftE' {α : Type} (c : Rpm.Comp α) : embedE (liftE c) = lazyOps
   @embedE_liftE α c
 
 /-- `T`'s honest commitment as an environment's, in the game. -/
-theorem embedE_maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (tZkLayout.dataLen n))
+theorem embedE_maskedCommitH {n : Nat} (data : Vector K (tZkLayout.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) :
-    embedE (maskedCommitH tZkLayout envOps.hash (n := n) logInvRate data masks) =
-      maskedCommitH tZkLayout lazyOps.hash (n := n) logInvRate data masks := by
+    embedE (maskedCommitH tZkLayout envOps.hash (n := n) data masks) =
+      maskedCommitH tZkLayout lazyOps.hash (n := n) data masks := by
   rw [maskedCommitH_natural (L := tZkLayout) (fun {_} x ↦ embedE x) (fun a ↦ embedE_pure' a)
     (fun x f ↦ embedE_bind' x f), embedE_envOps_hash]
 
 /-- `T`'s honest opening as an environment's, in the game. -/
-theorem embedE_zkProveStopH {n logInvRate : Nat} (committed : Prover.Committed ⟨n + 2, logInvRate⟩)
+theorem embedE_zkProveStopH {n : Nat} (committed : Prover.Committed (n + 2))
     (p : Vector E n) (fuel : Nat) :
-    embedE (zkProveStopH tZkLayout envOps.hash envOps.perm (n := n) (logInvRate := logInvRate) committed p fuel) =
-      zkProveStopH tZkLayout lazyOps.hash lazyOps.perm (n := n) (logInvRate := logInvRate) committed p fuel := by
+    embedE (zkProveStopH tZkLayout envOps.hash envOps.perm (n := n) committed p fuel) =
+      zkProveStopH tZkLayout lazyOps.hash lazyOps.perm (n := n) committed p fuel := by
   rw [zkProveStopH_natural (L := tZkLayout) (fun {_} x ↦ embedE x) (fun a ↦ embedE_pure' a)
     (fun x f ↦ embedE_bind' x f), embedE_envOps_hash, embedE_envOps_perm]
 
@@ -126,11 +126,10 @@ variable (start : OracleComp ESpec Start)
 theorem realGameE_envT :
     realGameE (envTWith start) =
       gameWith start
-        (fun masks ↦ embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks))
-        (fun committed p value ↦ embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars)
-          Spec.Frame.logInvRate committed p value))
+        (fun masks ↦ embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) masks))
+        (fun committed p value ↦ embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars) committed p value))
         (fun _ _ ↦ pure false) := by
-  have hv : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : tZkLayout.Valid tDataVars := rfl
   simp only [realGameE, lazyOps_env, envTWith, gameWith, embedE_bind', embedE_pure', bind_assoc, pure_bind,
     embedE_liftE', hv, ↓reduceIte]
   refine bind_congr fun st ↦ ?_
@@ -156,13 +155,13 @@ when `T`'s commitment is not made, `W`'s opening at the default point before `fa
 theorem lazyGame_envW :
     lazyGame (fun n _ ↦ fakePick wZkLayout n) (envWWith start) =
       gameWith start
-        (fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
-        (fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
+        (fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) masks)
+        (fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars)
             committed p value)
-        (fun committed cols ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
+        (fun committed cols ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars)
             committed default
           (wZkLayout.value (wDataOf cols) default) >>= fun _ ↦ pure false) := by
-  have hv : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : wZkLayout.Valid wDataVars := rfl
   simp only [lazyGame, lazyWorldWith, lazyOps_env, envWWith, gameWith, embedE_bind', embedE_pure', bind_assoc,
     pure_bind, embedE_liftE', hv, ↓reduceIte, embedE_maskedCommitH]
   refine bind_congr fun st ↦ ?_
@@ -269,15 +268,13 @@ theorem runRom_eq_runS {α : Type} (X : OracleComp LSpec α) :
 theorem boundary_eq_with (start : OracleComp ESpec Start) :
     Pr{let b ← hybW2With start}[b = true] = Pr{let b ← hybT1With start}[b = true] := by
   have h := gameWith_oeq start
-    (c₁ := fun masks ↦ embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks))
-    (c₂ := fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
-    (p₁ := fun committed p value ↦ embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars)
-          Spec.Frame.logInvRate committed p value))
-    (p₂ := fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars)
-          Spec.Frame.logInvRate committed p value)
+    (c₁ := fun masks ↦ embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) masks))
+    (c₂ := fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) masks)
+    (p₁ := fun committed p value ↦ embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars) committed p value))
+    (p₂ := fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) committed p value)
     (r₁ := fun _ _ ↦ pure false)
     (r₂ := fun committed cols ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars)
-          Spec.Frame.logInvRate committed default (wZkLayout.value (wDataOf cols) default) >>=
+          committed default (wZkLayout.value (wDataOf cols) default) >>=
             fun _ ↦ pure false)
     (fun masks ↦ by
       rw [← toE_lazyCommit]
@@ -287,19 +284,17 @@ theorem boundary_eq_with (start : OracleComp ESpec Start) :
       exact REq.toE _)
     (fun _ _ ↦ (OEq.then_false _).symm)
   have hW : hybW2With start = (fun z ↦ z.1.1) <$> runS (gameWith start
-      (fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
-      (fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars)
-          Spec.Frame.logInvRate committed p value)
+      (fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) masks)
+      (fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) committed p value)
       (fun committed cols ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars)
-          Spec.Frame.logInvRate committed default (wZkLayout.value (wDataOf cols) default) >>=
+          committed default (wZkLayout.value (wDataOf cols) default) >>=
             fun _ ↦ pure false)) (Common.SimState.init Common.KState320.zero) ∅ := by
     show runRom (simulateQ (lazyImpl plainBase)
       (lazyGame (fun n _ ↦ fakePick wZkLayout n) (envWWith start))) = _
     rw [@lazyGame_envW start, runRom_eq_runS]
   have hT : hybT1With start = (fun z ↦ z.1.1) <$> runS (gameWith start
-      (fun masks ↦ embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks))
-      (fun committed p value ↦ embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars)
-          Spec.Frame.logInvRate committed p value))
+      (fun masks ↦ embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) masks))
+      (fun committed p value ↦ embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars) committed p value))
       (fun _ _ ↦ pure false)) (Common.SimState.init Common.KState320.zero) ∅ := by
     show runRom (simulateQ (lazyImpl plainBase) (realGameE (envTWith start))) = _
     rw [@realGameE_envT start, runRom_eq_runS]

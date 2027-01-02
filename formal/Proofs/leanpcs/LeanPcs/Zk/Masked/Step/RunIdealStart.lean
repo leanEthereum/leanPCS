@@ -21,9 +21,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier LeanVM.Protocol
 open OracleComp OracleSpec
 
 

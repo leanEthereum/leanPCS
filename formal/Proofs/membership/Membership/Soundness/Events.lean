@@ -3,7 +3,7 @@ module
 public import Membership.Soundness.Trace
 public import Membership.F1.Cantor
 public import Membership.Statement
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 
 /-!
 # Knowledge soundness: the extractor, the events, what the PCS layer must bound
@@ -29,17 +29,17 @@ open Security
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field
+open Spec Spec.Membership LeanVM.Parameters
 open Security.Membership (Outcome proofCalls)
 open Membership.Claims (Holds)
 
 /-! ## Shapes -/
 
 /-- `W`'s shape: `2^26` words at leanPCS's rate. -/
-def shapeW : Spec.LeanPcs.Shape := ⟨logRows + 4, Spec.Frame.logInvRate⟩
+def shapeW : Nat := logRows + 4
 
 /-- `T`'s shape: `2^28` words. -/
-def shapeT : Spec.LeanPcs.Shape := ⟨logRows + 6, Spec.Frame.logInvRate⟩
+def shapeT : Nat := logRows + 6
 
 /-! ## The view of a traced outcome -/
 
@@ -122,7 +122,7 @@ def witnessCommitment (data : Bytes) : Option Spec.LeanPcs.Commitment :=
 
 /-- **The membership extractor**: `W`'s words, extracted by `pcsExt` at the commitment the frame names from the
 calls of the setup and the adversary, decoded by `decode`. -/
-noncomputable def extractor (pcsExt : Security.LeanPcs.CommitmentExtractor) (decode : Vector K (2 ^ shapeW.n) → Witness)
+noncomputable def extractor (pcsExt : Security.LeanPcs.CommitmentExtractor) (decode : Vector K (2 ^ shapeW) → Witness)
     :
     Security.Membership.Extractor :=
   fun _ data log ↦

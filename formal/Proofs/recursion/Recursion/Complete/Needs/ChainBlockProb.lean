@@ -17,11 +17,11 @@ polynomial not zero by `WitnessNonzero`), a hit a capacity collision or a fresh 
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open PcsUse.Honest (AlwaysR alwaysR_bind mergeE)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
@@ -51,7 +51,7 @@ theorem wOf_nonzero {F : Fold} (hnz : WitnessNonzero F) (hdd : d ∈ deployments
 /-- **The block fold's chain after π1's proof**: a chain event is a capacity collision or a fresh bad answer of the
 record. -/
 theorem alwaysR_after0_chain_block (hd : Deployed .block) (hnz : WitnessNonzero .block)
-    (hdd : d ∈ deployments .block) (b : B0) (T : LeanPcs.PermutationTranscript) (hb : PreR d program (.ok b) T) :
+    (hdd : d ∈ deployments .block) (b : B0) (T : LeanVM.PermutationTranscript) (hb : PreR d program (.ok b) T) :
     AlwaysR (after0 d b) fun r T' ↦
       ChainEv d program (mergeE r) → PcsUse.CapBad (T ++ T') ∨ FreshBad (rBadB d program) (T ++ T') := by
   obtain ⟨hP, Tc, hpre, hc⟩ := hb.2 b rfl

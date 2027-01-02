@@ -3,7 +3,7 @@ module
 
 public import Mldsa.Bits.Gadgets
 public import Spec.Membership.Circuit
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 
 /-!
 # SampleInBall's `pack` and the numbers bits spell
@@ -18,7 +18,7 @@ they spell, `K.ofBits (bitsFrom f k 8)` (`gPackFrom_bitF`): `Σ b_i x^i` over `i
 
 namespace Mldsa.Ball
 
-open Spec.Field Mldsa.Bits
+open LeanVM.Parameters Mldsa.Bits
 
 /-- `pack` of the `n` bits `f k, …, f (k + n − 1)`, low first: Horner's rows `(3, f k, ·)` from the top bit
 (`Gb::pack`). -/

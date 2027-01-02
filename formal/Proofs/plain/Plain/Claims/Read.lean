@@ -31,7 +31,7 @@ namespace Plain.Claims
 
 open Base.Ntt
 
-open Spec.Field Spec.Membership QuotientSecurity
+open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Plain (R' rowIdx idx)
 open Membership.F1 (Wiring Cell)
 open Membership.Claims (cubeTable sigmaValues_fst_getD sigmaValues_snd_getD)

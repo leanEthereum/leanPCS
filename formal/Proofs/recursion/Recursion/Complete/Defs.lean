@@ -25,7 +25,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
 open Security.Recursion
 
 /-- **What π1-rec4's honest prover gives the recursion.** -/
@@ -56,7 +56,7 @@ structure Pi1Honest : Prop where
     Id.run (Spec.Pi1.proveWith (m := Id) keccakPerm (fun x ↦ pure (g x)) shape programIv program publicInput witness) =
         some proof →
       proof.openings.length = 3 ∧ ∀ o ∈ proof.openings, Spec.Frame.wellFormed o.1 = true ∧
-        Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Spec.Frame.logInvRate o.1 o.2) = true
+        Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) o.1 o.2) = true
 
 /-- A deployment's π1 shape is a reference shape. -/
 theorem pi1Shape_mem {F : Fold} {d : Spec.Recursion.Deployment} (hd : d ∈ deployments F) :

@@ -16,7 +16,8 @@ the staged prover (`proveAll_natural`: its run over `fs` and `pcs`, mapped by `�
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Security.Pi1 LeanPcs.Field
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -58,8 +59,8 @@ theorem back_natural (fs : KeccakState → m KeccakState) (shape : Shape) (seed 
     | exact natW_lift @φ hpure hbind (combinedOn_natural @φ hpure hbind fs _ _ _ _))
 
 /-- **An opening through a monad morphism.** -/
-theorem openingWith_natural (pcs : KeccakState → m KeccakState) {shape : Spec.LeanPcs.Shape}
-    (committed : Spec.LeanPcs.Prover.Committed shape) (point : List E) :
+theorem openingWith_natural (pcs : KeccakState → m KeccakState) {n : Nat}
+    (committed : Spec.LeanPcs.Prover.Committed n) (point : List E) :
     φ (openingWith pcs committed point) = openingWith (fun x ↦ φ (pcs x)) committed point := by
   unfold openingWith
   rw [hbind, LeanPcs.Natural.prove_natural φ hpure hbind]
@@ -95,7 +96,7 @@ theorem natE_throw {ε α : Type} (e : ε) : NatE @φ (throw e : ExceptT ε m α
 theorem natE_lift {ε α : Type} {x : m α} {y : n α} (h : φ x = y) :
     NatE @φ (monadLift x : ExceptT ε m α) (monadLift y) := by
   unfold NatE
-  simp only [ExceptT.run_monadLift, monadLift_self, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind, h]
+  simp only [ExceptT.run_monadLift, monadLift_self, HashSig.OverPermutation.map_natural φ hpure hbind, h]
 
 theorem mapM_natural' {α β : Type} (f : α → m β) (g : α → n β) (h : ∀ a, φ (f a) = g a) :
     ∀ l : List α, φ (l.mapM f) = l.mapM g
@@ -139,7 +140,7 @@ theorem acceptsG_natural (π : KeccakState → m KeccakState) (deployment : Depl
   rcases o with _ | claims
   · exact hpure _
   · rw [hbind, mapM_natural' φ hpure hbind _ _ (fun _ ↦
-      PcsUse.Honest.verifyBytesWith_natural φ hpure hbind π _ _ _)]
+      PcsUse.Honest.verifyBytesWith_natural φ hpure hbind π _ _)]
     exact bind_congr fun _ ↦ hpure _
 
 end Pi1.Complete

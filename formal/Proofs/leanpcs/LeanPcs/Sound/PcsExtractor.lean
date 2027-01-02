@@ -23,7 +23,7 @@ a commit log whose hash evaluations are the hash answers of the oracles' log at 
 
 namespace LeanPcs
 
-open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol
+open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol LeanVM.Protocol
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

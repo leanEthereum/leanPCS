@@ -47,24 +47,6 @@ theorem card_filter_mul_le {Ω X Y : Type*} [Fintype Ω] [Fintype X] [Fintype Y]
     _ = b * (Fintype.card X * Fintype.card Y) := by
         rw [Finset.sum_const, card_univ, smul_eq_mul]; ring
 
-/-- The union bound, in the multiplicative form. -/
-theorem card_filter_exists_mul_le {Ω ι : Type*} [Fintype Ω] (s : Finset ι) (S : ι → Ω → Prop)
-    [∀ i, DecidablePred (S i)] (w : ℕ) (b : ι → ℕ)
-    (h : ∀ i ∈ s, (univ.filter (S i)).card * w ≤ b i * Fintype.card Ω) :
-    (univ.filter fun ω ↦ ∃ i ∈ s, S i ω).card * w ≤ (∑ i ∈ s, b i) * Fintype.card Ω := by
-  classical
-  have hsub : (univ.filter fun ω ↦ ∃ i ∈ s, S i ω) ⊆ s.biUnion fun i ↦ univ.filter (S i) := by
-    intro ω hω
-    simp only [mem_filter, mem_univ, true_and] at hω
-    obtain ⟨i, hi, hS⟩ := hω
-    exact mem_biUnion.2 ⟨i, hi, by simp [hS]⟩
-  calc (univ.filter fun ω ↦ ∃ i ∈ s, S i ω).card * w
-      ≤ (∑ i ∈ s, (univ.filter (S i)).card) * w :=
-        Nat.mul_le_mul_right _ ((card_le_card hsub).trans card_biUnion_le)
-    _ = ∑ i ∈ s, (univ.filter (S i)).card * w := Finset.sum_mul _ _ _
-    _ ≤ ∑ i ∈ s, b i * Fintype.card Ω := Finset.sum_le_sum h
-    _ = (∑ i ∈ s, b i) * Fintype.card Ω := (Finset.sum_mul _ _ _).symm
-
 /-- Monotonicity: a smaller event has a smaller count. -/
 theorem card_filter_mul_le_of_imp {Ω : Type*} [Fintype Ω] {S T : Ω → Prop} [DecidablePred S]
     [DecidablePred T]

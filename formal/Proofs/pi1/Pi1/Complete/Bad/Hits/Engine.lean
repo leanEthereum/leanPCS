@@ -16,7 +16,8 @@ the older edges: **`Pr_someBad_le_len`** bounds such a set, for a count `b` mono
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Common Spec.LeanIsa Spec.Keccak LeanPcs.Complete
+open OracleComp OracleSpec Common LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanVM.Protocol.KeccakHash LeanPcs.Complete
 open scoped ENNReal
 
 /-- **A bad set whose count grows with the older edges**: each end of an edge leaves at most `b |E'|` bad points of

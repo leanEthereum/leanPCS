@@ -31,7 +31,9 @@ namespace Honest
 
 open Base.Novel
 
-open Spec.Field Spec.Membership LeanPcs.Field
+open LeanVM.Parameters Spec.Membership LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Membership.Completeness.Novel
 open Membership.Claims (params)
 open Base.Ntt (cubeIdx)
@@ -213,7 +215,9 @@ theorem consistent_gen {K' E' : Type} [Field K'] [DecidableEq K'] [Field E'] [Al
 
 end Honest
 
-open Honest Base.Novel Spec.Field Spec.Membership Membership.Completeness.Novel LeanPcs.Field
+open Honest Base.Novel LeanVM.Parameters Spec.Membership Membership.Completeness.Novel LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- **The honest second message is consistent** (`ConsistentHonest`): given `wiringCheck`, for columns whose cells
 satisfy the deployed instance at a statement's pins, off `alphaBad` `T`'s data exists and its second message

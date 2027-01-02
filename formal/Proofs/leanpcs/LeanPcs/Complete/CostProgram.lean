@@ -1,7 +1,10 @@
 module
 
 public import LeanPcs.Complete.Levels
-public import LeanPcs.Protocol.Verifier.Cost
+public import LeanVM.Protocol.Verifier.Cost
+public import LeanPcs.Protocol.Compile.Rom.Bridge
+public import LeanPcs.Protocol.WithHash
+public import LeanVM.Protocol.Compile.Cost
 
 /-!
 # The cost of the verifier's program
@@ -20,8 +23,8 @@ The calculus bounds a commitment's leaves by `64` words; leanPCS's later levels 
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol
+  Compile
 
 /-! ## The calculus with leaves of `W` words -/
 
@@ -250,20 +253,20 @@ end Whir
 
 /-! ## The levels of a valid shape -/
 
-/-- Whether the levels of `(n, logInvRate)` are admitted at height `36` and cost at most `2^20`
+/-- Whether the levels of `2^n` words are admitted at height `36` and cost at most `2^20`
 quarters. -/
-def pcsCheck (n logInvRate : ℕ) : Bool :=
-  match ladder n logInvRate with
+def pcsCheck (n : ℕ) : Bool :=
+  match Spec.LeanPcs.ladder n with
   | some levels =>
     pcsHeightsLE 36 n levels && pcsDepthsLE n levels && decide (pcsCost 36 n levels ≤ 2 ^ 20)
   | none => false
 
 /-- **The levels of every valid shape are admitted and cost at most `2^20`.** -/
-theorem pcsCheck_of_valid {shape : Shape} (h : shape.Valid) :
-    pcsCheck shape.n shape.logInvRate = true := by
-  have key : ∀ n < maxVariables + 1, ∀ r < 5, Shape.Valid ⟨n, r⟩ → pcsCheck n r = true := by
+theorem pcsCheck_of_valid {shape : Nat} (h : ValidSize shape) :
+    pcsCheck shape = true := by
+  have key : ∀ n < maxVariables + 1, ValidSize n → pcsCheck n = true := by
     decide +kernel
-  exact key shape.n (Nat.lt_succ_of_le h.2.1) shape.logInvRate (Nat.lt_succ_of_le h.2.2.2) h
+  exact key shape (Nat.lt_succ_of_le h.2) h
 
 end LeanPcs.Complete
 

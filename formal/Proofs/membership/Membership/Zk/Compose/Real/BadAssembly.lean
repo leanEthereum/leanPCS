@@ -29,11 +29,12 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
-  Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash
+  LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (embedZ lazyImpl plainBase runRom)
-open Spec.Prover (grindTries)
 open scoped ENNReal
 
 /-! ## The second reporting prover at a fixed permutation -/
@@ -66,7 +67,7 @@ theorem proveCellsHF2_natural (draw : UInt64 → Nat → m' (List K)) (index : I
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,
         LeanPcs.Prover.proveH_natural φ hpure hbind,
-        openBad_natural φ hpure hbind, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind]))
+        openBad_natural φ hpure hbind, HashSig.OverPermutation.map_natural φ hpure hbind]))
 
 end Natural
 
@@ -104,7 +105,7 @@ flag. -/
 def UnifFlags : Prop :=
   ∀ (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakState) (index : Index)
     (_ : index.circuit.logRows = logRows)
-    (_ : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) (st : Statement) (cells : Array K),
+    (_ : ValidSize index.vars) (st : Statement) (cells : Array K),
     RelTriple (proveCellsHFG2 (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run) (fun x ↦ pure (p x))
         (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) wDataVars index st
         cells)

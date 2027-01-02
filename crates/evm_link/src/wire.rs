@@ -6,7 +6,7 @@
 //! proof frame returns ([`crate::Item::Statement`], [`crate::frame`]). `crates/pcs_claim` encodes, decodes and opens
 //! claims.
 
-/// The PCS version a claim's first byte names: leanPCS's `1` (`lean_pcs_verifier::VERSION`).
+/// The PCS version a claim's first byte names: leanPCS's `1` (`lean_pcs::VERSION`).
 pub const VERSION: u8 = 1;
 
 /// The EIP's bound on a claim's variables `n` (`MAX_PCS_VARIABLES`): a claim with more is not well-formed.
@@ -54,7 +54,7 @@ pub const fn tag32(tag: &[u8]) -> [u8; TAG_BYTES] {
 pub const MAX_PCS_CLAIMS_PER_STATEMENT: usize = 64;
 
 /// The EIP draft's `h40(tag, x) = SHAKE256(tag32 || x)`, its first 40 bytes, `tag32` the tag's bytes then zeros to 32
-/// bytes ([`tag32`]): leanPCS's SHAKE256-320 (`lean_pcs_verifier::h40`).
+/// bytes ([`tag32`]): leanPCS's SHAKE256-320 (`lean_pcs`'s `h40`).
 pub fn h40(tag: &[u8], x: &[u8]) -> [u8; H40_BYTES] {
     let mut out = [0; H40_BYTES];
     primitives::hash::shake256(&[&tag32(tag), x], &mut out);

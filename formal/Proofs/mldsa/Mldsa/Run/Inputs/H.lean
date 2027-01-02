@@ -20,7 +20,7 @@ weights `1`) plus `7` free bits asserted equal to `ω = 75` as exponents, so mod
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- The hint's wires: `8` rows of `256` free bits. -/
 def hRows : GbM (Array (Array Src)) := do

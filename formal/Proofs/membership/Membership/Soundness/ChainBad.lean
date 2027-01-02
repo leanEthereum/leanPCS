@@ -43,7 +43,7 @@ namespace Membership.Soundness
 open PcsUse.Chain (card_filter_mono card_filter_or card_filter_false card_exists_le)
 open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad card_chalOf_mem_le card_stateBad_le)
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (Evals BadSet)
 open Spec.LeanPcs (Digest320)
 
@@ -65,9 +65,9 @@ def streamOf (a b c : Bytes) : List E :=
     valueAt c 2, valueAt c 3, valueAt c 4]
 
 /-- **The words the extractor may read under a root** `r`, as far as `H` answers (`PcsUse.Words.survOf`). -/
-noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) :
-    Set (Vector K (2 ^ shape.n)) :=
-  PcsUse.Words.survOf shape (Rpm.lookupEval H) r
+noncomputable abbrev survOf (n : Nat) (H : Evals) (r : Digest320) :
+    Set (Vector K (2 ^ n)) :=
+  PcsUse.Words.survOf n (Rpm.lookupEval H) r
 
 /-! ## What the chain's bad answers depend on -/
 
@@ -75,14 +75,14 @@ noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest
 `Plain.Soundness.plainKit`): the statement its label names and the shapes of `W` and `T`. -/
 structure ChainKit where
   stOfLabel : Bytes → Statement
-  shapeW : Spec.LeanPcs.Shape
-  shapeT : Spec.LeanPcs.Shape
+  shapeW : Nat
+  shapeT : Nat
 
 /-- `W`'s words at a kit's shape. -/
-abbrev ChainKit.WWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeW.n)
+abbrev ChainKit.WWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeW)
 
 /-- `T`'s words at a kit's shape. -/
-abbrev ChainKit.TWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeT.n)
+abbrev ChainKit.TWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeT)
 
 /-- **v5g's chain kit**: its label's statement (`stOfLabel`), `W`'s `2^26` words and `T`'s `2^28`. -/
 def memKit : ChainKit := ⟨stOfLabel, shapeW, shapeT⟩
@@ -269,7 +269,7 @@ theorem card_wideBad_le (L : PcsUse.Rate.RateEvals) (m : Bytes) :
   have hi1 : (St.image fun c ↦ [c]).card ≤ listW * (listT * b₃) := Finset.card_image_le.trans hSt
   have hi2 : ((Finset.univ ×ˢ Sr).image fun p : E × E ↦ [p.1, p.2]).card ≤ 2 ^ 192 * (listW * (listT * b₄)) := by
     refine Finset.card_image_le.trans ?_
-    rw [Finset.card_product, Finset.card_univ, Spec.Field.E.card]
+    rw [Finset.card_product, Finset.card_univ, LeanVM.Parameters.E.card]
     exact Nat.mul_le_mul_left _ hSr
   refine (card_filter_mono (q := fun a ↦ PcsUse.Rate.chalsOf 1 a ∈ St.image (fun c ↦ [c]) ∨
       PcsUse.Rate.chalsOf 2 a ∈ (Finset.univ ×ˢ Sr).image fun p : E × E ↦ [p.1, p.2])

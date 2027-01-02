@@ -24,8 +24,9 @@ That a call made twice is answered alike (`frozen`) is `LeanPcs.Zk.Masked.Step.L
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
 variable {α β : Type}

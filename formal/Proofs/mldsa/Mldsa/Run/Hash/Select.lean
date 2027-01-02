@@ -18,7 +18,7 @@ asserted register bit 8 gives `Mldsa.Ball`'s first constraint, `(selPhase (S val
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- **The stream's wires read the bits `S val`**: `1088` wires, wire `n` reading `S val n` under every valuation
 satisfying `g`. -/

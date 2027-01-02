@@ -17,7 +17,7 @@ open Finset
 
 namespace Pi1.Complete.Core.Rel.Quot
 
-open Spec.Field Spec.Membership Spec.Pi1.Prover
+open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (getD_ofFn)
 
 /-- **The multilinear of `v` on `n` variables at `pt`** (least significant variable first). -/
@@ -145,7 +145,7 @@ theorem shiftEntry_eq (delta : Array K) (l k : ℕ) (lo hi : E) :
     have hcond : ¬ (k % (2 * 2 ^ l) < 2 ^ l) := by rw [hmod2, hb]; omega
     rw [ite_eq_right hcond, hb1]
     simp only [↓reduceIte]
-    linear_combination (-lo) * LeanPcs.Field.two_eq_zero_E
+    linear_combination (-lo) * LeanVM.Protocol.Whir.Complete.two_eq_zero_E
   · have hb0 : k.testBit l = false := by rw [hbit]; simp [hb]
     have hcond : k % (2 * 2 ^ l) < 2 ^ l := by rw [hmod2, show k / 2 ^ l % 2 = 0 by omega]; omega
     rw [ite_eq_left hcond, hb0]

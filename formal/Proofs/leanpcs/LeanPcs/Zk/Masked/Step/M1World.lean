@@ -25,24 +25,24 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
 variable (L) in
 /-- **The leaves of the masks**: the leaves their commitment plants. -/
-def allLeaves (n logInvRate : Nat) (data : Vector K (L.dataLen n))
+def allLeaves (n : Nat) (data : Vector K (L.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) : List Bytes :=
-  plantedLeaves L n logInvRate data masks
+  plantedLeaves L n data masks
 
 /-- **The Merkle-lazy game on the honest table, with the leaves of the masks.** -/
 def leafGame (env : Environment L) : OracleComp LSpec (Bool × List Bytes) :=
   lazyOps.env env >>= fun choice ↦
-    if L.Valid choice.n choice.logInvRate then
-      lazyOps.lift (Security.Rpm.liftCoins (uniformTable (choice.n + 2))) >>=
-        fun masks ↦ (fun b ↦ (b, allLeaves L choice.n choice.logInvRate choice.data masks)) <$>
-          (lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks >>=
+    if L.Valid choice.n then
+      lazyOps.lift (Rpm.liftCoins (uniformTable (choice.n + 2))) >>=
+        fun masks ↦ (fun b ↦ (b, allLeaves L choice.n choice.data masks)) <$>
+          (lazyCommit lazyOps (realPick L choice.n choice.data) masks >>=
             commitTail choice (realPick L choice.n choice.data))
     else pure (false, [])
 
@@ -51,14 +51,14 @@ theorem fst_leafGame (env : Environment L) :
     Prod.fst <$> leafGame env = lazyGame (realPick L) env := by
   rw [lazyGame_eq_commitTail, leafGame, map_bind]
   refine bind_congr fun choice ↦ ?_
-  by_cases hvalid : L.Valid choice.n choice.logInvRate
+  by_cases hvalid : L.Valid choice.n
   · simp only [hvalid, ↓reduceIte, map_bind, Functor.map_map, id_map']
   · simp only [hvalid, ↓reduceIte, map_pure]
 
 /-- The game after the masks is the commitment and the game after it. -/
 theorem afterMasks_eq (choice : EnvChoice L) (masks : Vector K (2 ^ (choice.n + 2))) :
     M2.afterMasks choice masks =
-      lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks >>=
+      lazyCommit lazyOps (realPick L choice.n choice.data) masks >>=
         commitTail choice (realPick L choice.n choice.data) := by
   unfold M2.afterMasks
   refine bind_congr fun made ↦ ?_
@@ -80,7 +80,7 @@ theorem plants_leafGame (env : Environment L) :
     M2.Plants (leafGame env) fun a w ↦ ∀ data ∈ w, data ∈ a.2 := by
   unfold leafGame
   refine M2.Quiet.bind (M2.quiet_env _) fun choice ↦ ?_
-  by_cases hvalid : L.Valid choice.n choice.logInvRate
+  by_cases hvalid : L.Valid choice.n
   · simp only [hvalid, ↓reduceIte]
     refine M2.Quiet.bind (M2.quiet_lift _) fun masks ↦ ?_
     rw [← afterMasks_eq]
@@ -115,12 +115,12 @@ theorem inRom_quietBase_coin (n : Nat) (s : RomSim × QState) :
 from the game's first state, and the end; false with no leaf otherwise. -/
 noncomputable def leafTail (c : EnvChoice L × (RomSim × QState)) :
     ProbComp ((Bool × List Bytes) × (RomSim × QState)) :=
-  if L.Valid c.1.n c.1.logInvRate then do
+  if L.Valid c.1.n then do
     let masks ← masksLaw (c.1.n + 2)
-    let z ← ((gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks).interp
+    let z ← ((gameStrategy L (realPick L c.1.n c.1.data) masks).interp
       (gameEnv quietBase c.1)).run (GameState.start c.1.n, c.2)
     let out ← gamePost quietBase c.1 z
-    pure ((out.1, allLeaves L c.1.n c.1.logInvRate c.1.data masks), out.2)
+    pure ((out.1, allLeaves L c.1.n c.1.data masks), out.2)
   else pure ((false, []), c.2)
 
 /-- **The Merkle-lazy world over `quietBase` with the leaves of the masks**: the
@@ -135,7 +135,7 @@ theorem inRom_leafGame (env : Environment L) (s : RomSim × QState) :
       choiceRun quietBase env s >>= leafTail := by
   rw [leafGame, choiceRun, inRom_bind, StateT.run_bind]
   refine bind_congr fun c ↦ ?_
-  by_cases hvalid : L.Valid c.1.n c.1.logInvRate
+  by_cases hvalid : L.Valid c.1.n
   · simp only [leafTail, hvalid, ↓reduceIte]
     rw [inRom_bind, StateT.run_bind, inRom_liftCoins quietBase inRom_quietBase_coin, bind_map_left]
     refine bind_congr fun masks ↦ ?_

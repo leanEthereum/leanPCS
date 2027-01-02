@@ -23,7 +23,7 @@ open Base.Keccak (Bits)
 open PcsCircuit (bitOf hash_congr h40_bits h40_length Secret depth xh_bits leaf_length y_length bitOf_take
   bitOf_drop)
 
-open _root_.Spec.Field Builder
+open LeanVM.Parameters Builder
 
 -- Facts about the sources a gadget returns must not be unfolded: reducing `IsRow a` or `Valid b a` by
 -- its match would evaluate the gadget's run.
@@ -412,22 +412,6 @@ theorem msg_read {x : Array Src} (tag : List UInt8) (v : Nat → Bool) (X : List
   split
   · exact tagBlock_read tag v _ (by assumption)
   · exact hX _ (by omega)
-
-/-- **A SHAKE256-320 block of the message `tag32 tag ‖ x` reads the hash**: wires that hold the block's
-hash of the message's wires, under a satisfying valuation where `x` holds the bits of `X`, hold the
-bits of `h40(tag, X)`. -/
-theorem out_read {x : Array Src} {X : List UInt8} (hX : X.length = 32)
-    (tag : List UInt8) (out : Array Src) (b : Builder)
-    (hout : ∀ k < 320, Out True (fun v => PcsCircuit.ShakeBits.hash 64
-      (fun p => read v ((tagBlock tag ++ x).getD p .zero)) k) (out.getD k .zero) b)
-    (v : Nat → Bool) (hv : Sat v b) (hxv : ∀ k < 256, read v (x.getD k .zero) = bitOf X k) :
-    ∀ k < 320, read v (out.getD k .zero) = bitOf (Spec.Frame.h40 tag X) k := by
-  intro k hk
-  rw [(hout k hk).2.2 v hv]
-  have h64 : 32 + X.length = 64 := by rw [hX]
-  rw [← h64]
-  refine h40_bits _ _ (by omega) _ (fun p hp => ?_) k hk
-  rw [msg_read tag v X hxv p (by omega), tagMsg]
 
 /-- **The SHAKE256 block of `tag32("membership-x") ‖ x` read to 80 bytes reads `x`'s hash**: wires that hold the
 block's output on the message's wires, under a satisfying valuation where `x` holds the bits of `X`, hold the bits of

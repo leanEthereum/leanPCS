@@ -13,7 +13,7 @@ public import Spec.Pi2.VerifierSpec
 
 namespace Pi2.Contract.Data
 
-open Spec.Pi2 Spec.Field
+open Spec.Pi2 LeanVM.Parameters
 
 /-- D8t's verifier view. -/
 def d8tSpec : VerifierSpec where

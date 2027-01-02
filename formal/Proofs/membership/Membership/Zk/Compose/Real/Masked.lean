@@ -22,10 +22,13 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (ZSpec askZ callH callPi chain embedZ embedZ_bind embedZ_pure liftZ toModel)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -67,13 +70,13 @@ masked commitment is not made (after `W`'s opening at the default point, if `T`'
 noncomputable def maskedProverWith (statement : Statement) (witness : Witness) : m (Option (Option Proof)) := do
   let (index, cols) ← prefixWith H lift witness
   let wMasks ← lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-  match ← maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks with
+  match ← maskedCommitH wZkLayout H (n := wDataVars) (wDataOf cols) wMasks with
   | none => pure none
   | some wC =>
     let (alpha, ch) ← alphaWith π statement (indexComOf index) wC.commitment
     let data := tDataAt statement cols alpha
     let tMasks ← lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-    match ← maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
+    match ← maskedCommitH tZkLayout H (n := tDataVars) (tWordsOf data) tMasks with
     | none =>
       let _ ← zkProveStopH wZkLayout H π wC default grindTries
       pure none
@@ -130,17 +133,17 @@ theorem indexOpenWith_natural (index : Option (Prover.Committed indexShapeD)) (r
 theorem maskedProverWith_natural (statement : Statement) (witness : Witness) :
     φ (maskedProverWith H π lift statement witness) =
       maskedProverWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) statement witness := by
-  have hW : ∀ data masks, φ (maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate data masks) =
-      maskedCommitH wZkLayout (fun x ↦ φ (H x)) (n := wDataVars) Spec.Frame.logInvRate data masks :=
-    fun data masks ↦ maskedCommitH_natural (L := wZkLayout) φ hpure hbind H _ data masks
-  have hT : ∀ data masks, φ (maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate data masks) =
-      maskedCommitH tZkLayout (fun x ↦ φ (H x)) (n := tDataVars) Spec.Frame.logInvRate data masks :=
-    fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H _ data masks
-  have hWo : ∀ (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) p,
+  have hW : ∀ data masks, φ (maskedCommitH wZkLayout H (n := wDataVars) data masks) =
+      maskedCommitH wZkLayout (fun x ↦ φ (H x)) (n := wDataVars) data masks :=
+    fun data masks ↦ maskedCommitH_natural (L := wZkLayout) φ hpure hbind H data masks
+  have hT : ∀ data masks, φ (maskedCommitH tZkLayout H (n := tDataVars) data masks) =
+      maskedCommitH tZkLayout (fun x ↦ φ (H x)) (n := tDataVars) data masks :=
+    fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H data masks
+  have hWo : ∀ (c : Prover.Committed (wDataVars + 2)) p,
       φ (zkProveStopH wZkLayout H π c p grindTries) =
         zkProveStopH wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
     fun c p ↦ zkProveStopH_natural (L := wZkLayout) φ hpure hbind H π c p _
-  have hTo : ∀ (c : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) p,
+  have hTo : ∀ (c : Prover.Committed (tDataVars + 2)) p,
       φ (zkProveStopH tZkLayout H π c p grindTries) =
         zkProveStopH tZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
     fun c p ↦ zkProveStopH_natural (L := tZkLayout) φ hpure hbind H π c p _
@@ -244,7 +247,7 @@ theorem realGameE_envWWith (start : OracleComp ESpec Start) :
     realGameE (envWWith start) =
       embedE start >>= fun s ↦ maskedProverWith lazyOps.hash lazyOps.perm lazyOps.lift s.1 s.2.1 >>=
         orFalse fun p ↦ embedE (s.2.2 p) := by
-  have hv : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : wZkLayout.Valid wDataVars := rfl
   simp only [realGameE, lazyOps_env, envWWith, maskedProverWith, prefixWith, embedE_bind', embedE_pure',
     bind_assoc, pure_bind, embedE_liftE', hv, ↓reduceIte, embedE_prefixE, embedE_alphaE, embedE_maskedCommitH]
   refine bind_congr fun s ↦ bind_congr fun i ↦ bind_congr fun pad ↦ bind_congr fun wm ↦ bind_congr fun c ↦ ?_

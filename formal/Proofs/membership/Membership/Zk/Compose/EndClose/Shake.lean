@@ -31,7 +31,8 @@ simulator:
 
 namespace LeanPcs.Zk.Masked
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open OracleComp OracleSpec
 open Base.Keccak (absorbInput)
 open scoped ENNReal
@@ -50,15 +51,17 @@ theorem digestBytes_digest320Of (y : Common.KState320) :
     intro j hj
     have := state320_fst_fst v j hj
     rwa [hv, state320Equiv.apply_symm_apply] at this
-  have hlist : ∀ i (hi : i < 5), [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2,
-      F1600.lane v 3, F1600.lane v 4][i]'(by simpa using hi) = v[i] := by
+  have hlist : ∀ i (hi : i < 5), [LeanVM.Semantics.Keccak.lane v 0, LeanVM.Semantics.Keccak.lane v 1,
+      LeanVM.Semantics.Keccak.lane v 2, LeanVM.Semantics.Keccak.lane v 3,
+      LeanVM.Semantics.Keccak.lane v 4][i]'(by simpa using hi) = v[i] := by
     intro i hi
-    interval_cases i <;> simp [lane_eq_getElem]
+    interval_cases i <;> simp [LeanVM.RpmVcv.lane_eq_getElem]
   have e0 : Spec.LeanPcs.digestBytes (digest320Of v) =
-      lanesBytes [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2, F1600.lane v 3, F1600.lane v 4] := rfl
-  have hl : (Spec.LeanPcs.digestBytes (digest320Of v)).length = 40 := Calls.digestBytes_length _
+      LeanVM.RpmVcv.lanesBytes [Keccak.lane v 0, Keccak.lane v 1, Keccak.lane v 2,
+        LeanVM.Semantics.Keccak.lane v 3, LeanVM.Semantics.Keccak.lane v 4] := rfl
+  have hl : (Spec.LeanPcs.digestBytes (digest320Of v)).length = 40 := LeanPcs.digestBytes_length _
   refine List.ext_getElem (by rw [hl]; simp) fun j h1 h2 ↦ ?_
-  rw [← List.getD_eq_getElem _ 0 h1, e0, getD_lanesBytes _ _ (by simp at h2 ⊢; omega),
+  rw [← List.getD_eq_getElem _ 0 h1, e0, LeanVM.RpmVcv.getD_lanesBytes _ _ (by simp at h2 ⊢; omega),
     hlist _ (by simp at h2; omega)]
   simp only [Vector.getElem_toList]
   rw [hy j (by simp at h2; omega)]

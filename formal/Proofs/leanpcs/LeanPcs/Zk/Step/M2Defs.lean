@@ -14,20 +14,21 @@ says that two of them are equal.
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (stackWordFast)
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+  LeanVM.Protocol
+open LeanVM.Prover (stackWordFast)
 
 /-- **The leaves a commitment plants**: the bytes of the `2^(n - 4 + logInvRate)` rows of level
 `0` of the table of the data and the masks. -/
-def plantedLeaves (n logInvRate : Nat) (data : Vector K (2 ^ n))
+def plantedLeaves (n : Nat) (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))) : List Bytes :=
   leafContents (n - 4 + logInvRate)
-    (stackWordFast (n + 2) logInvRate (Zk.table data masks).toArray)
+    (stackWordFast (n + 2) logInvRate 64 (Zk.table data masks).toArray)
 
 /-- **Two planted leaves are equal.** -/
-def PlantedCollide (n logInvRate : Nat) (data : Vector K (2 ^ n))
+def PlantedCollide (n : Nat) (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))) : Prop :=
-  ¬ (plantedLeaves n logInvRate data masks).Nodup
+  ¬ (plantedLeaves n data masks).Nodup
 
 end LeanPcs.Zk
 

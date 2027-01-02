@@ -27,8 +27,8 @@ answer is in `BadAt j`.
 
 namespace Pi1.Sound.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs PcsUse.Rate Pi1.Rounds LeanPcs.Field
-open LeanPcs (PermutationTranscript)
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs PcsUse.Rate Pi1.Rounds LeanPcs.Field LeanVM.Protocol
+open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 
 variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
@@ -55,18 +55,18 @@ def allBad : RateBadSet := fun H m a ↦ chainBad S R H m a ∨ stateBad H m a �
 /-! ## Births -/
 
 /-- A message has no rate answer exactly when it has no digest answer. -/
-theorem rate_none_iff (T : LeanPcs.PermutationTranscript) (m : Bytes) : rateAnswersOf T m = none ↔ answersOf T m =
+theorem rate_none_iff (T : LeanVM.PermutationTranscript) (m : Bytes) : rateAnswersOf T m = none ↔ answersOf T m =
     none := by
   rw [answersOf_eq_map, Option.map_eq_none_iff]
 
 /-- **A message first answered at step `k`**, with the rate answer `a`. -/
-structure Born (T : LeanPcs.PermutationTranscript) (m : Bytes) (a : RateAns) (k : ℕ) : Prop where
+structure Born (T : LeanVM.PermutationTranscript) (m : Bytes) (a : RateAns) (k : ℕ) : Prop where
   lt : k < T.length
   before : rateAnswersOf (T.take k) m = none
   after : rateAnswersOf (T.take (k + 1)) m = some a
 
 /-- A message with a rate answer was born at some step `k`. -/
-theorem born_of_answer {T : LeanPcs.PermutationTranscript} {m : Bytes} {a : RateAns} (h : rateAnswersOf T m = some a) :
+theorem born_of_answer {T : LeanVM.PermutationTranscript} {m : Bytes} {a : RateAns} (h : rateAnswersOf T m = some a) :
     ∃ k, Born T m a k := by
   obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (T := T) (m := m) (by
     rw [ne_eq, ← rate_none_iff, h]; simp)
@@ -78,19 +78,19 @@ theorem born_of_answer {T : LeanPcs.PermutationTranscript} {m : Bytes} {a : Rate
   exact ⟨k, hk, h0, ha'⟩
 
 /-- A message born at `k` is an evaluation from `k + 1` on. -/
-theorem Born.mem {T : LeanPcs.PermutationTranscript} {m : Bytes} {a : RateAns} {k : ℕ} (hb : Born T m a k) {K : ℕ}
+theorem Born.mem {T : LeanVM.PermutationTranscript} {m : Bytes} {a : RateAns} {k : ℕ} (hb : Born T m a k) {K : ℕ}
     (hK : k < K) : (m, a) ∈ rateEvals (T.take K) := by
   have h : rateAnswersOf ((T.take K).take (k + 1)) m = some a := by
     rw [List.take_take, Nat.min_eq_left hK]
     exact hb.after
   exact PcsUse.lookupEval_mem (rateAnswersOf_take_le h)
 
-theorem Born.answer {T : LeanPcs.PermutationTranscript} {m : Bytes} {a : RateAns} {k : ℕ} (hb : Born T m a k) :
+theorem Born.answer {T : LeanVM.PermutationTranscript} {m : Bytes} {a : RateAns} {k : ℕ} (hb : Born T m a k) :
     rateAnswersOf T m = some a :=
   rateAnswersOf_take_le hb.after
 
 /-- **Two messages of one step are one.** -/
-theorem eq_of_born_same {T : LeanPcs.PermutationTranscript} {m m' : Bytes} {a a' : RateAns} {k : ℕ} (hb : Born T m a k)
+theorem eq_of_born_same {T : LeanVM.PermutationTranscript} {m m' : Bytes} {a a' : RateAns} {k : ℕ} (hb : Born T m a k)
     (hb' : Born T m' a' k) : m = m' :=
   PcsUse.eq_of_born_same hb.lt ((rate_none_iff _ _).mp hb.before)
     (by rw [ne_eq, ← rate_none_iff, hb.after]; simp) ((rate_none_iff _ _).mp hb'.before)
@@ -98,7 +98,7 @@ theorem eq_of_born_same {T : LeanPcs.PermutationTranscript} {m m' : Bytes} {a a'
 
 section Off
 
-variable {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
+variable {T : LeanVM.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
 include hf
 
 /-- A message born at step `k` has an answer that is not bad for the evaluations before `k`. -/

@@ -16,7 +16,8 @@ public import Pi1.Complete.Bad.Bind.Bound
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec LeanVM.Protocol.KeccakHash LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open LeanVM.Semantics (KeccakState)
 open PcsUse.Honest (fwdF)
 
 /-- `startAt`'s value: the two commitments made at `g` and the seed. -/

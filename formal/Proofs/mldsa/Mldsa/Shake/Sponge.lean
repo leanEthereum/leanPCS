@@ -21,7 +21,8 @@ message (`bitOf_blockOf`, `padBit`: the message's bits, low bit first, then ones
 
 namespace Mldsa.Shake
 
-open Spec.Keccak Base.Keccak
+open LeanVM.Protocol.KeccakHash Base.Keccak
+open LeanVM.Semantics (KeccakState keccakF1600)
 export Spec (bitOf)
 
 /-- SHAKE256's state after the last block of `data`, at Keccak-f[1600]. -/
@@ -95,7 +96,7 @@ theorem shakeState_eq (data : Spec.Bytes) : shakeState data = stateAfter data (d
 
 /-- The zero state's bits. -/
 theorem laneBits_zero (i z : Nat) : laneBits (Vector.replicate 25 0) i z = false := by
-  unfold laneBits F1600.lane
+  unfold laneBits LeanVM.Semantics.Keccak.lane
   by_cases h : i < 25
   · simp [Array.getD, h]
   · simp [Array.getD, h]
@@ -103,9 +104,10 @@ theorem laneBits_zero (i z : Nat) : laneBits (Vector.replicate 25 0) i z = false
 /-- **A block's input, bit by bit**: the state's bit, XOR the block's in the rate. -/
 theorem laneBits_absorbInput (s : KeccakState) (block : Spec.Bytes) {i z : Nat} (hi : i < 25) (hz : z < 64) :
     laneBits (absorbInput s block) i z = (laneBits s i z ^^ (decide (i < 17) && bitOf block (64 * i + z))) := by
-  have hl : F1600.lane (absorbInput s block) i =
-      if i < 17 then F1600.lane s i ^^^ littleEndianLane block i else F1600.lane s i := by
-    simp [absorbInput, F1600.lane, Array.getD, hi]
+  have hl : LeanVM.Semantics.Keccak.lane (absorbInput s block) i =
+      if i < 17 then LeanVM.Semantics.Keccak.lane s i ^^^ littleEndianLane block i
+      else LeanVM.Semantics.Keccak.lane s i := by
+    simp [absorbInput, LeanVM.Semantics.Keccak.lane, Array.getD, hi]
   unfold laneBits
   rw [hl]
   by_cases h : i < 17

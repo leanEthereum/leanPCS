@@ -11,7 +11,7 @@
 
 module
 
-public import LeanPcs.Generator
+public import LeanVM.Parameters.Generator
 public import KeccakVmProofs.Lv42.Spec.Isa
 
 /-!

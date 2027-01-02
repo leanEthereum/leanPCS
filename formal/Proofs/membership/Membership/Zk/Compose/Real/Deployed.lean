@@ -22,7 +22,7 @@ With `deployedGameF` the deployed game reporting them:
   and the reporting game and the masked game (`maskedGame`) are coupled with the same bit off the reported runs;
 * **`DeployedBad`**: the reported runs have probability at most `gapError N` in the random-permutation model;
 * **`deployedClose_of`**: `DeployedClose` from them (eager sampling of the permutation,
-  `LeanPcs.Common.prEvent_runWithRandomPermutation_eq_avg`, and the coupling's bounds, `prEvent_le_of_relTriple`);
+  `Common.prEvent_runWithRandomPermutation_eq_avg`, and the coupling's bounds, `prEvent_le_of_relTriple`);
   **`realClosePre_of_parts`**: `RealClosePre` from them.
 -/
 
@@ -32,10 +32,13 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters
+  LeanVM.Semantics LeanVM.Arithmetization Security.LeanPcs
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (chain)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wHides)
 open scoped ENNReal
 
@@ -46,18 +49,18 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
 
 /-- **An opening made where the stopped opening gives none**: its point does not hide the data, or the verifier's
 run on it gives no fold values or a fold challenge of level `0` in `K`. -/
-def openBad {shape : Spec.LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shape) (point : Vector E shape.n)
+def openBad {n : Nat} {k : Nat} (committed : Prover.Committed n) (point : Vector E n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) : m Bool := do
-  let folds ← verifyFoldsH H π shape committed.commitment (committed.claimAt point) proof
+  let folds ← verifyFoldsH H π n (committed.claimAt point) proof
   return !wHides dataPoint || match folds with
     | none => true
-    | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)
+    | some folds => !((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x)
 
 /-- **The reporting prover's openings** (`proveCellsHFG`'s last step): `W`'s, the index's and `T`'s at the verifier's
 claims, with the transcript into the proof; `true` where `openBad` holds of `W`'s or `T`'s opening. -/
-def openingsHFG {nI nW nT : Nat} (indexCommitted : Prover.Committed ⟨nI, Spec.Frame.logInvRate⟩)
-    (wCommitted : Prover.Committed ⟨nW, Spec.Frame.logInvRate⟩)
-    (tCommitted : Prover.Committed ⟨nT, Spec.Frame.logInvRate⟩) (commitments : Commitments) (claims : Claims)
+def openingsHFG {nI nW nT : Nat} (indexCommitted : Prover.Committed nI)
+    (wCommitted : Prover.Committed nW)
+    (tCommitted : Prover.Committed nT) (commitments : Commitments) (claims : Claims)
     (transcript : Spec.Bytes) : m (Option Proof × Bool) := do
   let some wOpening ← LeanPcs.Prover.proveH H π wCommitted (toPoint _ claims.witness.point) grindTries
     | return (none, false)
@@ -79,14 +82,14 @@ def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)
     (statement : Statement) (cells : Array K) : m (Option Proof × Bool) := do
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
-  let some indexCommitted ← LeanPcs.Prover.commitH H ⟨index.vars, Spec.Frame.logInvRate⟩
+  let some indexCommitted ← LeanPcs.Prover.commitH H index.vars
       (toWords index.vars index.table) | return (none, true)
   let indexCom := indexCommitted.commitment
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
   let wWords ← wTbl (uC ++ vC)
-  let some wCommitted ← LeanPcs.Prover.commitH H ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
+  let some wCommitted ← LeanPcs.Prover.commitH H (mv + 2) (toWords (mv + 2) wWords)
     | return (none, true)
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let chain ← Chain.initWith π (label indexCom statement)
@@ -96,7 +99,7 @@ def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
     | return (none, true)
   let tWords ← tTbl data
-  let some tCommitted ← LeanPcs.Prover.commitH H ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
+  let some tCommitted ← LeanPcs.Prover.commitH H (mv + 4) (toWords (mv + 4) tWords)
     | return (none, true)
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let (s, _) ← (chain.absorb tRoot).sampleWith π

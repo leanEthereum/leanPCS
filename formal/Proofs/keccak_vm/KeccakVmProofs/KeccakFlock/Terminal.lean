@@ -32,7 +32,8 @@ public import KeccakVmProofs.UniStatement.FlockBase
 
 namespace KeccakFlock.Terminal
 
-open Spec.Field Spec.Keccak KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock CompPoly LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock CompPoly
+  LeanPcs.Field
 
 /-! ## Constants (`keccak_flock.rs`) -/
 

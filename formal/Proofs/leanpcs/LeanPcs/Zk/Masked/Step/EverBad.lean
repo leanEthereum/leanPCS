@@ -28,8 +28,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -38,7 +39,7 @@ open scoped ENNReal
 /-- Whether the history turns bad is an event of the run. -/
 theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n) :
     turnsBad pick = runHas pick fun choice τ _ ↦
-      Security.Rpm.Free.EverBad (GBad L choice.logInvRate choice.data) τ :=
+      Rpm.Free.EverBad (GBad L choice.data) τ :=
   rfl
 
 /-- An event of the run that implies another on the histories the strategy follows is at most
@@ -48,7 +49,7 @@ theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (L.dataLen n) → Pic
       Prop}
     (h : ∀ (choice : EnvChoice L) (masks : Vector K (2 ^ (choice.n + 2)))
       (τ : GHistory choice.n) (g : GameState choice.n),
-      (gameStrategy L (pick choice.n choice.data) choice.logInvRate masks).Follows τ () →
+      (gameStrategy L (pick choice.n choice.data) masks).Follows τ () →
         event₁ choice τ g → event₂ choice τ g)
     (mx : ProbComp (EnvChoice L × (RomSim × RomCache))) :
     Pr{let b ← mx >>= runHas pick event₁}[b] ≤ Pr{let b ← mx >>= runHas pick event₂}[b] := by
@@ -76,8 +77,8 @@ theorem everBad_le [ZkLayoutFacts L] [ZkLayoutRare L] : EverBadLe L := by
   intro env Q hD
   rw [turnsBad_eq_runHas]
   refine (prEvent_runHas_mono (realPick L) (fun choice masks τ g _ h ↦ ?_) _).trans
-    ((run_le_ideal hD (fun n logInvRate p c ↦ ¬goodStop L n logInvRate p c)
-      (ENNReal.ofReal (goodError L)) fun n logInvRate hvalid p hp queries hqueries ↦
+    ((run_le_ideal hD (fun n p c ↦ ¬goodStop L n p c)
+      (ENNReal.ofReal (goodError L)) fun n hvalid p hp queries hqueries ↦
         idealOpening_not_goodStop_le hvalid p hp queries hqueries).trans ?_)
   · rcases everBad_gBad h with h | h
     · exact .inl h

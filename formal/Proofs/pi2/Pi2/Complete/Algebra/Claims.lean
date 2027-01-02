@@ -17,7 +17,7 @@ hold on the committed words (`witness_claim_honest`, `setup_claim_honest`).
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Finset Polynomial LeanVM.Parameters LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
 
 local notation "sq" => QuotientSecurity.sq
 
@@ -35,11 +35,11 @@ theorem multilinearEval_range {n : Nat} (f : Nat → K) (pt : List E) (hp : pt.l
   simp [tableOf, List.getD_eq_getElem?_getD, hk]
 
 /-- `W`'s shape has `logN` variables. -/
-theorem witnessShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.witnessShape.n = c.logN := by
+theorem witnessShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.witnessShape = c.logN := by
   show max _ _ = _; omega
 
 /-- `W`'s committed table. -/
-def wTable (c : Circuit) (w : Array K) : List K := (stackOf c.witnessShape.n (wWordsOf c w)).toList
+def wTable (c : Circuit) (w : Array K) : List K := (stackOf c.witnessShape (wWordsOf c w)).toList
 
 theorem wTable_getD {c : Circuit} (h16 : minLogStack ≤ c.logN) (w : Array K) {j : Nat} (hj : j < 2 ^ c.logN) :
     (wTable c w).getD j 0 = (wWordsOf c w).getD j 0 :=
@@ -89,7 +89,7 @@ theorem witness_claim_honest {c : Circuit} (hrm : c.logRow ≤ c.logN) (h16 : mi
     (a : Array E) (rho t : E) (ha : ∀ k < 2 ^ c.logRow, at! a k = Pi2.Sound.foldValues c.logN c.logRow
       (tableOf (wTable c w)) t k) :
     (witnessByValues a rho (digits t c.logN) c.logRow c.logN).2 =
-      multilinearEval ((stackOf c.witnessShape.n (wWordsOf c w)).toList.map ofK)
+      multilinearEval ((stackOf c.witnessShape (wWordsOf c w)).toList.map ofK)
         (witnessByValues a rho (digits t c.logN) c.logRow c.logN).1 := by
   rw [witnessByValues_value, witness_claim_fold_of (witnessShape_n h16) hrm h16 _ a rho t, foldAt_eq_mleAt,
     foldAt_eq_mleAt]

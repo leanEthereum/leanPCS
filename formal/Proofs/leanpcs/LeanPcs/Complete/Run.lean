@@ -25,10 +25,11 @@ In `Id`, `grindRun` on the roots of `runFromLog` says whether `runFromLog` made 
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Prover (Script grindTries)
+open LeanVM.Prover (findNonceBelow)
 
 /-- **What the honest opening hashes**: the digest of the claim's bytes and the roots of the trees
 it builds, in order. -/
@@ -63,7 +64,7 @@ def runFromLog (fuel : Nat) {A B : Type} :
       pure (rest.1.map (n.toBytes ++ ·), rest.2)
   | .commit ht _ k, S, sp, cs => do
     let tree ← Prover.buildTreeM π ht (Script.wordOf S)
-    let (low, high) := rootScalars tree.root
+    let (low, high) := Spec.LeanPcs.rootScalars tree.root
     let sp0 ← absorb π sp low dsObserve
     let sp1 ← absorb π sp0 high dsObserve
     let rest ← runFromLog fuel k (Script.afterCommit S) sp1 (cs ++ [tree])
@@ -80,16 +81,16 @@ def seedOf (digest : Digest320) : M KeccakState :=
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
 /-- `Prover.prove` with what it hashes. -/
-def proveLog {shape : Shape} (committed : Prover.Committed shape) (point : Vector E shape.n)
+def proveLog {n : Nat} (committed : Prover.Committed n) (point : Vector E n)
     (fuel : Nat) : M (Option Proof × Hints) :=
-  match ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder n with
   | none => pure (none, ⟨default, []⟩)
   | some levels => do
     let claim := committed.claimAt point
-    let digest ← shake256_320With π (claimBytes shape committed.commitment claim)
+    let digest ← shake256_320With π claim.encode
     let seed ← seedOf π digest
-    let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
-    let prover := Prover.proveWhir levels shape.n committed.words.toArray point.toList
+    let verifier := Spec.LeanPcs.verifyWhir levels n point.toList claim.value
+    let prover := Prover.proveWhir levels n committed.words.toArray point.toList
     let r ← runFromLog π fuel verifier (some prover) ⟨seed, [], none⟩
       [committed.tree]
     pure (r.1, ⟨digest, r.2⟩)
@@ -114,7 +115,7 @@ def grindRun (fuel : Nat) {A B : Type} :
       let (_, sponge) ← absorbNonce π sp n
       grindRun fuel k (Script.afterGrind S) sponge cs roots
   | .commit ht _ k, S, sp, cs, roots => do
-    let (low, high) := rootScalars (roots.headD default)
+    let (low, high) := Spec.LeanPcs.rootScalars (roots.headD default)
     let sp0 ← absorb π sp low dsObserve
     let sp1 ← absorb π sp0 high dsObserve
     grindRun fuel k (Script.afterCommit S) sp1 (cs ++ [(ht, Script.wordOf S)]) roots.tail
@@ -163,14 +164,15 @@ theorem fst_runFromLog {A B : Type} (P : VerifierProgram A) :
     · simp only [← ih, map_bind, map_pure, bind_map_left]
 
 /-- **`proveLog` returns the proof of `Prover.prove`.** -/
-theorem fst_proveLog {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) :
+theorem fst_proveLog {n : Nat} (committed : Prover.Committed n)
+    (point : Vector E n) :
     Prod.fst <$> proveLog π committed point grindTries = Prover.prove π committed point := by
-  unfold proveLog Prover.prove
-  cases ladder shape.n shape.logInvRate with
+  rw [prove_eq]
+  unfold proveLog
+  cases Spec.LeanPcs.ladder n with
   | none => simp
   | some levels =>
-    simp only [claimSeedWith, seedOf, ← fst_runFromLog, map_bind, bind_assoc, bind_pure_comp,
+    simp only [Spec.LeanPcs.claimSeedWith, seedOf, ← fst_runFromLog, map_bind, bind_assoc, bind_pure_comp,
       Functor.map_map]
 
 end Fst
@@ -221,8 +223,8 @@ theorem runFromLog_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
     · simp only [hbind, hpure, ih]
 
 /-- A monad morphism commutes with `proveLog`. -/
-theorem proveLog_natural {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) (fuel : Nat) :
+theorem proveLog_natural {shape : Nat} (committed : Prover.Committed shape)
+    (point : Vector E shape) (fuel : Nat) :
     φ (proveLog π committed point fuel) = proveLog (fun x ↦ φ (π x)) committed point fuel := by
   unfold proveLog
   split
@@ -292,8 +294,8 @@ theorem grindRun_runFromLog (π : KeccakState → Id KeccakState) (fuel : Nat) {
     intro S sp cs
     let tree : Prover.Tree := Prover.buildTreeM (M := Id) π ht (Script.wordOf S)
     have h := ih (Script.afterCommit S)
-      (absorb (m := Id) π (absorb (m := Id) π sp (rootScalars tree.root).1 dsObserve)
-        (rootScalars tree.root).2 dsObserve) (cs ++ [tree])
+      (absorb (m := Id) π (absorb (m := Id) π sp (Spec.LeanPcs.rootScalars tree.root).1 dsObserve)
+        (Spec.LeanPcs.rootScalars tree.root).2 dsObserve) (cs ++ [tree])
     have hh : tree.height = ht := buildTreeM_height π ht _
     have hw : tree.word = Script.wordOf S := buildTreeM_word π ht _
     rw [List.map_append, List.map_cons, List.map_nil] at h

@@ -20,7 +20,7 @@ A fresh generator's `fill_bytes` gives blocks `0, 1, 2, …` in order.
 
 namespace Spec.Chacha
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- ChaCha's rounds here. -/
 def rounds : Nat := 12
@@ -92,7 +92,7 @@ def keystream (key : Bytes) (stream : UInt64) (len : Nat) : Bytes :=
 /-- **`count` uniform `K`-words from stream `stream` of `key`**, eight little-endian bytes each (`random_fill`). -/
 def words (key : Bytes) (stream : UInt64) (count : Nat) : List K :=
   let bytes := keystream key stream (8 * count)
-  (List.range count).map fun i ↦ K.ofLane (Spec.Keccak.littleEndianLane bytes i)
+  (List.range count).map fun i ↦ K.ofLane (LeanVM.Protocol.KeccakHash.littleEndianLane bytes i)
 
 end Spec.Chacha
 

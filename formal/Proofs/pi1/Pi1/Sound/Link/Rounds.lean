@@ -27,16 +27,11 @@ open Security
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Chain Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Chain Security.Pi1
 open PcsUse (Always SpSt always_bind always_map always_recorded_bind)
 open Security.Frame (recorded)
 
 /-! ## Probabilities on the paths -/
-
-theorem Pr_false {α : Type} (c : Rpm.Coins α) : Rpm.Pr c (fun _ ↦ False) = 0 := by
-  induction c with
-  | pure a => simp [Rpm.Pr_pure]
-  | query n k ih => simp [Rpm.Pr_query, ih]
 
 /-! ## π1's instance -/
 
@@ -48,7 +43,7 @@ def labelOf (lab : Bytes) : Option Bytes := some (lab.drop (lab.length - 32))
 def WordsOn (S : ChainSpec Bytes) (log : Rpm.Log) (k : ℕ) (chunk : Bytes) (w : Option Words) : Prop :=
   (S.commit k chunk = none → w = none) ∧
     ∀ sh cm, S.commit k chunk = some (sh, cm) →
-      ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
+      ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh, W⟩
 
 /-- **What π1's instance of the chain provides**, at a deployment. -/
 structure Parts (deployment : Deployment) where
@@ -63,7 +58,7 @@ structure Parts (deployment : Deployment) where
   /-- **The code link**: the reduction is the chain program, observationally. -/
   obs : ∀ pw, ObsEq (m := Rpm.Comp) (reduce deployment.shape pw) (runW (prog pw) layout)
   /-- Round `k`'s commitment's shape, if it has one. -/
-  shapes : ℕ → Option Spec.LeanPcs.Shape
+  shapes : ℕ → Option Nat
   /-- The round-by-round PIOP. -/
   R : RbrPiop rounds Bytes Words
   /-- The decoding of `C1`'s words. -/

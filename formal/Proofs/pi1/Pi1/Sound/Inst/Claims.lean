@@ -27,13 +27,14 @@ open Security
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec.LeanPcs (ValidSize)
 
 /-- `C2`'s commitment's shape. -/
-def c2Shape (shape : Shape) : Spec.LeanPcs.Shape := ⟨c2Vars shape, Spec.Frame.logInvRate⟩
+def c2Shape (shape : Shape) : Nat := c2Vars shape
 
 /-- **The commitments' shapes by round**: `C1`'s at round `0`, `C2`'s at `c2Round`. -/
-def shapesOf (shape : Shape) (k : ℕ) : Option Spec.LeanPcs.Shape :=
+def shapesOf (shape : Shape) (k : ℕ) : Option Nat :=
   if k = 0 then some (c1Shape shape) else if k = c2Round shape then some (c2Shape shape) else none
 
 /-- **What the chain program's result opens** (`out_commitments`, `out_points`, `out_roots`). -/
@@ -41,7 +42,7 @@ def OutFacts (shape : Shape) : Prop :=
   ∀ pw (done : Done) (tl : List E), DoneFits (rounds shape) done → tl.length = 3 →
     ∃ p1 v1 p2 v2 p3 v3, ((prog shape pw).out done tl).openings =
         [(.c1, p1, v1), (.c2, p2, v2), (.setup, p3, v3)] ∧
-      p1.length = (c1Shape shape).n ∧ p2.length = c2Vars shape ∧ p3.length = (setupShape shape).n ∧
+      p1.length = c1Shape shape ∧ p2.length = c2Vars shape ∧ p3.length = setupShape shape ∧
       (roundAt done 0).1.1 = some ((prog shape pw).out done tl).roots.1 ∧
       (roundAt done (c2Round shape)).1.1 = some ((prog shape pw).out done tl).roots.2
 
@@ -50,10 +51,10 @@ theorem words_of_claim {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = tru
     (h1 : s.nv - L.ints j - L.pre j = 0) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E}
     (hroot : (parseRound L j s chunk).1 = some roots)
-    {log : Rpm.Log} {pt : List E} {v : E} (hv : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
+    {log : Rpm.Log} {pt : List E} {v : E} (hv : ValidSize pt.length)
     (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) pt v)) :
-    ∃ W, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ (chunkCommitment L j chunk) log = some W ∧
-      (⟨⟨pt.toArray, rfl⟩, v⟩ : Spec.LeanPcs.PcsClaim pt.length).Holds W := by
+    ∃ W, LeanPcs.pcsExtractor pt.length (chunkCommitment L j chunk) log = some W ∧
+      (⟨⟨Spec.LeanPcs.digestOfBytes (rootBytes roots.1 roots.2)⟩, pt, v⟩ : Spec.LeanPcs.Claim).Holds W := by
   obtain ⟨hd, tl, h1', h2⟩ := parseRound_commitment L j s hr h1 chunk hb hfit
   rw [hroot] at h1'
   cases h1'
@@ -62,9 +63,9 @@ theorem words_of_claim {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = tru
   exact ⟨W, hW, hH⟩
 
 /-- Words read twice under one commitment at equal shapes are equal. -/
-theorem words_eq {sh sh' : Spec.LeanPcs.Shape} (h : sh = sh') {c : Spec.LeanPcs.Commitment} {log : Rpm.Log}
-    {W : Vector K (2 ^ sh.n)} {W' : Vector K (2 ^ sh'.n)} (hW : LeanPcs.pcsExtractor sh c log = some W)
-    (hW' : LeanPcs.pcsExtractor sh' c log = some W') : (⟨sh.n, W⟩ : Chain.Words) = ⟨sh'.n, W'⟩ := by
+theorem words_eq {n n' : Nat} (h : n = n') {c : Spec.LeanPcs.Commitment} {log : Rpm.Log}
+    {W : Vector K (2 ^ n)} {W' : Vector K (2 ^ n')} (hW : LeanPcs.pcsExtractor n c log = some W)
+    (hW' : LeanPcs.pcsExtractor n' c log = some W') : (⟨n, W⟩ : Chain.Words) = ⟨n', W'⟩ := by
   subst h
   rw [hW] at hW'
   cases hW'
@@ -74,17 +75,17 @@ theorem words_eq {sh sh' : Spec.LeanPcs.Shape} (h : sh = sh') {c : Spec.LeanPcs.
 theorem setup_of_claim {log : Rpm.Log} {shape : Shape} {program : Spec.KeccakVm.Program} {setup :
     Spec.LeanPcs.Commitment}
     (hs : LeanPcs.pcsExtractor (setupShape shape) setup log = some (setupWords program shape)) {pt : List E} {v : E}
-    (hpt : pt.length = (setupShape shape).n) (hv : (setupShape shape).Valid)
+    (hpt : pt.length = setupShape shape) (hv : ValidSize (setupShape shape))
     (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log
       (claimOf (Spec.LeanPcs.digestBytes setup.root) pt v)) :
-    Pi1.Ids.HoldsW ⟨(setupShape shape).n, setupWords program shape⟩ pt v := by
-  have hsh : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = setupShape shape := by
-    rw [hpt]; rfl
-  have hv' : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hsh]; exact hv
+    Pi1.Ids.HoldsW ⟨setupShape shape, setupWords program shape⟩ pt v := by
+  have hsh : pt.length = setupShape shape := by
+    rw [hpt]
+  have hv' : ValidSize pt.length := by rw [hsh]; exact hv
   obtain ⟨W, hW, hH⟩ := claimExtracted_claimOf hv' hext
   rw [LeanPcs.digestOfBytes_digestBytes] at hW
   rw [← words_eq hsh hW hs]
-  exact (Pi1.Ids.holdsW_iff _ _ _).mpr ⟨rfl, hH⟩
+  exact (Pi1.Ids.holdsW_iff _ _ _ _).mpr ⟨rfl, hH⟩
 
 end Pi1.Sound.Inst
 

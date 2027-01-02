@@ -23,7 +23,7 @@ For values `w` of the cells of `membershipT 22` whose gates (`GatesIdx`), copies
 
 namespace Membership.F0.ChiClosed
 
-open Spec.Membership ChiBridge ChiWords Spec.Field
+open Spec.Membership ChiBridge ChiWords LeanVM.Parameters
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
@@ -67,7 +67,7 @@ theorem built_bit (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) :
     have ho := out_eq hg hc hp r hr (by rw [hcr]; simp) (by rw [hcr]; simp) (by rw [hcr]; simp)
     simp only [hcr, valE] at ho
     have hb := bit_of_input (w (4 * r + 3))
-      (by linear_combination (-1 : E) * ho + w (4 * r + 3) * LeanPcs.Field.two_eq_zero_E)
+      (by linear_combination (-1 : E) * ho + w (4 * r + 3) * LeanVM.Protocol.Whir.Complete.two_eq_zero_E)
     refine ⟨hb, ?_⟩
     simp only [rowTr, srcTr, ChiCircuit.Row.eval, ChiCircuit.read, ChiCircuit.gateBits]
     cases vOf w r <;> rfl

@@ -27,7 +27,7 @@ at most `23,445,507` and `3,915,779` (`Pi1.Ids.degTotal_reference`, `degTotal_be
 namespace Pi1.Sound
 
 open Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Inst Pi1.Ids Security.Pi1
-open LeanPcs.Field
+open LeanPcs.Field LeanVM.Parameters
 
 /-- **The identity model's numbers** at a shape, `ncv` the constraint vectors' length. -/
 def numsOf (ncv : ℕ) (S : Shape) : Inst.Nums :=

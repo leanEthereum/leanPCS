@@ -30,21 +30,21 @@ open Security
 namespace PcsUse.Opening
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Field Spec.LeanIsa
+open LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
   Pr_runFrom_eq_zero_of_always)
 
 section Game
 
-variable {B Out : Type} {Γ : B → Type} (shape : B → Spec.LeanPcs.Shape) (pre : ExceptT Out Rpm.Comp B)
-  (words : ∀ b, Vector K (2 ^ (shape b).n))
-  (mid : ∀ b, Spec.LeanPcs.Commitment → ExceptT Out Rpm.Comp (Γ b × Vector E (shape b).n)) (z2 : B → Out)
+variable {B Out : Type} {Γ : B → Type} (shape : B → Nat) (pre : ExceptT Out Rpm.Comp B)
+  (words : ∀ b, Vector K (2 ^ (shape b)))
+  (mid : ∀ b, Spec.LeanPcs.Commitment → ExceptT Out Rpm.Comp (Γ b × Vector E (shape b))) (z2 : B → Out)
 
 /-- **A staged game with one honest opening, its shape `pre`'s choice**: `pre`; the honest commitment to `words b`,
 or the stop `z2 b`; `mid`, from the commitment, gives a value and the point; the honest opening there, made or not;
 `rest`. -/
 def openingGameD
-    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Option Spec.Bytes →
+    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b) → Option Spec.Bytes →
       ExceptT Out Rpm.Comp Out) : ExceptT Out Rpm.Comp Out := do
   let b ← pre
   let c ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (shape b) (words b)) (z2 b)
@@ -54,7 +54,7 @@ def openingGameD
 
 /-- **`openingGameD` stopping with `zf b g` when the opening is not made.** -/
 def openingGame (zf : ∀ b, Γ b → Out)
-    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
+    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b) → Spec.Bytes →
       ExceptT Out Rpm.Comp Out) : ExceptT Out Rpm.Comp Out := do
   let b ← pre
   let c ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (shape b) (words b)) (z2 b)
@@ -64,7 +64,7 @@ def openingGame (zf : ∀ b, Γ b → Out)
 
 /-- `openingGame` is `openingGameD` whose `rest` stops without the opening. -/
 theorem openingGame_eq (zf : ∀ b, Γ b → Out)
-    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
+    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b) → Spec.Bytes →
       ExceptT Out Rpm.Comp Out) :
     openingGame shape pre words mid z2 zf rest = openingGameD shape pre words mid z2 fun b c p o ↦
       match o with
@@ -80,33 +80,33 @@ theorem openingGame_eq (zf : ∀ b, Γ b → Out)
   · exact pure_bind _ _
 
 /-- A valid shape for the comparison game's stopped runs. -/
-def shape0 : Spec.LeanPcs.Shape := ⟨16, 1⟩
+def shape0 : Nat := 16
 
-theorem shape0_valid : shape0.Valid := by decide
+theorem shape0_valid : ValidSize shape0 := by decide
 
 /-- The comparison game's shape: `pre`'s value's, `shape0` on a stop. -/
-def shapeH : Except Out B → Spec.LeanPcs.Shape
+def shapeH : Except Out B → Nat
   | .ok b => shape b
   | .error _ => shape0
 
 /-- The comparison game's words. -/
-def wordsH : (r : Except Out B) → Vector K (2 ^ (shapeH shape r).n)
+def wordsH : (r : Except Out B) → Vector K (2 ^ (shapeH shape r))
   | .ok b => words b
   | .error _ => Vector.replicate _ 0
 
 /-- The comparison game's point. -/
-def pointH (b : B) : Except Out (Γ b × Vector E (shape b).n) → Unit × Vector E (shape b).n
+def pointH (b : B) : Except Out (Γ b × Vector E (shape b)) → Unit × Vector E (shape b)
   | .ok p => ((), p.2)
   | .error _ => ((), Vector.replicate _ 0)
 
 open Classical in
 /-- The comparison game's `mid`: `mid` at the values `pre` can return (`P`). -/
 noncomputable def midH (P : B → Prop) :
-    (r : Except Out B) → Spec.LeanPcs.Commitment → Rpm.Comp (Unit × Vector E (shapeH shape r).n)
+    (r : Except Out B) → Spec.LeanPcs.Commitment → Rpm.Comp (Unit × Vector E (shapeH shape r))
   | .ok b, c => if P b then pointH shape b <$> (mid b c).run else pure ((), Vector.replicate _ 0)
   | .error _, _ => pure ((), Vector.replicate _ 0)
 
-variable (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Option Spec.Bytes →
+variable (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b) → Option Spec.Bytes →
   ExceptT Out Rpm.Comp Out)
 
 /-- **The opening of a staged game is rejected no more often than in `honestOpeningGameD`.** -/
@@ -156,7 +156,7 @@ theorem openingGameD_le_honest (E : Out → Prop) (P : B → Prop) (hpre : Alway
 completeness bound** of the calls before the commitment and between it and the point: an event that no stop of `pre`
 or `mid`, no missing commitment and no outcome of `rest` after an opening has; every shape `pre` can reach (`P`)
 valid. -/
-theorem openingGameD_le (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b → (shape b).Valid)
+theorem openingGameD_le (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b → ValidSize (shape b))
     (hpre : AlwaysE pre fun z ↦ ¬ E z) (hP : Always pre.run fun r ↦ ∀ b, r = .ok b → P b) (hz2 : ∀ b, ¬ E (z2 b))
     (hmid : ∀ b c, AlwaysE (mid b c) fun z ↦ ¬ E z)
     (hrest : ∀ b c p o, Always (rest b c p (some o)).run fun r ↦ ¬ E (mergeE r)) {Qpre Qmid : ℕ}
@@ -166,7 +166,7 @@ theorem openingGameD_le (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b →
     Rpm.Pr (Rpm.run (mergeE <$> (openingGameD shape pre words mid z2 rest).run)) E ≤
       Security.LeanPcs.completenessBound (Qpre + Qmid) := by
   refine (openingGameD_le_honest shape pre words mid z2 rest E P hpre hP hz2 hmid hrest).trans ?_
-  have hvA : Always pre.run fun r ↦ (shapeH shape r).Valid :=
+  have hvA : Always pre.run fun r ↦ ValidSize (shapeH shape r) :=
     Always.mono (fun r hr ↦ by
       rcases r with z | b
       · exact shape0_valid
@@ -182,9 +182,9 @@ theorem openingGameD_le (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b →
 
 /-- **`openingGameD_le` for the game that stops without the opening.** -/
 theorem openingGame_le (zf : ∀ b, Γ b → Out)
-    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
+    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b) → Spec.Bytes →
       ExceptT Out Rpm.Comp Out)
-    (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b → (shape b).Valid)
+    (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b → ValidSize (shape b))
     (hpre : AlwaysE pre fun z ↦ ¬ E z) (hP : Always pre.run fun r ↦ ∀ b, r = .ok b → P b) (hz2 : ∀ b, ¬ E (z2 b))
     (hmid : ∀ b c, AlwaysE (mid b c) fun z ↦ ¬ E z)
     (hrest : ∀ b c p o, Always (rest b c p o).run fun r ↦ ¬ E (mergeE r)) {Qpre Qmid : ℕ}

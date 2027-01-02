@@ -22,7 +22,7 @@ Off both, `Algebra` gives π2's part (`good_of`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt reduceOf statementOf)
 open PcsUse (Always)
 
@@ -235,7 +235,7 @@ def qCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfB
 variable (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
 /-- **π2's claims hold** of the words `pcsExt` extracts at `W` and `Q` from `log`, and of the setup's words. -/
-def ClaimsHold (d : Spec.Recursion.Deployment) (log : Security.Rpm.Log) (v : ViewF) : Prop :=
+def ClaimsHold (d : Spec.Recursion.Deployment) (log : Rpm.Log) (v : ViewF) : Prop :=
   ∃ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) log = some W ∧
     pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) log = some Q ∧
     Holds W v.reduced.witness ∧ Holds (setupWords (instanceAt d v.st).circuit) v.reduced.setup ∧

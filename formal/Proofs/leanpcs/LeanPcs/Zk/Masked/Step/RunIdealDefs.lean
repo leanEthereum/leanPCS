@@ -2,10 +2,11 @@ module
 
 public import LeanPcs.Zk.Masked.Step.FirstCoeff
 public import LeanPcs.Zk.Masked.Step.BadSplit
-public import LeanPcs.Zk.Alg.BadCount
-public import LeanPcs.Protocol.FieldOracle
+public import LeanPcs.Zk.Alg.Conds
+public import LeanPcs.Zk.Alg.Count
+public import LeanVM.Protocol.FieldOracle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import LeanPcs.Zk.Step.IdealOpening
 public import LeanPcs.Zk.Step.RunIdealDefs
 public import LeanPcs.Zk.Step.RunIdealHit
@@ -39,9 +40,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound grindTries)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -54,11 +55,11 @@ own last state. Never on another layout. -/
 noncomputable def runHas (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (event : (choice : EnvChoice L) → GHistory choice.n → GameState choice.n → Prop)
     (c : EnvChoice L × (RomSim × RomCache)) : ProbComp Prop :=
-  if L.Valid c.1.n c.1.logInvRate then
+  if L.Valid c.1.n then
     masksLaw (c.1.n + 2) >>= fun masks ↦
       (fun y ↦ event c.1 y.1.transcript
-          (Security.Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1) <$>
-        (gameStrategy L (pick c.1.n c.1.data) c.1.logInvRate masks).runTrace
+          (Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1) <$>
+        (gameStrategy L (pick c.1.n c.1.data) masks).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 

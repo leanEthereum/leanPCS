@@ -22,7 +22,8 @@ correction's denominator is not the zero polynomial in `α` (`Index.checks`); ne
 
 namespace Spec.Membership
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 /-- **The index** (`Index`, with `HalfCircuit`): the circuit (its size, rows and inputs, for the prover's cells),
 its padded wiring, and `σ_u`'s and `σ_v`'s coefficients (`n'` each). -/
@@ -93,8 +94,8 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The index's commitment** over `π` (`Index::new`'s `opening::commit`): leanPCS's commitment of the table, `m`
 variables at rate `1/2`, with its words and tree for the wiring claim's opening. -/
-def Index.commitWith (index : Index) : m (Option (Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)) :=
-  Spec.LeanPcs.Prover.commit π ⟨index.vars, Frame.logInvRate⟩ (toWords index.vars index.table)
+def Index.commitWith (index : Index) : m (Option (Spec.LeanPcs.Prover.Committed index.vars)) :=
+  Spec.LeanPcs.Prover.commit π index.vars (toWords index.vars index.table)
 
 /-- The index commitment over `π` (`Index::commitment`). -/
 def indexCommitmentWith (index : Index) : m (Option Spec.LeanPcs.Commitment) := do
@@ -111,12 +112,12 @@ def indexCommitment (index : Index) : Spec.LeanPcs.Commitment :=
 evaluated when every program importing this module starts. -/
 def deployedIndex (_ : Unit) : Index := Index.of (membership logRows)
 
-/-- The deployed index commitment's shape: `2^24` words at leanPCS's rate. -/
-def indexShape : Spec.LeanPcs.Shape := ⟨logRows + 2, Frame.logInvRate⟩
+/-- The deployed index commitment's variables: `2^24` words at leanPCS's rate. -/
+def indexShape : Nat := logRows + 2
 
 /-- The deployed index's committed words (`Index::new`'s table): `σ_u`'s then `σ_v`'s coefficients. A function of
 `()`: a compiled constant would be evaluated when every program importing this module starts. -/
-def indexWords (_ : Unit) : Vector K (2 ^ indexShape.n) := toWords indexShape.n (deployedIndex ()).table
+def indexWords (_ : Unit) : Vector K (2 ^ indexShape) := toWords indexShape (deployedIndex ()).table
 
 end Spec.Membership
 

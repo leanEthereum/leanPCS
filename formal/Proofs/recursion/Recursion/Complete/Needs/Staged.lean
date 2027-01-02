@@ -23,7 +23,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Recursion
@@ -84,7 +84,7 @@ def after0 (d : Spec.Recursion.Deployment) (b : B0) : ExceptT NOut Rpm.Comp NOut
   let w := wOf d b
   let seed ← (Spec.Pi1.chainStateWith Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim) : Rpm.Comp _)
   let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
-    (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w))) (stopB d b .commit)
+    (stackOf inst.circuit.witnessShape (wWordsOf inst.circuit w))) (stopB d b .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed (readsOf d b))).run
     (stopB d b .commit)
   let qCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit)
@@ -136,7 +136,7 @@ theorem proveWitnessWith_bind {β : Type} (inst : Instance) (claim reads : Bytes
     proveWitnessWith Rpm.queryPermutation inst claim reads w >>= k = (do
       let seed ← Spec.Pi1.chainStateWith Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim)
       match ← Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
-          (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
+          (stackOf inst.circuit.witnessShape (wWordsOf inst.circuit w)) with
       | none => k none
       | some wCom =>
         match ← ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed reads)).run with

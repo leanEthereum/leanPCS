@@ -28,7 +28,7 @@ A cube point is `x : Fin m → Bool`, a point `p : Fin m → R`.
 
 namespace LeanPcs.ZkAlg
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 
 variable {R : Type*} [CommRing R]
 

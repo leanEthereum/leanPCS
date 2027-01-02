@@ -1,11 +1,15 @@
 module
 
 public import LeanPcs.Complete.ExpReplay
-public import LeanPcs.Protocol.ExperimentBridge
+public import LeanVM.Protocol.ExperimentBridge
 public import LeanPcs.Protocol.Rpm.CostBase
-public import Security.Rpm
-public import LeanPcs.Common.Probability
-import LeanPcs.Common.QueryCost
+public import Security.Model
+public import Common.Probability
+import Common.QueryCost
+public import LeanPcs.Protocol.WithHash
+public import LeanPcs.Protocol.Compile.Rom.Bridge
+public import LeanPcs.Protocol.Compile.Prover
+public import LeanPcs.Protocol.Compile.Rom.Prover
 
 /-!
 # Tools for an experiment against the lazy permutation
@@ -28,11 +32,10 @@ What the cut of a completeness experiment uses, for any scheme:
 
 @[expose] public section
 
-open Security
-
 namespace LeanPcs.Complete
 
-open Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open OracleComp OracleSpec
 
 /-! ## Hashing over `π` -/
@@ -60,9 +63,9 @@ theorem qc_keccak256With (data : List UInt8) :
 
 /-- **Weights through the two calls over `π`**: a computation of `N` permutation calls over the two
 calls makes at most `N` calls of `π`. -/
-theorem qc_simulate {α : Type} {X : OracleComp KeccakCalls α} {N : ℕ}
+theorem qc_simulate {α : Type} {X : OracleComp LeanVM.KeccakCalls α} {N : ℕ}
     (h : Common.QueryCostAtMost X hashBlocks N) :
-    Common.QueryCostAtMost (simulateQ keccakCallsOverQueryPermutation X)
+    Common.QueryCostAtMost (simulateQ LeanVM.keccakCallsOverQueryPermutation X)
       Common.permutationCallCost N := by
   induction X using OracleComp.inductionOn generalizing N with
   | pure a => trivial
@@ -70,7 +73,7 @@ theorem qc_simulate {α : Type} {X : OracleComp KeccakCalls α} {N : ℕ}
     rw [Common.isWeightBound_query_bind_iff] at h
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
       OracleQuery.cont_query, id_map]
-    have hstep : Common.QueryCostAtMost (keccakCallsOverQueryPermutation t)
+    have hstep : Common.QueryCostAtMost (LeanVM.keccakCallsOverQueryPermutation t)
         Common.permutationCallCost (hashBlocks t) := by
       rcases t with x | s
       · exact qc_keccak256With x
@@ -218,21 +221,6 @@ def AllOut {α : Type} (P : α → Prop) : Rpm.Coins α → Prop
   | .pure a => P a
   | .query _ k => ∀ i, AllOut P (k i)
 
-namespace AllOut
-
-variable {α β : Type}
-
-/-- A pure coin computation satisfies a predicate its value does. -/
-theorem pure' {P : α → Prop} {a : α} (h : P a) : AllOut P (pure a : Rpm.Coins α) := h
-
-/-- A bind of coin computations whose results satisfy their predicates satisfies the last one. -/
-theorem bind {P : α → Prop} {Q : β → Prop} {f : α → Rpm.Coins β} :
-    ∀ {c : Rpm.Coins α}, AllOut P c → (∀ a, P a → AllOut Q (f a)) → AllOut Q (c >>= f)
-  | .pure a, hc, hf => hf a hc
-  | .query _ _, hc, hf => fun i ↦ bind (hc i) hf
-
-end AllOut
-
 /-- Every coin computation has only outcomes satisfying `True`. -/
 theorem allOut_true {α : Type} : ∀ c : Rpm.Coins α, AllOut (fun _ ↦ True) c
   | .pure _ => trivial
@@ -291,8 +279,8 @@ theorem lazy_bind_le_add {α β γ δ : Type} (X : OracleComp Common.RandomPermu
 /-! ## Computations over the two calls -/
 
 /-- A simulated Keccak call computation is forward only. -/
-theorem fwdOnly_simulate {α : Type} (Y : OracleComp KeccakCalls α) :
-    FwdOnly (simulateQ keccakCallsOverQueryPermutation Y) := by
+theorem fwdOnly_simulate {α : Type} (Y : OracleComp LeanVM.KeccakCalls α) :
+    FwdOnly (simulateQ LeanVM.keccakCallsOverQueryPermutation Y) := by
   induction Y using OracleComp.inductionOn with
   | pure a => simpa using fwdOnly_pure a
   | query_bind t k ih =>
@@ -305,20 +293,20 @@ theorem fwdOnly_simulate {α : Type} (Y : OracleComp KeccakCalls α) :
 
 /-- The first component of an adversary then a verifier is the adversary and simulated verifier. -/
 theorem runAdversaryThen_fst {α β : Type} (A : OracleComp Common.RandomPermutationOracles α)
-    (V : α → OracleComp KeccakCalls β) :
-    Prod.fst <$> runAdversaryThen A V = Common.runWithRandomPermutation
-      (A >>= fun a ↦ (fun v ↦ (a, v)) <$> simulateQ keccakCallsOverQueryPermutation (V a)) := by
+    (V : α → OracleComp LeanVM.KeccakCalls β) :
+    Prod.fst <$> LeanVM.RpmVcv.runAdversaryThen A V = Common.runWithRandomPermutation
+      (A >>= fun a ↦ (fun v ↦ (a, v)) <$> simulateQ LeanVM.keccakCallsOverQueryPermutation (V a)) := by
   have hsplit : ∀ f : α → OracleComp Common.RandomPermutationOracles (α × β),
       (simulateQ Common.lazyRandomPermutationOracles (A >>= f)).run' [] =
         (simulateQ Common.lazyRandomPermutationOracles A).run [] >>= fun p ↦
           (simulateQ Common.lazyRandomPermutationOracles (f p.1)).run' p.2 := by
     intro f
     simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
-  rw [Common.runWithRandomPermutation, hsplit, ← logged_run_forget A [] [], bind_map_left]
-  unfold runAdversaryThen
+  rw [Common.runWithRandomPermutation, hsplit, ← LeanVM.logged_run_forget A [] [], bind_map_left]
+  unfold LeanVM.RpmVcv.runAdversaryThen
   simp only [map_bind]
   refine bind_congr fun p ↦ ?_
-  rw [simulateQ_map, simulateQ_lazy_keccakCallsOverQueryPermutation]
+  rw [simulateQ_map, LeanVM.simulateQ_lazy_keccakCallsOverQueryPermutation]
   simp [StateT.run'_eq, StateT.run_map, Functor.map_map, bind_pure_comp]
 
 end LeanPcs.Complete

@@ -17,7 +17,7 @@ values' novel coefficients at `t` (`mleB_bCoefficients`): **`address_eval`**, **
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
   Pi1.Complete.Core.Rel.Values
 open Base.Novel (novK)
 
@@ -48,7 +48,7 @@ section Setup
 variable (trace : Trace) (program : Spec.KeccakVm.Program)
 
 theorem setup_fits_address (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) :
-    2 ^ (trace.shape.logBytecode + 4) + 2 ^ trace.shape.logMemory ≤ 2 ^ (setupShape trace.shape).n := by
+    2 ^ (trace.shape.logBytecode + 4) + 2 ^ trace.shape.logMemory ≤ 2 ^ (setupShape trace.shape) := by
   unfold setupShape
   rw [setupLayout_gen trace.shape hlm]
   refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))

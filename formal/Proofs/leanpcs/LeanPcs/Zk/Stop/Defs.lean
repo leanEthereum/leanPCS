@@ -16,9 +16,10 @@ With `n = 0` nothing changes (`stopInK_zero`, `stopScript_zero`).
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (Script)
 
 
 /-! ## The stopped program and the stopped script -/

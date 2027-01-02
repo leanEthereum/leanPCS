@@ -10,6 +10,7 @@ public import PcsUse.Basic
 public import PcsUse.Cost
 public import LeanPcs.Sound.Calls
 public import LeanPcs.Natural
+import Membership.F0.Circ.Shake320Spec
 
 /-!
 # The traced experiment as a recorded game
@@ -30,7 +31,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 
@@ -64,12 +65,6 @@ theorem shake_cost (d : Bytes) :
       (fun x f ↦ Rpm.toOracleComp_bind x f)]
   simp only [Rpm.toOracleComp_queryPermutation]
   exact PcsUse.hashCost.1 d
-
-/-- SHAKE256-320 of at most `n` bytes costs at most `blocks n` permutation calls. -/
-theorem shake_cost_le (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
-    (Spec.LeanPcs.shake256_320With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
-      (LeanPcs.Sound.Calls.blocks n) :=
-  cost_mono (shake_cost d) (blocks_mono h)
 
 /-- `h40(tag, x)`: the blocks count of `tag32 ‖ x`. -/
 theorem h40_cost (tag x : Bytes) {n : ℕ} (h : (Spec.Frame.tag32 tag ++ x).length ≤ n) :
@@ -234,7 +229,7 @@ theorem commitCost_index : LeanPcs.Zk.Masked.Calls.commitCost indexShape = Secur
 
 /-- leanPCS's opening at the index's `2^24` words makes at most `indexOpenCalls` calls. -/
 theorem openCost_index :
-    LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries indexShape = Security.Membership.indexOpenCalls := by
+    LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries indexShape = Security.Membership.indexOpenCalls := by
   decide +kernel
 
 /-- The capped setup costs at most `setupCalls`. -/

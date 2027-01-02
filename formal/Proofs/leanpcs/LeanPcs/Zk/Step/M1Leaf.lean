@@ -3,6 +3,7 @@ module
 public import LeanPcs.Zk.Step.M1Defs
 public import LeanPcs.Zk.Step.M2Rows
 import LeanPcs.Protocol.Compile.Rom.Encoding
+import LeanPcs.WhirProver.Ntt
 
 /-!
 # Shifts that hide a leaf, and the rows a script sends
@@ -24,9 +25,11 @@ open Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast stackCodes)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+  LeanVM.Protocol.Verifier
+open LeanVM.Prover (Script stackWordFast)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -72,18 +75,18 @@ theorem prEvent_shift_cond_le {α T : Type} [Fintype T] (law : ProbComp α) (f :
 /-! ## The rows of a table and the leaves of the masks -/
 
 /-- The row of level `0` of a table of `2^(n + 2)` words at a position. -/
-def rowAt (n logInvRate : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) : List K :=
-  stackWordFast (n + 2) logInvRate t.toArray x
+def rowAt (n : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) : List K :=
+  stackWordFast (n + 2) logInvRate 64 t.toArray x
 
-theorem rowAt_length (n logInvRate : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) :
-    (rowAt n logInvRate t x).length = 64 := by
-  simp [rowAt, stackWordFast, stackWordFast.stackWordOf]
+theorem rowAt_length (n : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) :
+    (rowAt n t x).length = 64 := by
+  simp [rowAt, LeanPcs.WhirProver.Enc.stackWordFast_eq_range]
 
 /-- Rows of two sums with one first table are equal only if the rows of the second tables are. -/
-theorem rowAt_add_cancel {n logInvRate : Nat} (a b b' : Vector K (2 ^ (n + 2))) (x : Nat)
-    (h : rowAt n logInvRate (addWords a b) x = rowAt n logInvRate (addWords a b') x) :
-    rowAt n logInvRate b x = rowAt n logInvRate b' x := by
-  simp only [rowAt, stackWordFast, stackWordFast.stackWordOf] at h ⊢
+theorem rowAt_add_cancel {n : Nat} (a b b' : Vector K (2 ^ (n + 2))) (x : Nat)
+    (h : rowAt n (addWords a b) x = rowAt n (addWords a b') x) :
+    rowAt n b x = rowAt n b' x := by
+  simp only [rowAt, LeanPcs.WhirProver.Enc.stackWordFast_eq_range] at h ⊢
   refine List.map_congr_left fun u hu ↦ ?_
   have hu' : u < 64 := by simpa using hu
   have h' := List.map_inj_left.1 h u hu
@@ -94,16 +97,16 @@ theorem rowAt_add_cancel {n logInvRate : Nat} (a b b' : Vector K (2 ^ (n + 2))) 
 
 /-- **Shifts by masks of no data, free.** On an admitted layout, a family of at least `2^1088`
 masks no two of which have tables of no data with one row at a given leaf. -/
-theorem free_family {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) (x : Nat)
+theorem free_family {n : Nat} (hvalid : ZkValid n) (x : Nat)
     (hx : x < 2 ^ (n - 4 + logInvRate)) :
     ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (n + 2))),
       2 ^ 1088 ≤ Fintype.card T ∧
-        ∀ t t', rowAt n logInvRate (Zk.table (Vector.replicate _ 0) (κ t)) x =
-          rowAt n logInvRate (Zk.table (Vector.replicate _ 0) (κ t')) x → t = t' := by
+        ∀ t t', rowAt n (Zk.table (Vector.replicate _ 0) (κ t)) x =
+          rowAt n (Zk.table (Vector.replicate _ 0) (κ t')) x → t = t' := by
   obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by
     have := hvalid.2; simp only [Zk.minVariables] at this; omega⟩
   have he : e + 7 ≤ 64 := by
-    have := hvalid.1.2.1; simp only [maxVariables] at this; omega
+    have := hvalid.1.2; simp only [maxVariables] at this; omega
   have hx' : x < 2 ^ (e + 1 + logInvRate) := by
     rwa [show e + 5 - 4 + logInvRate = e + 1 + logInvRate by omega] at hx
   refine ⟨(Fin 6 → Bool) → K, inferInstance, M2.bump (fun _ ↦ false), ?_, fun c c' h ↦ ?_⟩
@@ -133,12 +136,6 @@ theorem SentRow.cons {n : Nat} {τ : GHistory n} {g : Bytes} (y : (q : GMove n) 
     (h : SentRow τ g) : SentRow (y :: τ) g := by
   obtain ⟨before, after, ps, opened, row, rfl, hrow, hg⟩ := h
   exact ⟨y :: before, after, ps, opened, row, rfl, hrow, hg⟩
-
-theorem SentRowAt.cons {n : Nat} {τ : GHistory n} {q : GMove n} {g : Bytes}
-    (y : (q : GMove n) × q.Answer) (h : SentRowAt τ q g) : SentRowAt (y :: τ) q g := by
-  rcases h with h | ⟨τ₀, ps, opened, row, rfl, hq, hrow, hg⟩
-  · exact .inl (h.cons y)
-  · exact .inr ⟨y :: τ₀, ps, opened, row, rfl, hq, hrow, hg⟩
 
 /-- **A row that a history of the script's moves sends for the matrix `0`**: a row of a `rows`
 move that directly follows a `query` answered by the matrix `0`, among those paired with the

@@ -1,4 +1,4 @@
-# Generic lemmas the proofs share: ports of leanerVM `mumbai`'s random-permutation lemmas that `LeanPcs.Common` lacks,
+# Generic lemmas the proofs share: ports of leanerVM `mumbai`'s random-permutation lemmas that leanVM's `common` lacks,
 # the Cantor and novel bases and the additive transform, multilinear and polynomial lemmas, `Spec.Field` and CompPoly,
 # and the bridges between `Security`'s `Rpm` experiments and VCVio's.
 name = "eip-base"
@@ -24,11 +24,11 @@ weak.linter.flexible = true
 
 # The statement (`Spec/`, `Security/`) and leanPCS's proofs (`leanpcs`).
 [[require]]
-name = "spec"
+name = "leanpcs-spec"
 path = "../../Spec"
 
 [[require]]
-name = "security"
+name = "leanpcs-security"
 path = "../../Security"
 
 [[require]]

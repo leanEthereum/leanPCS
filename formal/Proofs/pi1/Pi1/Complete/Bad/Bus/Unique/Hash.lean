@@ -21,8 +21,9 @@ namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
 
-open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open Common LeanPcs Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+  LeanPcs.Field
+open LeanVM.Semantics (KeccakState)
 open LeanPcs.Complete
 
 /-- The blocks of the sponge. -/

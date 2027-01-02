@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. leanPCS is leanVM's (https://github.com/leanEthereum/leanVM,
-// branch `lean-pcs-zk-for-free`, commit 10a632c8554e5152299b1c6fa61f9b54863a2fc4, crates/lean_pcs): its claim's bytes,
-// its seed and its tables are `lean_pcs_verifier`'s, taken as a dependency, whose `verify` is
-// the reference this module's openings are checked by; the commitment and the opening are `lean_pcs_prover`'s.
+// branch `lean-pcs`, crates/lean_pcs): its claim's bytes,
+// its seed and its tables are its verifier's, taken as a dependency, whose `verify` is
+// the reference this module's openings are checked by; the commitment and the opening are its prover's.
 //! leanPCS: the PCS claim of leanVM's 160-bit plain PCS, its commitment and its opening.
 //!
 //! ```text
@@ -11,28 +11,28 @@
 //!
 //! `root` is the SHAKE256-320 Merkle root of WHIR's commitment to the `2^n` words at rate `1/2` (`64` lanes, a leaf
 //! the `64` words of a codeword position). An opening proves `f(point) = value`: its transcript is seeded by
-//! `SHAKE256-320(PCS_claim)` (`lean_pcs_verifier::claim_seed`), then leanVM `10a632c8`'s WHIR with leanPCS's query
-//! counts and fold grinds (`lean_pcs_verifier::config`: `345` first-level queries, level 0 in the unique-decoding
+//! `SHAKE256-320(PCS_claim)` (`::lean_pcs::claim_seed`), then leanVM `10a632c8`'s WHIR with leanPCS's query
+//! counts and fold grinds (`::lean_pcs::config`: `345` first-level queries, level 0 in the unique-decoding
 //! regime, so that the root binds one table and needs no out-of-domain answer), every verifier message at `2^-160`.
 //! Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
 //! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::hash`] (`h40("leanPCS-claim",
 //!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); [`shake256_320`];
 //!   [`statement_file`], a statement with its openings, for leanVM's aggregation.
-//! - [`commit`], [`commit_leading`], [`commit_fresh`]: the commitments (`lean_pcs_prover::commit_leading_with`, its
+//! - [`commit`], [`commit_leading`], [`commit_fresh`]: the commitments (`::lean_pcs::options::commit_leading_with`, its
 //!   zero lanes told as such and not encoded, its codeword kept or not, from a first lane: [`Options`]).
-//! - [`open`], [`open_owned`]: the opening's bytes (`lean_pcs_prover`'s `open_claim` and `open`), which
-//!   `lean_pcs_verifier::verify` reads; [`verify`], [`verify_claim`]: that verifier.
+//! - [`open`], [`open_owned`]: the opening's bytes (`::lean_pcs::options::open_claim` and `open`), which
+//!   `::lean_pcs::verify` reads; [`verify`], [`verify_claim`]: that verifier.
 //!
 //! What leanPCS leaves to the caller: its openings are not zero knowledge ([`crate::mask`] makes what is committed hide
-//! the witness; `lean_pcs_verifier::zk`'s layout is not used here).
+//! the witness).
 
-use lean_pcs_prover::CommitOptions;
-pub use lean_pcs_prover::{LaneShape, hold_one_coset};
+use ::lean_pcs::options::CommitOptions;
+pub use ::lean_pcs::options::{LaneShape, hold_one_coset};
 use primitives::field::{F64, F192};
 
 use crate::{FreshWords, LANE_FOLD, zero_lanes};
-pub use lean_pcs_verifier::{DIGEST_BYTES, VERSION};
+pub use ::lean_pcs::{DIGEST_BYTES, VERSION};
 use leanvm_verifier::{E, WhirConfig};
 
 /// A commitment's root: a SHAKE256-320 digest.
@@ -40,8 +40,8 @@ pub type Root = [u8; DIGEST_BYTES];
 
 /// The variables leanPCS commits and opens: `2^16` to `2^32` words (its tables'). The prover panics outside them,
 /// [`verify`] rejects.
-pub const MIN_VARIABLES: usize = lean_pcs_verifier::MIN_VARIABLES;
-pub const MAX_VARIABLES: usize = lean_pcs_verifier::MAX_VARIABLES;
+pub const MIN_VARIABLES: usize = ::lean_pcs::MIN_VARIABLES;
+pub const MAX_VARIABLES: usize = ::lean_pcs::MAX_VARIABLES;
 
 /// WHIR's rate, `2^-LOG_INV_RATE`: [`VERSION`]'s.
 pub const LOG_INV_RATE: usize = 1;
@@ -87,13 +87,13 @@ pub fn statement_file(statement: &[u8; PAYLOAD_BYTES], opened: &[(PcsClaim, Proo
 
 /// A commitment of leanPCS with its words.
 pub type Committed = crate::Committed;
-/// An opening's bytes, as `lean_pcs_verifier::verify` reads them.
+/// An opening's bytes, as `::lean_pcs::verify` reads them.
 pub type Proof = Vec<u8>;
 
-/// SHAKE256-320 of `m`, its first 40 output bytes (`lean_pcs_verifier::shake256_320`, leanPCS's tree hash): `h40(tag,
+/// SHAKE256-320 of `m`, its first 40 output bytes (`::lean_pcs::shake256_320`, leanPCS's tree hash): `h40(tag,
 /// x)` is it of `tag32 || x`, the tag then zeros to 32 bytes; π2's circuit computes it, `Sponge::shake256_lanes`.
 pub fn shake256_320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
-    lean_pcs_verifier::shake256_320(m).0
+    ::lean_pcs::shake256_320(m).0
 }
 
 /// A leanPCS claim.
@@ -113,25 +113,25 @@ impl PcsClaim {
         self.point.len() == self.n as usize
     }
 
-    /// The claim as `lean_pcs_verifier` has it. Panics unless [`Self::is_consistent`].
-    pub fn reference(&self) -> lean_pcs_verifier::PcsClaim {
+    /// The claim as `::lean_pcs` has it. Panics unless [`Self::is_consistent`].
+    pub fn reference(&self) -> ::lean_pcs::LeanPcsClaim {
         assert!(
             self.is_consistent(),
             "a PcsClaim of n = {} with a point of {} coordinates",
             self.n,
             self.point.len()
         );
-        lean_pcs_verifier::PcsClaim {
-            commitment: lean_pcs_verifier::Commitment {
-                root: lean_pcs_verifier::Digest(self.root),
+        ::lean_pcs::LeanPcsClaim {
+            commitment: ::lean_pcs::Commitment {
+                root: ::lean_pcs::Digest(self.root),
             },
             point: self.point.iter().map(|&x| E::from(x)).collect(),
             value: E::from(self.value),
         }
     }
 
-    /// The claim `lean_pcs_verifier` has.
-    pub fn of_reference(claim: &lean_pcs_verifier::PcsClaim) -> Self {
+    /// The claim `::lean_pcs` has.
+    pub fn of_reference(claim: &::lean_pcs::LeanPcsClaim) -> Self {
         Self {
             n: claim.n() as u8,
             root: claim.commitment.root.0,
@@ -141,15 +141,15 @@ impl PcsClaim {
     }
 
     /// `PCS_claim`: `VERSION || n || root || point_0 || ... || point_{n-1} || value`
-    /// (`lean_pcs_verifier::PcsClaim::encode`).
+    /// (`::lean_pcs::LeanPcsClaim::encode`).
     pub fn encode(&self) -> Vec<u8> {
         self.reference().encode()
     }
 
     /// The claim `bytes` encode, if they are well-formed: [`VERSION`], `n` in leanPCS's tables, [`claim_len`]`(n)`
-    /// bytes (`lean_pcs_verifier::PcsClaim::decode`).
+    /// bytes (`::lean_pcs::LeanPcsClaim::decode`).
     pub fn decode(bytes: &[u8]) -> Option<Self> {
-        lean_pcs_verifier::PcsClaim::decode(bytes).map(|claim| Self::of_reference(&claim))
+        ::lean_pcs::LeanPcsClaim::decode(bytes).map(|claim| Self::of_reference(&claim))
     }
 
     /// The claim whose fields a contract holds as these words (`evm_link::LeanClaim`): the root's first 32 bytes, a
@@ -191,15 +191,15 @@ impl PcsClaim {
 }
 
 /// The opening's seed, its IV then its public input: `SHAKE256-320(PCS_claim)`'s five words, then three zero words
-/// (`lean_pcs_verifier::claim_seed`).
+/// (`::lean_pcs::claim_seed`).
 pub fn seed(claim: &PcsClaim) -> [[u64; 4]; 2] {
-    lean_pcs_verifier::claim_seed(&claim.reference()).map(|digest| digest.words())
+    ::lean_pcs::claim_seed(&claim.reference()).map(|digest| digest.words())
 }
 
 /// The shape of the opening of `2^n` words: leanPCS's ladder, query counts and fold grinds
-/// (`lean_pcs_verifier::config`), a [`leanvm_verifier::QUERY_GRINDING_BITS`]-bit grind before each level's queries.
+/// (`::lean_pcs::config`), a [`leanvm_verifier::QUERY_GRINDING_BITS`]-bit grind before each level's queries.
 pub fn config(n: usize) -> WhirConfig {
-    lean_pcs_verifier::config(n, LOG_INV_RATE).unwrap_or_else(|| panic!("leanPCS has no table at n = {n}"))
+    ::lean_pcs::config(n).unwrap_or_else(|| panic!("leanPCS has no table at n = {n}"))
 }
 
 /// The first-level query count of an opening of `2^n` words: how many rows of the commitment it opens, at most
@@ -215,9 +215,9 @@ fn check_vars(n: usize) {
     );
 }
 
-/// How a commitment is made (`lean_pcs_prover::CommitOptions`): the shape of each lane of its words, whether it keeps
-/// its codeword for the openings, the parts each coset of a codeword not kept is encoded in, and the lane its words
-/// start at. The root and every opening are the same whatever the first three (the shapes must be the words').
+/// How a commitment is made (`::lean_pcs::options::CommitOptions`): the shape of each lane of its words, whether it
+/// keeps its codeword for the openings, the parts each coset of a codeword not kept is encoded in, and the lane its
+/// words start at. The root and every opening are the same whatever the first three (the shapes must be the words').
 #[derive(Clone, Copy, Debug)]
 pub struct Options<'a> {
     /// One a lane of the words (`LaneShape::Zero`, `Dense`, or `Sparse`: a run of rows in each period, zero
@@ -225,7 +225,7 @@ pub struct Options<'a> {
     /// all-zero lanes then found by reading the words ([`crate::zero_lanes`]).
     pub shapes: &'a [LaneShape],
     /// The codeword kept for the openings (`2^LOG_INV_RATE` words a word of the lanes not zero), which otherwise
-    /// encode the rows they open again; the deeper levels' codewords past 64 MiB are never kept (`lean_pcs_prover`).
+    /// encode the rows they open again; the deeper levels' codewords past 64 MiB are never kept (`::lean_pcs`).
     pub keep_codeword: bool,
     /// Without a kept codeword, each coset encoded in that many pieces (a power of two), one at a time in a buffer
     /// of that fraction of the coset: less memory, the encode's gathered pass run again for each.
@@ -249,15 +249,15 @@ impl Options<'_> {
     }
 }
 
-/// `lean_pcs_prover::commit_leading_with` of `words` (whole lanes of the `2^n`, from the options' first lane), their
-/// shapes the options' or, if those are empty, their all-zero lanes `zero` (found by the caller) told as such.
+/// `::lean_pcs::options::commit_leading_with` of `words` (whole lanes of the `2^n`, from the options' first lane),
+/// their shapes the options' or, if those are empty, their all-zero lanes `zero` (found by the caller) told as such.
 fn commit_shaped(words: Vec<F64>, n: usize, zero: Option<&[bool]>, options: &Options<'_>) -> Committed {
     let mut found = Vec::new();
     let options = commit_options(words.len(), n, zero, options, &mut found);
-    crate::Committed::new(lean_pcs_prover::commit_leading_with(words, n, &options), n)
+    crate::Committed::new(::lean_pcs::options::commit_leading_with(words, n, &options), n)
 }
 
-/// `lean_pcs_prover`'s options for `len` words: the shapes the options' or, if those are empty, the all-zero lanes
+/// `::lean_pcs`'s options for `len` words: the shapes the options' or, if those are empty, the all-zero lanes
 /// `zero` told as such (held in `found`).
 fn commit_options<'a>(
     len: usize,
@@ -287,7 +287,6 @@ fn commit_options<'a>(
         keep_codeword: options.keep_codeword,
         parts: options.parts,
         first_lane: options.first_lane,
-        ..CommitOptions::default()
     }
 }
 
@@ -301,8 +300,8 @@ fn check_leading(words: &[F64], n: usize, first_lane: usize) {
 }
 
 /// Commit to the `2^n` words whose leading whole lanes (of `2^(n-6)` words) are `words` and the rest zero
-/// (`MIN_VARIABLES <= n <= MAX_VARIABLES`): `lean_pcs_prover::commit_leading_with` of them, their all-zero lanes told
-/// (not encoded; the commitment and every opening are the whole table's). The words are moved in, all of them
+/// (`MIN_VARIABLES <= n <= MAX_VARIABLES`): `::lean_pcs::options::commit_leading_with` of them, their all-zero lanes
+/// told (not encoded; the commitment and every opening are the whole table's). The words are moved in, all of them
 /// ([`Committed::words`] is `words`): an opening reads them. With `keep_codeword`, the codeword is kept for the
 /// openings (which otherwise encode the rows they open again); the root and the proofs are the same.
 pub fn commit_leading(words: Vec<F64>, n: usize, keep_codeword: bool) -> Committed {
@@ -332,7 +331,7 @@ pub fn commit_leading_lent(words: &[F64], n: usize, options: &Options<'_>) -> cr
         .then(|| zero_lanes(words, 1usize << (n - LANE_FOLD)));
     let mut found = Vec::new();
     let options = commit_options(words.len(), n, zero.as_deref(), options, &mut found);
-    crate::Oracle::new(lean_pcs_prover::commit_leading_lent(words, n, &options), n)
+    crate::Oracle::new(::lean_pcs::options::commit_leading_lent(words, n, &options), n)
 }
 
 /// Commit to `f`, given by its `2^n` words (`MIN_VARIABLES <= n <= MAX_VARIABLES`): [`commit_leading`] of them but
@@ -398,32 +397,32 @@ fn check_claim(committed: &Committed, claim: &PcsClaim) {
 }
 
 /// Prove `claim` on `committed`, which stays for other openings: leanPCS's opening, its bytes
-/// (`lean_pcs_prover::open_claim`, which reads the words in place and keeps a kept codeword).
+/// (`::lean_pcs::options::open_claim`, which reads the words in place and keeps a kept codeword).
 pub fn open(committed: &Committed, claim: &PcsClaim) -> Proof {
     check_claim(committed, claim);
-    lean_pcs_prover::open_claim(&committed.inner, &claim.reference())
+    ::lean_pcs::options::open_claim(&committed.inner, &claim.reference())
 }
 
 /// [`open`] of `claim` on `committed`, taken: its words, codeword and tree are freed as the opening is done with them
-/// (`lean_pcs_prover::open` of an owned commitment, which evaluates `f` at the point itself). The same proof. A false
-/// claim (its value not `f`'s at its point: a dishonest prover's, in the attack tests) gets the opening of `f`'s value,
-/// which does not verify for it, as no opening does.
+/// (`::lean_pcs::options::open` of an owned commitment, which evaluates `f` at the point itself). The same proof. A
+/// false claim (its value not `f`'s at its point: a dishonest prover's, in the attack tests) gets the opening of `f`'s
+/// value, which does not verify for it, as no opening does.
 pub fn open_owned(committed: Committed, claim: &PcsClaim) -> Proof {
     check_claim(&committed, claim);
     let point: Vec<E> = claim.point.iter().map(|&x| E::from(x)).collect();
-    lean_pcs_prover::open(committed.inner, &point).1
+    ::lean_pcs::options::open(committed.inner, &point).1
 }
 
 /// [`open_owned`] of `claim` on the commitment whose prover's state is `oracle` ([`Committed::into_parts`]), its words
-/// given back: `words` must be the committed words (`lean_pcs_prover::Committed::from_parts`). The same proof.
+/// given back: `words` must be the committed words (`::lean_pcs::options::Committed::from_parts`). The same proof.
 pub fn open_parts(oracle: crate::Oracle, words: Vec<F64>, claim: &PcsClaim) -> Proof {
     open_owned(oracle.with_words(words), claim)
 }
 
-/// leanPCS's `pcs_verify(PCS_claim, opening_proof)`: `lean_pcs_verifier::verify` of the claim `claim_bytes` encode,
+/// leanPCS's `pcs_verify(PCS_claim, opening_proof)`: `::lean_pcs::verify` of the claim `claim_bytes` encode,
 /// false unless they are well-formed.
 pub fn verify(claim_bytes: &[u8], proof: &[u8]) -> bool {
-    lean_pcs_verifier::PcsClaim::decode(claim_bytes).is_some_and(|claim| lean_pcs_verifier::verify(&claim, proof))
+    ::lean_pcs::LeanPcsClaim::decode(claim_bytes).is_some_and(|claim| ::lean_pcs::verify(&claim, proof))
 }
 
 /// [`verify`] of a claim, with the reference verifier's error.
@@ -431,7 +430,7 @@ pub fn verify_claim(claim: &PcsClaim, proof: &[u8]) -> Result<(), leanvm_verifie
     if !(MIN_VARIABLES..=MAX_VARIABLES).contains(&(claim.n as usize)) || !claim.is_consistent() {
         return Err(leanvm_verifier::VerifierError::WhirShape);
     }
-    lean_pcs_verifier::verify_at_rate(&claim.reference(), LOG_INV_RATE, proof)
+    ::lean_pcs::verify_with(&claim.reference(), &config(claim.n as usize), proof)
 }
 
 /// What an opening of `claim` shows of the committed words at its first level: its query positions (in the order
@@ -493,6 +492,8 @@ pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, V
     let rows = queries.iter().map(row).collect::<Option<Vec<_>>>()?;
     Some((queries, rows))
 }
+
+pub mod zk;
 
 #[cfg(test)]
 mod tests;

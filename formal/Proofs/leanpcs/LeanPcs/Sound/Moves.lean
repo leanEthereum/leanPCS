@@ -1,8 +1,11 @@
 module
 
 public import LeanPcs.Sound.Cert
-public import LeanPcs.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
 public import LeanPcs.Protocol.Compile.Rom.Potential
+public import LeanPcs.Protocol.Compile.SpecRules.Grind
+public import LeanPcs.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Spec
 
 /-!
 # The structure of leanPCS's verifier program
@@ -11,7 +14,7 @@ What the random-oracle engine (`romSound_logGen_lintegral`) reads off the struct
 no arithmetic.
 
 * `moves_pcsProgramI`: every proof of work has at most `B ≥ grindCap` bits and a challenge
-  follows it (`Moves`, `LeanPcs.Protocol.EndToEnd.Sound.Moves`). The fold grinds of a valid shape's
+  follows it (`Moves`, `Sound.Moves`). The fold grinds of a valid shape's
   levels have at most `16` bits (`ladder_facts`), its query grinds `Whir.queryGrindingBits`.
 * `after_rootHistory_append`: past the root history of a statement, the program is the opening
   `verifyWhirG` on it.
@@ -23,9 +26,10 @@ no arithmetic.
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-  LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.EndToEnd.Sound
-  Spec.Verifier.Compile.VerifierProgram
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol
+  Compile LeanVM.Prover LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound
+  Sound VerifierProgram Whir
+  LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
 
 @[expose] public section
 
@@ -38,111 +42,113 @@ variable {B : ℕ}
 /-- **The fold rounds**: a proof of work of `bits ≤ B` bits followed by the challenge. -/
 theorem moves_foldRounds {bits : ℕ} (hb : bits ≤ B) :
     ∀ (n : ℕ) (claim : E),
-      Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (foldRounds bits n claim)
+      Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (foldRounds bits n claim)
   | 0, claim => by
     rw [foldRounds_zero]
-    exact Moves.ret trivial
+    exact Sound.Moves.ret trivial
   | n + 1, claim => by
     rw [foldRounds_succ]
-    exact Moves.seq' (Moves.liftTrue (moves_sumcheckRoundPoly _ _ _)) fun _ _ ↦
-      Moves.seq (Moves.grindP fun _ ↦ hb)
-        (fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦
-          Moves.seq' (moves_foldRounds hb n _) fun _ _ ↦ Moves.ret trivial)
+    exact Sound.Moves.seq' (Sound.Moves.liftTrue (Sound.moves_sumcheckRoundPoly _ _ _)) fun _ _ ↦
+      Sound.Moves.seq (Sound.Moves.grindP fun _ ↦ hb)
+        (fun _ _ ↦ Sound.Moves.seq' Sound.Moves.sampleE fun _ _ ↦
+          Sound.Moves.seq' (moves_foldRounds hb n _) fun _ _ ↦ Sound.Moves.ret trivial)
         fun _ _ _ ↦ trivial
 
 /-- **The rest of a level with a next one**: the query grind is followed by the query sample. -/
-theorem moves_midTailC (hB : grindCap ≤ B) {A : Type} {Q : A → Prop} (logN index : ℕ)
-    (level next : Spec.Verifier.Whir.Level) (k : WhirState → VerifierProgram A) (s : WhirState)
+theorem moves_midTailC (hB : Sound.grindCap ≤ B) {A : Type} {Q : A → Prop} (logN index : ℕ)
+    (level next : LeanVM.Parameters.Whir.Level) (k : WhirState → VerifierProgram A) (s : WhirState)
     (alphas : List E) (hq : level.queries ≠ 0)
-    (hk : ∀ s', Moves (· ≤ B) True Q (fun _ ↦ False) (k s')) :
-    Moves (· ≤ B) True Q (fun _ ↦ False) (midTailC logN index level next k s alphas) :=
-  Moves.seq' (Moves.commitP trivial _ _) fun _ _ ↦
-    Moves.seq' (Moves.liftTrue (Moves.sampleN _)) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
-      Moves.seq (Moves.grindP fun _ ↦ le_of_le_grindCap hB le_rfl)
-        (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux _ _ _)) fun _ _ ↦
-          Moves.seq' Moves.sampleE fun _ _ ↦ Moves.seq' (Moves.queryP _ _) fun _ _ ↦ hk _)
-        fun _ _ _ ↦ startsSample_sampleQueries hq _
+    (hk : ∀ s', Sound.Moves (· ≤ B) True Q (fun _ ↦ False) (k s')) :
+    Sound.Moves (· ≤ B) True Q (fun _ ↦ False) (LeanPcs.Protocol.Whir.Sound.midTailC logN index level next k s
+      alphas) :=
+  Sound.Moves.seq' (Sound.Moves.commitP trivial _ _) fun _ _ ↦
+    Sound.Moves.seq' (Sound.Moves.liftTrue (Sound.Moves.sampleN _)) fun _ _ ↦ Sound.Moves.seq' Sound.Moves.readE fun _
+      _ ↦
+      Sound.Moves.seq (Sound.Moves.grindP fun _ ↦ Sound.le_of_le_grindCap hB le_rfl)
+        (fun _ _ ↦ Sound.Moves.seq' (Sound.Moves.liftTrue (Sound.moves_sampleQueriesAux _ _ _)) fun _ _ ↦
+          Sound.Moves.seq' Sound.Moves.sampleE fun _ _ ↦ Sound.Moves.seq' (Sound.Moves.queryP _ _) fun _ _ ↦ hk _)
+        fun _ _ _ ↦ Sound.startsSample_sampleQueries hq _
 
 /-- **The last level after its fold rounds.** -/
-theorem moves_finalTailG (hB : grindCap ≤ B) (logN laneFolds : ℕ) (eb : List E → E)
-    (index : ℕ) (level : Spec.Verifier.Whir.Level) (s : WhirState) (alphas : List E)
+theorem moves_finalTailG (hB : Sound.grindCap ≤ B) (logN laneFolds : ℕ) (eb : List E → E)
+    (index : ℕ) (level : LeanVM.Parameters.Whir.Level) (s : WhirState) (alphas : List E)
     (hq : level.queries ≠ 0) :
-    Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
-      (finalTailG logN laneFolds eb index level s alphas) := by
-  simp only [finalTailG, bind_eq, VerifierProgram.bind_assoc]
-  exact Moves.seq' (Moves.readN _) fun _ _ ↦
-    Moves.seq (Moves.grindP fun _ ↦ le_of_le_grindCap hB le_rfl)
-      (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux _ _ _)) fun _ _ ↦
-        Moves.seq' (Moves.queryP _ _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
-          Moves.seq' (Moves.liftTrue (moves_sumcheck _ _ _)) fun _ _ ↦
-            Moves.seq' (Moves.require _) fun _ _ ↦ Moves.ret trivial)
-      fun _ _ _ ↦ startsSample_sampleQueries hq _
+    Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
+      (LeanPcs.Protocol.Whir.Sound.finalTailG logN laneFolds eb index level s alphas) := by
+  simp only [LeanPcs.Protocol.Whir.Sound.finalTailG, bind_eq, VerifierProgram.bind_assoc]
+  exact Sound.Moves.seq' (Sound.Moves.readN _) fun _ _ ↦
+    Sound.Moves.seq (Sound.Moves.grindP fun _ ↦ Sound.le_of_le_grindCap hB le_rfl)
+      (fun _ _ ↦ Sound.Moves.seq' (Sound.Moves.liftTrue (Sound.moves_sampleQueriesAux _ _ _)) fun _ _ ↦
+        Sound.Moves.seq' (Sound.Moves.queryP _ _) fun _ _ ↦ Sound.Moves.seq' (Sound.Moves.require _) fun _ _ ↦
+          Sound.Moves.seq' (Sound.Moves.liftTrue (Sound.moves_sumcheck _ _ _)) fun _ _ ↦
+            Sound.Moves.seq' (Sound.Moves.require _) fun _ _ ↦ Sound.Moves.ret trivial)
+      fun _ _ _ ↦ Sound.startsSample_sampleQueries hq _
 
 /-- **The levels**: every proof of work is within `B`, and each query grind is followed by its
 first query sample. -/
-theorem moves_pcsLevelsG (hB : grindCap ≤ B) (logN laneFolds : ℕ) (eb : List E → E) :
+theorem moves_pcsLevelsG (hB : Sound.grindCap ≤ B) (logN laneFolds : ℕ) (eb : List E → E) :
     ∀ (index : ℕ) (levels : List Level) (s : WhirState),
       (∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) →
-      Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsLevelsG logN laneFolds eb index levels s)
-  | _, [], _, _ => Moves.fail
+      Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsLevelsG logN laneFolds eb index levels s)
+  | _, [], _, _ => Sound.Moves.fail
   | _, [level], _, hl =>
-    Moves.seq' (moves_foldRounds (hl level List.mem_cons_self).2 _ _) fun _ _ ↦
-      Moves.seq' (moves_finalTailG hB _ _ _ _ _ _ _ (hl level List.mem_cons_self).1) fun _ _ ↦
-        Moves.ret trivial
+    Sound.Moves.seq' (moves_foldRounds (hl level List.mem_cons_self).2 _ _) fun _ _ ↦
+      Sound.Moves.seq' (moves_finalTailG hB _ _ _ _ _ _ _ (hl level List.mem_cons_self).1) fun _ _ ↦
+        Sound.Moves.ret trivial
   | index, level :: next :: rest, _, hl =>
-    Moves.seq' (moves_foldRounds (hl level List.mem_cons_self).2 _ _) fun _ _ ↦
+    Sound.Moves.seq' (moves_foldRounds (hl level List.mem_cons_self).2 _ _) fun _ _ ↦
       moves_midTailC hB _ _ _ _ _ _ _ (hl level List.mem_cons_self).1 fun _ ↦
-        Moves.seq' (moves_pcsLevelsG hB logN laneFolds eb (index + 1) (next :: rest) _
-          fun l h ↦ hl l (List.mem_cons_of_mem _ h)) fun _ _ ↦ Moves.ret trivial
+        Sound.Moves.seq' (moves_pcsLevelsG hB logN laneFolds eb (index + 1) (next :: rest) _
+          fun l h ↦ hl l (List.mem_cons_of_mem _ h)) fun _ _ ↦ Sound.Moves.ret trivial
 
 /-- **The opening**: the levels. -/
-theorem moves_verifyWhirG (hB : grindCap ≤ B) (levels : List Level) (n : ℕ) (point : List E)
+theorem moves_verifyWhirG (hB : Sound.grindCap ≤ B) (levels : List Level) (n : ℕ) (point : List E)
     (value : E) (hl : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) :
-    Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (verifyWhirG levels n point value) :=
+    Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (verifyWhirG levels n point value) :=
   moves_pcsLevelsG hB _ _ _ _ _ _ hl
 
 /-- **The statement's part.** -/
-theorem moves_rootReads {g : ℕ → Prop} (shape : Shape) :
-    Moves g True (fun _ ↦ True) (fun _ ↦ False) (rootReads shape) :=
-  Moves.seq' (Moves.commitP trivial _ _) fun _ _ ↦ Moves.seq' (Moves.readN _) fun _ _ ↦
-    Moves.seq' Moves.readE fun _ _ ↦ Moves.pure trivial
+theorem moves_rootReads {g : ℕ → Prop} (n : Nat) :
+    Sound.Moves g True (fun _ ↦ True) (fun _ ↦ False) (rootReads n) :=
+  Sound.Moves.seq' (Sound.Moves.commitP trivial _ _) fun _ _ ↦ Sound.Moves.seq' (Sound.Moves.readN _) fun _ _ ↦
+    Sound.Moves.seq' Sound.Moves.readE fun _ _ ↦ Sound.Moves.pure trivial
 
 /-- **The program on levels**, each of which queries and grinds at most `B` bits per fold. -/
-theorem moves_pcsProgramOn (hB : grindCap ≤ B) (shape : Shape) (levels : List Level)
+theorem moves_pcsProgramOn (hB : Sound.grindCap ≤ B) (n : Nat) (levels : List Level)
     (hl : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) :
-    Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramOn shape levels) :=
-  Moves.seq' (moves_rootReads shape) fun _ _ ↦
-    Moves.seq' (moves_verifyWhirG hB _ _ _ _ hl) fun _ _ ↦ Moves.ret trivial
+    Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramOn n levels) :=
+  Sound.Moves.seq' (moves_rootReads n) fun _ _ ↦
+    Sound.Moves.seq' (moves_verifyWhirG hB _ _ _ _ hl) fun _ _ ↦ Sound.Moves.ret trivial
 
 end Moves
 
 /-- A shape with no valid levels has none. -/
-theorem ladder_getD_of_not_valid {shape : Shape} (hv : ¬ shape.Valid) :
-    (ladder shape.n shape.logInvRate).getD [] = [] := by
-  cases hl : ladder shape.n shape.logInvRate with
+theorem ladder_getD_of_not_valid {n : Nat} (hv : ¬ ValidSize n) :
+    (Spec.LeanPcs.ladder n).getD [] = [] := by
+  cases hl : Spec.LeanPcs.ladder n with
   | none => rfl
   | some levels => exact absurd (valid_of_ladder hl) hv
 
 /-- The levels of a valid shape each query and grind at most `16` bits per fold. -/
-theorem levels_ok {shape : Shape} {levels : List Level}
-    (hf : LadderFacts shape levels) {B : ℕ} (hB : 16 ≤ B) :
+theorem levels_ok {n : Nat} {levels : List Level}
+    (hf : LadderFacts n levels) {B : ℕ} (hB : 16 ≤ B) :
     ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B := fun l hl ↦ by
   have := hf.level_bounds l hl
   omega
 
 /-- **The program's moves**: every proof of work has at most `B ≥ Whir.queryGrindingBits` bits,
 and a challenge follows it. -/
-theorem moves_pcsProgramI {B : ℕ} (hB : grindCap ≤ B) (shape : Shape) :
-    Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramI shape) := by
-  by_cases hv : shape.Valid
+theorem moves_pcsProgramI {B : ℕ} (hB : Sound.grindCap ≤ B) (n : Nat) :
+    Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramI n) := by
+  by_cases hv : ValidSize n
   · obtain ⟨levels, hc, hf⟩ := ladder_facts hv
     rw [← pcsProgramI_eq hc]
-    exact moves_pcsProgramOn hB shape levels (levels_ok hf (by
-      have : 16 ≤ grindCap := by decide
+    exact moves_pcsProgramOn hB n levels (levels_ok hf (by
+      have : 16 ≤ Sound.grindCap := by decide
       omega))
   · unfold pcsProgramI
     rw [ladder_getD_of_not_valid hv]
-    exact moves_pcsProgramOn hB shape [] (by simp)
+    exact moves_pcsProgramOn hB n [] (by simp)
 
 /-! ## Runs of prover moves -/
 
@@ -197,7 +203,7 @@ def IsMoveEv : Ev → Prop
 /-- **A run of prover moves keeps the doom of a specification.** -/
 theorem Protocol.Compile.Spec.D_of_moves {α : Type} {p : VerifierProgram α}
     {Pre : List Ev → Prop} {Post : α → List Ev → Prop} {εmax L T : ENNReal}
-    (S : Spec p Pre Post εmax L T) {h₀ l : List Ev} (hl : p.Reach h₀ l)
+    (S : Compile.Spec p Pre Post εmax L T) {h₀ l : List Ev} (hl : p.Reach h₀ l)
     (hm : ∀ e ∈ l, IsMoveEv e) (hD : S.D h₀ []) : S.D h₀ l := by
   induction hl with
   | nil => exact hD
@@ -229,14 +235,14 @@ theorem after_readScalars_bind' {β : Type} (k : List E → VerifierProgram β) 
   subst hn
   exact after_readScalars_bind k xs rest
 
-variable (shape : Shape)
+variable (shape : Nat)
 
 /-- The program of an opening, its statement's part in the open. -/
 theorem pcsProgramOn_eq (levels : List Level) :
     pcsProgramOn shape levels =
       .commit (rootHeight shape) (2 ^ laneBits)
-        ((readScalars shape.n).bind fun point ↦ .read fun value ↦
-          (verifyWhirG levels shape.n point value).bind fun _ ↦ VerifierProgram.ret true) := by
+        ((readScalars shape).bind fun point ↦ .read fun value ↦
+          (verifyWhirG levels shape point value).bind fun _ ↦ VerifierProgram.ret true) := by
   simp only [pcsProgramOn, rootReads, bind_eq, readCommitment, readScalar,
     VerifierProgram.bind, VerifierProgram.bind_assoc]
 
@@ -249,9 +255,9 @@ theorem rootHistory_eq_concat (W₀ : Word) (point : List E) (value : E) :
 
 /-- **Past the root history of a statement, the program is the opening on it.** -/
 theorem after_rootHistory_append (levels : List Level) (W₀ : Word) (point : List E) (value : E)
-    (hpoint : point.length = shape.n) (rest : List Ev) :
+    (hpoint : point.length = shape) (rest : List Ev) :
     (pcsProgramOn shape levels).after (rootHistory shape W₀ point value ++ rest) =
-      ((verifyWhirG levels shape.n point value).bind fun _ ↦
+      ((verifyWhirG levels shape point value).bind fun _ ↦
         VerifierProgram.ret true).after rest := by
   have hl : rootHistory shape W₀ point value ++ rest =
       Ev.commit (rootHeight shape) (2 ^ laneBits) W₀ ::
@@ -265,7 +271,7 @@ theorem after_rootHistory_append (levels : List Level) (W₀ : Word) (point : Li
 /-- **A root history is a run of the program**, for a well-shaped word. -/
 theorem reachable_rootHistory (levels : List Level) (W₀ : Word)
     (hW : WellShaped (2 ^ laneBits) W₀) (point : List E) (value : E)
-    (hpoint : point.length = shape.n) :
+    (hpoint : point.length = shape) :
     (pcsProgramOn shape levels).Reachable (rootHistory shape W₀ point value) := by
   have ha := after_rootHistory_append shape levels W₀ point value hpoint []
   rw [List.append_nil, after_nil] at ha
@@ -293,32 +299,33 @@ theorem grindBits_le_of_reachable_pcs {h : List Ev} (hr : (pcsProgramI shape).Re
 
 /-- **The certificate's bound, as the engine reads it**: with the grind's discount capped at `64`
 bits. -/
-theorem pcsCert_bound_min (hv : shape.Valid) (h : List Ev) :
+theorem pcsCert_bound_min (hv : ValidSize shape) (h : List Ev) :
     (2 : ENNReal)⁻¹ ^ min (grindBits h) 64 * (pcsCert shape hv).ε h ≤ pcsEps := by
   by_cases hr : (pcsProgramI shape).Reachable h
   · rw [min_eq_left (grindBits_le_of_reachable_pcs hr)]
     exact pcsCert_bound hv h
-  · change (2 : ENNReal)⁻¹ ^ min (grindBits h) 64 * Spec.certε _ h ≤ pcsEps
-    simp only [Spec.certε, hr, false_and, ↓reduceIte, mul_zero, zero_le]
+  · change (2 : ENNReal)⁻¹ ^ min (grindBits h) 64 * Compile.Spec.certε _ h ≤ pcsEps
+    simp only [Compile.Spec.certε, hr, false_and, ↓reduceIte, mul_zero, zero_le]
 
 /-- A consequence of a specification has its doom. -/
 theorem mono_D {P : VerifierProgram Bool} {Pre Pre' : List Ev → Prop} {Post Post' : Bool → List Ev → Prop}
-    {εmax εmax' L L' T T' : ENNReal} (S : Spec P Pre Post εmax L T) (hPre : ∀ h, Pre' h → Pre h)
+    {εmax εmax' L L' T T' : ENNReal} (S : Compile.Spec P Pre Post εmax L T)
+    (hPre : ∀ h, Pre' h → Pre h)
     (hPost : ∀ a h, Post a h → Post' a h) (hε : εmax ≤ εmax') (hL : L ≤ L') (hT : T' ≤ T) :
     (S.mono hPre hPost hε hL hT).D = S.D := rfl
 
 /-- A run of prover moves from the start keeps the doom of a certificate's specification. -/
 theorem certD_of_moves {P : VerifierProgram Bool} {G : List Ev → Prop} {εmax L : ENNReal}
-    (S : Spec P (fun _ ↦ False) (fun b h ↦ b = false ∨ G h) εmax L 0) {l : List Ev}
+    (S : Compile.Spec P (fun _ ↦ False) (fun b h ↦ b = false ∨ G h) εmax L 0) {l : List Ev}
     (hS : S.D [] []) (hr : P.Reachable l) (hm : ∀ e ∈ l, IsMoveEv e) : S.toCertG.D l :=
   Spec.D_of_moves S (reach_nil_iff.2 hr) hm hS
 
 /-- **Doom holds after the statement**, whatever it is: the root history of a well-shaped word
 and points of `n` coordinates is doomed. -/
-theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
-    (point : List E) (value : E) (hpoint : point.length = shape.n) :
+theorem pcsCert_D_root (hv : ValidSize shape) (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
+    (point : List E) (value : E) (hpoint : point.length = shape) :
     (pcsCert shape hv).D (rootHistory shape W₀ point value) := by
-  have hr := reachable_rootHistory shape ((ladder shape.n shape.logInvRate).getD []) W₀ hW point
+  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape).getD []) W₀ hW point
     value hpoint
   refine certD_of_moves (pcsSpecF shape hv) ?_ hr (isMoveEv_rootHistory shape W₀ point value)
   have hD : (pcsSpecF shape hv).D = (pcsSpec0 shape hv).D := mono_D _ _ _ _ _ _
@@ -328,23 +335,23 @@ theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped (2 ^ la
 /-- **A root history is a root of the program**: reachable, a boundary with no grind, and the
 program after it is the opening on the levels of the shape's ladder. -/
 theorem rooted_rootHistory (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
-    (point : List E) (value : E) (hpoint : point.length = shape.n) :
+    (point : List E) (value : E) (hpoint : point.length = shape) :
     (pcsProgramI shape).Reachable (rootHistory shape W₀ point value) ∧
-      Boundary (rootHistory shape W₀ point value) ∧
+      Compile.Boundary (rootHistory shape W₀ point value) ∧
       grindBits (rootHistory shape W₀ point value) = 0 ∧
       (pcsProgramI shape).after (rootHistory shape W₀ point value) =
-        some ((verifyWhirG ((ladder shape.n shape.logInvRate).getD []) shape.n point
+        some ((verifyWhirG ((Spec.LeanPcs.ladder shape).getD []) shape point
           value).bind fun _ ↦ VerifierProgram.ret true) := by
-  have hr := reachable_rootHistory shape ((ladder shape.n shape.logInvRate).getD []) W₀ hW point
+  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape).getD []) W₀ hW point
     value hpoint
-  have ha := after_rootHistory_append shape ((ladder shape.n shape.logInvRate).getD []) W₀ point
+  have ha := after_rootHistory_append shape ((Spec.LeanPcs.ladder shape).getD []) W₀ point
     value hpoint []
   rw [List.append_nil, after_nil] at ha
   refine ⟨hr, ?_, ?_, ha⟩
   · rw [rootHistory_eq_concat]
-    exact Rom.boundary_append_read _ _
+    exact Compile.Rom.boundary_append_read _ _
   · rw [rootHistory_eq_concat]
-    exact Rom.grindBits_append_read _ _
+    exact Compile.Rom.grindBits_append_read _ _
 
 end
 end LeanPcs

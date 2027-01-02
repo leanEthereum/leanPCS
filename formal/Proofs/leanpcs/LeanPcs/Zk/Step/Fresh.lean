@@ -1,8 +1,8 @@
 module
 
 public import LeanPcs.Zk.Hybrids
-public import LeanPcs.Common.Keccak
-public import LeanPcs.Common.TwoHash.Indiff.Support
+public import LeanPcs.Sponge320
+public import Common.TwoHash.Indiff.Support
 
 /-!
 # The oracles of the Merkle-lazy game, a call at a time
@@ -28,8 +28,9 @@ the forward calls of `π` and the coins, is `LeanPcs.Zk.Masked.Step.LazyRun`'s.
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  Common LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -86,7 +87,7 @@ theorem runS_hash (data : Bytes) (s : RomSim) (c : RomCache) :
 theorem runS_permQuery (q : Common.PermutationQuery KeccakState) (s : RomSim) (c : RomCache) :
     runS (liftM (LSpec.query (.inl (.inr (.inr q))))) s c =
       (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$>
-        simStep (Rpm.mapQ state320Equiv q) s c := by
+        simStep (LeanVM.RpmVcv.mapQ state320Equiv q) s c := by
   rw [runS_query]
   simp only [lazyImpl, plainBase, toRSpec, StateT.run_mk, simulateQ_map, simulateQ_query,
     OracleQuery.input_query, OracleQuery.cont_query, id_map, Common.advImpl2, StateT.run_map]
@@ -449,9 +450,9 @@ theorem forwardLookup_cons_self (edges : Common.PermutationEdges Common.KState32
 /-- The bytes of the zero lane are zero. -/
 theorem wordBytes_zero_getD (k : Nat) : (wordBytes 0).getD k 0 = 0 := by
   rcases Nat.lt_or_ge k 8 with hk | hk
-  · rw [wordBytes_getD _ _ hk]
+  · rw [LeanVM.RpmVcv.wordBytes_getD _ _ hk]
     simp
-  · rw [List.getD_eq_default _ _ (by rw [wordBytes_len]; exact hk)]
+  · rw [List.getD_eq_default _ _ (by rw [LeanVM.RpmVcv.wordBytes_len]; exact hk)]
 
 /-- A natural number over a power of two, as a real. -/
 theorem natCast_div_two_pow (a b : ℕ) :

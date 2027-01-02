@@ -24,7 +24,7 @@ completeness experiment of the same commitment and point bounds.
 
 For `k` openings, each is matched to `honestOpeningGame` (the run before its commitment as `pre`,
 between its commitment and its point as `mid`, …) and the bounds add (`Pr_run_exists_lt_le`).
-The verdict is `Spec.LeanPcs.verifyWith` on the commitment, `Committed.claimAt` and the proof; a frame's
+The verdict is `Spec.LeanPcs.verifyWith` on `Committed.claimAt` and the proof; a frame's
 `verifyBytesWith` on the claim's bytes is it once the bytes decode to that claim.
 
 `honest_extracted`: **an honest commitment extracts to its words** (the setups' commitments). In a
@@ -49,7 +49,9 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Field
 open Security.Frame (recorded)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)
@@ -78,29 +80,29 @@ theorem queryCostWithin_bind_pure {Q' : Type} {A : Q' → Type} {α β : Type} (
 
 section Opening
 
-variable {β γ δ ε : Type} (shape : Spec.LeanPcs.Shape) (pre : Rpm.Comp β)
-  (words : β → Vector K (2 ^ shape.n))
-  (mid : β → Spec.LeanPcs.Commitment → Rpm.Comp (γ × Vector E shape.n))
+variable {β γ δ ε : Type} (n : Nat) (pre : Rpm.Comp β)
+  (words : β → Vector K (2 ^ n))
+  (mid : β → Spec.LeanPcs.Commitment → Rpm.Comp (γ × Vector E n))
   (post : β → γ → Option (List UInt8) → Rpm.Comp δ)
   (after : β → γ → δ → Bool → Rpm.Comp ε)
 
 /-- The verifier on the honest opening, if one was made. -/
-def honestVerdict (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n) :
+def honestVerdict (c : Spec.LeanPcs.Prover.Committed n) (z : Vector E n) :
     Option (List UInt8) → Rpm.Comp Bool
   | none => pure false
-  | some proof => Spec.LeanPcs.verifyWith Rpm.queryPermutation shape c.commitment (c.claimAt z) proof
+  | some proof => Spec.LeanPcs.verifyWith Rpm.queryPermutation n (c.claimAt z) proof
 
 /-- **An honest opening in a protocol's run**: `pre`; the honest commitment to `words b`; `mid`, from
 the commitment, gives a value and the point; the honest opening there; `post`, from the opening;
 the verifier on it; `after`. The outcome is `none` if no commitment was made, else the values and
 the verdict. -/
 def honestOpeningGame : Rpm.Comp (Option (γ × δ × Bool × ε)) :=
-  pre >>= fun b ↦ Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape (words b) >>= fun cm ↦
+  pre >>= fun b ↦ Spec.LeanPcs.Prover.commit Rpm.queryPermutation n (words b) >>= fun cm ↦
     match cm with
     | none => pure none
     | some c =>
       mid b c.commitment >>= fun p ↦ Spec.LeanPcs.Prover.prove Rpm.queryPermutation c p.2 >>= fun pf ↦
-        post b p.1 pf >>= fun d ↦ honestVerdict shape c p.2 pf >>= fun v ↦
+        post b p.1 pf >>= fun d ↦ honestVerdict n c p.2 pf >>= fun v ↦
           after b p.1 d v >>= fun e ↦ pure (some (p.1, d, v, e))
 
 /-- **The opening is rejected**, or none was made. -/
@@ -111,19 +113,7 @@ def OpeningRejected : Option (γ × δ × Bool × ε) → Prop
 /-- **The completeness adversary of the opening**: `pre`, then the words and, from the
 commitment, `mid`'s point. -/
 def completenessAdversary : Security.LeanPcs.CompletenessAdversary :=
-  pre >>= fun b ↦ pure ⟨shape, words b, fun c ↦ Prod.snd <$> mid b c⟩
-
-theorem completenessExperiment_adversary :
-    Security.LeanPcs.completenessExperiment (completenessAdversary shape pre words mid) =
-      pre >>= fun b ↦ Security.LeanPcs.honestOpening shape (words b) (fun c ↦ Prod.snd <$> mid b c) >>=
-        fun o ↦ match o with
-          | none => pure (decide shape.Valid, false)
-          | some (commitment, claim, proof) =>
-            Spec.LeanPcs.verifyWith Rpm.queryPermutation shape commitment claim proof >>= fun acc ↦
-              pure (decide shape.Valid, acc) := by
-  simp only [Security.LeanPcs.completenessExperiment, completenessAdversary, bind_assoc, pure_bind]
-  refine bind_congr fun _ ↦ bind_congr fun o ↦ ?_
-  rcases o with _ | ⟨_, _, _⟩ <;> rfl
+  pre >>= fun b ↦ pure ⟨n, words b, fun c ↦ Prod.snd <$> mid b c⟩
 
 end Opening
 
@@ -131,9 +121,9 @@ end Opening
 
 section OpeningD
 
-variable {β γ δ ε : Type} (shape : β → Spec.LeanPcs.Shape) (pre : Rpm.Comp β)
-  (words : ∀ b, Vector K (2 ^ (shape b).n))
-  (mid : ∀ b, Spec.LeanPcs.Commitment → Rpm.Comp (γ × Vector E (shape b).n))
+variable {β γ δ ε : Type} (shape : β → Nat) (pre : Rpm.Comp β)
+  (words : ∀ b, Vector K (2 ^ shape b))
+  (mid : ∀ b, Spec.LeanPcs.Commitment → Rpm.Comp (γ × Vector E (shape b)))
   (post : β → γ → Option (List UInt8) → Rpm.Comp δ)
   (after : β → γ → δ → Bool → Rpm.Comp ε)
 
@@ -156,21 +146,24 @@ theorem completenessExperiment_adversaryD :
     Security.LeanPcs.completenessExperiment (completenessAdversaryD shape pre words mid) =
       pre >>= fun b ↦ Security.LeanPcs.honestOpening (shape b) (words b) (fun c ↦ Prod.snd <$> mid b c) >>=
         fun o ↦ match o with
-          | none => pure (decide (shape b).Valid, false)
-          | some (commitment, claim, proof) =>
-            Spec.LeanPcs.verifyWith Rpm.queryPermutation (shape b) commitment claim proof >>= fun acc ↦
-              pure (decide (shape b).Valid, acc) := by
+          | none => pure (decide (ValidSize (shape b)), false)
+          | some (claim, proof) =>
+            Spec.LeanPcs.verifyWith Rpm.queryPermutation claim.point.length claim proof >>= fun acc ↦
+              pure (decide (ValidSize (shape b)), acc) := by
   simp only [Security.LeanPcs.completenessExperiment, completenessAdversaryD, bind_assoc, pure_bind]
-  refine bind_congr fun _ ↦ bind_congr fun o ↦ ?_
-  rcases o with _ | ⟨_, _, _⟩ <;> rfl
+  refine bind_congr fun b ↦ bind_congr fun o ↦ ?_
+  rcases o with _ | ⟨claim, proof⟩
+  · rfl
+  · exact Spec.LeanPcs.verifyReadWith_bind_verifyWith Rpm.queryPermutation claim proof rfl
+      fun acc ↦ pure (decide (ValidSize (shape b)), acc)
 
 /-- **The honest proof verifies**: under a permutation `g` that committed `words` and made the opening at `pt`,
 `verifyWith`'s folds succeed. -/
-theorem verifyFolds_honest (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shape} (hs : sh.Valid)
-    (words : Vector K (2 ^ sh.n)) {c : Spec.LeanPcs.Prover.Committed sh}
-    (hc : Spec.LeanPcs.Prover.commit (M := Id) g sh words = some c) (pt : Vector E sh.n) {pf}
-    (hp : (LeanPcs.Complete.proveLog (M := Id) g c pt Spec.Prover.grindTries).1 = some pf) :
-    (Spec.LeanPcs.verifyFoldsWith (M := Id) g sh c.commitment (c.claimAt pt) pf).isSome = true := by
+theorem verifyFolds_honest (g : KeccakState → KeccakState) {n : Nat} (hs : ValidSize n)
+    (words : Vector K (2 ^ n)) {c : Spec.LeanPcs.Prover.Committed n}
+    (hc : Spec.LeanPcs.Prover.commit (M := Id) g n words = some c) (pt : Vector E n) {pf}
+    (hp : (LeanPcs.Complete.proveLog (M := Id) g c pt LeanVM.Prover.grindTries).1 = some pf) :
+    (Spec.LeanPcs.verifyFoldsWith (M := Id) g n (c.claimAt pt) pf).isSome = true := by
   have hprove : Spec.LeanPcs.Prover.prove (M := Id) g c pt = some pf := by
     rw [← LeanPcs.Complete.fst_proveLog]
     exact hp
@@ -179,7 +172,7 @@ theorem verifyFolds_honest (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.
   rfl
 
 /-- **An honest opening is rejected at most as often as in leanPCS's completeness experiment.** -/
-theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid Qpost : ℕ}
+theorem honestOpeningD_le (hv : Always pre fun b ↦ ValidSize (shape b)) {Qpre Qmid Qpost : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hpost : ∀ b g pf, (post b g pf).QueryCostAtMost Rpm.permutationCallCost Qpost)
@@ -195,7 +188,7 @@ theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid
     (by simp; omega) r1 hr1
   have hs : r1.1 ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp pre)).run' []) := by
     rw [StateT.run'_eq, support_map]; exact ⟨r1, hr1, rfl⟩
-  have hvb : (shape r1.1).Valid := mem_support_of_always hv r1.1 (support_simulateQ_run'_subset _ _ _ hs)
+  have hvb : ValidSize (shape r1.1) := mem_support_of_always hv r1.1 (support_simulateQ_run'_subset _ _ _ hs)
   simp only [Security.LeanPcs.honestOpening, Rpm.toOracleComp_bind, bind_assoc,
     LeanPcs.Complete.toOracleComp_commit]
   refine lazy_bind_le _ _ _ _ _ _ fun r2 hr2 ↦ ?_
@@ -215,7 +208,7 @@ theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid
   simp only [bind_map_left]
   refine lazy_bind_le _ _ _ _ _ _ fun r4 hr4 ↦ ?_
   obtain ⟨hx4, hl4⟩ := ext_of_support (qc_simulate (LeanPcs.Complete.qc_proveLog c r3.1.2
-    (by norm_num [Spec.Prover.grindTries]))) _ (by omega) r4 hr4
+    (by norm_num [LeanVM.Prover.grindTries]))) _ (by omega) r4 hr4
   rcases hpf : r4.1.1 with _ | pf
   · refine (prEvent_le_one _).trans (le_of_eq ?_)
     simp [hvb, LeanPcs.Complete.toOracleComp_free_pure]
@@ -230,8 +223,8 @@ theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid
   rw [hz']
   show ¬ r6.1 = false
   have hr6' : r6 ∈ support ((simulateQ Common.lazyRandomPermutationOracles
-      (simulateQ keccakCallsOverQueryPermutation (Spec.LeanPcs.verifyWith callKeccakF1600 (shape r1.1)
-        c.commitment (c.claimAt r3.1.2) pf))).run r5.2) := by
+      (simulateQ LeanVM.keccakCallsOverQueryPermutation (Spec.LeanPcs.verifyWith LeanVM.callKeccakF1600 (shape r1.1)
+        (c.claimAt r3.1.2) pf))).run r5.2) := by
     simpa only [honestVerdict, LeanPcs.Complete.toOracleComp_verifyWith] using hr6
   have hx5 := (ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
     (hpost _ _ _)) _ (by omega) r5 hr5).1
@@ -247,8 +240,7 @@ theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid
   have hv6 := lazy_evalK _ (gOf r6.2) r5.2 r6 hr6' (gOf_agrees _)
   rw [evalK_verifyWith] at hv6
   rw [← hv6]
-  change ¬ (Spec.LeanPcs.verifyFoldsWith (M := Id) (gOf r6.2) (shape r1.1) c.commitment (c.claimAt r3.1.2)
-    pf).isSome = false
+  change ¬ (Spec.LeanPcs.verifyFoldsWith (M := Id) (gOf r6.2) (shape r1.1) (c.claimAt r3.1.2) pf).isSome = false
   rw [verifyFolds_honest (gOf r6.2) hvb (words r1.1) hc r3.1.2 (by rw [hp]; exact hpf)]
   simp
 
@@ -262,7 +254,7 @@ theorem completenessAdversaryD_callsAtMost {Qpre Qmid : ℕ}
 
 /-- **An honest opening whose shape the run chooses is accepted**, however late the verifier reads it: rejected, or
 none made, with probability at most `completenessBound (Qpre + Qmid)`. -/
-theorem honestOpeningD_accepted (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid Qpost : ℕ}
+theorem honestOpeningD_accepted (hv : Always pre fun b ↦ ValidSize (shape b)) {Qpre Qmid Qpost : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hpost : ∀ b g pf, (post b g pf).QueryCostAtMost Rpm.permutationCallCost Qpost)
@@ -277,54 +269,54 @@ end OpeningD
 
 section Opening
 
-variable {β γ δ ε : Type} (shape : Spec.LeanPcs.Shape) (pre : Rpm.Comp β)
-  (words : β → Vector K (2 ^ shape.n))
-  (mid : β → Spec.LeanPcs.Commitment → Rpm.Comp (γ × Vector E shape.n))
+variable {β γ δ ε : Type} (n : Nat) (pre : Rpm.Comp β)
+  (words : β → Vector K (2 ^ n))
+  (mid : β → Spec.LeanPcs.Commitment → Rpm.Comp (γ × Vector E n))
   (post : β → γ → Option (List UInt8) → Rpm.Comp δ)
   (after : β → γ → δ → Bool → Rpm.Comp ε)
 
 /-- `honestOpeningGame` is `honestOpeningGameD` at a constant shape. -/
 theorem honestOpeningGame_eq :
-    honestOpeningGame shape pre words mid post after = honestOpeningGameD (fun _ ↦ shape) pre words mid post after := by
+    honestOpeningGame n pre words mid post after = honestOpeningGameD (fun _ ↦ n) pre words mid post after := by
   unfold honestOpeningGame honestOpeningGameD
   refine bind_congr fun _ ↦ bind_congr fun cm ↦ ?_
   rcases cm with _ | _ <;> rfl
 
 /-- **An honest opening is rejected at most as often as in leanPCS's completeness experiment**: `honestOpeningD_le`
 at a constant shape. -/
-theorem honestOpening_le (hv : shape.Valid) {Qpre Qmid Qpost : ℕ}
+theorem honestOpening_le (hv : ValidSize n) {Qpre Qmid Qpost : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hpost : ∀ b g pf, (post b g pf).QueryCostAtMost Rpm.permutationCallCost Qpost)
     (hQ : Qpre + Qmid + Qpost < 2 ^ 250) :
-    Rpm.Pr (Rpm.run (honestOpeningGame shape pre words mid post after)) OpeningRejected ≤
-      Rpm.Pr (Rpm.run (Security.LeanPcs.completenessExperiment (completenessAdversary shape pre words mid)))
+    Rpm.Pr (Rpm.run (honestOpeningGame n pre words mid post after)) OpeningRejected ≤
+      Rpm.Pr (Rpm.run (Security.LeanPcs.completenessExperiment (completenessAdversary n pre words mid)))
         (fun o ↦ o.1 = true ∧ o.2 = false) := by
   rw [honestOpeningGame_eq]
-  exact honestOpeningD_le (fun _ ↦ shape) pre words mid post after ((always_true pre).mono fun _ _ ↦ hv) hpre hmid
+  exact honestOpeningD_le (fun _ ↦ n) pre words mid post after ((always_true pre).mono fun _ _ ↦ hv) hpre hmid
     hpost hQ
 
 /-- The completeness adversary makes `pre`'s calls, then `mid`'s. -/
 theorem completenessAdversary_callsAtMost {Qpre Qmid : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid) :
-    (completenessAdversary shape pre words mid).CallsAtMost (Qpre + Qmid) :=
-  completenessAdversaryD_callsAtMost (fun _ ↦ shape) pre words mid hpre hmid
+    (completenessAdversary n pre words mid).CallsAtMost (Qpre + Qmid) :=
+  completenessAdversaryD_callsAtMost (fun _ ↦ n) pre words mid hpre hmid
 
 /-- **An honest opening in a protocol's run is accepted**, however late the verifier reads it: at
 a valid shape, with at most `Qpre` calls before the commitment, `Qmid` between the commitment and
 the point, and `Qpost` between the opening and its verification, it is rejected, or none is made,
 with probability at most leanPCS's `completenessBound (Qpre + Qmid)`. -/
-theorem honestOpening_accepted (hv : shape.Valid) {Qpre Qmid Qpost : ℕ}
+theorem honestOpening_accepted (hv : ValidSize n) {Qpre Qmid Qpost : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hpost : ∀ b g pf, (post b g pf).QueryCostAtMost Rpm.permutationCallCost Qpost)
     (hQ : Qpre + Qmid + Qpost < 2 ^ 250) :
-    Rpm.Pr (Rpm.run (honestOpeningGame shape pre words mid post after)) OpeningRejected ≤
+    Rpm.Pr (Rpm.run (honestOpeningGame n pre words mid post after)) OpeningRejected ≤
       Security.LeanPcs.completenessBound (Qpre + Qmid) :=
-  (honestOpening_le shape pre words mid post after hv hpre hmid hpost hQ).trans
+  (honestOpening_le n pre words mid post after hv hpre hmid hpost hQ).trans
     (LeanPcs.Complete.completeness_holds _ _
-      (completenessAdversary_callsAtMost shape pre words mid hpre hmid))
+      (completenessAdversary_callsAtMost n pre words mid hpre hmid))
 
 end Opening
 
@@ -332,7 +324,7 @@ end Opening
 
 section SZ
 
-open LeanPcs.ZkAlg LeanPcs.Protocol.Whir
+open LeanPcs.ZkAlg LeanPcs.Protocol.Whir LeanVM.Protocol.Whir
 
 /-- The words' extension at a point is that of their table on the cube. -/
 theorem multilinearEval_eq_mleK {n : ℕ} (W : Vector K (2 ^ n)) (p : Fin n → E) :
@@ -417,8 +409,8 @@ theorem prEvent_uniformPoint_le (n k : ℕ) (P : Vector E n → Prop)
 /-- **Two different tables agree at a uniform point** with probability at most `n / |E|`. -/
 theorem prEvent_uniformPoint_eq_le {n : ℕ} {W W' : Vector K (2 ^ n)} (hW : W ≠ W') :
     Pr{let z ← (uniformPoint n).toProbComp}[
-        Spec.Verifier.multilinearEval (W.toList.map ofK) z.toList =
-          Spec.Verifier.multilinearEval (W'.toList.map ofK) z.toList] ≤
+        LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) z.toList =
+          LeanVM.Protocol.Verifier.multilinearEval (W'.toList.map ofK) z.toList] ≤
       (n : ℝ≥0∞) / Fintype.card E :=
   prEvent_uniformPoint_le n n _ (by convert card_multilinearEval_eq_le hW using 4; rw [Vector.toList_ofFn])
 
@@ -454,10 +446,10 @@ theorem Pr_runFrom_liftCoins_bind_le {γ δ : Type} (c : Rpm.Coins γ) (f : γ �
 
 /-- **The honest commitment holds the words it was given**, in a form that shows it. -/
 theorem commit_words {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
-    (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
-    Spec.LeanPcs.Prover.commit π shape w =
-      Option.map (fun c : Spec.LeanPcs.Prover.Committed shape ↦ ⟨w, c.commitment, c.tree⟩) <$>
-        Spec.LeanPcs.Prover.commit π shape w := by
+    (n : Nat) (w : Vector K (2 ^ n)) :
+    Spec.LeanPcs.Prover.commit π n w =
+      Option.map (fun c : Spec.LeanPcs.Prover.Committed n ↦ ⟨w, c.commitment, c.tree⟩) <$>
+        Spec.LeanPcs.Prover.commit π n w := by
   unfold Spec.LeanPcs.Prover.commit
   split
   · simp only [map_bind, map_pure, Option.map_some]
@@ -479,54 +471,58 @@ theorem Pr_run_le_bind {γ δ : Type} (c : Rpm.Comp γ) (f : γ → Rpm.Comp δ)
 
 section Honest
 
-variable {β α : Type} (shape : Spec.LeanPcs.Shape) (pre : Rpm.Comp β)
-  (words : β → Vector K (2 ^ shape.n)) (cont : β → Option Spec.LeanPcs.Commitment → Rpm.Comp α)
+variable {β α : Type} (n : Nat) (pre : Rpm.Comp β)
+  (words : β → Vector K (2 ^ n)) (cont : β → Option Spec.LeanPcs.Commitment → Rpm.Comp α)
 
 /-- **A game with an honest commitment**: `pre`; the honest commitment to `words b`; `cont` on the
 commitment. Its outcome holds `pre`'s value, the commitment (none if the shape has no levels) and
 `cont`'s value. -/
 def honestCommitGame : Rpm.Comp (β × Option Spec.LeanPcs.Commitment × α) :=
-  pre >>= fun b ↦ Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape (words b) >>= fun cm ↦
+  pre >>= fun b ↦ Spec.LeanPcs.Prover.commit Rpm.queryPermutation n (words b) >>= fun cm ↦
     cont b (cm.map (·.commitment)) >>= fun a ↦ pure (b, cm.map (·.commitment), a)
 
 /-- **The honest commitment's words are not extracted**: leanPCS's extractor, from the log, does
 not read the words under the commitment. -/
 def NotExtracted (z : (β × Option Spec.LeanPcs.Commitment × α) × Rpm.Log) : Prop :=
-  ∃ c, z.1.2.1 = some c ∧ LeanPcs.pcsExtractor shape c z.2 ≠ some (words z.1.1)
+  ∃ c, z.1.2.1 = some c ∧ LeanPcs.pcsExtractor n c z.2 ≠ some (words z.1.1)
 
 /-- The honest prover's state, its words those it was given. -/
-def withWords (b : β) (c : Spec.LeanPcs.Prover.Committed shape) : Spec.LeanPcs.Prover.Committed shape :=
+def withWords (b : β) (c : Spec.LeanPcs.Prover.Committed n) : Spec.LeanPcs.Prover.Committed n :=
   ⟨words b, c.commitment, c.tree⟩
 
 /-- The game, keeping the prover's state. -/
-def committedGame : Rpm.Comp (β × Option (Spec.LeanPcs.Prover.Committed shape) × α) :=
-  pre >>= fun b ↦ Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape (words b) >>= fun cm ↦
-    cont b (cm.map (·.commitment)) >>= fun a ↦ pure (b, cm.map (withWords shape words b), a)
+def committedGame : Rpm.Comp (β × Option (Spec.LeanPcs.Prover.Committed n) × α) :=
+  pre >>= fun b ↦ Spec.LeanPcs.Prover.commit Rpm.queryPermutation n (words b) >>= fun cm ↦
+    cont b (cm.map (·.commitment)) >>= fun a ↦ pure (b, cm.map (withWords n words b), a)
 
-/-- The claim of the words at a point. -/
-def claimOf (b : β) (z : Vector E shape.n) : Spec.LeanPcs.PcsClaim shape.n :=
-  ⟨z, Spec.Verifier.multilinearEval ((words b).toList.map ofK) z.toList⟩
+/-- The claim of the words at a point, on `commitment`. -/
+def claimOf (b : β) (commitment : Spec.LeanPcs.Commitment) (z : Vector E n) : Spec.LeanPcs.Claim :=
+  ⟨commitment, z.toList, LeanVM.Protocol.Verifier.multilinearEval ((words b).toList.map ofK) z.toList⟩
+
+theorem length_claimOf (b : β) (commitment : Spec.LeanPcs.Commitment) (z : Vector E n) :
+    (claimOf n words b commitment z).point.length = n := by
+  simp [claimOf]
 
 /-- After the game: a uniform point, the honest opening there, the verifier. -/
-noncomputable def checkOpening (q : β × Option (Spec.LeanPcs.Prover.Committed shape) × α) :
-    Rpm.Comp (Option (Vector E shape.n × Option (List UInt8) × Bool)) :=
+noncomputable def checkOpening (q : β × Option (Spec.LeanPcs.Prover.Committed n) × α) :
+    Rpm.Comp (Option (Vector E n × Option (List UInt8) × Bool)) :=
   match q.2.1 with
   | none => pure none
   | some c =>
-    Rpm.liftCoins (uniformPoint shape.n) >>= fun z ↦
+    Rpm.liftCoins (uniformPoint n) >>= fun z ↦
       Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z >>= fun pf ↦
-        Spec.LeanPcs.verifyWith Rpm.queryPermutation shape c.commitment (claimOf shape words q.1 z)
+        Spec.LeanPcs.verifyWith Rpm.queryPermutation n (claimOf n words q.1 c.commitment z)
           (pf.getD []) >>= fun v ↦ pure (some (z, pf, v))
 
 /-- The game recorded, then the check. -/
-noncomputable def checkGame : Rpm.Comp (((β × Option (Spec.LeanPcs.Prover.Committed shape) × α) × Rpm.Log) ×
-    Option (Vector E shape.n × Option (List UInt8) × Bool)) :=
-  recorded (committedGame shape pre words cont) >>= fun p ↦
-    (fun o ↦ (p, o)) <$> checkOpening shape words p.1
+noncomputable def checkGame : Rpm.Comp (((β × Option (Spec.LeanPcs.Prover.Committed n) × α) × Rpm.Log) ×
+    Option (Vector E n × Option (List UInt8) × Bool)) :=
+  recorded (committedGame n pre words cont) >>= fun p ↦
+    (fun o ↦ (p, o)) <$> checkOpening n words p.1
 
 theorem honestCommitGame_eq :
-    honestCommitGame shape pre words cont =
-      (fun q ↦ (q.1, q.2.1.map (·.commitment), q.2.2)) <$> committedGame shape pre words cont := by
+    honestCommitGame n pre words cont =
+      (fun q ↦ (q.1, q.2.1.map (·.commitment), q.2.2)) <$> committedGame n pre words cont := by
   unfold honestCommitGame committedGame
   simp only [map_bind, map_pure, Option.map_map]
   rfl
@@ -534,42 +530,42 @@ theorem honestCommitGame_eq :
 /-! ### The events of the check -/
 
 /-- The words under the commitment are not extracted, and the check ran. -/
-def CheckNotExtracted (z : ((β × Option (Spec.LeanPcs.Prover.Committed shape) × α) × Rpm.Log) ×
-    Option (Vector E shape.n × Option (List UInt8) × Bool)) : Prop :=
+def CheckNotExtracted (z : ((β × Option (Spec.LeanPcs.Prover.Committed n) × α) × Rpm.Log) ×
+    Option (Vector E n × Option (List UInt8) × Bool)) : Prop :=
   ∃ c t, z.1.1.2.1 = some c ∧ z.2 = some t ∧
-    LeanPcs.pcsExtractor shape c.commitment z.1.2 ≠ some (words z.1.1.1)
+    LeanPcs.pcsExtractor n c.commitment z.1.2 ≠ some (words z.1.1.1)
 
 /-- The honest opening is rejected, or none is made. -/
-def CheckRejected (z : ((β × Option (Spec.LeanPcs.Prover.Committed shape) × α) × Rpm.Log) ×
-    Option (Vector E shape.n × Option (List UInt8) × Bool)) : Prop :=
+def CheckRejected (z : ((β × Option (Spec.LeanPcs.Prover.Committed n) × α) × Rpm.Log) ×
+    Option (Vector E n × Option (List UInt8) × Bool)) : Prop :=
   ∃ t pf v, z.2 = some (t, pf, v) ∧ (pf = none ∨ v = false)
 
 /-- The opening is accepted and its claim does not hold of the extracted words. -/
-def CheckBroken (z : ((β × Option (Spec.LeanPcs.Prover.Committed shape) × α) × Rpm.Log) ×
-    Option (Vector E shape.n × Option (List UInt8) × Bool)) : Prop :=
+def CheckBroken (z : ((β × Option (Spec.LeanPcs.Prover.Committed n) × α) × Rpm.Log) ×
+    Option (Vector E n × Option (List UInt8) × Bool)) : Prop :=
   ∃ c t pf, z.1.1.2.1 = some c ∧ z.2 = some (t, pf, true) ∧
-    ¬ ∃ W, LeanPcs.pcsExtractor shape c.commitment z.1.2 = some W ∧
-      (claimOf shape words z.1.1.1 t).Holds W
+    ¬ ∃ W, LeanPcs.pcsExtractor n c.commitment z.1.2 = some W ∧
+      (claimOf n words z.1.1.1 c.commitment t).Holds W
 
 /-- Other words are extracted, and their extension agrees with the words' at the point. -/
-def CheckCollides (z : ((β × Option (Spec.LeanPcs.Prover.Committed shape) × α) × Rpm.Log) ×
-    Option (Vector E shape.n × Option (List UInt8) × Bool)) : Prop :=
+def CheckCollides (z : ((β × Option (Spec.LeanPcs.Prover.Committed n) × α) × Rpm.Log) ×
+    Option (Vector E n × Option (List UInt8) × Bool)) : Prop :=
   ∃ c t pf v W, z.1.1.2.1 = some c ∧ z.2 = some (t, pf, v) ∧
-    LeanPcs.pcsExtractor shape c.commitment z.1.2 = some W ∧ W ≠ words z.1.1.1 ∧
-      (claimOf shape words z.1.1.1 t).Holds W
+    LeanPcs.pcsExtractor n c.commitment z.1.2 = some W ∧ W ≠ words z.1.1.1 ∧
+      (claimOf n words z.1.1.1 c.commitment t).Holds W
 
 /-- The words not extracted: the opening rejected, a break of extraction, or a collision. -/
-theorem checkNotExtracted_imp (z : ((β × Option (Spec.LeanPcs.Prover.Committed shape) × α) × Rpm.Log) ×
-    Option (Vector E shape.n × Option (List UInt8) × Bool))
-    (h : CheckNotExtracted shape words z) :
-    CheckRejected shape z ∨ CheckBroken shape words z ∨ CheckCollides shape words z := by
+theorem checkNotExtracted_imp (z : ((β × Option (Spec.LeanPcs.Prover.Committed n) × α) × Rpm.Log) ×
+    Option (Vector E n × Option (List UInt8) × Bool))
+    (h : CheckNotExtracted n words z) :
+    CheckRejected n z ∨ CheckBroken n words z ∨ CheckCollides n words z := by
   obtain ⟨c, ⟨t, pf, v⟩, hc, ht, hne⟩ := h
   by_cases hr : pf = none ∨ v = false
   · exact Or.inl ⟨t, pf, v, ht, hr⟩
   have hv : v = true := by simpa using (not_or.mp hr).2
   subst hv
-  by_cases hb : ∃ W, LeanPcs.pcsExtractor shape c.commitment z.1.2 = some W ∧
-      (claimOf shape words z.1.1.1 t).Holds W
+  by_cases hb : ∃ W, LeanPcs.pcsExtractor n c.commitment z.1.2 = some W ∧
+      (claimOf n words z.1.1.1 c.commitment t).Holds W
   · obtain ⟨W, hW, hH⟩ := hb
     exact Or.inr (Or.inr ⟨c, t, pf, true, W, hc, ht, hW, fun he ↦ hne (he ▸ hW), hH⟩)
   · exact Or.inr (Or.inl ⟨c, t, pf, hc, ht, hb⟩)
@@ -577,9 +573,9 @@ theorem checkNotExtracted_imp (z : ((β × Option (Spec.LeanPcs.Prover.Committed
 /-- **The words not extracted, in the game, have at most the probability they have in the
 check.** -/
 theorem Pr_notExtracted_le :
-    Rpm.Pr (Rpm.run (recorded (honestCommitGame shape pre words cont)))
-        (NotExtracted shape words) ≤
-      Rpm.Pr (Rpm.run (checkGame shape pre words cont)) (CheckNotExtracted shape words) := by
+    Rpm.Pr (Rpm.run (recorded (honestCommitGame n pre words cont)))
+        (NotExtracted n words) ≤
+      Rpm.Pr (Rpm.run (checkGame n pre words cont)) (CheckNotExtracted n words) := by
   rw [honestCommitGame_eq, recorded_map, Pr_run_map]
   refine Pr_run_le_bind _ _ _ _ fun p hp E ↦ ?_
   obtain ⟨c0, hc0, hne⟩ := hp
@@ -587,13 +583,13 @@ theorem Pr_notExtracted_le :
   unfold checkOpening
   rw [hc]
   dsimp only
-  have e : (Rpm.liftCoins (uniformPoint shape.n) >>= fun z ↦
+  have e : (Rpm.liftCoins (uniformPoint n) >>= fun z ↦
       Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z >>= fun pf ↦
-        Spec.LeanPcs.verifyWith Rpm.queryPermutation shape c.commitment (claimOf shape words p.1.1 z)
+        Spec.LeanPcs.verifyWith Rpm.queryPermutation n (claimOf n words p.1.1 c.commitment z)
           (pf.getD []) >>= fun v ↦ (pure (some (z, pf, v)) : Rpm.Comp _)) =
-      some <$> (Rpm.liftCoins (uniformPoint shape.n) >>= fun z ↦
+      some <$> (Rpm.liftCoins (uniformPoint n) >>= fun z ↦
         Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z >>= fun pf ↦
-          Spec.LeanPcs.verifyWith Rpm.queryPermutation shape c.commitment (claimOf shape words p.1.1 z)
+          Spec.LeanPcs.verifyWith Rpm.queryPermutation n (claimOf n words p.1.1 c.commitment z)
             (pf.getD []) >>= fun v ↦ pure (z, pf, v)) := by
     simp only [map_bind, map_pure]
   rw [e, runFrom_map, prEvent_map]
@@ -602,21 +598,21 @@ theorem Pr_notExtracted_le :
 /-! ### The opening rejected -/
 
 /-- The point drawn after `cont`, as `honestOpeningGame`'s `mid`. -/
-noncomputable def midOf (b : β) (c : Spec.LeanPcs.Commitment) : Rpm.Comp (α × Vector E shape.n) :=
-  cont b (some c) >>= fun a ↦ (fun z ↦ (a, z)) <$> Rpm.liftCoins (uniformPoint shape.n)
+noncomputable def midOf (b : β) (c : Spec.LeanPcs.Commitment) : Rpm.Comp (α × Vector E n) :=
+  cont b (some c) >>= fun a ↦ (fun z ↦ (a, z)) <$> Rpm.liftCoins (uniformPoint n)
 
 /-- **The check's opening is rejected at most as often as an honest opening in a run.** -/
 theorem Pr_checkRejected_le :
-    Rpm.Pr (Rpm.run (checkGame shape pre words cont)) (CheckRejected shape) ≤
-      Rpm.Pr (Rpm.run (honestOpeningGame shape pre words (midOf shape cont)
+    Rpm.Pr (Rpm.run (checkGame n pre words cont)) (CheckRejected n) ≤
+      Rpm.Pr (Rpm.run (honestOpeningGame n pre words (midOf n cont)
         (fun _ _ _ ↦ (pure () : Rpm.Comp Unit)) (fun _ _ _ _ ↦ (pure () : Rpm.Comp Unit))))
         OpeningRejected := by
-  have e : Prod.snd <$> checkGame shape pre words cont =
-      committedGame shape pre words cont >>= checkOpening shape words := by
+  have e : Prod.snd <$> checkGame n pre words cont =
+      committedGame n pre words cont >>= checkOpening n words := by
     rw [checkGame, map_bind]
     simp only [Functor.map_map, id_map']
-    conv_rhs => rw [← fst_recorded (committedGame shape pre words cont), bind_map_left]
-  have h1 := Pr_run_map Prod.snd (checkGame shape pre words cont)
+    conv_rhs => rw [← fst_recorded (committedGame n pre words cont), bind_map_left]
+  have h1 := Pr_run_map Prod.snd (checkGame n pre words cont)
     (fun o ↦ ∃ t pf v, o = some (t, pf, v) ∧ (pf = none ∨ v = false))
   rw [e] at h1
   refine le_of_eq_of_le (h1.symm.trans rfl) (Pr_run_le_of_runFrom _ _ _ _ ?_)
@@ -648,27 +644,28 @@ theorem Pr_checkRejected_le :
 
 /-- **The extraction adversary**: it commits when the game ends to the honest commitment, then
 opens it at a uniform point with the honest prover. -/
-noncomputable def commitAtEnd (q : β × Option (Spec.LeanPcs.Prover.Committed shape) × α) :
+noncomputable def commitAtEnd (q : β × Option (Spec.LeanPcs.Prover.Committed n) × α) :
     Security.LeanPcs.CommitmentAndOpening :=
   match q.2.1 with
-  | none => ⟨0, default, pure (⟨#v[], 0⟩, [])⟩
-  | some c => ⟨shape.n, c.commitment, Rpm.liftCoins (uniformPoint shape.n) >>= fun z ↦
+  | none => ⟨0, default, pure (⟨default, [], 0⟩, [])⟩
+  | some c => ⟨n, c.commitment, Rpm.liftCoins (uniformPoint n) >>= fun z ↦
       Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z >>= fun pf ↦
-        pure (claimOf shape words q.1 z, pf.getD [])⟩
+        pure (claimOf n words q.1 c.commitment z, pf.getD [])⟩
 
 /-- The extraction adversary of the game. -/
 noncomputable def honestAdversary : Security.LeanPcs.ExtractionAdversary :=
-  commitAtEnd shape words <$> committedGame shape pre words cont
+  commitAtEnd n words <$> committedGame n pre words cont
 
 /-- **The check's break is a break of extraction by `honestAdversary`.** -/
 theorem Pr_checkBroken_le :
-    Rpm.Pr (Rpm.run (checkGame shape pre words cont)) (CheckBroken shape words) ≤
-      Rpm.Pr (Rpm.run (Security.LeanPcs.extractionExperiment shape.logInvRate
-        (honestAdversary shape pre words cont))) (Security.LeanPcs.BreaksExtraction LeanPcs.pcsExtractor) := by
+    Rpm.Pr (Rpm.run (checkGame n pre words cont)) (CheckBroken n words) ≤
+      Rpm.Pr (Rpm.run (Security.LeanPcs.extractionExperiment
+        (honestAdversary n pre words cont))) (Security.LeanPcs.BreaksExtraction LeanPcs.pcsExtractor) := by
   refine Pr_run_le_of_runFrom _ _ _ _ ?_
-  unfold Security.LeanPcs.extractionExperiment honestAdversary checkGame
-  rw [show ((commitAtEnd shape words <$> committedGame shape pre words cont).interp
-    Rpm.recordQuery).run [] = recorded (commitAtEnd shape words <$> committedGame shape pre words
+  rw [LeanPcs.extractionExperiment_eq_verifyWith]
+  unfold honestAdversary checkGame
+  rw [show ((commitAtEnd n words <$> committedGame n pre words cont).interp
+    Rpm.recordQuery).run [] = recorded (commitAtEnd n words <$> committedGame n pre words
       cont) from rfl, recorded_map, bind_map_left]
   refine Pr_runFrom_bind_mono _ _ _ _ _ (fun p E ↦ ?_) []
   rw [Pr_runFrom_map]
@@ -680,12 +677,12 @@ theorem Pr_checkBroken_le :
   · unfold checkOpening commitAtEnd
     rw [hc]
     dsimp only
-    simp only [bind_assoc, pure_bind]
+    simp only [bind_assoc, pure_bind, length_claimOf]
     refine Pr_runFrom_bind_mono _ _ _ _ _ (fun z E ↦ ?_) E
     refine Pr_runFrom_bind_mono _ _ _ _ _ (fun pf E ↦ ?_) E
     refine Pr_runFrom_bind_mono _ _ _ _ _ (fun v E ↦ ?_) E
     by_cases hb : Security.LeanPcs.BreaksExtraction LeanPcs.pcsExtractor
-        ⟨⟨shape.n, shape.logInvRate⟩, c.commitment, p.2, claimOf shape words p.1.1 z, pf.getD [], v⟩
+        ⟨n, c.commitment, p.2, claimOf n words p.1.1 c.commitment z, pf.getD [], v⟩
     · rw [Pr_runFrom_pure_of E hb]
       exact prEvent_le_one _
     · refine le_of_eq_of_le (Pr_runFrom_pure_of_not E ?_) zero_le
@@ -693,33 +690,33 @@ theorem Pr_checkBroken_le :
       rw [hc] at hc'
       cases hc'
       cases ht
-      exact hb ⟨rfl, hno⟩
+      exact hb ⟨rfl, rfl, length_claimOf n words _ _ _, hno⟩
 
 /-- The honest commitment makes at most `2^40` calls. -/
-theorem commit_cost (w : Vector K (2 ^ shape.n)) :
-    (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape w).QueryCostAtMost Rpm.permutationCallCost
+theorem commit_cost (w : Vector K (2 ^ n)) :
+    (Spec.LeanPcs.Prover.commit Rpm.queryPermutation n w).QueryCostAtMost Rpm.permutationCallCost
       (2 ^ 40) := by
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.Complete.toOracleComp_commit]
   exact qc_simulate (LeanPcs.Complete.qc_commit _ _)
 
 /-- The honest opening makes at most `2^60` calls. -/
-theorem prove_cost (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n) :
+theorem prove_cost (c : Spec.LeanPcs.Prover.Committed n) (z : Vector E n) :
     (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost
       (2 ^ 60) := by
   rw [← LeanPcs.Complete.fst_proveLog, LeanPcs.queryCostAtMost_map,
     Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.Complete.toOracleComp_proveLog]
-  exact qc_simulate (LeanPcs.Complete.qc_proveLog _ _ (by norm_num [Spec.Prover.grindTries]))
+  exact qc_simulate (LeanPcs.Complete.qc_proveLog _ _ (by norm_num [LeanVM.Prover.grindTries]))
 
 /-- **The extraction adversary's calls**: `pre`'s, the commitment's (at most `Ccommit`), `cont`'s and the opening's
 (at most `Copen`). -/
 theorem honestAdversary_callsAtMost_of {Qpre Qcont Ccommit Copen : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hcont : ∀ b c, (cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont)
-    (hcommit : ∀ b, (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape (words b)).QueryCostAtMost
+    (hcommit : ∀ b, (Spec.LeanPcs.Prover.commit Rpm.queryPermutation n (words b)).QueryCostAtMost
       Rpm.permutationCallCost Ccommit)
-    (hprove : ∀ (c : Spec.LeanPcs.Prover.Committed shape) z,
+    (hprove : ∀ (c : Spec.LeanPcs.Prover.Committed n) z,
       (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost Copen) :
-    (honestAdversary shape pre words cont).CallsAtMost (Qpre + (Ccommit + (Qcont + Copen))) := by
+    (honestAdversary n pre words cont).CallsAtMost (Qpre + (Ccommit + (Qcont + Copen))) := by
   rw [Security.LeanPcs.ExtractionAdversary.CallsAtMost, LeanPcs.queryCostWithin_iff, honestAdversary,
     bind_map_left]
   simp only [committedGame, bind_assoc, pure_bind]
@@ -738,8 +735,8 @@ theorem honestAdversary_callsAtMost_of {Qpre Qcont Ccommit Copen : ℕ}
 /-- **Other words agree with the words at the uniform point** with probability at most
 `n / 2^192`. -/
 theorem Pr_checkCollides_le :
-    Rpm.Pr (Rpm.run (checkGame shape pre words cont)) (CheckCollides shape words) ≤
-      (shape.n : ℚ) / 2 ^ 192 := by
+    Rpm.Pr (Rpm.run (checkGame n pre words cont)) (CheckCollides n words) ≤
+      (n : ℚ) / 2 ^ 192 := by
   rw [Rpm.Pr_run_le_iff _ _ (by positivity), Rpm.ofReal_ratCast_div_two_pow,
     Rpm.ofReal_ratCast_natCast]
   rw [← runFrom_nil, checkGame, runFrom_bind]
@@ -754,8 +751,8 @@ theorem Pr_checkCollides_le :
   rw [hc]
   dsimp only
   refine (Pr_runFrom_liftCoins_bind_le _ _ _ (fun z ↦ ∃ W,
-    LeanPcs.pcsExtractor shape c.commitment r.1.2 = some W ∧ W ≠ words r.1.1.1 ∧
-      (claimOf shape words r.1.1.1 z).Holds W) _ fun z E' hz ↦ ?_).trans ?_
+    LeanPcs.pcsExtractor n c.commitment r.1.2 = some W ∧ W ≠ words r.1.1.1 ∧
+      (claimOf n words r.1.1.1 c.commitment z).Holds W) _ fun z E' hz ↦ ?_).trans ?_
   · refine Pr_runFrom_bind_eq_zero _ _ _ (fun pf E ↦ ?_) E'
     refine Pr_runFrom_bind_eq_zero _ _ _ (fun v E ↦ ?_) E
     refine Pr_runFrom_pure_of_not E ?_
@@ -764,7 +761,7 @@ theorem Pr_checkCollides_le :
     cases hc'
     cases ht
     exact hz ⟨W, hW, hne, hH⟩
-  · rcases hW : LeanPcs.pcsExtractor shape c.commitment r.1.2 with _ | W
+  · rcases hW : LeanPcs.pcsExtractor n c.commitment r.1.2 with _ | W
     · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun z ⟨W, h, _⟩ ↦ by cases h) zero_le
     by_cases hne : W = words r.1.1.1
     · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun z ⟨W', h, hne', _⟩ ↦ ?_) zero_le
@@ -772,7 +769,7 @@ theorem Pr_checkCollides_le :
       exact hne' hne
     refine (prEvent_mono _ _ _ fun z ⟨W', h, _, hH⟩ ↦ ?_).trans
       ((prEvent_uniformPoint_eq_le hne).trans (le_of_eq ?_))
-    · rw [Spec.Field.E.card, ENNReal.div_eq_inv_mul, mul_comm, Nat.cast_pow, Nat.cast_ofNat, ENNReal.inv_pow]
+    · rw [LeanVM.Parameters.E.card, ENNReal.div_eq_inv_mul, mul_comm, Nat.cast_pow, Nat.cast_ofNat, ENNReal.inv_pow]
     · cases h
       exact hH
 
@@ -783,49 +780,49 @@ honest commitment to `words b` at a valid shape and `Qcont` after it, the commit
 and an honest opening within `Copen`, leanPCS's extractor, from the game's log, does not read the words
 under the commitment with probability at most
 `completenessBound (Qpre + Qcont) + extractionBound (Qpre + Ccommit + Qcont + Copen) + n / 2^192`. -/
-theorem honest_extracted_of (hv : shape.Valid) {Qpre Qcont Ccommit Copen : ℕ}
+theorem honest_extracted_of (hv : ValidSize n) {Qpre Qcont Ccommit Copen : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hcont : ∀ b c, (cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont)
-    (hcommit : ∀ b, (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape (words b)).QueryCostAtMost
+    (hcommit : ∀ b, (Spec.LeanPcs.Prover.commit Rpm.queryPermutation n (words b)).QueryCostAtMost
       Rpm.permutationCallCost Ccommit)
-    (hprove : ∀ (c : Spec.LeanPcs.Prover.Committed shape) z,
+    (hprove : ∀ (c : Spec.LeanPcs.Prover.Committed n) z,
       (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost Copen)
     (hQ : Qpre + Qcont < 2 ^ 250) :
-    Rpm.Pr (Rpm.run (recorded (honestCommitGame shape pre words cont))) (NotExtracted shape words) ≤
+    Rpm.Pr (Rpm.run (recorded (honestCommitGame n pre words cont))) (NotExtracted n words) ≤
       Security.LeanPcs.completenessBound (Qpre + Qcont) +
-        Security.LeanPcs.extractionBound (Qpre + (Ccommit + (Qcont + Copen))) + (shape.n : ℚ) / 2 ^ 192 := by
-  have hmid : ∀ b c, (midOf shape cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont :=
+        Security.LeanPcs.extractionBound (Qpre + (Ccommit + (Qcont + Copen))) + (n : ℚ) / 2 ^ 192 := by
+  have hmid : ∀ b c, (midOf n cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont :=
     fun b c ↦ by
       rw [show Qcont = Qcont + 0 from rfl]
       refine LeanPcs.Complete.free_bind _ (hcont _ _) fun a ↦ ?_
       rw [map_eq_bind_pure_comp]
       exact LeanPcs.Complete.liftCoins_bind _ (fun _ ↦ rfl) _ _ _ fun _ ↦ trivial
-  calc _ ≤ _ := Pr_notExtracted_le shape pre words cont
-    _ ≤ Rpm.Pr (Rpm.run (checkGame shape pre words cont)) (fun z ↦
-          (CheckRejected shape z ∨ CheckBroken shape words z) ∨ CheckCollides shape words z) :=
-        Pr_run_mono _ fun z h ↦ (checkNotExtracted_imp shape words z h).elim
+  calc _ ≤ _ := Pr_notExtracted_le n pre words cont
+    _ ≤ Rpm.Pr (Rpm.run (checkGame n pre words cont)) (fun z ↦
+          (CheckRejected n z ∨ CheckBroken n words z) ∨ CheckCollides n words z) :=
+        Pr_run_mono _ fun z h ↦ (checkNotExtracted_imp n words z h).elim
           (fun h ↦ Or.inl (Or.inl h)) fun h ↦ h.elim (fun h ↦ Or.inl (Or.inr h)) Or.inr
     _ ≤ _ := (Pr_run_or_le _ _ _).trans (add_le_add (Pr_run_or_le _ _ _) le_rfl)
     _ ≤ _ := by
-      refine add_le_add (add_le_add ?_ ?_) (Pr_checkCollides_le shape pre words cont)
-      · exact (Pr_checkRejected_le shape pre words cont).trans
-          (honestOpening_accepted shape pre words (midOf shape cont) _ _ hv hpre hmid
+      refine add_le_add (add_le_add ?_ ?_) (Pr_checkCollides_le n pre words cont)
+      · exact (Pr_checkRejected_le n pre words cont).trans
+          (honestOpening_accepted n pre words (midOf n cont) _ _ hv hpre hmid
             (Qpost := 0) (fun _ _ _ ↦ trivial) (by omega))
-      · exact (Pr_checkBroken_le shape pre words cont).trans
-          (LeanPcs.extraction_holds _ _ _
-            (honestAdversary_callsAtMost_of shape pre words cont hpre hcont hcommit hprove))
+      · exact (Pr_checkBroken_le n pre words cont).trans
+          (LeanPcs.extraction_holds _ _
+            (honestAdversary_callsAtMost_of n pre words cont hpre hcont hcommit hprove))
 
 /-- **An honest commitment extracts to its words** (`honest_extracted_of` at the commitment's `2^40` calls and the
 opening's `2^60`): with probability at most
 `completenessBound (Qpre + Qcont) + extractionBound (Qpre + 2^40 + Qcont + 2^60) + n / 2^192`. -/
-theorem honest_extracted (hv : shape.Valid) {Qpre Qcont : ℕ}
+theorem honest_extracted (hv : ValidSize n) {Qpre Qcont : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hcont : ∀ b c, (cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont)
     (hQ : Qpre + Qcont < 2 ^ 250) :
-    Rpm.Pr (Rpm.run (recorded (honestCommitGame shape pre words cont))) (NotExtracted shape words) ≤
+    Rpm.Pr (Rpm.run (recorded (honestCommitGame n pre words cont))) (NotExtracted n words) ≤
       Security.LeanPcs.completenessBound (Qpre + Qcont) +
-        Security.LeanPcs.extractionBound (Qpre + (2 ^ 40 + (Qcont + 2 ^ 60))) + (shape.n : ℚ) / 2 ^ 192 :=
-  honest_extracted_of shape pre words cont hv hpre hcont (fun _ ↦ commit_cost shape _) (prove_cost shape) hQ
+        Security.LeanPcs.extractionBound (Qpre + (2 ^ 40 + (Qcont + 2 ^ 60))) + (n : ℚ) / 2 ^ 192 :=
+  honest_extracted_of n pre words cont hv hpre hcont (fun _ ↦ commit_cost n _) (prove_cost n) hQ
 
 end Honest
 

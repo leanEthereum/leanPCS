@@ -18,7 +18,7 @@ their commitments, their values and their weights (`weightAtE`) at points of at 
 
 namespace Pi1.Hazard
 
-open Spec.Field Spec Spec.Pi1 Pi1.Sound.Code LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code LeanPcs.Field
 
 /-- **`combineAll` on `E`**: one claim a commitment that has relations. -/
 def combineAllE (rels : List (Relation E)) (rho : E) : List (Commitment × Combined E) :=
@@ -96,11 +96,6 @@ theorem batchEndE_congr {layouts : List (Commitment × StackLayout)} {n : Nat}
 
 theorem length_append_toArray (a : Array E) (l : List E) : (a ++ l.toArray).toList.length = a.size + l.length := by
   simp
-
-theorem pairStepE_size (acc : Array E × Array E × E) (rz : List E × E) :
-    (pairStepE acc rz).1.size = acc.1.size + 2 := by
-  obtain ⟨point, ch, cl⟩ := acc
-  simp [pairStepE]
 
 /-- **The paired sumcheck's point** has at most its variables. -/
 theorem sumcheckPairsE_length (claim : E) (vars : Nat) (rounds : List (List E × E)) :

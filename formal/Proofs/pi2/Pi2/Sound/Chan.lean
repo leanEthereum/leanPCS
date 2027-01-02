@@ -17,7 +17,7 @@ a channel is a chain of hashes (`chainWith`, its rates) over the segments of the
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi2
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec.Pi2
 
 section Chan
 

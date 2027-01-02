@@ -25,11 +25,13 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
-  Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash
+  LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (chain)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -53,8 +55,8 @@ def tDataAtG (statement : Statement) (cols : Columns) (alpha : E) : Option TData
   tableData np qd.1 qd.2 hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
 
 /-- `prefixWith` at an index and cells. -/
-def prefixG (cells : Array K) : m (Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩) × Columns) := do
-  let idx ← Prover.commitH H ⟨index.vars, Spec.Frame.logInvRate⟩ (toWords index.vars index.table)
+def prefixG (cells : Array K) : m (Option (Prover.Committed index.vars) × Columns) := do
+  let idx ← Prover.commitH H index.vars (toWords index.vars index.table)
   let padding ← lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding
     (3 * (2 ^ index.circuit.logRows - index.circuit.usedRows)))
   return (idx, columnsG index cells padding.toArray)
@@ -68,14 +70,14 @@ def claimsG (statement : Statement) (indexCom wCom tCom : Commitment) (chain : C
   return (revealed, r)
 
 /-- `indexOpenWith` at an index. -/
-def indexOpenG (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
+def indexOpenG (idx : Option (Prover.Committed index.vars))
     (r : Option (Commitments × Claims)) : m (Option Spec.Bytes) :=
   match idx, r with
   | some c, some (_, claims) => Prover.proveH H π c (toPoint _ claims.wiring.point) grindTries
   | _, _ => pure none
 
 /-- `proofOfAll` at an index. -/
-def proofOfAllG (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩)) (data : Option TData)
+def proofOfAllG (idx : Option (Prover.Committed index.vars)) (data : Option TData)
     (wCom tCom : Commitment) (revealed : List E) (r : Option (Commitments × Claims)) (wO iO tO : Option Spec.Bytes) :
     Option Proof :=
   match idx, data, r, wO, iO, tO with
@@ -84,7 +86,7 @@ def proofOfAllG (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInv
   | _, _, _, _, _, _ => none
 
 /-- `indexComOf` at an index. -/
-def indexComOfG (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩)) : Commitment :=
+def indexComOfG (idx : Option (Prover.Committed index.vars)) : Commitment :=
   (idx.map (·.commitment)).getD default
 
 /-- **`hybW1`'s prover at an index and cells** (`maskedProverWith` at `deployedIndex` and a witness's cells:
@@ -92,13 +94,13 @@ def indexComOfG (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInv
 noncomputable def maskedG (statement : Statement) (cells : Array K) : m (Option (Option Proof)) := do
   let (idx, cols) ← prefixG H lift index cells
   let wMasks ← lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-  match ← maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks with
+  match ← maskedCommitH wZkLayout H (n := wDataVars) (wDataOf cols) wMasks with
   | none => pure none
   | some wC =>
     let (alpha, ch) ← alphaWith π statement (indexComOfG index idx) wC.commitment
     let data := tDataAtG index statement cols alpha
     let tMasks ← lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-    match ← maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
+    match ← maskedCommitH tZkLayout H (n := tDataVars) (tWordsOf data) tMasks with
     | none =>
       let _ ← zkProveStopH wZkLayout H π wC default grindTries
       pure none
@@ -212,12 +214,12 @@ theorem claimsG_pure {m : Type → Type} [Monad m] [LawfulMonad m] (p : KeccakSt
 
 theorem indexOpenG_pure {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320)
     (p : KeccakState → KeccakState) (index : Index)
-    (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩)) (r : Option (Commitments × Claims)) :
+    (idx : Option (Prover.Committed index.vars)) (r : Option (Commitments × Claims)) :
     indexOpenG (m := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) index idx r =
       pure (indexOpenG (m := Id) h p index idx r).run := by
   rcases idx with _ | _ <;> rcases r with _ | ⟨_, _⟩ <;> simp only [indexOpenG, proveH_pure] <;> rfl
 
-theorem indexComOfG_some (index : Index) (ic : Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩) :
+theorem indexComOfG_some (index : Index) (ic : Prover.Committed index.vars) :
     indexComOfG index (some ic) = ic.commitment := rfl
 
 theorem alphaWith_run (p : KeccakState → KeccakState) (st : Statement) (c wCom : Commitment) :
@@ -337,7 +339,7 @@ section Stop
 variable {L : ZkLayout} (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
 /-- The stopped opening gives none where the honest proof is none. -/
-theorem zkProveStopH_none {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
+theorem zkProveStopH_none {n : Nat} (hv : L.Valid n) (c : Committed (n + 2)) (q : Vector E n)
     (fuel : Nat)
     (hp : (proveH H π c (L.point q) fuel).run = none) : (zkProveStopH L H π c q fuel).run = none := by
   rw [Id.run, ← zkProveH_eq_stop H π hv c q fuel]
@@ -349,16 +351,16 @@ theorem zkProveStopH_none {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2
     rfl
 
 /-- The stopped opening is the honest proof where the run is not reported. -/
-theorem zkProveStopH_some {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
+theorem zkProveStopH_some {n : Nat} (hv : L.Valid n) (c : Committed (n + 2)) (q : Vector E n)
     (fuel : Nat)
     {proof : Spec.Bytes} (hh : L.hides q = wHides q)
     (hp : (proveH H π c (L.point q) fuel).run = some proof)
     (hb : (openBad H π c (L.point q) q proof).run = false) : (zkProveStopH L H π c q fuel).run = some proof := by
-  have hb' : (!wHides q || match (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof :
+  have hb' : (!wHides q || match (verifyFoldsH H π (n + 2) (c.claimAt (L.point q)) proof :
       Option (List E)) with
     | none => true
-    | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
-  cases hf : (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof : Option (List E)) with
+    | some folds => !((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
+  cases hf : (verifyFoldsH H π (n + 2) (c.claimAt (L.point q)) proof : Option (List E)) with
   | none =>
     rw [hf] at hb'
     simp at hb'
@@ -376,8 +378,8 @@ end Stop
 data points (`claimsAt_layoutPoints`), the reporting prover's openings (`openingsHFG`) are reported or make the proof
 that `maskedG`'s stopped openings make (`zkProveStopH_none`, `zkProveStopH_some`). -/
 theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → KeccakState) (index : Index)
-    (ic : Committed ⟨index.vars, Spec.Frame.logInvRate⟩) (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩)
-    (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (data : TData) (revealed : List E) (cm : Commitments)
+    (ic : Committed index.vars) (wC : Committed (wDataVars + 2))
+    (tC : Committed (tDataVars + 2)) (data : TData) (revealed : List E) (cm : Commitments)
     (cl : Claims)
     (hwp : wZkLayout.point (n := wDataVars) (wPointOf cl.witness.point) = toPoint (wDataVars + 2) cl.witness.point)
     (htp : tZkLayout.point (n := tDataVars) (tPointOf cl.copy.point) = toPoint (wDataVars + 4) cl.copy.point) :
@@ -396,22 +398,22 @@ theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → Kec
   simp only [proveH_pure, openBad_pure, pure_bind]
   dsimp only [indexOpenG]
   rcases hwo : (proveH (M := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) grindTries).run with _ | wO
-  · rw [zkProveStopH_none (L := wZkLayout) h p (n := wDataVars) ⟨rfl, rfl⟩ wC _ grindTries
+  · rw [zkProveStopH_none (L := wZkLayout) h p (n := wDataVars) rfl wC _ grindTries
       (by rw [hwp]; exact hwo)]
     exact relTriple_pure_pure (Or.inr rfl)
   dsimp only
   cases hwb : (openBad (m := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) (wPointOf cl.witness.point) wO).run
-  · rw [map_false_or, zkProveStopH_some (L := wZkLayout) h p (n := wDataVars) ⟨rfl, rfl⟩
+  · rw [map_false_or, zkProveStopH_some (L := wZkLayout) h p (n := wDataVars) rfl
       wC _ grindTries (proof := wO) rfl (by rw [hwp]; exact hwo) (by rw [hwp]; exact hwb)]
     rcases hio : (proveH (M := Id) h p ic (toPoint index.vars cl.wiring.point) grindTries).run with _ | iO
     · exact relTriple_pure_pure (Or.inr rfl)
     rcases hto : (proveH (M := Id) h p tC (toPoint (tDataVars + 2) cl.copy.point) grindTries).run with _ | tO
-    · rw [zkProveStopH_none (L := tZkLayout) h p (n := tDataVars) ⟨rfl, rfl⟩ tC _ grindTries
+    · rw [zkProveStopH_none (L := tZkLayout) h p (n := tDataVars) rfl tC _ grindTries
         (by rw [htp]; exact hto)]
       exact relTriple_pure_pure (Or.inr rfl)
     dsimp only
     cases htob : (openBad (m := Id) h p tC (toPoint (tDataVars + 2) cl.copy.point) (tPointOf cl.copy.point) tO).run
-    · rw [zkProveStopH_some (L := tZkLayout) h p (n := tDataVars) ⟨rfl, rfl⟩ tC _ grindTries
+    · rw [zkProveStopH_some (L := tZkLayout) h p (n := tDataVars) rfl tC _ grindTries
         (proof := tO) rfl (by rw [htp]; exact hto) (by rw [htp]; exact htob)]
       exact relTriple_pure_pure (Or.inr rfl)
     · exact relTriple_pure_pure (Or.inl rfl)
@@ -444,7 +446,7 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
     obtain rfl := ha
     rw [wTable_layout _ (wData_size hlog cells pad.toArray) a]
     -- `W`'s commitment: the masked prover's
-    rw [maskedCommitH_eq (L := wZkLayout) h (n := wDataVars) ⟨rfl, rfl⟩]
+    rw [maskedCommitH_eq (L := wZkLayout) h (n := wDataVars) rfl]
     split
     next wC hW =>
       simp only [hW]
@@ -458,10 +460,10 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
       simp only [unifTTbl_eq, bind_map_left]
       refine relTriple_bind (relTriple_refl _) fun a' _ ha ↦ ?_
       obtain rfl := ha
-      rw [tTable_eq, maskedCommitH_eq (L := tZkLayout) h (n := tDataVars) ⟨rfl, rfl⟩]
+      rw [tTable_eq, maskedCommitH_eq (L := tZkLayout) h (n := tDataVars) rfl]
       split
       next tC hTc =>
-        have hmT : (commitH (M := Id) h ⟨tDataVars + 2, Spec.Frame.logInvRate⟩
+        have hmT : (commitH (M := Id) h (tDataVars + 2)
             (tZkLayout.table (n := tDataVars) (tWordsOf (some data)) a')).run = some tC := hTc
         rw [hmT]
         dsimp only

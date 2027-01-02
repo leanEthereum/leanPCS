@@ -19,7 +19,7 @@ coefficient kept where one was added. A **flush** pairs a pushed tuple with a pu
 
 namespace Spec.KeccakVm
 
-open Spec.Field Spec.Pi1
+open LeanVM.Parameters Spec.Pi1
 
 /-- `BUS_BITS`: the bus carries tuples of `2^4` elements. -/
 def busBits : Nat := 4

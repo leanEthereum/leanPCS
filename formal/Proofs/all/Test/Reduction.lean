@@ -17,7 +17,7 @@ checks a reduction (`Spec.Membership.verify`, `Spec.Plain.plainVerify`) against 
 
 namespace Test
 
-open Spec Spec.Membership Spec.Field
+open Spec Spec.Membership LeanVM.Parameters
 
 /-- A claim's tokens: `n p_1 .. p_n value`, from position `at`. -/
 def readClaim (t : Array String) (at_ : Nat) : Claim × Nat :=

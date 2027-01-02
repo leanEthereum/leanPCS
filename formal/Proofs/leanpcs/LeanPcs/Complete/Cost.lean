@@ -7,8 +7,10 @@ public import LeanPcs.Complete.CostCalls
 public import LeanPcs.Complete.CostRun
 public import LeanPcs.Protocol.OpenWithHash
 public import LeanPcs.Protocol.Rpm.CostBase
-public import LeanPcs.Protocol.Rpm.Duplex
-public import LeanPcs.Protocol.Compile.Cost
+public import LeanVM.Protocol.Rpm.Duplex
+public import LeanPcs.Protocol.Compile.Rom.Bridge
+public import LeanPcs.Protocol.WithHash
+public import LeanVM.Protocol.Compile.Cost
 public import LeanPcs.Protocol.Compile.Rom.Prover
 
 /-!
@@ -30,26 +32,28 @@ Worst-case counts of the permutation calls, over the two calls of the random-ora
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.Verifier
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.KeccakHash
+open LeanVM.Prover (Script)
+open LeanVM.RpmVcv (duplexP_absorb duplexP_squeeze duplexP_findNonceBelow duplexP_absorbNonce)
 open OracleComp OracleSpec
 
 /-! ## The verifier's program -/
 
 /-- **The cost of `verifyWhir` on a valid shape**: at most `2^20` quarters of a query, its
 commitments of height at most `36` and rows of at most `96` words. -/
-theorem costLE_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Level}
-    (hl : ladder shape.n shape.logInvRate = some levels) (point : List E) (value : E) :
-    RCostLE 96 36 (Spec.LeanPcs.verifyWhir levels shape.n point value) (2 ^ 20) := by
+theorem costLE_verifyWhir {n : Nat} (hs : ValidSize n) {levels : List Level}
+    (hl : Spec.LeanPcs.ladder n = some levels) (point : List E) (value : E) :
+    RCostLE 96 36 (Spec.LeanPcs.verifyWhir levels n point value) (2 ^ 20) := by
   have hc := pcsCheck_of_valid hs
   unfold pcsCheck at hc
   rw [hl] at hc
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨hH, hD⟩, hcost⟩ := hc
   unfold Spec.LeanPcs.verifyWhir
-  exact (costs_whirLevels shape.n _ _ levels 0 _ shape.n (by simp) hH hD).mono (by omega)
+  exact (costs_whirLevels n _ _ levels 0 _ n (by simp) hH hD).mono (by omega)
     fun _ h ↦ h
 
 /-! ## The run with the roots given -/
@@ -58,7 +62,7 @@ theorem costLE_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Leve
 theorem isTotalQueryBound_grindRunAux (fuel W height : ℕ) {α β : Type} :
     ∀ (P : VerifierProgram α) (S : Option (Script β)) (sp : Sponge) (cs : List (ℕ × Word))
       (roots : List Digest320) (n : ℕ) (Q : α → Prop), RCosts W height P n Q →
-      IsTotalQueryBound (grindRun callKeccakF1600 fuel P S sp cs roots) (n * (2 * fuel + 2))
+      IsTotalQueryBound (grindRun LeanVM.callKeccakF1600 fuel P S sp cs roots) (n * (2 * fuel + 2))
   | .ret _, _, _, _, _, _, _, _ => trivial
   | .fail, _, _, _, _, _, _, _ => trivial
   | .read k, S, sp, cs, roots, n, Q, hp => by
@@ -110,13 +114,13 @@ theorem isTotalQueryBound_grindRunAux (fuel W height : ℕ) {α β : Type} :
 theorem isTotalQueryBound_grindRun (fuel : ℕ) {α β : Type} {W height n : ℕ}
     {P : VerifierProgram α} (hP : RCostLE W height P n) (S : Option (Script β)) (sp : Sponge) (cs : List (ℕ × Word))
     (roots : List Digest320) :
-    IsTotalQueryBound (grindRun callKeccakF1600 fuel P S sp cs roots) (n * (2 * fuel + 2)) :=
+    IsTotalQueryBound (grindRun LeanVM.callKeccakF1600 fuel P S sp cs roots) (n * (2 * fuel + 2)) :=
   isTotalQueryBound_grindRunAux fuel W height P S sp cs roots n _ hP
 
 /-- **Every call of `grindRun` is short**: it calls the permutation alone. -/
 theorem allQ_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S : Option (Script β))
     (sp : Sponge) (cs : List (ℕ × Word)) (roots : List Digest320) :
-    AllQueriesSatisfy (grindRun callKeccakF1600 fuel P S sp cs roots) Short := by
+    AllQueriesSatisfy (grindRun LeanVM.callKeccakF1600 fuel P S sp cs roots) Short := by
   induction P generalizing S sp cs roots with
   | ret a => exact allQ_pure _
   | fail => exact allQ_pure _
@@ -146,7 +150,7 @@ theorem allQ_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S : 
 theorem duplexP_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S : Option (Script β))
     (sp : Sponge) (cs : List (ℕ × Word)) (roots : List Digest320) {h : List KeccakState}
     (hsp : sp.state ∈ h) :
-    DuplexP (grindRun callKeccakF1600 fuel P S sp cs roots) h fun _ _ ↦ True := by
+    LeanVM.RpmVcv.DuplexP (grindRun LeanVM.callKeccakF1600 fuel P S sp cs roots) h fun _ _ ↦ True := by
   induction P generalizing S sp cs roots h with
   | ret a => trivial
   | fail => trivial
@@ -175,75 +179,76 @@ theorem duplexP_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S
 /-! ## The commitment, the opening and the verifier over the permutation call -/
 
 /-- **The commitment makes at most `2^40` permutation calls.** -/
-theorem qc_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
+theorem qc_commit (n : Nat) (words : Vector K (2 ^ n)) :
     Common.QueryCostAtMost
-      (Prover.commit (M := OracleComp KeccakCalls) callKeccakF1600 shape words) hashBlocks
+      (Prover.commit (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 n words) hashBlocks
       (2 ^ 40) := by
   unfold Prover.commit
-  by_cases hv : shape.Valid
+  by_cases hv : ValidSize n
   · obtain ⟨first, rest, hl, hf, hr, -, -⟩ := exists_ladder hv
     rw [hl]
-    have hh : levelHeight shape.n first.whir ≤ 30 := by
-      have h1 : shape.n ≤ 32 := hv.2.1
-      have h4 := hv.2.2.2
+    have hh : levelHeight n first.whir ≤ 30 := by
+      have h1 : n ≤ 32 := hv.2
+      have h4 : LeanPcs.logInvRate = 1 := rfl
       have hlb : EndToEnd.laneBits = 6 := rfl
       unfold levelHeight
       rw [hf, hr, hlb]
       omega
-    have hT := calls_buildTree (levelHeight shape.n first.whir) 64
-      (Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray) (by
+    have hT := calls_buildTree (levelHeight n first.whir) 64
+      (LeanVM.Prover.stackWordFast n LeanPcs.logInvRate 64 words.toArray) (by
         intro x
-        simp [Spec.Prover.stackWordFast, Spec.Prover.stackWordFast.stackWordOf])
-    have hp : 2 ^ levelHeight shape.n first.whir ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hh
-    have hn : shape.n ≤ 32 := hv.2.1
-    refine Calls.mono (N := (2 ^ levelHeight shape.n first.whir * (8 * 64 / 136 + 1) +
-      2 ^ levelHeight shape.n first.whir) + 0)
+        simp [LeanVM.Prover.stackWordFast, LeanVM.Prover.stackWordFast.stackWordOf, LeanVM.Prover.stackCodes])
+    have hp : 2 ^ levelHeight n first.whir ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hh
+    have hn : n ≤ 32 := hv.2
+    refine Calls.mono (N := (2 ^ levelHeight n first.whir * (8 * 64 / 136 + 1) +
+      2 ^ levelHeight n first.whir) + 0)
       (hT.bind fun tree ↦ Calls.pure' _ 0) ?_
     norm_num
     omega
-  · have : ladder shape.n shape.logInvRate = none := by
-      unfold ladder
+  · have : Spec.LeanPcs.ladder n = none := by
+      unfold Spec.LeanPcs.ladder
       exact ite_eq_right_iff.mpr (fun h ↦ absurd h hv)
     rw [this]
     exact Calls.pure' _ _
 
 /-- **The opening with its hints makes at most `2^60` permutation calls**, for a fuel of at most
 `2^25`. -/
-theorem qc_proveLog {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 25) :
+theorem qc_proveLog {n : Nat} (committed : Prover.Committed n)
+    (point : Vector E n) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 25) :
     Common.QueryCostAtMost
-      (proveLog (M := OracleComp KeccakCalls) callKeccakF1600 committed point fuel) hashBlocks
+      (proveLog (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 committed point fuel) hashBlocks
       (2 ^ 60) := by
   unfold proveLog
-  by_cases hv : shape.Valid
+  by_cases hv : ValidSize n
   · obtain ⟨first, rest, hl, -⟩ := exists_ladder hv
     rw [hl]
     have hc := pcsCheck_of_valid hv
     unfold pcsCheck at hc
     rw [hl] at hc
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-    have hn : shape.n ≤ 32 := hv.2.1
+    have hn : n ≤ 32 := hv.2
     have hU : runUnit fuel ≤ 2 ^ 39 := by unfold runUnit; omega
     have hU2 : 2 ^ 20 * runUnit fuel ≤ 2 ^ 20 * 2 ^ 39 := Nat.mul_le_mul_left _ hU
     refine Calls.mono (N := 7 + (1 + (2 ^ 20 * runUnit fuel + 0)))
       (((calls_shake256_320 _).mono (M := 7) (by
-        rw [length_claimBytes]; omega)).bind fun digest ↦ ((Calls.queryF _).mono (M := 1)
+        rw [Claim.encode_length (committed.claimAt point) (Vector.length_toList (xs := point))]; omega)).bind
+        fun digest ↦ ((Calls.queryF _).mono (M := 1)
         le_rfl).bind fun seed ↦
           (calls_runFromLog fuel 36 le_rfl _ _ _ _ _ _
             (costLE_verifyWhir hv hl point.toList _)
             (wordsLE_proveWhir 36 _ _ _ _ hc.1.1)).bind fun _ ↦ Calls.pure' _ 0) ?_
     omega
-  · have : ladder shape.n shape.logInvRate = none := by
-      unfold ladder
+  · have : Spec.LeanPcs.ladder n = none := by
+      unfold Spec.LeanPcs.ladder
       exact ite_eq_right_iff.mpr (fun h ↦ absurd h hv)
     rw [this]
     exact Calls.pure' _ _
 
 /-- **The commitment in the zero-knowledge layout makes at most `2^40` permutation calls.** -/
-theorem qc_zkCommit {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^ n))
+theorem qc_zkCommit {n : ℕ} (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))) :
     Common.QueryCostAtMost
-      (Prover.Zk.commit (M := OracleComp KeccakCalls) callKeccakF1600 logInvRate data masks)
+      (Prover.Zk.commit (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 data masks)
       hashBlocks (2 ^ 40) := by
   unfold Prover.Zk.commit
   split

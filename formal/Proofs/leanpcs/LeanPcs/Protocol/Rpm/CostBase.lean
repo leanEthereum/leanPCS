@@ -8,10 +8,10 @@
 module
 
 public import LeanPcs.Protocol.WithHash
-public import LeanPcs.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
 public import LeanPcs.Protocol.Rpm.RomRelabel
-public import LeanPcs.Common.QueryCost
-import LeanPcs.Common.Lemmas
+public import Common.QueryCost
+import Common.Lemmas
 import VCVio.EvalDist.Monad.Basic
 
 @[expose] public section
@@ -26,26 +26,29 @@ and leanPCS's completeness (`LeanPcs/Complete/Cost*.lean`, `ExpTools.lean`).
 -/
 
 namespace LeanPcs.Protocol.Rpm
+open LeanVM.Protocol
 
-open Spec.Field Spec.Keccak Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-  LeanPcs.Protocol.KeccakHash
-open Spec.Prover (searchM)
-open LeanPcs.Protocol (findNonceBelow)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Protocol.KeccakHash
+open LeanVM.Prover (searchM)
+open LeanVM.Prover (findNonceBelow)
 open OracleComp OracleSpec
 
 /-- The permutation calls of a query: a Keccak-256 hash of `n` bytes costs `⌊n / 136⌋ + 1`
 (one per block of the padded message), a permutation one. -/
-def hashBlocks : KeccakCalls.Domain → ℕ
+def hashBlocks : LeanVM.KeccakCalls.Domain → ℕ
   | .inl x => x.length / 136 + 1
   | .inr _ => 1
 
 /-- A short query: a hash of at most `2^37 + 9` bytes, or a permutation. -/
-def Short : KeccakCalls.Domain → Prop
+def Short : LeanVM.KeccakCalls.Domain → Prop
   | .inl x => x.length ≤ 2 ^ 37 + 9
   | .inr _ => True
 
 /-- A short query costs at most `2^30` permutation calls. -/
-theorem hashBlocks_le_of_short {t : KeccakCalls.Domain} (h : Short t) : hashBlocks t ≤ 2 ^ 30 := by
+theorem hashBlocks_le_of_short {t : LeanVM.KeccakCalls.Domain} (h : Short t) : hashBlocks t ≤ 2 ^ 30 := by
   rcases t with x | s
   · simp only [Short] at h
     simp only [hashBlocks]
@@ -72,10 +75,10 @@ theorem isWeightBound_of_isTotalQueryBound {ι : Type} {spec : OracleSpec ι} {�
 
 /-! ## Short queries -/
 
-theorem allQ_queryF (s : KeccakState) : AllQueriesSatisfy (callKeccakF1600 s) Short :=
-  (allQueriesSatisfy_query_iff (spec := KeccakCalls) (.inr s) Short).mpr trivial
+theorem allQ_queryF (s : KeccakState) : AllQueriesSatisfy (LeanVM.callKeccakF1600 s) Short :=
+  (allQueriesSatisfy_query_iff (spec := LeanVM.KeccakCalls) (.inr s) Short).mpr trivial
 
-theorem allQ_pure {α : Type} (a : α) : AllQueriesSatisfy (pure a : OracleComp KeccakCalls α) Short :=
+theorem allQ_pure {α : Type} (a : α) : AllQueriesSatisfy (pure a : OracleComp LeanVM.KeccakCalls α) Short :=
   allQueriesSatisfy_pure _ _
 
 theorem flatMap_kBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
@@ -91,29 +94,29 @@ theorem hashBlocks_eq : hashBlocks = keccakKit.blocks := by
   · exact (Common.keccakPad_length x).symm
   · rfl
 
-theorem allQ_duplex (sp : Sponge) : AllQueriesSatisfy (duplex callKeccakF1600 sp) Short :=
+theorem allQ_duplex (sp : Sponge) : AllQueriesSatisfy (duplex LeanVM.callKeccakF1600 sp) Short :=
   allQueriesSatisfy_bind (allQ_queryF _) fun _ ↦ allQ_pure _
 
 theorem allQ_absorb (sp : Sponge) (x : E) (tag : ℕ) :
-    AllQueriesSatisfy (Compile.absorb callKeccakF1600 sp x tag) Short := by
-  unfold Compile.absorb
+    AllQueriesSatisfy (LeanVM.Protocol.Compile.absorb LeanVM.callKeccakF1600 sp x tag) Short := by
+  unfold LeanVM.Protocol.Compile.absorb
   split
   · exact allQueriesSatisfy_bind (allQ_duplex sp) fun _ ↦ allQ_pure _
   · exact allQueriesSatisfy_bind (allQ_pure _) fun _ ↦ allQ_pure _
 
-theorem allQ_squeeze (sp : Sponge) : AllQueriesSatisfy (squeeze callKeccakF1600 sp) Short := by
+theorem allQ_squeeze (sp : Sponge) : AllQueriesSatisfy (squeeze LeanVM.callKeccakF1600 sp) Short := by
   unfold squeeze
   split
   · exact allQ_pure _
   · exact allQueriesSatisfy_bind (allQ_duplex sp) fun _ ↦ allQ_pure _
 
 theorem allQ_absorbNonce (sp : Sponge) (n : E) :
-    AllQueriesSatisfy (absorbNonce callKeccakF1600 sp n) Short :=
+    AllQueriesSatisfy (absorbNonce LeanVM.callKeccakF1600 sp n) Short :=
   allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦
     allQueriesSatisfy_bind (allQ_duplex _) fun _ ↦ allQ_pure _
 
 theorem allQ_searchM (bits : ℕ) (sp : Sponge) :
-    ∀ (count n : ℕ), AllQueriesSatisfy (searchM callKeccakF1600 bits sp n count) Short
+    ∀ (count n : ℕ), AllQueriesSatisfy (searchM LeanVM.callKeccakF1600 bits sp n count) Short
   | 0, _ => allQ_pure _
   | count + 1, n => by
     simp only [searchM]
@@ -123,7 +126,7 @@ theorem allQ_searchM (bits : ℕ) (sp : Sponge) :
     · exact allQ_searchM bits sp count (n + 1)
 
 theorem allQ_findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
-    AllQueriesSatisfy (findNonceBelow callKeccakF1600 bits sp fuel) Short := by
+    AllQueriesSatisfy (findNonceBelow LeanVM.callKeccakF1600 bits sp fuel) Short := by
   unfold findNonceBelow
   exact allQ_searchM _ _ _ _
 

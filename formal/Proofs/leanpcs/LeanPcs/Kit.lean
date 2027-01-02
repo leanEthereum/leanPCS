@@ -7,7 +7,19 @@
 module
 
 public import LeanPcs.RomCalls
-public import LeanPcs.Protocol.OpenPruned
+public import LeanPcs.Protocol.OpenWithHash
+public import Spec.Prover.Run
+public import LeanVM.Protocol.KeccakHash
+public import LeanPcs.Field
+public import LeanVM.Facts.Lanes
+public import LeanVM.Semantics.Lemmas
+public import Mathlib.Logic.Equiv.PartialEquiv
+public import Mathlib.Tactic.Continuity
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.NormNum
+public import LeanVM.Protocol.OpenPruned
+public import LeanVM.Facts.LanesOf
+public import LeanVM.Protocol.LeanPcs.OpenPruned
 
 /-!
 # leanPCS's hash kit
@@ -23,57 +35,21 @@ verifier (`LeanPcs.run_eq`, in `LeanPcs.WithHash`).
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
-
-/-- The root two scalars encode: the three words of the first, then the first two of the
-second. -/
-def rootOfScalars (scalars : E × E) : Digest320 :=
-  #v[scalars.1.c0.lane, scalars.1.c1.lane, scalars.1.c2.lane, scalars.2.c0.lane,
-    scalars.2.c1.lane]
-
-/-- The scalars of a root encode it. -/
-theorem rootOfScalars_rootScalars (root : Digest320) :
-    rootOfScalars (rootScalars root) = root := by
-  obtain ⟨⟨l⟩, hl⟩ := root
-  match l, hl with
-  | [_, _, _, _, _], _ => rfl
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol
+  LeanVM.Protocol.Compile
 
 /-- The 48 bytes a root takes in a proof: its two scalars. -/
 def rootBytes (root : Digest320) : Bytes :=
-  (rootScalars root).1.toBytes ++ (rootScalars root).2.toBytes
-
-private theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
-  simp [E.toBytes, K.toBytes, wordBytes]
+  (Spec.LeanPcs.rootScalars root).1.toBytes ++ (Spec.LeanPcs.rootScalars root).2.toBytes
 
 theorem length_rootBytes (root : Digest320) : (rootBytes root).length = 48 := by
   rw [rootBytes, List.length_append, length_toBytes, length_toBytes]
 
-/-- **A root read from a proof**: it is the root its two scalars encode, they are its scalars, and
-what is left is a suffix, 48 bytes shorter. -/
-theorem takeRoot_eq_some {bytes rest : Bytes} {root : Digest320} {low high : E}
-    (h : takeRoot bytes = some (root, low, high, rest)) :
-    rootScalars root = (low, high) ∧ ∃ pre : Bytes, pre.length = 48 ∧ bytes = pre ++ rest := by
-  simp only [takeRoot, bind, Option.bind_eq_some_iff] at h
-  obtain ⟨⟨low', b0⟩, h0, ⟨high', b1⟩, h1, u, hg, h⟩ := h
-  have hc : high'.c2 = 0 := by
-    by_contra hne
-    simp [guard, hne] at hg
-  simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-  obtain ⟨p0, hl0, rfl⟩ := takeScalar_eq_some h0
-  obtain ⟨p1, hl1, rfl⟩ := takeScalar_eq_some h1
-  refine ⟨?_, p0 ++ p1, by simp [hl0, hl1], by simp⟩
-  rw [rootScalars]
-  refine Prod.ext rfl ?_
-  show E.ofLimbs high'.c0 high'.c1 0 = high'
-  rw [← hc]
-
 /-- A root's bytes are read back, with its scalars. -/
 theorem takeRoot_rootBytes (root : Digest320) (rest : Bytes) :
     takeRoot (rootBytes root ++ rest) =
-      some (root, (rootScalars root).1, (rootScalars root).2, rest) := by
-  have hg : guard ((rootScalars root).2.c2 = 0) = some () := by simp [guard, rootScalars]
+      some (root, (Spec.LeanPcs.rootScalars root).1, (Spec.LeanPcs.rootScalars root).2, rest) := by
+  have hg : guard ((Spec.LeanPcs.rootScalars root).2.c2 = 0) = some () := by simp [guard, Spec.LeanPcs.rootScalars]
   simp only [takeRoot, rootBytes, List.append_assoc, takeScalar_toBytes_append, bind,
     Option.bind_some, hg, pure]
   exact congrArg (fun r ↦ some (r, _)) (rootOfScalars_rootScalars root)
@@ -86,13 +62,13 @@ def kit : HashKit 5 where
   takeRoot bytes := (takeRoot bytes).map fun r ↦ (r.1, r.2.2.2)
   rootBytes := rootBytes
   rootLength := 48
-  scalars := rootScalars
+  scalars := Spec.LeanPcs.rootScalars
   ofScalars := rootOfScalars
   ofScalars_scalars := rootOfScalars_rootScalars
   takeRoot_eq_some h := by
     obtain ⟨⟨root, low, high, rest⟩, ht, he⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨-, rfl⟩ := Prod.mk.inj he
-    exact (takeRoot_eq_some ht).2
+    exact (takeRoot_eq_some ht).2.2.2
   takeRoot_rootBytes root rest := by rw [takeRoot_rootBytes]; rfl
   length_rootBytes := length_rootBytes
   rootLength_pos := by norm_num
@@ -100,7 +76,7 @@ def kit : HashKit 5 where
 
 @[simp] theorem kit_tag : kit.tag = [shakeTag] := rfl
 
-@[simp] theorem kit_scalars : kit.scalars = rootScalars := rfl
+@[simp] theorem kit_scalars : kit.scalars = Spec.LeanPcs.rootScalars := rfl
 
 @[simp] theorem kit_ofScalars : kit.ofScalars = rootOfScalars := rfl
 
@@ -111,53 +87,14 @@ theorem kit_takeRoot (bytes : Bytes) :
 end LeanPcs
 end
 
-namespace Spec.LeanPcs
-
-@[expose] public section
-
-open _root_.LeanPcs
-open LeanPcs.Protocol
-open LeanPcs.Protocol.Compile
-
-/-- The state of a run of leanPCS's verifier as the state of a run at the kit. -/
-def PcsState.toRun (s : PcsState) : RunState 5 := ⟨s.sponge, s.proof, s.roots⟩
-
-end
-end Spec.LeanPcs
-
 @[expose] public section
 namespace LeanPcs
 
-open Spec.LeanPcs LeanPcs.Protocol
 open LeanPcs.Protocol.Compile
 
-/-- The state of a run at the kit as the state of a run of leanPCS's verifier. -/
-def Protocol.Compile.RunState.toPcs (s : RunState 5) : PcsState :=
-  ⟨s.sponge, s.proof, s.roots⟩
-
-end LeanPcs
-end
-
-namespace Spec.LeanPcs
-
-@[expose] public section
-
-open _root_.LeanPcs
-open LeanPcs.Protocol
-open LeanPcs.Protocol.Compile
-
-@[simp] theorem PcsState.toPcs_toRun (s : PcsState) : s.toRun.toPcs = s := rfl
-
-end
-end Spec.LeanPcs
-
-@[expose] public section
-namespace LeanPcs
-
-open LeanPcs.Protocol
-open LeanPcs.Protocol.Compile
-
-@[simp] theorem toRun_toPcs (s : RunState 5) : s.toPcs.toRun = s := rfl
+/-- The state of a run of leanPCS's verifier as the state of a run at the kit, what it read
+dropped. -/
+def LeanPcsState.toRun (s : LeanPcsState) : RunState 5 := ⟨s.sponge, s.proof, s.roots⟩
 
 end LeanPcs
 

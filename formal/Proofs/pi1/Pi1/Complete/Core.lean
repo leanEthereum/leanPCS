@@ -28,7 +28,7 @@ honest part commutes with monad morphisms (the phases' naturality and the verifi
 namespace Pi1.Complete
 
 open OracleComp
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Security.Pi1
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Security.Pi1
 
 /-- **The staged prover at a function `g`**: its Fiat–Shamir and its commitments and openings over `g`. -/
 def proveAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) :
@@ -57,8 +57,8 @@ def BadBound (Bad : (KeccakState → KeccakState) → Deployment → Completenes
     Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
     Within adversary Q → Q < 2 ^ 200 →
-      Pr{let r ← (simulateQ LeanPcs.Common.lazyRandomPermutationOracles
-          (Security.Rpm.toOracleComp (expI deployment adversary))).run []}[r.1.choice.Valid deployment ∧
+      Pr{let r ← (simulateQ Common.lazyRandomPermutationOracles
+          (Rpm.toOracleComp (expI deployment adversary))).run []}[r.1.choice.Valid deployment ∧
             Bad (LeanPcs.Complete.gOf r.2) deployment r.1.choice] ≤ ENNReal.ofReal (ε Q)
 
 end Pi1.Complete

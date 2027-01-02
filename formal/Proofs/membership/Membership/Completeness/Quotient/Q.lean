@@ -29,7 +29,7 @@ namespace Membership.Completeness.Honest
 
 open Base.Novel
 
-open Spec.Field Spec.Membership LeanPcs.Field LeanPcs.Common
+open LeanVM.Parameters Spec.Membership LeanPcs.Field Common
 open Membership.Claims (params)
 open Base.Ntt (cubeIdx)
 open Membership.F1 (Cell pinCount)

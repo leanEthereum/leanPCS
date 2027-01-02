@@ -27,10 +27,13 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol Spec
+  LeanVM.Protocol
+  Spec.Membership Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open PcsUse (Always FwdAgree mem_commitQueries_append_left mem_commitQueries_append_right)
 open Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320 inK)
 open Spec.LeanPcs.Prover (Committed)
 open PcsUse.TranscriptChain (ChainRun chalOf)
@@ -54,17 +57,17 @@ theorem card_atSet_le : atSet.card ≤ 2 ^ 24 + 7 := by
 
 /-- **A second report's event of a transcript**: at every function its forward queries agree with, a chain run of it
 whose challenge lies in `atSet`. -/
-def EvAt (T : LeanPcs.PermutationTranscript) : Prop :=
+def EvAt (T : LeanVM.PermutationTranscript) : Prop :=
   ∀ f, FwdAgree f T → ∃ x d, ChainRun T x d ∧ chalOf d ∈ atSet
 
-theorem EvAt.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hT : EvAt T) : EvAt T' :=
+theorem EvAt.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hT : EvAt T) : EvAt T' :=
   fun f hf ↦ (hT f (hf.mono h)).imp fun _ ⟨d, hr, hd⟩ ↦ ⟨d, hr.mono h, hd⟩
 
-theorem evAt_of_sRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : ChainRun T x d)
+theorem evAt_of_sRun {T : LeanVM.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : ChainRun T x d)
     (hd : chalOf d ∈ atSet) : EvAt T := fun _ _ ↦ ⟨x, d, hr, hd⟩
 
 /-- **Such an event is a capacity collision or a fresh answer in `fixedBad atSet`.** -/
-theorem hit_of_evAt {T : LeanPcs.PermutationTranscript} (h : EvAt T) :
+theorem hit_of_evAt {T : LeanVM.PermutationTranscript} (h : EvAt T) :
     PcsUse.CapBad T ∨ PcsUse.FreshBad (fixedBad atSet) T := by
   by_cases hc : PcsUse.CapBad T
   · exact Or.inl hc

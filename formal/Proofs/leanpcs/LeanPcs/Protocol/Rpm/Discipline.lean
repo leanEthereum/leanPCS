@@ -8,6 +8,7 @@
 module
 
 public import LeanPcs.Protocol.WithHash
+public import LeanVM.Protocol.Rpm.Duplex
 
 @[expose] public section
 
@@ -15,20 +16,24 @@ public import LeanPcs.Protocol.WithHash
 # The duplex discipline, for any digest
 
 The transfer from the two-oracle random-oracle model to the random-permutation model
-(`LeanPcs.Common.transfer2`) asks of the honest parties' direct calls of the permutation a *duplex
-discipline* (`LeanPcs.Common.Duplex`): every call absorbs a non-final block into the initial state or into
+(`Common.transfer2`) asks of the honest parties' direct calls of the permutation a *duplex
+discipline* (`Common.Duplex`): every call absorbs a non-final block into the initial state or into
 the answer of an earlier call, keeping the capacity. On lane states this is `DuplexVm`, for a
 computation over a hash to any digests `D` and the permutation (`CallsOf D`): every query `F x`
-keeps lanes `16..24` of the zero state or of an earlier answer (`AdmissibleVm`); lane `16` holds
-the padding's last byte, lanes `17..24` the capacity.
+keeps lanes `16..24` of the zero state or of an earlier answer (upstream's
+`LeanVM.RpmVcv.AdmissibleVm`); lane `16` holds the padding's last byte, lanes `17..24` the
+capacity.
 
 The proofs carry a postcondition (`DuplexP`): a computation follows the discipline from the
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
 -/
 
 namespace LeanPcs.Protocol.Rpm
+open LeanVM.Protocol
 
-open Spec.Keccak LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Protocol (Digest256)
 open OracleComp OracleSpec
 
 /-! ## The discipline -/
@@ -39,24 +44,19 @@ from byte strings to `D` (queries `.inl x`), and Keccak-f[1600] (queries `.inr s
 abbrev CallsOf (D : Type) : OracleSpec (Bytes ⊕ KeccakState) :=
   (Bytes →ₒ D) + (KeccakState →ₒ KeccakState)
 
-/-- A direct call at `x` is admissible after the answers `hist` of earlier direct calls: `x`
-keeps lanes `16..24` of the zero state or of an earlier answer. -/
-def AdmissibleVm (hist : List KeccakState) (x : KeccakState) : Prop :=
-  (∀ i : Fin 25, 16 ≤ i.val → x[i] = 0) ∨ ∃ y ∈ hist, ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]
-
-/-- The duplex discipline of an oracle computation (as `LeanPcs.Common.Duplex`,
-`LeanPcs/Common/Keccak.lean`): along every run, every permutation query is admissible after
+/-- The duplex discipline of an oracle computation (as `Common.Duplex`,
+`Common.Keccak`): along every run, every permutation query is admissible after
 the answers of the earlier ones (newest first). -/
 def DuplexVm {D α : Type} : OracleComp (CallsOf D) α → List KeccakState → Prop
   | .pure _, _ => True
-  | .liftBind (.inr x) k, hist => AdmissibleVm hist x ∧ ∀ y, DuplexVm (k y) (y :: hist)
+  | .liftBind (.inr x) k, hist => LeanVM.RpmVcv.AdmissibleVm hist x ∧ ∀ y, DuplexVm (k y) (y :: hist)
   | .liftBind _ k, hist => ∀ u, DuplexVm (k u) hist
 
 /-- The duplex discipline with a postcondition: every permutation query is admissible, and every
 outcome satisfies `Q` with the answers at the end of its run. -/
 def DuplexP {D α : Type} : OracleComp (CallsOf D) α → List KeccakState → (α → List KeccakState → Prop) → Prop
   | .pure a, hist, Q => Q a hist
-  | .liftBind (.inr x) k, hist, Q => AdmissibleVm hist x ∧ ∀ y, DuplexP (k y) (y :: hist) Q
+  | .liftBind (.inr x) k, hist, Q => LeanVM.RpmVcv.AdmissibleVm hist x ∧ ∀ y, DuplexP (k y) (y :: hist) Q
   | .liftBind _ k, hist, Q => ∀ u, DuplexP (k u) hist Q
 
 /-- A computation that queries the hash only. -/
@@ -73,7 +73,7 @@ theorem duplexVm_query_bind (t : (CallsOf D).Domain) (k : (CallsOf D).Range t �
     (h : List KeccakState) :
     DuplexVm (liftM ((CallsOf D).query t) >>= k) h ↔
       match t with
-      | .inr x => AdmissibleVm h x ∧ ∀ y, DuplexVm (k y) (y :: h)
+      | .inr x => LeanVM.RpmVcv.AdmissibleVm h x ∧ ∀ y, DuplexVm (k y) (y :: h)
       | .inl _ => ∀ u, DuplexVm (k u) h := by
   rcases t with x | x <;> exact Iff.rfl
 
@@ -81,7 +81,7 @@ theorem duplexP_query_bind (t : (CallsOf D).Domain) (k : (CallsOf D).Range t →
     (h : List KeccakState) (Q : α → List KeccakState → Prop) :
     DuplexP (liftM ((CallsOf D).query t) >>= k) h Q ↔
       match t with
-      | .inr x => AdmissibleVm h x ∧ ∀ y, DuplexP (k y) (y :: h) Q
+      | .inr x => LeanVM.RpmVcv.AdmissibleVm h x ∧ ∀ y, DuplexP (k y) (y :: h) Q
       | .inl _ => ∀ u, DuplexP (k u) h Q := by
   rcases t with x | x <;> exact Iff.rfl
 
@@ -102,21 +102,6 @@ theorem duplexVm_iff_duplexP (X : OracleComp (CallsOf D) α) (h : List KeccakSta
     rcases t with x | x
     · exact forall_congr' fun u ↦ ih u h
     · exact and_congr Iff.rfl (forall_congr' fun y ↦ ih y _)
-
-/-- **The answers only grow**: an outcome's answers contain the answers at the start. -/
-theorem DuplexP.grow {X : OracleComp (CallsOf D) α} {h : List KeccakState}
-    {Q : α → List KeccakState → Prop} (hX : DuplexP X h Q) :
-    DuplexP X h fun a h' ↦ Q a h' ∧ h ⊆ h' := by
-  suffices ∀ h₀ : List KeccakState, h₀ ⊆ h → DuplexP X h fun a h' ↦ Q a h' ∧ h₀ ⊆ h' from
-    this h (List.Subset.refl h)
-  induction X using OracleComp.inductionOn generalizing h with
-  | pure a => exact fun h₀ hs ↦ ⟨hX, hs⟩
-  | query_bind t k ih =>
-    intro h₀ hs
-    rw [duplexP_query_bind] at hX ⊢
-    rcases t with x | x
-    · exact fun u ↦ ih u (hX u) h₀ hs
-    · exact ⟨hX.1, fun y ↦ ih y (hX.2 y) h₀ (List.subset_cons_of_subset y hs)⟩
 
 /-- **Sequencing.** -/
 theorem DuplexP.bind {X : OracleComp (CallsOf D) α} {f : α → OracleComp (CallsOf D) β}

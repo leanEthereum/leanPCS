@@ -54,7 +54,7 @@ guarantees of a row are those of its memory and bytecode pulls.
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
 open Lv42.Flat (component)

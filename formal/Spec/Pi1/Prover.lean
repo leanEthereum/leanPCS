@@ -34,7 +34,7 @@ prover draws no coins.
 
 namespace Spec.Pi1
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.KeccakVm Spec.Pi1.Prover
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec.KeccakVm Spec.Pi1.Prover
 
 /-- `squares(first, count)` on `E`: `first, first², first⁴, …`, `count` terms. -/
 def busSquares (first : E) (count : Nat) : List E :=
@@ -45,11 +45,11 @@ def pointVector (point : List E) (n : Nat) : Vector E n := Vector.ofFn fun i ↦
 
 /-- **One opening**: the claim of the committed words at the point cut to their variables, its bytes and leanPCS's
 proof, over `pcs`; `none` if the opening fails (a proof of work with no nonce). -/
-def openingWith {m : Type → Type} [Monad m] (pcs : KeccakState → m KeccakState) {shape : Spec.LeanPcs.Shape}
-    (committed : Spec.LeanPcs.Prover.Committed shape) (point : List E) : m (Option (Bytes × Bytes)) := do
-  let p := pointVector point shape.n
+def openingWith {m : Type → Type} [Monad m] (pcs : KeccakState → m KeccakState) {n : Nat}
+    (committed : Spec.LeanPcs.Prover.Committed n) (point : List E) : m (Option (Bytes × Bytes)) := do
+  let p := pointVector point n
   let some proof ← Spec.LeanPcs.Prover.prove pcs committed p | pure none
-  pure (some (Spec.LeanPcs.claimBytes shape committed.commitment (committed.claimAt p), proof))
+  pure (some ((committed.claimAt p).encode, proof))
 
 /-- **π1-rec4's honest prover**, its Fiat–Shamir over `fs`, its commitments and openings (the setup's included) over
 `pcs`, at a shape and the program's IV: the stream and the three claims with their openings, or `none`

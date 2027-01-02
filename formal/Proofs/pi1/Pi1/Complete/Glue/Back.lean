@@ -29,8 +29,8 @@ On the honest stages, given the pieces:
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
-  Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Spec.KeccakVm Security.Pi1 Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
@@ -139,8 +139,8 @@ theorem layoutOf_c2 (S : Shape) :
 /-- **Every stack has variables**, at the reference shapes. -/
 theorem vars_pos (hD : deployment.shape ∈ shapes) (c : Commitment) :
     0 < (Sound.Code.layoutOf (layoutsOf deployment.shape) c).vars := by
-  have h1 : (StackLayout.new (c1Columns deployment.shape)).vars = (c1Shape deployment.shape).n := rfl
-  have h3 : (StackLayout.new (setupColumns deployment.shape)).vars = (setupShape deployment.shape).n := rfl
+  have h1 : (StackLayout.new (c1Columns deployment.shape)).vars = c1Shape deployment.shape := rfl
+  have h3 : (StackLayout.new (setupColumns deployment.shape)).vars = setupShape deployment.shape := rfl
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   cases c
   · rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_c1, h1]

@@ -15,22 +15,22 @@ commitment from hash answers `A` (a transcript's, `PcsUse.answersOf`): the leave
 
 namespace Pi2.Sound
 
-open Spec Spec.Verifier Spec.Field LeanPcs.Protocol
-open Spec.Prover (Word)
+open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Protocol.Compile (Word)
 open PcsUse (leafBytes)
 
 /-- The tree's height and level-`0` word of the honest commitment of `words` (`Spec.LeanPcs.Prover.commit`); none if the
 shape has no levels. -/
-def treeOf (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option (Nat × Word) :=
-  match Spec.LeanPcs.ladder shape.n shape.logInvRate with
+def treeOf (n : Nat) (words : Vector K (2 ^ n)) : Option (Nat × Word) :=
+  match Spec.LeanPcs.ladder n with
   | some (first :: _) =>
-    some (Spec.Verifier.levelHeight shape.n first.whir,
-      Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray)
+    some (LeanVM.Protocol.Verifier.levelHeight n first.whir,
+      LeanVM.Prover.stackWordFast n LeanPcs.logInvRate LeanPcs.lanes words.toArray)
   | _ => none
 
 /-- **The leaves' first `40` bytes** of the honest commitment of `words`. -/
-def leafHeads (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : List Bytes :=
-  match treeOf shape words with
+def leafHeads (n : Nat) (words : Vector K (2 ^ n)) : List Bytes :=
+  match treeOf n words with
   | some (h, word) => (List.range (2 ^ h)).map fun x ↦ (leafBytes word x).take Spec.Pi1.stateBytes
   | none => []
 
@@ -55,8 +55,8 @@ def rootOf (height : Nat) (word : Word) : Option Spec.LeanPcs.Digest320 := do
   pure ((levels.toArray.getD height #[]).getD 0 default)
 
 /-- **The honest commitment of `words`, recomputed from the answers `A`.** -/
-def honestCommitOf (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option Spec.LeanPcs.Commitment := do
-  let (h, word) ← treeOf shape words
+def honestCommitOf (n : Nat) (words : Vector K (2 ^ n)) : Option Spec.LeanPcs.Commitment := do
+  let (h, word) ← treeOf n words
   let root ← rootOf A h word
   pure ⟨root⟩
 

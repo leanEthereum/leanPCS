@@ -22,8 +22,8 @@ reference shapes, `zBad_ne_zero`, `natDegree_zBad_le`).
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link PcsUse.Rate LeanPcs.Field
-  Pi1.Sound.Chain Polynomial
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link PcsUse.Rate LeanPcs.Field Pi1.Sound.Chain
+  Polynomial
 
 /-! ## `Z_bad` at the reference shapes -/
 

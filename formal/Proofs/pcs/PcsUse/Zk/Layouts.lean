@@ -2,6 +2,7 @@ module
 
 public import LeanPcs.Zk.Masked.Main
 public import Spec.Membership.Layout
+public import Spec.Membership.Data.Layout
 public import Spec.Membership.Verifier
 
 /-!
@@ -41,20 +42,30 @@ to stand for `W`'s and for `T`'s layout (`WLayoutReq`, `TLayoutReq`); `Membershi
   distinctness conditions), `15 · 2^-192` (`MembershipErrors`).
 
 **The Merkle hybrid reads no sponge block.** The proof here, leanPCS's, runs its Merkle hybrid
-after an indifferentiability transfer (`LeanPcs.Common.transfer2_320`), in the random-oracle model
+after an indifferentiability transfer (`Common.transfer2_320`), in the random-oracle model
 where a leaf's digest is `H` of the bytes of the leaf's whole row. A planted leaf is hit when `H` is
 asked at those bytes, so what the hybrid needs is `moveBlock` for some 17 words of the row
 (`ZkLayout.rowBlock`, `17 · 64 = 1088` bits: `leafProb`), wherever they are in the leaf, not for its
 first sponge block (`docs/membership.md` §6.5 argues from the sponge blocks instead). The leaf's
-order enters only through the row's index of a lane (`Spec.Prover.stackWordFast`), which
+order enters only through the row's index of a lane (`LeanVM.Prover.stackWordFast`), which
 `rowBlock` reads.
 -/
 
 @[expose] public section
 
+namespace Spec.Membership
+
+/-- The Lean's `W` layout is the deployed one. -/
+theorem wLayout_eq : wLayout = Data.wLayout := by decide
+
+/-- The Lean's `T` layout is the deployed one. -/
+theorem tLayout_eq : tLayout = Data.tLayout := by decide
+
+end Spec.Membership
+
 namespace LeanPcs.Zk.Masked
 
-open Spec.Field
+open LeanVM.Parameters
 
 open Spec.Membership
 
@@ -101,12 +112,11 @@ def tEmbedPoint (q : List E) : List E :=
   let xb := kernelBits tKernel
   q.take xb ++ [limbCoordinates.1.1, limbCoordinates.1.2, 0] ++ (q.drop xb).take (25 - xb)
 
-/-- **A `ZkLayout` is `W`'s deployed layout** (`masked_witness`): it admits `W`'s shape only, at
-leanPCS's rate; its data are `2^24` words; its table is `wTable` of the data and of the masks read
-at their own positions; its point is the witness claim's (`embedPoint`). -/
+/-- **A `ZkLayout` is `W`'s deployed layout** (`masked_witness`): it admits `W`'s shape only; its data
+are `2^24` words; its table is `wTable` of the data and of the masks read at their own positions; its
+point is the witness claim's (`embedPoint`). -/
 structure IsWLayout (L : ZkLayout) : Prop where
-  valid : ∀ n logInvRate,
-    L.Valid n logInvRate ↔ n = wDataVars ∧ logInvRate = Spec.Frame.logInvRate
+  valid : ∀ n, L.Valid n ↔ n = wDataVars
   dataLen : L.dataLen wDataVars = 2 ^ wDataVars
   table : ∀ (data : Vector K (L.dataLen wDataVars))
     (masks : Vector K (2 ^ (wDataVars + 2))),
@@ -115,12 +125,11 @@ structure IsWLayout (L : ZkLayout) : Prop where
   point : ∀ p : Vector E wDataVars, (L.point p).toList = embedPoint p.toList
 
 /-- **A `ZkLayout` is `T`'s deployed layout** (`data_columns`, `put_b1`, `kernel_masks`): it admits
-`T`'s shape only, at leanPCS's rate; its data are `TData`'s `tDataLen` words; its table is `tTable`
+`T`'s shape only; its data are `TData`'s `tDataLen` words; its table is `tTable`
 of the data and of the masks read at distinct positions; its point is the copy claim's
 (`tEmbedPoint`, which reads `25` coordinates of the data point). -/
 structure IsTLayout (L : ZkLayout) : Prop where
-  valid : ∀ n logInvRate,
-    L.Valid n logInvRate ↔ n = tDataVars ∧ logInvRate = Spec.Frame.logInvRate
+  valid : ∀ n, L.Valid n ↔ n = tDataVars
   dataLen : L.dataLen tDataVars = tDataLen
   table : ∀ (data : Vector K (L.dataLen tDataVars))
     (masks : Vector K (2 ^ (tDataVars + 2))),

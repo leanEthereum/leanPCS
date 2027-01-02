@@ -6,14 +6,14 @@ public import Spec.Membership.Prover
 /-!
 # Membership v5g's security statements
 
-In the random-permutation model (`Security/Rpm.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
-contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every
-sponge call of the games (the transcript's chain, domain byte `0x02`; leanPCS's trees and the frame's `pcs_statement`,
-SHAKE256-320) a call of the permutation. The relation's hashes (`x`'s 80 bytes `xh`, its leaf `h40("membership-x", x)`
-and `y`; the tree; the message) are evaluated at the fixed Keccak-f[1600]: from a witness of `msg` to a consumer's
-`(y, root)` rests on SHAKE256's collision resistance there, which no theorem bounds (over `π`, `Membership.Tree`: the
-message binds `(y, root)`, the tree the leaf at a given position, the leaf and `y` each bind `x`, each 160.0 bits; not
-part of `EipFormal.theorems_hold`).
+In the random-permutation model (`Security.Probability`), for the deployed membership proof (`Spec.Membership`): its
+PIOP contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`),
+every sponge call of the games (the transcript's chain, domain byte `0x02`; leanPCS's trees and the frame's
+`pcs_statement`, SHAKE256-320) a call of the permutation. The relation's hashes (`x`'s 80 bytes `xh`, its leaf
+`h40("membership-x", x)` and `y`; the tree; the message) are evaluated at the fixed Keccak-f[1600]: from a witness of
+`msg` to a consumer's `(y, root)` rests on SHAKE256's collision resistance there, which no theorem bounds (over `π`,
+`Membership.Tree`: the message binds `(y, root)`, the tree the leaf at a given position, the leaf and `y` each bind `x`,
+each 160.0 bits; not part of `EipFormal.theorems_hold`).
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
@@ -44,7 +44,8 @@ Keccak-256 key (`Spec.Chacha`), so the deployed prover's zero knowledge rests on
 
 namespace Security.Membership
 
-open Spec Spec.Field Spec.Keccak
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open Spec.Membership (Statement Witness Relation Proof)
 
 /-! ## The deployed membership proof in the model -/
@@ -89,7 +90,7 @@ def proofCalls : Nat := 2 ^ 33
 /-! ## Knowledge soundness -/
 
 /-- **A straight-line extractor**: a witness from the statement, the frame's data and the queries of the setup and
-the adversary (coins and calls) with their answers (`Security.Rpm.Log`), oldest first. It neither calls the permutation
+the adversary (coins and calls) with their answers (`Rpm.Log`), oldest first. It neither calls the permutation
 nor runs the adversary again; no running time is asked of it. -/
 abbrev Extractor : Type := Statement → Bytes → Rpm.Log → Witness
 

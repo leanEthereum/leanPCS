@@ -74,7 +74,8 @@ guarantee unused, the tuple `main` emits being `JUMP o_c o_d o_f`'s entry by con
 
 namespace Lv42.Arithmetization
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters hiding Opcode
+open LeanPcs.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The row -/

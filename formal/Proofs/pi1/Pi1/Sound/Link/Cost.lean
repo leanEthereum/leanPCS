@@ -20,7 +20,8 @@ open Security
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Pi1.Rounds Pi1.Sound.Code
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Pi1.Rounds Pi1.Sound.Code
+open LeanVM.Semantics (KeccakState)
 open PcsUse (Always always_bind always_pure always_map)
 open Security.Frame (recorded)
 
@@ -205,11 +206,6 @@ theorem free0_check {α : Type} (a : α) :
   · exact free0_bind (fun c ↦ by rw [runC_throw]; exact trivial) fun _ ↦ free0_pure _
   · exact free0_pure _
 
-/-- **π1's verifier's calls**: the contract's IV, the seed, and the rounds' of the chain program its reduction is,
-on public inputs of 32 bytes and the deployed program IV. -/
-theorem length_commitment_bytes (c : Spec.LeanPcs.Commitment) : c.bytes.length = 40 := by
-  rw [Spec.LeanPcs.Commitment.bytes, Pi1.Bytes.length_digestBytes]
-
 /-- **π1's verifier's calls**: the contract's IV and the seed (one block each), and the rounds' of the chain program
 its reduction is, on public inputs of 32 bytes, the deployed program IV, at six tables. -/
 theorem calls_verifyWith (shape : Shape) (hh : shape.heights.length = 6) (setup : Spec.LeanPcs.Commitment)
@@ -219,7 +215,7 @@ theorem calls_verifyWith (shape : Shape) (hh : shape.heights.length = 6) (setup 
       (1 + (1 + (roundsCost L 0 P.rounds + 0) + 0)) := by
   unfold verifyWith contractIvWith
   refine calls_bind_always (calls_mono (chainStateWith_calls _) ?_) (always_chainStateWith_length _) fun iv hiv ↦ ?_
-  · simp only [List.length_append, length_commitment_bytes, shapeBytes, List.length_map, hh, List.length_cons,
+  · simp only [List.length_append, Pi1.Bytes.length_digestBytes, shapeBytes, List.length_map, hh, List.length_cons,
       List.length_nil]
     decide
   refine calls_bind ?_ fun _ ↦ trivial

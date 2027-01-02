@@ -34,13 +34,15 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Field
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec ZSpec RomCache RomSim plainBase runS runS_bind runS_pure runS_map runRom lazyImpl callH callPi
   liftZ embedZ embedZ_pure embedZ_bind)
 open LeanPcs.Zk.Calls (blocks cost_bind cost_pure)
-open Spec.Prover (grindTries)
-open Spec.Keccak (KeccakState)
+open LeanVM.Prover (grindTries)
+open LeanVM.Semantics (KeccakState)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -52,7 +54,7 @@ attribute [local irreducible] deployedIndex
 /-- **A point and the decision that counts the refusals**: none decides `true` whatever the opening; a point `p`
 decides `false` exactly at no opening, `p` hiding the data. -/
 def countPoint (L : ZkLayout) {n : Nat} :
-    Option (Vector E n) → Vector E n × (Option Spec.Verifier.Compile.Proof → OracleComp ESpec Bool)
+    Option (Vector E n) → Vector E n × (Option LeanVM.Protocol.Compile.Proof → OracleComp ESpec Bool)
   | none => (default, fun _ ↦ pure true)
   | some p => (p, fun proof ↦ pure (!(L.hides p && proof.isNone)))
 
@@ -63,8 +65,8 @@ theorem countPoint_decides (L : ZkLayout) {n : Nat} (o : Option (Vector E n)) :
   · exact Or.inl rfl
 
 /-- **A choice of no statement**: admitted, deciding `true` whatever the opening. -/
-def constChoice (L : ZkLayout) (n logInvRate : Nat) : EnvChoice L :=
-  ⟨n, logInvRate, default, fun _ ↦ pure (default, fun _ ↦ pure true)⟩
+def constChoice (L : ZkLayout) (n : Nat) : EnvChoice L :=
+  ⟨n, default, fun _ ↦ pure (default, fun _ ↦ pure true)⟩
 
 /-! ## The points, in any monad -/
 
@@ -81,7 +83,7 @@ noncomputable def cpW (statement : Statement) (index : Option (Prover.Committed 
   let (alpha, ch) ← alphaWith π statement (indexComOf index) wCom
   let data := tDataAt statement cols alpha
   let tMasks ← lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-  match ← maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
+  match ← maskedCommitH tZkLayout H (n := tDataVars) (tWordsOf data) tMasks with
   | none => pure none
   | some tC => do
     let (_, r) ← claimsWith π statement (indexComOf index) wCom tC.commitment ch cols
@@ -90,7 +92,7 @@ noncomputable def cpW (statement : Statement) (index : Option (Prover.Committed 
 /-- **`T`'s point from `T`'s commitment**: `s` and the claims, `W`'s stopped opening and the index's opening; none if
 the verifier gives no claims. -/
 noncomputable def cpT (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) (tCom : Commitment) :
+    (wC : Prover.Committed (wDataVars + 2)) (ch : Chain) (tCom : Commitment) :
     m (Option (Vector E tDataVars)) := do
   let (_, r) ← claimsWith π statement (indexComOf index) wC.commitment tCom ch cols
   match r with
@@ -127,7 +129,7 @@ theorem cpW_natural (statement : Statement) (index : Option (Prover.Committed in
 
 /-- A monad morphism commutes with `cpT`. -/
 theorem cpT_natural (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) (tCom : Commitment) :
+    (wC : Prover.Committed (wDataVars + 2)) (ch : Chain) (tCom : Commitment) :
     φ (cpT H π statement index cols wC ch tCom) =
       cpT (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) statement index cols wC ch tCom := by
   unfold cpT
@@ -153,17 +155,17 @@ theorem embedE_cpW (statement : Statement) (index : Option (Prover.Committed ind
 
 /-- **An environment's `cpT` is a computation of the transfer's oracles** in the game. -/
 theorem embedE_cpT (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) (tCom : Commitment) :
+    (wC : Prover.Committed (wDataVars + 2)) (ch : Chain) (tCom : Commitment) :
     embedE (cpT envOps.hash envOps.perm statement index cols wC ch tCom) =
       embedZ (cpT callH callPi statement index cols wC ch tCom) := by
   rw [cpT_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash, embedE_envOps_perm,
     cpT_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind, lazyOps_hash, lazyOps_perm]
 
 /-- **A choice whose point is `countPoint` of a computation of the transfer's oracles counts the refusals.** -/
-theorem counts_of_isZ {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n logInvRate) (data : Vector K (L.dataLen n))
+theorem counts_of_isZ {L : ZkLayout} {n : Nat} (hv : L.Valid n) (data : Vector K (L.dataLen n))
     (X : Commitment → OracleComp ESpec (Option (Vector E n)))
     (hX : ∀ com, ∃ Z : OracleComp ZSpec (Option (Vector E n)), embedE (X com) = embedZ Z) :
-    CountsRefusals (⟨n, logInvRate, data, fun com ↦ countPoint L <$> X com⟩ : EnvChoice L) := by
+    CountsRefusals (⟨n, data, fun com ↦ countPoint L <$> X com⟩ : EnvChoice L) := by
   refine ⟨hv, fun com σ c y hy ↦ ?_⟩
   simp only [lazyOps_env, embedE_map] at hy
   obtain ⟨z, hz, rfl⟩ := mem_support_runS_map hy
@@ -172,8 +174,8 @@ theorem counts_of_isZ {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n logInv
   exact ⟨countPoint_decides L _, runS_cache_le ⟨Z, rfl⟩ σ c z hz⟩
 
 /-- **The choice of no statement counts the refusals.** -/
-theorem constChoice_counts {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n logInvRate) :
-    CountsRefusals (constChoice L n logInvRate) := by
+theorem constChoice_counts {L : ZkLayout} {n : Nat} (hv : L.Valid n) :
+    CountsRefusals (constChoice L n) := by
   refine ⟨hv, fun com σ c y hy ↦ ?_⟩
   simp only [constChoice, lazyOps_env, embedE_pure'] at hy
   rw [LeanPcs.Zk.runS_pure, support_pure] at hy
@@ -191,10 +193,10 @@ padding drawn, `W`'s data; from `W`'s commitment, `W`'s point (`cpW`). No statem
 noncomputable def envWs : Environment wZkLayout := do
   let c ← liftE pre
   match sel c with
-  | none => pure (constChoice wZkLayout wDataVars Spec.Frame.logInvRate)
+  | none => pure (constChoice wZkLayout wDataVars)
   | some (statement, witness) => do
     let (index, cols) ← prefixE witness
-    pure ⟨wDataVars, Spec.Frame.logInvRate, wDataOf cols, fun wCom ↦
+    pure ⟨wDataVars, wDataOf cols, fun wCom ↦
       countPoint wZkLayout <$> cpW envOps.hash envOps.perm (fun c ↦ liftE c) statement index cols wCom⟩
 
 /-- **`T`'s environment that counts its refusals**: as `envWs`, then `W`'s masks, its honest commitment (not made:
@@ -202,16 +204,16 @@ noncomputable def envWs : Environment wZkLayout := do
 noncomputable def envTs : Environment tZkLayout := do
   let c ← liftE pre
   match sel c with
-  | none => pure (constChoice tZkLayout tDataVars Spec.Frame.logInvRate)
+  | none => pure (constChoice tZkLayout tDataVars)
   | some (statement, witness) => do
     let (index, cols) ← prefixE witness
     let wMasks ← liftE (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-    match ← maskedCommitH wZkLayout envOps.hash (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols)
+    match ← maskedCommitH wZkLayout envOps.hash (n := wDataVars) (wDataOf cols)
         wMasks with
-    | none => pure (constChoice tZkLayout tDataVars Spec.Frame.logInvRate)
+    | none => pure (constChoice tZkLayout tDataVars)
     | some wC => do
       let (alpha, ch) ← alphaE statement (indexComOf index) wC.commitment
-      pure ⟨tDataVars, Spec.Frame.logInvRate, tWordsOf (tDataAt statement cols alpha), fun tCom ↦
+      pure ⟨tDataVars, tWordsOf (tDataAt statement cols alpha), fun tCom ↦
         countPoint tZkLayout <$> cpT envOps.hash envOps.perm statement index cols wC ch tCom⟩
 
 end Envs
@@ -270,7 +272,7 @@ def cpTCalls : Nat := (labelBlocks + 5) + (wOpenCallsD + indexOpenCalls)
 
 /-- The counting decision makes no call. -/
 theorem countPoint_cost (L : ZkLayout) {n : Nat} (o : Option (Vector E n))
-    (proof : Option Spec.Verifier.Compile.Proof) :
+    (proof : Option LeanVM.Protocol.Compile.Proof) :
     Common.QueryCostAtMost ((countPoint L o).2 proof) envCost 0 := by
   rcases o with _ | p <;> exact cost_pure _ _
 
@@ -294,14 +296,14 @@ theorem cpW_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.le
     exact cost_pure _ _
 
 /-- **`W`'s honest stopped opening** costs at most `wOpenCallsD`. -/
-theorem wProve_cost (committed : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E wDataVars) :
+theorem wProve_cost (committed : Prover.Committed (wDataVars + 2)) (p : Vector E wDataVars) :
     Common.QueryCostAtMost (zkProveStopH wZkLayout envOps.hash envOps.perm committed p grindTries) envCost
       wOpenCallsD := by
   refine (LeanPcs.Zk.Masked.Calls.zkProveStopH_cost'' (L := wZkLayout) hashCost_envOps wValid committed p
     grindTries).mono ?_
   have h1 := LeanPcs.Zk.Masked.Calls.openCost_26
   have h2 := LeanPcs.Zk.Masked.Calls.foldsCost_26
-  show LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨26, 1⟩ + LeanPcs.Zk.Masked.Calls.foldsCost ⟨26, 1⟩ ≤
+  show LeanPcs.Zk.Masked.Calls.openCost grindTries 26 + LeanPcs.Zk.Masked.Calls.foldsCost 26 ≤
     wOpenCallsD
   unfold wOpenCallsD
   omega
@@ -316,7 +318,7 @@ theorem indexOpenWith_cost (index : Option (Prover.Committed indexShapeD)) (r : 
 
 theorem cpT_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ claimLen)
     (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) {ch : Chain} (hc1 : ch.state.length = 40)
+    (wC : Prover.Committed (wDataVars + 2)) {ch : Chain} (hc1 : ch.state.length = 40)
     (hc2 : ch.pending = []) (tCom : Commitment) :
     Common.QueryCostAtMost (cpT envOps.hash envOps.perm statement index cols wC ch tCom) envCost cpTCalls := by
   unfold cpT cpTCalls
@@ -375,7 +377,7 @@ theorem envTs_callsAtMost : (envTs pre sel).CallsAtMost (N + envCalls) := by
       dsimp only
       refine liftE_liftCoins_bind_cost _ _ _ fun wm _ ↦ ?_
       refine cost_bind (a := wCommitCallsD) (b := (labelBlocks + 1) + cpTCalls)
-        ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ wm).mono
+        ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ wm).mono
           LeanPcs.Zk.Masked.Calls.commitCost_26) (fun r ↦ ?_) le_rfl
       rcases r with _ | wC
       · simp only [constChoice, pure_bind]
@@ -437,7 +439,7 @@ theorem flL_ws_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
   rcases sel z.1.1 with _ | ⟨st, w⟩
   · simp [runS_pure]
   dsimp only
-  have hv : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : wZkLayout.Valid wDataVars := rfl
   simp only [embedE_bind', embedE_pure', bind_assoc, pure_bind, embedE_prefixE, prefixWith_eq_G, hv, ite_true,
     maskedFl_eq, map_bind]
   rw [runS_bind, runS_bind]
@@ -510,7 +512,7 @@ theorem flL_ws_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
 
 /-- `cpT` of an environment, in the game. -/
 theorem embedE_cpT_lazy (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) (tCom : Commitment) :
+    (wC : Prover.Committed (wDataVars + 2)) (ch : Chain) (tCom : Commitment) :
     embedE (cpT envOps.hash envOps.perm statement index cols wC ch tCom) =
       cpT lazyOps.hash lazyOps.perm statement index cols wC ch tCom := by
   rw [cpT_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash, embedE_envOps_perm]
@@ -550,7 +552,7 @@ theorem flL_ts_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
   refine pr_bind_mono_le _ _ _ _ _ fun ya _ ↦ ?_
   obtain ⟨⟨⟨alpha, ch⟩, σa⟩, ca⟩ := ya
   dsimp only
-  have hvT : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hvT : tZkLayout.Valid tDataVars := rfl
   simp only [embedE_pure', pure_bind]
   rw [ite_eq_left hvT]
   simp only [tDataAt_eq_G]

@@ -8,14 +8,14 @@ import PcsUse.Claim
 # Elements' bytes decode to the elements
 
 **`element_flatMap`**: the `k`-th 24-byte word of the concatenated bytes of elements of `E` decodes to the `k`-th
-element. (A claim's bytes decode to the claim by `PcsUse.decodeClaim_claimBytes`.)
+element. (A claim's bytes decode to the claim by `LeanPcs.Claim.decode_encode`.)
 -/
 
 @[expose] public section
 
 namespace Membership.Soundness
 
-open Spec Spec.Field
+open Spec LeanVM.Parameters
 
 /-- The `k`-th element of elements' bytes. -/
 theorem element_flatMap (xs : List E) (k : Nat) (hk : k < xs.length) :

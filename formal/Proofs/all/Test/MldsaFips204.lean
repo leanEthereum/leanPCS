@@ -31,7 +31,7 @@ and checks `Spec.Mldsa.Fips204` against them:
 It prints the counts of each kind and fails if any disagrees or if a kind has no case.
 
 `Spec.Mldsa.Fips204`'s definitions that reach Keccak-f[1600] (its SHAKE128 and SHAKE256) are copied here, after
-`Fast/Keccak.lean`, so that the runner computes them with the proved fast permutation (`Fast/Copy.lean`).
+`Fast.Keccak`, so that the runner computes them with the proved fast permutation (`Fast.Copy`).
 -/
 
 @[expose] public section

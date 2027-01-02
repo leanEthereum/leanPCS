@@ -17,9 +17,8 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   unique-decoding regime so that a root binds one table and a commitment is its root alone (no out-of-domain answer;
   [`docs/pcs.md`](docs/pcs.md)). A leaf of its tree lists its 64 lanes from lane 0: the claims, openings and
   statements of leanVM `eaeedfd1`'s `lean_pcs` (its pull request 1289; its pinned digests, at `n = 16 … 20` and 24,
-  26, 28, are `lean_pcs_prover`'s plain ones here). leanVM `10a632c8` is vendored in `crates/upstream`
-  ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
-  `lean_pcs_verifier` is the reference verifier.
+  26, 28, are `lean_pcs`'s plain ones here). leanVM's `lean_pcs` (branch `lean-pcs`, a git dependency) makes every
+  commitment and opening, and its verifier is the reference verifier.
 - **The membership benchmark, v5g** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
   membership proof as the PIOP contract of a proof frame (the leaf and the tag `y` the two halves of one SHAKE256 of
   `x`, the tree and the message `h40("membership-msg", y ‖ root)` by `h40` with their own tags; their binding:
@@ -78,7 +77,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
 
 ## What the implementation adds to the EIP draft
 
-- **The opening's Fiat–Shamir seed is the claim alone**: `SHAKE256-320(PCS_claim)` (`lean_pcs_verifier::claim_seed`),
+- **The opening's Fiat–Shamir seed is the claim alone**: `SHAKE256-320(PCS_claim)` (`lean_pcs::claim_seed`),
   so no Fiat–Shamir state travels with a claim.
 - **Zero knowledge over plain WHIR** (the EIP's version 1 is not zero knowledge: applications get zero knowledge from
   their committed data; the membership proof does, without leanPCS's own zero-knowledge layout). The openings are
@@ -142,8 +141,8 @@ its commitments and claims are leanPCS's.
 
 **Shared.**
 - `crates/pcs_claim`: the PCS claims and their encoding; `lean_pcs`, leanPCS's commitments and openings by
-  `lean_pcs_prover` (`lean_pcs::Options`: the lanes' shapes, the codeword kept or not, a commitment in parts, its
-  first lane), checked by `lean_pcs_verifier`; `mask`, the masked layouts and their tests.
+  leanVM's `lean_pcs` (`lean_pcs::Options`: the lanes' shapes, the codeword kept or not, a commitment in parts, its
+  first lane), checked by its verifier; `mask`, the masked layouts and their tests.
 - `crates/evm_link`: a recorded verifier graph compiled to straight-line EVM code and assembled into one contract;
   the claims' wire format and `pcs_statement` (`wire`); the proof frame and its gas (`frame`); with the feature
   `machine`, the EVM the contracts run on in tests (revm with `FIELD_MUL` at 10 gas, EIP-8563's `KECCAKF1600` and a
@@ -151,9 +150,6 @@ its commitments and claims are leanPCS's.
   `KECCAKF1600`. Both contracts fit EIP-170.
 - `crates/prover_alloc`: the provers' global allocator (jemalloc, and on Linux one first-fit arena for allocations of
   at least 2 MiB; [`docs/prover.md`](docs/prover.md)).
-- `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change),
-  and leanVM `6a633f64`'s aggregation, with a faster prover and three memory modes (`full`, `medium`, `low`; the same
-  proofs), which `mobile/aggregate` runs on the benchmarks' openings.
 - `mobile/`: the phone benchmarks (`android`, `ios`, with `crates/membership/ios_bench`) and the aggregation of the
   openings (`aggregate`), and the recursion with its aggregation in one process, their setups overlapped (`e2e`);
   [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md).
@@ -170,7 +166,7 @@ per-frame costs: standard `4 · tokens + execution + 5,000`, floor `64 · len(da
 (`evm_link::frame::proof_frame_gas`; `gas_report`, `real_gas`, `real_end_to_end`; [`docs/frame.md`](docs/frame.md)).
 Every figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: provisional), and a PIOP address of
 20 nonzero bytes (a frame that pays its standard gas pays 4 tokens a nonzero byte of its claim, 1 a zero byte).
-Provers: an Apple M4 Max MacBook Pro, 8 threads, every opening by `lean_pcs_prover` ([`docs/prover.md`](docs/prover.md));
+Provers: an Apple M4 Max MacBook Pro, 8 threads, every opening by `lean_pcs` ([`docs/prover.md`](docs/prover.md));
 the phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md). The recursion columns are `bench.sh`'s recursion benchmarks at 8 signatures
 (medians of 3 interleaved runs, each the median of 5 warm passes of `tests/pipeline.rs`, low memory; the gas on the
 committed proof `keccak8_rec4.txt`): **recursion Slow-Prover/Low-Gas**, π2 in D8t's rows of 8; **recursion
@@ -185,7 +181,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) | 3 |
 | Contract code (EIP-170: 24,576 B) | 5,530 B | 10,038 B | 18,858 B | 5,476 B |
 | Circuit (used of all) | 3,899,810 rows of `2^22` | π2: 14,267,136 positions of `2^24` | π2: 6,164,320 of `2^23` (the block layout) | 4,041,744 rows of `2^22` |
-| The prover end to end, the proof plus the aggregation of its openings (`mobile/aggregate`; the EIP's prover table), Apple M4 Max, 8 threads (2026-12-28, before the π2 prover of 2026-12-29 and ML-DSA-87's `2^22` rows; `bench.sh`, the medians of 3 interleaved runs); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.35 s (1.891 + 0.464) | 2.67 s (1.790 + 0.881) | 2.00 s (1.117 + 0.881) | 2.60 s (2.134 + 0.464) |
+| The prover end to end, the proof plus the aggregation of its openings (`mobile/aggregate`; the EIP's prover table), Apple M4 Max, 8 threads (2026-12-28, the aggregation by the guest vendored then, leanVM `6a633f64`'s, before the π2 prover of 2026-12-29 and ML-DSA-87's `2^22` rows; `bench.sh`, the medians of 3 interleaved runs); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.35 s (1.891 + 0.464) | 2.67 s (1.790 + 0.881) | 2.00 s (1.117 + 0.881) | 2.60 s (2.134 + 0.464) |
 | Peak memory (RSS), the M4 Max on 2026-12-28: the proof, the aggregation | 4.90 GiB, 2.61 GB | 6.27 GB, 4.91 GB | 3.51 GB, 4.91 GB | 6.02 GiB, 2.61 GB |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.64; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.32 bits** (v5p; its contract tested, not proved, to be its verifier) |
 
@@ -203,16 +199,18 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   the others end a leaf, 4 Keccak-f a leaf, where heading it they shared a SHAKE256 block, 3 a leaf (at 8 signatures
   `C1` alone, `2^18` leaves; "Remaining").
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into one
-  leanVM proof): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s (membership, Slow-Prover/Low-Gas,
-  Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro 5.7 / 7.2 / 5.3 s; before leanPCS's
-  unique-decoding level 0 (2026-12-24), recursion Fast-Prover/High-Gas took 4.5 s on a Galaxy S25, 13.2–17.1 s on an
-  iPhone 13, a Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids (Slow-Prover/Low-Gas 6.3 s to 105 s, membership
-  5.6 s to 62 s).
-- **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README): on the M4 Max, 8 threads,
-  its default mode (`bench.sh`, 2026-12-28, before ML-DSA-87's `2^22` rows):
-  membership's 3 in 0.464 s, ML-DSA-87's 3 in 0.464 s (2.61 GB),
-  Slow-Prover/Low-Gas's 6 in 0.881 s and Fast-Prover/High-Gas's 6 in 0.881 s (4.91 GB); `medium` and `low` give the same
-  proof with less memory, slower ([`mobile/aggregate`](mobile/aggregate/README.md)).
+  leanVM proof, the aggregation by the guest vendored then): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s
+  (membership, Slow-Prover/Low-Gas, Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro
+  5.7 / 7.2 / 5.3 s; before leanPCS's unique-decoding level 0 (2026-12-24), recursion Fast-Prover/High-Gas took 4.5 s
+  on a Galaxy S25, 13.2–17.1 s on an iPhone 13, a Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids
+  (Slow-Prover/Low-Gas 6.3 s to 105 s, membership 5.6 s to 62 s).
+- **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README), one statement a node, by
+  leanVM's guest at the pin: on an Intel Core i9-13900K, 8 threads, its default mode (the median of 3 interleaved
+  rounds on a host that was not quiet): membership's 3 in 1.106 s (1.87 GiB, a proof of 342,048 B), ML-DSA-87's 3 in
+  0.498 s (1.86 GiB), Slow-Prover/Low-Gas's 6 in 0.908 s and Fast-Prover/High-Gas's 6 in 0.883 s (3.58 GiB); `medium`
+  and `low` give the same proof with less memory ([`mobile/aggregate`](mobile/aggregate/README.md)). The M4 Max and
+  phone figures above have the aggregation by the guest vendored then (0.464 s, 0.881 s, 2.61 GB, 4.91 GB on the M4
+  Max).
 - **At 128 and 400 signatures** the frames are the same (522 B; 786 B), and so is Slow-Prover/Low-Gas's paid gas
   (38,408, floor-bound). Slow-Prover/Low-Gas at 128: PIOP 21,678, standard 37,486, 10,423 B of code (400: 21,457,
   37,265, 10,318 B). Fast-Prover/High-Gas at 128: PIOP 39,179, standard and paid 59,211, 18,963 B of code (400:
@@ -271,7 +269,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - **Pins**: `pi2_real.rs` pins π2's proofs and gas in D8t and S32 at 8 and 128 signatures; the membership tests pin
   its proof and openings (`quotient`'s `v5z::tests::proofs_are_pinned`); `pipeline.rs` pins the four proof prints at
   the reference trace.
-- **leanPCS**: every opening byte-equal to `lean_pcs_prover`'s dense one and accepted by `lean_pcs_verifier`
+- **leanPCS**: every opening byte-equal to `lean_pcs`'s dense one and accepted by its verifier
   (`pcs_claim/tests/lean_pcs_reference.rs`; the deployed layouts' paths, `review_deployed_layouts.rs`).
 - **Membership**: the statement's bytes against Python's `hashlib` (`statement_known_answer`) and the circuit's `h40`
   (`h40_matches`); a consumer in the test EVM rebuilding the real frame's claim from its stored root and its `y`
@@ -303,7 +301,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 
 - **Claims on one commitment may be proven separately**: unique decoding at leanPCS's level 0 binds the root to one
   table. Soundness only: for zero knowledge, see "One opening per masked commitment".
-- **leanPCS** is checked by `lean_pcs_verifier` (the reference) and made by `lean_pcs_prover`, byte-equal across
+- **leanPCS** is checked by `lean_pcs`'s verifier (the reference) and made by its prover, byte-equal across
   `pcs_claim`'s options to its dense commitment and opening (tested at `2^16` and `2^17` by default, up to `2^32` words
   ignored). Its tables rest on [BCIKS20] at level 0 (unique decoding) and on [Jo26] and the sharp Johnson list after it.
   The statement's `h40` is SHAKE256-320 (one sponge call, computed in contracts with EIP-8563's `KECCAKF1600`),
@@ -367,19 +365,15 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
 2.0 ([`LICENSE-APACHE`](LICENSE-APACHE)), at your option. Every file says where it comes from in its first lines, and a
 derived file lists its changes against upstream in its header.
 
-- **leanVM `10a632c8`, vendored in `crates/upstream`** (branch `lean-pcs-zk-for-free`): `lean_pcs_verifier`,
-  `lean_pcs_prover`, `verifier` (as `leanvm_verifier`), `primitives`, `parallel`, `keccak256`, `allocator`,
-  `fiat_shamir_prover`, `bench_harness`, `isa` and `pcs` (in `pcs_claim`'s masked-layout tests only). Its README lists
-  what each is used for and every change against upstream.
-- **leanVM `6a633f64`, vendored in `crates/upstream`** (branch `lean-pcs-zk-for-free`): `aggregation`, `claims`,
-  `dispatch`, `isa`, `zkdsl_compiler`, `lean_xmss`, `lean_sphincs`, `lean_da`, `prover/lean_vm_core`,
-  `prover/keccak_gkr` and the guest `guests/lean_ethereum.py`, on the shared crates above (6a633f64's `verifier`); the
-  same README.
-- **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): leanPCS's Lean statements and proofs are derived from it
-  (MIT OR Apache-2.0) and are this repository's own code, cut to what its theorems and runners use
-  (`formal/Spec/{Field,Keccak,LeanIsa}.lean`, `formal/Spec/{Verifier,Prover,LeanPcs}`,
-  `formal/Security/{Rpm,LeanPcs}.lean`, `formal/Proofs/{leanpcs,fast}`; [`formal/README.md`](formal/README.md),
-  "Layout"), and `docs/leanpcs/zk_for_free.tex`, which explains the construction (adapted here to a commitment without
+- **leanVM, branch `lean-pcs`**, git dependencies at the commit that [`Cargo.toml`](Cargo.toml) names: `lean_pcs`,
+  `verifier` (as `leanvm_verifier`), `primitives`, `parallel`, `keccak256`, `allocator`, `fiat_shamir_prover`,
+  `bench_harness`, `pcs` (in `pcs_claim`'s masked-layout tests only), `aggregation`, `dispatch` and `isa`. The
+  manifest says what each is used for.
+- **leanVM, Lean**: `formal/` takes leanVM's Lake packages (`spec`, `security`, `lean-vm`, `common` and `fast`) by git
+  at the commit that [`Cargo.toml`](Cargo.toml) names. leanPCS's own Lean statements and proofs are derived from
+  leanVM `3f48028f` (branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0) and are this repository's own code
+  (`formal/Spec/LeanPcs`, `formal/Security/LeanPcs.lean`, `formal/Proofs/leanpcs`;
+  [`formal/README.md`](formal/README.md), "Layout"), and `docs/leanpcs/zk_for_free.tex`, which explains the construction (adapted here to a commitment without
   an out-of-domain answer).
 - **From leanVM `42422001`**: `crates/leanvm/flock` (its Flock prover, the last leanVM commit that has one, without
   the BLAKE2s block; new here: the Keccak-f block and the univariate-skip zerocheck; what it uses of `42422001`'s
@@ -394,7 +388,7 @@ derived file lists its changes against upstream in its header.
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/mldsa/circuit`, `crates/evm_link`,
   `crates/pcs_claim`, `crates/prover_alloc`, `params/`, and every other file of `formal/`. The workspace `Cargo.toml`
   and `rustfmt.toml` follow leanVM's.
-- **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and
+- **Lean**: every other git dependency is pinned at the revisions of leanVM's Lake manifests at that commit (Lean and
   [Mathlib](https://github.com/leanprover-community/mathlib4) `v4.36.0`,
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
   [VCVio](https://github.com/Verified-zkEVM/VCVio), [PolyFun](https://github.com/Verified-zkEVM/PolyFun), Apache-2.0;
@@ -409,7 +403,7 @@ derived file lists its changes against upstream in its header.
 
 - **Layout.** A crate's directory is its package name without its group's prefix: `crates/membership/*`,
   `crates/leanvm/*` (`leanvm_*`; `statement` is `leanvm_statement`; `flock`), `crates/mldsa/*` (`mldsa_*`). What leanVM
-  has is vendored at one revision in `crates/upstream`, in leanVM's layout, so that it can be changed here. Design
+  has is a git dependency at one revision (`Cargo.toml`). Design
   documents live in `docs/`, one a line of work, current only (git keeps the history); each crate's README says what it
   is, how to test it, and where its design is.
 - **Figures.** Current figures live in "Numbers" above; design documents give the figures their design explains.

@@ -65,7 +65,7 @@ theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st
         refine cost_bind ?_ fun _ ↦ cost_pure _ 0
         unfold Spec.Frame.blockProvesWith
         refine cost_bind (cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦
-          PcsUse.verifyBytesWith_cost _ _ _) (Nat.mul_le_mul_right _ hl)) fun _ ↦ cost_pure _ _
+          PcsUse.verifyBytesWith_cost _ _) (Nat.mul_le_mul_right _ hl)) fun _ ↦ cost_pure _ _
       · exact cost_pure _ _
   · exact cost_pure _ _
 

@@ -3,14 +3,14 @@ module
 
 public import LeanPcs.Complete.ExpReplay
 public import LeanPcs.Protocol.Compile.Rom.Encoding
-public import LeanPcs.Common.Sponge
-public import LeanPcs.Common.QueryCost
+public import LeanPcs.Sponge320
+public import Common.QueryCost
 
 /-!
 # Fresh edges of the lazily sampled permutation
 
 `BadBound` (`Pi1/Complete/Core.lean`) is stated on the final edges of the experiment run against the lazily sampled
-permutation (`LeanPcs.Common.lazyRandomPermutationOracles`, newest edge first). Each new edge `(x, y)` is drawn when it
+permutation (`Common.lazyRandomPermutationOracles`, newest edge first). Each new edge `(x, y)` is drawn when it
 is
 added: a forward call `π x` draws `y` uniformly outside the edges' range, an inverse call `π⁻¹ y` draws `x` uniformly
 outside their domain. So an edge that falls in a bad set of at most `b` points, the set chosen from the older edges
@@ -26,7 +26,8 @@ and the edge's other end, is unlikely.
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Common Spec.LeanIsa Spec.Keccak LeanPcs.Complete
+open OracleComp OracleSpec Common LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanVM.Protocol.KeccakHash LeanPcs.Complete
 open scoped ENNReal
 
 /-- **A bad set of edges**: the edges older than an edge, its input, its output. -/
@@ -113,7 +114,7 @@ theorem prEvent_step_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) (t : RandomPer
         exact h0
       · rw [prEvent_map]
         refine le_trans (prEvent_mono _ _ _ fun y hy ↦
-            ?_) (prEvent_uniformAvoiding_le LeanPcs.Protocol.Compile.Rom.card_kstate (E.map Prod.snd)
+            ?_) (prEvent_uniformAvoiding_le LeanVM.Protocol.Compile.Rom.card_kstate (E.map Prod.snd)
             (by simp only [List.length_map]; exact hE)
           (fun y ↦ B E x y) (hB.1 E x))
         rcases hy with hy | hy
@@ -128,7 +129,7 @@ theorem prEvent_step_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) (t : RandomPer
         exact h0
       · rw [prEvent_map]
         refine le_trans (prEvent_mono _ _ _ fun x hx ↦
-            ?_) (prEvent_uniformAvoiding_le LeanPcs.Protocol.Compile.Rom.card_kstate (E.map Prod.fst)
+            ?_) (prEvent_uniformAvoiding_le LeanVM.Protocol.Compile.Rom.card_kstate (E.map Prod.fst)
             (by simp only [List.length_map]; exact hE)
           (fun x ↦ B E x y) (hB.2 E y))
         rcases hx with hx | hx

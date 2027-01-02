@@ -28,7 +28,7 @@ setup commitment (fixed by the program). **`allBad2`**: those, and π1's chain's
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2
+open Spec LeanVM.Parameters Spec.Pi2
 open Pi1.Sound.Chain PcsUse.Rate
 open Security.Recursion (Setup instanceAt)
 
@@ -43,14 +43,14 @@ def roundCount : Fold → ℕ
 def chalCount (k : ℕ) : ℕ := if k = 0 then 2 else 1
 
 /-- `W`'s shape at a fold's positions. -/
-def wShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).1, Spec.Frame.logInvRate⟩
+def wShape0 (fold : Fold) : Nat := (stackVars (foldLogN fold)).1
 
 /-- `Q`'s shape at a fold's positions. -/
-def qShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).2.1, Spec.Frame.logInvRate⟩
+def qShape0 (fold : Fold) : Nat := (stackVars (foldLogN fold)).2.1
 
 /-- **The commitment round `k`'s segment names**: `W`'s in round `0`'s (its root at bytes `120 … 160`), `Q`'s in round
 `1`'s (`0 … 40`). -/
-def commitOfSeg (fold : Fold) (k : ℕ) (seg : Bytes) : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment) :=
+def commitOfSeg (fold : Fold) (k : ℕ) (seg : Bytes) : Option (Nat × Spec.LeanPcs.Commitment) :=
   if k = 0 then
     some (wShape0 fold, ⟨Spec.LeanPcs.digestOfBytes (slice seg 120 160)⟩)
   else if k = 1 then

@@ -25,7 +25,7 @@ table's polynomial as π2's verifier reads it takes `σ`'s points on `V_m`:
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop
+open Finset Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Piop
 
 /-! ## Subset sums, on sequences -/
 
@@ -177,7 +177,7 @@ theorem membership_point_eq (n : ℕ) : Spec.Membership.point n = point n := by
 /-! ## The setup's words -/
 
 /-- The setup's shape has `logN` variables. -/
-theorem setupShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.setupShape.n = c.logN := by
+theorem setupShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.setupShape = c.logN := by
   show max c.logN minLogStack = c.logN
   exact max_eq_left h16
 
@@ -219,7 +219,7 @@ theorem valueAt_setupWords (c : Circuit) (h16 : minLogStack ≤ c.logN) (h36 : c
   have hw : ∀ k < 2 ^ c.logN, (setupWords c).toList.getD k 0 = (subsetSums c.logN (Spec.Membership.coefficients
       c.logN 0 (Array.ofFn (n := 2 ^ c.logN) fun j ↦ point (c.sigma.getD j.val 0)))).toList.getD k 0 := by
     intro k hk
-    have hk' : k < 2 ^ c.setupShape.n := by rw [setupShape_n h16]; exact hk
+    have hk' : k < 2 ^ c.setupShape := by rw [setupShape_n h16]; exact hk
     rw [List.getD_eq_getElem?_getD, Vector.getElem?_toList, Vector.getElem?_eq_getElem hk', Option.getD_some,
       List.getD_eq_getElem?_getD, Array.getElem?_toList, ← Array.getD_eq_getD_getElem?]
     unfold setupWords

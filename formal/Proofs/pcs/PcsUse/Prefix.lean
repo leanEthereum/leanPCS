@@ -25,26 +25,27 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
+open LeanPcs Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanVM.Protocol
+  LeanVM.Prover LeanPcs.Protocol.Rpm
 open Security.Frame (recorded)
 
 /-! ## Runs held by a transcript -/
 
 /-- **A SHAKE256-320 result of a transcript**: a message's padding, with the suffix byte `0x1F`, runs through the
 transcript to a state whose digest part is `d`. -/
-def ShakeRun (T : PermutationTranscript) (d : Digest320) : Prop :=
+def ShakeRun (T : LeanVM.PermutationTranscript) (d : Digest320) : Prop :=
   ∃ x t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧ d = pcsKit.digest.symm t.1.1
 
 /-- **What a commitment's record holds**: its root, a SHAKE256-320 result. -/
-def CommitKnown (c : Spec.LeanPcs.Commitment) (T : PermutationTranscript) : Prop := ShakeRun T c.root
+def CommitKnown (c : Spec.LeanPcs.Commitment) (T : LeanVM.PermutationTranscript) : Prop := ShakeRun T c.root
 
-theorem ShakeRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {d : Digest320}
+theorem ShakeRun.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {d : Digest320}
     (hd : ShakeRun T d) : ShakeRun T' d := by
   obtain ⟨x, t, hr, he⟩ := hd
   exact ⟨x, t, hr.mono fun _ hp ↦ FwdIn.mono h hp, he⟩
 
-theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Spec.LeanPcs.Commitment}
+theorem CommitKnown.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Spec.LeanPcs.Commitment}
     (hc : CommitKnown c T) : CommitKnown c T' :=
   ShakeRun.mono h hc
 
@@ -52,7 +53,7 @@ theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ 
 
 /-- **A list of computations, recorded**: what each computation's record gives of its input and value, on the whole
 record, for a property kept by more queries. -/
-theorem always_recorded_mapM {α β : Type} (f : α → Rpm.Comp β) (P : α → β → PermutationTranscript → Prop)
+theorem always_recorded_mapM {α β : Type} (f : α → Rpm.Comp β) (P : α → β → LeanVM.PermutationTranscript → Prop)
     (hP : ∀ a b T T', (∀ e ∈ T, e ∈ T') → P a b T → P a b T')
     (hf : ∀ a, Always (recorded (f a)) fun p ↦ P a p.1 (commitQueries p.2)) :
     ∀ l : List α, Always (recorded (l.mapM f)) fun p ↦ List.Forall₂ (fun a b ↦ P a b (commitQueries p.2)) l p.1
@@ -138,8 +139,8 @@ theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
   exact shakeRun_top hp hq
 
 /-- **An honest commitment, recorded**: its record holds its root. -/
-theorem always_recorded_commit (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)) fun p ↦
+theorem always_recorded_commit (n : Nat) (words : Vector K (2 ^ n)) :
+    Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation n words)) fun p ↦
       ∀ cm, p.1 = some cm → CommitKnown cm.commitment (commitQueries p.2) := by
   unfold Spec.LeanPcs.Prover.commit
   split
@@ -154,19 +155,19 @@ theorem always_recorded_commit (shape : Spec.LeanPcs.Shape) (words : Vector K (2
     cases hcm
 
 /-- **An honest commitment in the model, recorded**: its log holds its root. -/
-theorem always_honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (Security.Frame.honestCommitment shape words) fun p ↦
+theorem always_honestCommitment (n : Nat) (words : Vector K (2 ^ n)) :
+    Always (Security.Frame.honestCommitment n words) fun p ↦
       ∀ c, p.1 = some c → CommitKnown c (commitQueries p.2) := by
   unfold Security.Frame.honestCommitment
   rw [recorded_map]
-  refine always_map ((always_recorded_commit shape words).mono fun p hp c hc ↦ ?_)
+  refine always_map ((always_recorded_commit n words).mono fun p hp c hc ↦ ?_)
   obtain ⟨cm, hcm, rfl⟩ := Option.map_eq_some_iff.mp hc
   exact hp cm hcm
 
 /-! ## The extractor on a prefix -/
 
 /-- A prefix of a capacity-fresh transcript is capacity-fresh. -/
-theorem not_capBad_take {T : PermutationTranscript} (h : ¬ CapBad T) (t : ℕ) : ¬ CapBad (T.take t) := by
+theorem not_capBad_take {T : LeanVM.PermutationTranscript} (h : ¬ CapBad T) (t : ℕ) : ¬ CapBad (T.take t) := by
   unfold CapBad at h ⊢
   rw [not_not] at h ⊢
   intro i hi
@@ -180,7 +181,7 @@ theorem not_capBad_take {T : PermutationTranscript} (h : ¬ CapBad T) (t : ℕ) 
   exact this
 
 /-- A prefix of a transcript with no fresh bad answer has none. -/
-theorem not_freshBad_take {Bad : BadSet} {T : PermutationTranscript} (h : ¬ FreshBad Bad T) (t : ℕ) :
+theorem not_freshBad_take {Bad : BadSet} {T : LeanVM.PermutationTranscript} (h : ¬ FreshBad Bad T) (t : ℕ) :
     ¬ FreshBad Bad (T.take t) := by
   rintro ⟨i, hi, m, d, h1, h2⟩
   rw [List.length_take] at hi
@@ -189,26 +190,26 @@ theorem not_freshBad_take {Bad : BadSet} {T : PermutationTranscript} (h : ¬ Fre
   exact h ⟨i, by omega, m, d, h1, h2⟩
 
 /-- **A SHAKE256-320 result of a clean transcript is its answer.** -/
-theorem shakeAt_of_run {T : PermutationTranscript} (hcap : ¬ CapBad T) (hf : ¬ FreshBad stableBad T)
+theorem shakeAt_of_run {T : LeanVM.PermutationTranscript} (hcap : ¬ CapBad T) (hf : ¬ FreshBad stableBad T)
     {d : Digest320} (h : ShakeRun T d) : ∃ x, shakeAt T x = some d := by
   obtain ⟨x, t, hr, rfl⟩ := h
   exact ⟨x, answersOf_of_run hcap hf hr⟩
 
 /-- **The extractor reads the same words from a log as from a prefix holding the commitment's root**, unless the
 log's transcript has a bad step or a fresh answer in `stableBad` (or a changed answer). -/
-theorem pcsExtractor_prefix {shape : Spec.LeanPcs.Shape} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log} {k : ℕ}
+theorem pcsExtractor_prefix {n : Nat} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log} {k : ℕ}
     (hcap : ¬ CapBad (commitQueries log)) (hf : ¬ FreshBad stableBad (commitQueries log))
     (hk : CommitKnown c (commitQueries (log.take k))) :
-    pcsExtractor shape c log = pcsExtractor shape c (log.take k) := by
+    pcsExtractor n c log = pcsExtractor n c (log.take k) := by
   obtain ⟨t, ht, he⟩ := commitQueries_take log k
   rw [he] at hk
   have hcap' := not_capBad_take hcap t
   have hf' := not_freshBad_take hf t
   obtain ⟨z, hz⟩ := shakeAt_of_run hcap' hf' hk
-  have hw := wordUnder_take_eq hf ht shape hz
+  have hw := wordUnder_take_eq hf ht n hz
   unfold pcsExtractor extractOn
-  change extractAt _ _ _ (wordUnder (answersOf (commitQueries log)) shape c.root) =
-    extractAt _ _ _ (wordUnder (answersOf (commitQueries (log.take k))) shape c.root)
+  change extractAt _ _ _ (wordUnder (answersOf (commitQueries log)) n c.root) =
+    extractAt _ _ _ (wordUnder (answersOf (commitQueries (log.take k))) n c.root)
   rw [he, hw]
 
 end PcsUse

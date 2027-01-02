@@ -19,10 +19,13 @@ digests are SHAKE256-320 over `π`. `proveCellsH` is the same prover with those 
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs hiding Statement
 open LeanPcs.Zk (chain)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
 section With
 
@@ -35,7 +38,7 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   let mv := index.vars
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
-  let some indexCommitted ← LeanPcs.Prover.commitH H ⟨index.vars, Spec.Frame.logInvRate⟩
+  let some indexCommitted ← LeanPcs.Prover.commitH H index.vars
       (toWords index.vars index.table) | return none
   let indexCom := indexCommitted.commitment
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
@@ -49,7 +52,7 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   for (lane, stream, count) in highDraws do
     maskHigh := maskHigh.set! lane (← draw stream count).toArray
   let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
-  let some wCommitted ← LeanPcs.Prover.commitH H ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
+  let some wCommitted ← LeanPcs.Prover.commitH H (mv + 2) (toWords (mv + 2) wWords)
     | return none
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let chain ← Chain.initWith π (label indexCom statement)
@@ -63,7 +66,7 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   for (lane, c, stream, count) in tDraws mv do
     tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
   let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
-  let some tCommitted ← LeanPcs.Prover.commitH H ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
+  let some tCommitted ← LeanPcs.Prover.commitH H (mv + 4) (toWords (mv + 4) tWords)
     | return none
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let (s, _) ← (chain.absorb tRoot).sampleWith π

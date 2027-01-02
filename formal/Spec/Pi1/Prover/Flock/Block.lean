@@ -21,7 +21,9 @@ and `crates/leanvm/univariate/src/prover/trace.rs` (`Trace::keccak_flock`):
 
 namespace Spec.Pi1.FlockBlock
 
-open Spec.Field Spec.Pi1.Keccak Spec.Pi1.Prover
+open LeanVM.Parameters Spec.Pi1.Keccak Spec.Pi1.Prover
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- `u64::rotate_left`. -/
 def rotl (x : UInt64) (r : Nat) : UInt64 :=
@@ -81,7 +83,9 @@ end Spec.Pi1.FlockBlock
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- **`q_flock`'s words** (`Trace::keccak_flock`'s `z`): one Keccak-f block a placed `SHA3` row (`2^h_SHA3` of them,
 padding rows included), block `i` at words `2^11 i …`. -/

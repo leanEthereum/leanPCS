@@ -20,7 +20,7 @@ once `i = 256`, and `t < min(60, p − 7)` leaves out no live `t` since `a ≤ p
 
 namespace Mldsa.Ball
 
-open Spec.Field Mldsa.Bits
+open LeanVM.Parameters Mldsa.Bits
 
 /-! ## Bits -/
 

@@ -39,7 +39,8 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
+  LeanPcs.Field
 open Security.Membership (proofCalls)
 
 /-! ## The parts at a function -/
@@ -92,17 +93,17 @@ theorem evalAt_honestF (g : KeccakState → KeccakState) (index : Spec.LeanPcs.C
     rfl
 
 /-- The index's commitment at two spellings of its shape. -/
-theorem commit_shape_congr (g : KeccakState → KeccakState) {n n' : ℕ} (h : n = n') (A : Array K) (r : ℕ) :
-    (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨n, r⟩ (toWords n A))).map (·.commitment) =
-      (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨n', r⟩ (toWords n' A))).map (·.commitment) := by
+theorem commit_shape_congr (g : KeccakState → KeccakState) {n n' : ℕ} (h : n = n') (A : Array K) :
+    (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g n (toWords n A))).map (·.commitment) =
+      (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g n' (toWords n' A))).map (·.commitment) := by
   subst h; rfl
 
 /-- **The setup's commitment is the prover's index commitment.** -/
 theorem setup_index (g : KeccakState → KeccakState) {index : Spec.LeanPcs.Commitment}
     (h : (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g indexShape (indexWords ()))).map (·.commitment) = some index) :
     ∃ ic, Id.run ((deployedIndex ()).commitWith (m := Id) g) = some ic ∧ ic.commitment = index := by
-  have e := commit_shape_congr g (n := (deployedIndex ()).vars) (n' := indexShape.n)
-    (by rw [deployedIndex_vars]; rfl) (deployedIndex ()).table Frame.logInvRate
+  have e := commit_shape_congr g (n := (deployedIndex ()).vars) (n' := indexShape)
+    (by rw [deployedIndex_vars]; rfl) (deployedIndex ()).table
   have h' : (Id.run ((deployedIndex ()).commitWith (m := Id) g)).map (·.commitment) = some index := e.trans h
   rcases hc : Id.run ((deployedIndex ()).commitWith (m := Id) g) with _ | ic
   · rw [hc] at h'; cases h'

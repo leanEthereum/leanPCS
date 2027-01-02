@@ -1,15 +1,17 @@
 module
 
 public import LeanPcs.Zk.Alg.View
-public import LeanPcs.Protocol.Whir.Complete.Opening
-import LeanPcs.Protocol.EndToEnd.Complete.Gkr
-import LeanPcs.WhirProver.Mle
+public import LeanVM.Protocol.Whir.Complete.Opening
+import LeanVM.Protocol.EndToEnd.Complete.Gkr
+import LeanVM.Prover.Mle
 import LeanPcs.WhirProver.Ntt
-import LeanPcs.WhirProver.WhirTables
+import LeanVM.Prover.WhirTables
 import LeanPcs.WhirProver.WeightTable
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
+public import LeanPcs.Protocol.Compile.Prover
+public import LeanPcs.Protocol.Compile.Prog
 
 /-!
 # The view vanishes when the table vanishes on the lines of the claims
@@ -32,9 +34,10 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete
-open Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
+open LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
+  LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete
+open LeanVM.Prover (prodRound basisTableA stackTableA stackWordFast)
 open Finset
 
 /-! ## Tables -/
@@ -57,7 +60,6 @@ def claimsOf {n : ℕ} (ws : List (Fin n → E)) : List StackClaim :=
 opening. -/
 def weight₀ {n : ℕ} (scales : List E) (ws : List (Fin n → E)) : List E :=
   basisTable n scales (claimsOf ws)
-
 
 /-- The extension at `r ++ s` is the fold at `r`'s extension at `s`. -/
 theorem me_append (t r s : List E) :
@@ -85,7 +87,7 @@ theorem foldPairs_line (X : E) : ∀ t : List E,
     simp only [foldPairs, List.zipWith_cons_cons]
     rw [← ih]
     congr 1
-    linear_combination (-(a * X)) * LeanPcs.Field.two_eq_zero_E
+    linear_combination (-(a * X)) * two_eq_zero_E
   | [] => by simp [foldPairs, axpy]
   | [_] => by simp [foldPairs, axpy]
 
@@ -124,7 +126,7 @@ theorem exists_ne_zero_one : ∃ t : E, t ≠ 0 ∧ t ≠ 1 := by
     · simp [h0]
     · simp [h t h0]
   have := Finset.card_le_card hsub
-  rw [Finset.card_univ, Spec.Field.E.card] at this
+  rw [Finset.card_univ, LeanVM.Parameters.E.card] at this
   have h2 : ({0, 1} : Finset E).card ≤ 2 := Finset.card_le_two
   omega
 
@@ -294,13 +296,13 @@ theorem toList_foldedTable (αs : List E) : ∀ table : Array E,
   | nil => intro table; rfl
   | cons a αs ih =>
     intro table
-    rw [foldedTable, List.foldl_cons, ← foldedTable, ih, LeanPcs.WhirProver.toList_foldPairsA,
+    rw [foldedTable, List.foldl_cons, ← foldedTable, ih, LeanVM.Prover.toList_foldPairsA,
       foldAll_cons]
 
 /-- The prover's table of the words is the stack table of their column. -/
 theorem toList_stackTableA_toArray {n : ℕ} (t : Vector K (2 ^ n)) :
     (stackTableA n t.toArray).toList = stack₀ t :=
-  LeanPcs.WhirProver.Enc.toList_stackTableA (col t)
+  LeanVM.Prover.Enc.toList_stackTableA (col t)
 
 /-- The prover's weight table of one claim is the weight table of its point. -/
 theorem toList_basisTableA_ood {n : ℕ} (P : Fin n → E) :
@@ -313,16 +315,16 @@ theorem prodRound_eq_zero (W g : Array E) (hs : W.size = g.size)
     (h : ∀ X : E, dot (foldPairs X W.toList) (foldPairs X g.toList) = 0) :
     prodRound (W, g) = [0, 0, 0] := by
   have hpoly : ∀ X : E, polyEval (prodRound (W, g)) X = 0 := fun X ↦ by
-    rw [← h X, LeanPcs.WhirProver.polyEval_prodRound,
+    rw [← h X, LeanVM.Prover.polyEval_prodRound,
       dot_eq_sum _ _ (by rw [length_foldPairs, length_foldPairs, Array.length_toList,
         Array.length_toList, hs]), length_foldPairs, Array.length_toList]
     refine sum_congr rfl fun u hu ↦ ?_
     have hu' : u < W.size / 2 := mem_range.mp hu
     rw [getD_foldPairs X _ u (by rw [Array.length_toList]; omega),
       getD_foldPairs X _ u (by rw [Array.length_toList, ← hs]; omega)]
-    simp only [LeanPcs.WhirProver.getD_toList]
+    simp only [LeanVM.Prover.getD_toList]
     ring
-  obtain ⟨a, b, c, habc⟩ := List.length_eq_three.mp (LeanPcs.WhirProver.length_prodRound (W, g))
+  obtain ⟨a, b, c, habc⟩ := List.length_eq_three.mp (LeanVM.Prover.length_prodRound (W, g))
   rw [habc] at hpoly ⊢
   have h0 := hpoly 0
   have h1 := hpoly 1
@@ -332,8 +334,8 @@ theorem prodRound_eq_zero (W g : Array E) (hs : W.size = g.size)
   have ha : a = 0 := by simpa using h0
   subst ha
   have hc2 : c * (t * (1 + t)) = 0 := by
-    linear_combination ht - t * h1 + (t * c) * LeanPcs.Field.two_eq_zero_E
-  have h1t : (1 + t) ≠ 0 := fun h' ↦ ht1 (by linear_combination h' - LeanPcs.Field.two_eq_zero_E)
+    linear_combination ht - t * h1 + (t * c) * two_eq_zero_E
+  have h1t : (1 + t) ≠ 0 := fun h' ↦ ht1 (by linear_combination h' - two_eq_zero_E)
   have hc : c = 0 := (mul_eq_zero.mp hc2).resolve_right (mul_ne_zero ht0 h1t)
   subst hc
   have hb : b = 0 := by simpa using h1
@@ -400,7 +402,7 @@ theorem viewVanishes_of_lines {n R : ℕ} (hn : 6 ≤ n) (α : Fin 6 → E) (P :
     (hR : ∀ j < 6, tableEval Δ (linePoint α P j) = 0)
     (hf : ∀ x < 2 ^ (n - 6), (foldAll (stack₀ Δ) (List.ofFn α)).getD x 0 = 0)
     (hα : ∀ b : Fin 6, α b ≠ P ⟨n - 6 + b, by omega⟩)
-    (hrows : ∀ q ∈ Q, stackWordFast n R Δ.toArray q = List.replicate 64 0) :
+    (hrows : ∀ q ∈ Q, stackWordFast n R 64 Δ.toArray q = List.replicate 64 0) :
     ViewVanishes n R (List.ofFn P) (List.ofFn α) Q Δ := by
   have hαl : (List.ofFn α).length = 6 := by simp
   have hg : (stack₀ Δ).length = 2 ^ ((List.ofFn α).length + (n - 6)) := by

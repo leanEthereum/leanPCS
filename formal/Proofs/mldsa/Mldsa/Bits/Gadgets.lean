@@ -9,8 +9,8 @@ public import Mathlib.Algebra.Field.Defs
 
 The gadgets of `crates/mldsa/circuit/src/gadgets.rs` as the values their rows force, on membership's gate
 `V = Y + C + X·C` (`gate`, over any ring), over any field `F` of characteristic two: the cells' field
-`K = GF(2^64)` (`Spec.Field.K`), or its extension `E` where an extracted witness lives. A satisfied row's output is
-`gate` of its three sources, so a gadget's output is the expression below of its inputs:
+`K = GF(2^64)` (`LeanVM.Parameters.K`), or its extension `E` where an extracted witness lives.
+A satisfied row's output is `gate` of its three sources, so a gadget's output is the expression below of its inputs:
 
 | gadget | row `(X, Y, C)` | value |
 |---|---|---|

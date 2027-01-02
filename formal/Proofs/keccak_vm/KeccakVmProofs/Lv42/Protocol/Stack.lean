@@ -40,9 +40,9 @@ equal sizes come, is the instance's to say, not this module's.
 -/
 
 namespace Lv42.Protocol
-open LeanPcs.Protocol
+open LeanVM.Protocol
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 open Lv42.Parameters CompPoly CMlPolynomialEval
 
 @[expose] public section

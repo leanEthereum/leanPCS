@@ -18,7 +18,7 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.CharP.Two
 
 namespace Lv42.Parameters
-open Spec.Field
+open LeanVM.Parameters
 
 @[expose] public section
 

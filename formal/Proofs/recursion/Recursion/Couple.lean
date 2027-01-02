@@ -1,17 +1,17 @@
 module
 
 public import Recursion.Natural
-public import LeanPcs.Common.RandomPermutationEager
+public import LeanPcs.RandomPermutationEager
 public import Spec.Pi2.Verifier
 public import PcsUse.Basic
 public import LeanPcs.Natural
-public import LeanPcs.Common.Probability
+public import Common.Probability
 
 /-!
 # Games compared with the permutation fixed
 
 The model's permutation is lazily sampled; a game's event has the average, over every permutation `σ` fixed from the
-start, of its probability when `π` is `σ` (`LeanPcs.Common.prEvent_runWithRandomPermutation_eq_avg`).
+start, of its probability when `π` is `σ` (`Common.prEvent_runWithRandomPermutation_eq_avg`).
 With `σ` fixed (`atPerm σ`) a computation keeps only its coins, and the verifiers, which flip none, are values:
 π2's verifier (`atPerm_verifyWith`, by `Recursion.Natural.verifyWith_natural` twice: into the run at `σ`, then out of
 `Id`) and leanPCS's (`atPerm_verifyBytesWith`, by `LeanPcs.Natural.verifyWith_natural`). So games that share their
@@ -25,7 +25,8 @@ open Security LeanPcs
 
 namespace Recursion.Couple
 
-open OracleComp OracleSpec Spec Spec.Field Spec.Keccak
+open OracleComp OracleSpec Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open scoped ENNReal
 
 /-- **A computation with `π` fixed to `σ`**: coins only. -/
@@ -66,16 +67,16 @@ theorem atPerm_verifyWith (inst : Spec.Pi2.Instance) (claim stream : Bytes) :
     (fun _ _ ↦ by simp) (idPerm σ) inst claim stream).symm
 
 /-- **leanPCS's verifier with `π` fixed** is its value at `σ`. -/
-theorem atPerm_verifyBytesWith (r : Nat) (bytes proof : Bytes) :
-    atPerm σ (Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation r bytes proof) =
-      pure (Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) r bytes proof)) := by
-  unfold Spec.LeanPcs.verifyBytesWith
+theorem atPerm_verifyBytesWith (bytes proof : Bytes) :
+    atPerm σ (Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation bytes proof) =
+      pure (Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) bytes proof)) := by
+  rw [Spec.LeanPcs.verifyBytesWith_eq, Spec.LeanPcs.verifyBytesWith_eq]
   split
   · exact atPerm_pure σ _
   · rw [LeanPcs.Natural.verifyWith_natural (atPerm σ) (atPerm_pure σ) (atPerm_bind σ)]
     simp only [atPerm_queryPermutation]
     exact (LeanPcs.Natural.verifyWith_natural (m := Id) (n := ProbComp) (fun x ↦ pure (Id.run x)) (fun _ ↦ rfl)
-      (fun _ _ ↦ by simp) (idPerm σ) _ _ _ _).symm
+      (fun _ _ ↦ by simp) (idPerm σ) _ _ _).symm
 
 /-- A list's `mapM` of values is the list of the values. -/
 theorem atPerm_mapM {α β : Type} (f : α → Rpm.Comp β) (g : α → β) (h : ∀ a, atPerm σ (f a) = pure (g a)) :
@@ -87,14 +88,14 @@ theorem atPerm_mapM {α β : Type} (f : α → Rpm.Comp β) (g : α → β) (h :
 
 /-- **An opening's verdict at `σ`.** -/
 def verifyAt (o : Bytes × Bytes) : Bool :=
-  Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) Spec.Frame.logInvRate o.1 o.2)
+  Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) o.1 o.2)
 
 /-- At a fixed `σ`, the openings' verdicts are the values `verifyAt σ`. -/
 theorem atPerm_verdicts (openings : List (Bytes × Bytes)) :
     atPerm σ (openings.mapM fun (claim, proof) ↦
-        Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof) =
+        Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation claim proof) =
       pure (openings.map (verifyAt σ)) :=
-  atPerm_mapM σ _ _ (fun _ ↦ atPerm_verifyBytesWith σ _ _ _) openings
+  atPerm_mapM σ _ _ (fun _ ↦ atPerm_verifyBytesWith σ _ _) openings
 
 /-! ## Eager sampling -/
 

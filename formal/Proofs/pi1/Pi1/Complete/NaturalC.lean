@@ -24,8 +24,9 @@ set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock LeanPcs.Field
-open LeanPcs.Common.OverPermutation (map_natural)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Pi1.Sound.Code Pi1.Flock LeanPcs.Field
+open HashSig.OverPermutation (map_natural)
 
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]

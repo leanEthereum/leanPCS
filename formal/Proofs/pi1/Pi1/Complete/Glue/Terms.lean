@@ -39,8 +39,9 @@ aligned block or three of that commitment's layout (`ColBlocks`), its point of a
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
-  Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open LeanVM.Semantics (KeccakState)
 
 /-- **The honest relations' column terms are placed**: at a reference shape's sizes, each column term (not a slot) of
 an honest relation at `t` is on its relation's commitment, its column in one aligned block or three of that

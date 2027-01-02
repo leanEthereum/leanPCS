@@ -13,9 +13,9 @@ module
 
 public import KeccakVmProofs.Lv42.Parameters.Flock
 public import LeanPcs.Field
-public import LeanPcs.Protocol.Field
+public import LeanVM.Protocol.Field
 public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.BlockR1CS
-public import LeanPcs.Protocol.ToCompPoly.Multilinear
+public import LeanVM.Protocol.ToCompPoly.Multilinear
 public import CompPoly.Multivariate.Basic
 
 /-!
@@ -56,9 +56,9 @@ Written from the specification; nothing here transcribes Rust.
 -/
 
 namespace Lv42.Protocol
-open LeanPcs.Protocol
+open LeanVM.Protocol
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Parameters CompPoly CPoly CMlPolynomialEval
 
 @[expose] public section

@@ -2,7 +2,7 @@
 module
 
 public import Spec.Mldsa.Fips204.Shake
-public import Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 public import Mldsa.Shake.Sponge
 public import Base.Keccak.Sponge
 
@@ -19,7 +19,8 @@ sponge at rate 136): the two states are one (`spongeState_rate256`), and FIPS's 
 
 namespace Mldsa.Fips
 
-open Spec.Keccak
+open LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open Spec.Mldsa.Fips204 (absorb rate256 spongeState)
 
 /-- Absorbing at rate 136 is leanPCS's SHAKE256 absorption. -/
@@ -45,8 +46,8 @@ theorem outputBlock_eq_rateBytes (s : KeccakState) :
     simp [Spec.Mldsa.Fips204.outputBlock]
   · intro i h1 h2
     have hi : i < 136 := by rw [hlen] at h2; exact h2
-    have e := Base.Keccak.flatMap_chunk_getD (fun j ↦ wordBytes (F1600.lane s j)) (fun _ ↦ by simp [wordBytes])
-      17 i (by omega)
+    have e := Base.Keccak.flatMap_chunk_getD (fun j ↦ wordBytes (LeanVM.Semantics.Keccak.lane s j))
+      (fun _ ↦ by simp [wordBytes]) 17 i (by omega)
     simp only [List.getD_eq_getElem?_getD] at e
     rw [← Spec.rateBytes, List.getElem?_eq_getElem h2, Option.getD_some] at e
     rw [e]

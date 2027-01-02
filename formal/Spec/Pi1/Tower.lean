@@ -18,7 +18,8 @@ the order of the recorded additions; it is computed here as there.
 
 namespace Spec.Pi1.Tower
 
-open Spec.Field
+open LeanVM.Parameters
+open LeanVM.Protocol.Verifier (gen)
 
 /-- `K_BITS`. -/
 def kBits : Nat := 64

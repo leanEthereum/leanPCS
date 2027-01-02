@@ -32,9 +32,10 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (stackWordFast prodRound)
 
 /-- **The algebra of a masked layout**: the facts of linear algebra over `K` and `E` on the layout
 that the proof takes, at every admitted shape. In leanPCS's own layout they are `AlgFacts`
@@ -43,48 +44,48 @@ that the proof takes, at every admitted shape. In leanPCS's own layout they are 
 class ZkLayoutFacts (L : ZkLayout) : Prop where
   /-- The table takes at the point of the table the value of the data at the point, whatever the
   masks. -/
-  layoutEval : ∀ {n logInvRate : Nat}, L.Valid n logInvRate →
+  layoutEval : ∀ {n : Nat}, L.Valid n →
     ∀ (data : Vector K (L.dataLen n)) (masks : Vector K (2 ^ (n + 2))) (p : Vector E n),
       evalWords (L.table data masks) (L.point p).toList = L.value data p
   /-- Good challenges are at a point that hides the data. -/
-  hides_of_good : ∀ {n logInvRate : Nat} {p : Vector E n} {coins : Level0Coins},
-    L.good n logInvRate p coins → L.hides p = true
+  hides_of_good : ∀ {n : Nat} {p : Vector E n} {coins : Level0Coins},
+    L.good n p coins → L.hides p = true
   /-- Some point hides the data. -/
-  existsHiding : ∀ {n logInvRate : Nat}, L.Valid n logInvRate →
+  existsHiding : ∀ {n : Nat}, L.Valid n →
     ∃ p : Vector E n, L.hides p = true
   /-- At a point that hides the data, some data takes any value. -/
-  existsData : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ p : Vector E n,
+  existsData : ∀ {n : Nat}, L.Valid n → ∀ p : Vector E n,
     L.hides p = true → ∀ value : E, ∃ data : Vector K (L.dataLen n), L.value data p = value
   /-- For good challenges, data that is zero at the point is completed by masks into an
   invisible table. -/
-  cancel : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ (p : Vector E n)
-    (coins : Level0Coins), L.good n logInvRate p coins →
+  cancel : ∀ {n : Nat}, L.Valid n → ∀ (p : Vector E n)
+    (coins : Level0Coins), L.good n p coins →
     ∀ data : Vector K (L.dataLen n), L.value data p = 0 →
     ∃ masks : Vector K (2 ^ (n + 2)),
-      Invisible (n + 2) logInvRate (L.point p).toList coins (L.table data masks)
+      Invisible (n + 2) (L.point p).toList coins (L.table data masks)
   /-- For challenges that are good with a leaf added to the opened positions, masks alone make an
   invisible table whose row at that leaf, which is not opened, has any words `rowBlock` of it. -/
-  moveBlock : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ (p : Vector E n)
+  moveBlock : ∀ {n : Nat}, L.Valid n → ∀ (p : Vector E n)
     (coins : Level0Coins) (leaf : Nat),
-    L.good n logInvRate p { coins with queries := leaf :: coins.queries } →
+    L.good n p { coins with queries := leaf :: coins.queries } →
     leaf < 2 ^ (n - 4 + logInvRate) →
     (∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf) →
     ∀ block : List K, block.length = 17 →
     ∃ masks : Vector K (2 ^ (n + 2)),
-      Invisible (n + 2) logInvRate (L.point p).toList coins
+      Invisible (n + 2) (L.point p).toList coins
         (L.table (Vector.replicate _ 0) masks) ∧
-      L.rowBlock (stackWordFast (n + 2) logInvRate
+      L.rowBlock (stackWordFast (n + 2) logInvRate 64
         (L.table (Vector.replicate _ 0) masks).toArray leaf) = block
   /-- At a leaf, `2^1088` masks of no data whose rows there are pairwise different. -/
-  freeRows : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ x : Nat,
+  freeRows : ∀ {n : Nat}, L.Valid n → ∀ x : Nat,
     x < 2 ^ (n - 4 + logInvRate) →
     ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (n + 2))), 2 ^ 1088 ≤ Fintype.card T ∧
-      ∀ t t', stackWordFast (n + 2) logInvRate (L.table (Vector.replicate _ 0) (κ t)).toArray x =
-        stackWordFast (n + 2) logInvRate (L.table (Vector.replicate _ 0) (κ t')).toArray x →
+      ∀ t t', stackWordFast (n + 2) logInvRate 64 (L.table (Vector.replicate _ 0) (κ t)).toArray x =
+        stackWordFast (n + 2) logInvRate 64 (L.table (Vector.replicate _ 0) (κ t')).toArray x →
           t = t'
   /-- At a point that hides the data, masks alone give the first round message of level `0` any
   coefficient of `X²`, the second scalar the prover sends. -/
-  firstMessage : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ p : Vector E n,
+  firstMessage : ∀ {n : Nat}, L.Valid n → ∀ p : Vector E n,
     L.hides p = true → ∀ c : E, ∃ masks : Vector K (2 ^ (n + 2)),
       (prodRound (level0Fold (L.point p).toList (L.table (Vector.replicate _ 0) masks)
         [])).getD 2 0 = c

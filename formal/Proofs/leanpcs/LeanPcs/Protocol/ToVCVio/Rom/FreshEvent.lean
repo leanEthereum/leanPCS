@@ -20,6 +20,7 @@ so the query budget pays for it (`LeanPcs.Protocol.ToVCVio.Rom.Potential`).
 -/
 
 namespace LeanPcs.Protocol
+open LeanVM.Protocol
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
@@ -27,6 +28,7 @@ open scoped ENNReal
 @[expose] public section
 
 namespace Rom
+open LeanVM.Protocol.Rom
 
 /-! ## Events of fresh entries -/
 

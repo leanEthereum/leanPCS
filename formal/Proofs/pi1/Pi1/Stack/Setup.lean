@@ -47,7 +47,7 @@ theorem setupLayout_limbs : ∀ shape ∈ Security.Pi1.shapes,
     (setupLayout shape).limbs .bytecodeTuple = [(0, shape.logBytecode + 4, 0)] ∧
       (setupLayout shape).limbs .address = [(0, shape.logMemory, 2 ^ (shape.logBytecode + 4))] ∧
       shape.logMemory ≤ shape.logBytecode + 4 ∧ 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory ≤
-        2 ^ (setupShape shape).n := by
+        2 ^ (setupShape shape) := by
   intro shape hs
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;>
@@ -67,7 +67,7 @@ theorem setupBlock_tuple (program : Spec.KeccakVm.Program) {shape : Shape} (hs :
   refine Array.ext (by simp) fun j h1 h2 ↦ ?_
   simp only [Array.getElem_ofFn, Nat.zero_add]
   have hj : j < 2 ^ (shape.logBytecode + 4) := by simpa using h1
-  have hj' : j < 2 ^ (setupShape shape).n := lt_of_lt_of_le hj (le_trans (Nat.le_add_right _ _) hfit)
+  have hj' : j < 2 ^ (setupShape shape) := lt_of_lt_of_le hj (le_trans (Nat.le_add_right _ _) hfit)
   simp only [stackOf, hj', ↓reduceDIte, setupWords, Vector.getElem_ofFn]
   rw [← setupLayout, ht, ha]
   simp only [List.headD_cons, Nat.zero_le, Nat.zero_add, hj, and_self, ↓reduceIte, Nat.sub_zero]
@@ -86,7 +86,7 @@ theorem setupBlock_address (program : Spec.KeccakVm.Program) {shape : Shape} (hs
   refine Array.ext (by simp) fun i h1 h2 ↦ ?_
   simp only [Array.getElem_ofFn]
   have hi : i < 2 ^ shape.logMemory := by simpa using h1
-  have hi' : 2 ^ (shape.logBytecode + 4) + i < 2 ^ (setupShape shape).n := by omega
+  have hi' : 2 ^ (shape.logBytecode + 4) + i < 2 ^ (setupShape shape) := by omega
   simp only [stackOf, hi', ↓reduceDIte, setupWords, Vector.getElem_ofFn]
   rw [← setupLayout, ht, ha]
   have hn : ¬ (0 ≤ 2 ^ (shape.logBytecode + 4) + i ∧

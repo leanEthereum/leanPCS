@@ -20,10 +20,11 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open PcsUse (Always)
 open Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
@@ -133,7 +134,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     (claimOf b.choice).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_schain _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
   refine alwaysR_someOr_bind (R := fun o T ↦ ∀ cm, o = some cm → ∀ A, Pi2.Sound.Answers A T →
       Pi2.Sound.honestCommitOf A (instOf d b).circuit.witnessShape
-        (stackOf (instOf d b).circuit.witnessShape.n (wWordsOf (instOf d b).circuit (wOf d b))) = some cm.commitment)
+        (stackOf (instOf d b).circuit.witnessShape (wWordsOf (instOf d b).circuit (wOf d b))) = some cm.commitment)
     _ _ ((Pi2.Sound.always_recorded_commit_facts _ _).mono fun p hp cm hcm ↦ (hp cm hcm).1)
     (fun T _ hc ↦ absurd hc (chainEv_stop (by decide))) fun wCom T1 hW ↦ ?_
   have hW1 := hW wCom rfl

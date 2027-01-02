@@ -30,12 +30,14 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol Spec Spec.Membership Security.LeanPcs
+  LeanVM.Protocol
+open _root_.LeanPcs hiding Statement
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open PcsUse.Opening (openingGame openingGame_le)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Security.Membership (proofCalls)
 
 /-! ## The guarded experiment -/
@@ -107,37 +109,37 @@ theorem Pr_expI_le (adversary : Security.Membership.CompletenessAdversary) (p : 
 /-! ## The guarded experiment's calls -/
 
 /-- The index commitment's shape is valid. -/
-theorem validI : Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars, Frame.logInvRate⟩ :=
+theorem validI : Spec.LeanPcs.ValidSize ((deployedIndex ()).vars) :=
     by rw [deployedIndex_vars]; decide
 
 /-- The shape of `W`'s commitment is valid. -/
-theorem validW : Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩ := by
+theorem validW : Spec.LeanPcs.ValidSize ((deployedIndex ()).vars + 2) := by
   rw [deployedIndex_vars]; decide
 
 /-- The shape of `T`'s commitment is valid. -/
-theorem validT : Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩ := by
+theorem validT : Spec.LeanPcs.ValidSize ((deployedIndex ()).vars + 4) := by
   rw [deployedIndex_vars]; decide
 
 /-- **The setup's commitment's calls** (`PcsUse.commit_cost'`): the index, `2^24` words. -/
 def setupCost : ℕ := commitCost indexShape
 
 /-- The index's commitment's calls. -/
-def indexCommitCost : ℕ := commitCost ⟨(deployedIndex ()).vars, Frame.logInvRate⟩
+def indexCommitCost : ℕ := commitCost ((deployedIndex ()).vars)
 
 /-- `W`'s commitment's calls (`2^26` words). -/
-def wCommitCost : ℕ := commitCost ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩
+def wCommitCost : ℕ := commitCost ((deployedIndex ()).vars + 2)
 
 /-- `T`'s commitment's calls (`2^28` words). -/
-def tCommitCost : ℕ := commitCost ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩
+def tCommitCost : ℕ := commitCost ((deployedIndex ()).vars + 4)
 
 /-- The index's opening's calls (`PcsUse.prove_cost'`). -/
-def indexOpenCost : ℕ := openCost grindTries ⟨(deployedIndex ()).vars, Frame.logInvRate⟩
+def indexOpenCost : ℕ := openCost grindTries ((deployedIndex ()).vars)
 
 /-- `W`'s opening's calls. -/
-def wOpenCost : ℕ := openCost grindTries ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩
+def wOpenCost : ℕ := openCost grindTries ((deployedIndex ()).vars + 2)
 
 /-- `T`'s opening's calls. -/
-def tOpenCost : ℕ := openCost grindTries ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩
+def tOpenCost : ℕ := openCost grindTries ((deployedIndex ()).vars + 4)
 
 /-- **The deployed prover's calls**: its three commitments, the chain's `8`, its three openings. -/
 def proverCalls : ℕ :=
@@ -224,13 +226,13 @@ theorem alwaysE_stage0 (adversary : Security.Membership.CompletenessAdversary) {
   · exact alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_throw (failOut_ne hg)
   · exact alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_pure _ _
 
-theorem alwaysE_commitS' {choice : Security.Membership.CompletenessChoice} (shape : Spec.LeanPcs.Shape)
-    (w : Vector K (2 ^ shape.n)) {f g : Fail} (h : f ≠ g) :
-    AlwaysE (commitS Rpm.queryPermutation (failOut choice) shape w f) fun z ↦ z.fail ≠ some g :=
+theorem alwaysE_commitS' {choice : Security.Membership.CompletenessChoice} (n : Nat)
+    (w : Vector K (2 ^ n)) {f g : Fail} (h : f ≠ g) :
+    AlwaysE (commitS Rpm.queryPermutation (failOut choice) n w f) fun z ↦ z.fail ≠ some g :=
   (alwaysE_commitS _ _ _ _).mono fun _ he ↦ he ▸ failOut_ne h
 
-theorem alwaysE_proveS' {choice : Security.Membership.CompletenessChoice} {shape : Spec.LeanPcs.Shape}
-    (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n) {f g : Fail} (h : f ≠ g) :
+theorem alwaysE_proveS' {choice : Security.Membership.CompletenessChoice} {n : Nat}
+    (c : Spec.LeanPcs.Prover.Committed n) (z : Vector E n) {f g : Fail} (h : f ≠ g) :
     AlwaysE (proveS Rpm.queryPermutation (failOut choice) c z f) fun z ↦ z.fail ≠ some g :=
   (alwaysE_proveS _ _ _ _).mono fun _ he ↦ he ▸ failOut_ne h
 
@@ -243,14 +245,14 @@ theorem always_frameS' (index : Spec.LeanPcs.Commitment) (choice : Security.Memb
 
 /-- The setup, the choice, the index's commitment, the coins before `W`. -/
 abbrev BW : Type := (Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice) ×
-  Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars, Frame.logInvRate⟩ × (List K × Array (Array K) × Array (Array
+  Spec.LeanPcs.Prover.Committed ((deployedIndex ()).vars) × (List K × Array (Array K) × Array (Array
     K))
 
 /-- **Before `W`'s commitment.** -/
 def preW (adversary : Security.Membership.CompletenessAdversary) : ExceptT IOut Rpm.Comp BW := do
   let b ← stage0 adversary
   if b.2.statement.wellFormed then
-    let ic ← commitS Rpm.queryPermutation (failOut b.2) ⟨(deployedIndex ()).vars, Frame.logInvRate⟩
+    let ic ← commitS Rpm.queryPermutation (failOut b.2) ((deployedIndex ()).vars)
       (toWords (deployedIndex ()).vars (deployedIndex ()).table) .commit
     let d ← (drawsW Security.Membership.uniformDraw (deployedIndex ()) : Rpm.Comp _)
     pure (b, ic, d)
@@ -263,7 +265,7 @@ abbrev wordsW (x : BW) : Vector K (2 ^ ((deployedIndex ()).vars + 2)) :=
 
 /-- After `W`: `T`'s data, its commitment, the verifier's claims. -/
 abbrev GW : Type :=
-    (Chain × TData × Array (Array K)) × Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩ ×
+    (Chain × TData × Array (Array K)) × Spec.LeanPcs.Prover.Committed ((deployedIndex ()).vars + 4) ×
   (List E × Commitments × Claims)
 
 /-- **From `W`'s commitment to its point.** -/
@@ -271,7 +273,7 @@ def midW (x : BW) (wcom : Spec.LeanPcs.Commitment) :
     ExceptT IOut Rpm.Comp (GW × Vector E ((deployedIndex ()).vars + 2)) := do
   let a ← stageA Rpm.queryPermutation Security.Membership.uniformDraw (failOut x.1.2) (deployedIndex ()) x.1.2.statement
     (cells (deployedIndex ()).circuit x.1.2.witness) x.2.1.commitment x.2.2.1 wcom
-  let tc ← commitS Rpm.queryPermutation (failOut x.1.2) ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩
+  let tc ← commitS Rpm.queryPermutation (failOut x.1.2) ((deployedIndex ()).vars + 4)
     (toWords ((deployedIndex ()).vars + 4) (tTable (deployedIndex ()).vars a.2.1 (tMaskOf (deployedIndex ()) a.2.2)))
     .commit
   let v ← stageS Rpm.queryPermutation (failOut x.1.2) (deployedIndex ()) x.1.2.statement
@@ -279,7 +281,7 @@ def midW (x : BW) (wcom : Spec.LeanPcs.Commitment) :
   pure ((a, tc, v), toPoint ((deployedIndex ()).vars + 2) v.2.2.witness.point)
 
 /-- **After `W`'s opening.** -/
-def restW (x : BW) (wc : Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩)
+def restW (x : BW) (wc : Spec.LeanPcs.Prover.Committed ((deployedIndex ()).vars + 2))
     (p : GW × Vector E ((deployedIndex ()).vars + 2)) (ow : Bytes) : ExceptT IOut Rpm.Comp IOut := do
   let oi ← proveS Rpm.queryPermutation (failOut x.1.2) x.2.1 (toPoint (deployedIndex ()).vars p.1.2.2.2.2.wiring.point)
     .iProve
@@ -290,7 +292,7 @@ def restW (x : BW) (wc : Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).var
 
 /-- **The guarded experiment as a game with `W`'s opening.** -/
 theorem expG_eqW (adversary : Security.Membership.CompletenessAdversary) :
-    expG adversary = openingGame (fun _ ↦ ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩) (preW adversary) wordsW midW
+    expG adversary = openingGame (fun _ ↦ ((deployedIndex ()).vars + 2)) (preW adversary) wordsW midW
       (fun x ↦ failOut x.1.2 .commit) (fun x _ ↦ failOut x.1.2 .wProve) restW := by
   unfold expG openingGame preW midW restW proveOf proveAll commitS proveS
   simp only [bind_assoc]
@@ -310,9 +312,9 @@ def preI (adversary : Security.Membership.CompletenessAdversary) :
 /-- What the honest run computes between the index's commitment and its point. -/
 structure MidI (index : Index) where
   d : List K × Array (Array K) × Array (Array K)
-  wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩
+  wc : Spec.LeanPcs.Prover.Committed (index.vars + 2)
   a : Chain × TData × Array (Array K)
-  tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩
+  tc : Spec.LeanPcs.Prover.Committed (index.vars + 4)
   v : List E × Commitments × Claims
   ow : Bytes
 
@@ -321,11 +323,11 @@ def midI (index : Index) (b : Spec.LeanPcs.Commitment × Security.Membership.Com
     Spec.LeanPcs.Commitment) :
     ExceptT IOut Rpm.Comp (MidI index × Vector E index.vars) := do
   let d ← (drawsW Security.Membership.uniformDraw index : Rpm.Comp _)
-  let wc ← commitS Rpm.queryPermutation (failOut b.2) ⟨index.vars + 2, Frame.logInvRate⟩
+  let wc ← commitS Rpm.queryPermutation (failOut b.2) (index.vars + 2)
     (toWords (index.vars + 2) (wTableOf index (cells index.circuit b.2.witness) d.1 d.2.1 d.2.2)) .commit
   let a ← stageA Rpm.queryPermutation Security.Membership.uniformDraw (failOut b.2) index b.2.statement
     (cells index.circuit b.2.witness) icom d.1 wc.commitment
-  let tc ← commitS Rpm.queryPermutation (failOut b.2) ⟨index.vars + 4, Frame.logInvRate⟩
+  let tc ← commitS Rpm.queryPermutation (failOut b.2) (index.vars + 4)
     (toWords (index.vars + 4) (tTable index.vars a.2.1 (tMaskOf index a.2.2))) .commit
   let v ← stageS Rpm.queryPermutation (failOut b.2) index b.2.statement
     (cells index.circuit b.2.witness) d.1 icom wc.commitment a.1 tc.commitment
@@ -334,14 +336,14 @@ def midI (index : Index) (b : Spec.LeanPcs.Commitment × Security.Membership.Com
 
 /-- **After the index's opening.** -/
 def restI (index : Index) (b : Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice)
-    (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩) (p : MidI index × Vector E index.vars)
+    (ic : Spec.LeanPcs.Prover.Committed index.vars) (p : MidI index × Vector E index.vars)
     (oi : Bytes) : ExceptT IOut Rpm.Comp IOut := do
   let ot ← proveS Rpm.queryPermutation (failOut b.2) p.1.tc (toPoint (index.vars + 4) p.1.v.2.2.copy.point) .tProve
   frameS b.1 b.2 (proofAt ic.commitment p.1.wc.commitment p.1.tc.commitment p.1.v.1 p.1.v.2.1 p.1.v.2.2 p.1.ow oi ot)
 
 /-- **The guarded experiment as a game with the index's opening.** -/
 theorem expG_eqI (adversary : Security.Membership.CompletenessAdversary) :
-    expG adversary = openingGame (fun _ ↦ ⟨(deployedIndex ()).vars, Frame.logInvRate⟩) (preI adversary)
+    expG adversary = openingGame (fun _ ↦ ((deployedIndex ()).vars)) (preI adversary)
       (fun _ ↦ toWords (deployedIndex ()).vars (deployedIndex ()).table) (midI (deployedIndex ()))
       (fun b ↦ failOut b.2 .commit) (fun b _ ↦ failOut b.2 .iProve) (restI (deployedIndex ())) := by
   unfold expG openingGame preI midI restI proveOf proveAll commitS proveS
@@ -356,9 +358,9 @@ theorem expG_eqI (adversary : Security.Membership.CompletenessAdversary) :
 /-- What the honest run computes before `T`'s commitment. -/
 structure PreT (index : Index) where
   b : Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice
-  ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩
+  ic : Spec.LeanPcs.Prover.Committed index.vars
   d : List K × Array (Array K) × Array (Array K)
-  wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩
+  wc : Spec.LeanPcs.Prover.Committed (index.vars + 2)
   a : Chain × TData × Array (Array K)
 
 /-- **Before `T`'s commitment.** -/
@@ -366,10 +368,10 @@ def preT (index : Index) (adversary : Security.Membership.CompletenessAdversary)
     ExceptT IOut Rpm.Comp (PreT index) := do
   let b ← stage0 adversary
   if b.2.statement.wellFormed then
-    let ic ← commitS Rpm.queryPermutation (failOut b.2) ⟨index.vars, Frame.logInvRate⟩
+    let ic ← commitS Rpm.queryPermutation (failOut b.2) index.vars
       (toWords index.vars index.table) .commit
     let d ← (drawsW Security.Membership.uniformDraw index : Rpm.Comp _)
-    let wc ← commitS Rpm.queryPermutation (failOut b.2) ⟨index.vars + 2, Frame.logInvRate⟩
+    let wc ← commitS Rpm.queryPermutation (failOut b.2) (index.vars + 2)
       (toWords (index.vars + 2) (wTableOf index (cells index.circuit b.2.witness) d.1 d.2.1 d.2.2)) .commit
     let a ← stageA Rpm.queryPermutation Security.Membership.uniformDraw (failOut b.2) index b.2.statement
       (cells index.circuit b.2.witness) ic.commitment d.1 wc.commitment
@@ -392,14 +394,14 @@ def midT (index : Index) (x : PreT index) (tcom : Spec.LeanPcs.Commitment) :
   pure (⟨v, ow, oi⟩, toPoint (index.vars + 4) v.2.2.copy.point)
 
 /-- **After `T`'s opening**: the frame checked. -/
-def restT (index : Index) (x : PreT index) (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩)
+def restT (index : Index) (x : PreT index) (tc : Spec.LeanPcs.Prover.Committed (index.vars + 4))
     (p : MidT × Vector E (index.vars + 4)) (ot : Bytes) : ExceptT IOut Rpm.Comp IOut :=
   frameS x.b.1 x.b.2 (proofAt x.ic.commitment x.wc.commitment tc.commitment p.1.v.1 p.1.v.2.1 p.1.v.2.2 p.1.ow p.1.oi
     ot)
 
 /-- **The guarded experiment as a game with `T`'s opening.** -/
 theorem expG_eqT (adversary : Security.Membership.CompletenessAdversary) :
-    expG adversary = openingGame (fun _ ↦ ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩)
+    expG adversary = openingGame (fun _ ↦ ((deployedIndex ()).vars + 4))
       (preT (deployedIndex ()) adversary)
       (fun x ↦ toWords ((deployedIndex ()).vars + 4)
         (tTable (deployedIndex ()).vars x.a.2.1 (tMaskOf (deployedIndex ()) x.a.2.2)))
@@ -454,7 +456,7 @@ theorem Pr_wProve_le :
     have := honestCalls_le
     unfold proverCalls at this
     omega
-  refine (openingGame_le (fun _ ↦ ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩) (preW adversary) wordsW midW
+  refine (openingGame_le (fun _ ↦ ((deployedIndex ()).vars + 2)) (preW adversary) wordsW midW
     (fun x ↦ failOut x.1.2 .commit) (fun x _ ↦ failOut x.1.2 .wProve) restW (fun o ↦ o.fail = some .wProve)
     (fun x ↦ x.1.2.statement.wellFormed = true) (fun _ _ ↦ validW) ?_ ?_
     (fun _ ↦ failOut_ne (by decide)) (fun x c ↦ ?_) (fun x c p o ↦ ?_) cpre cmid
@@ -507,7 +509,7 @@ theorem Pr_iProve_le :
     have := honestCalls_le
     unfold proverCalls at this
     omega
-  refine (openingGame_le (fun _ ↦ ⟨(deployedIndex ()).vars, Frame.logInvRate⟩) (preI adversary)
+  refine (openingGame_le (fun _ ↦ ((deployedIndex ()).vars)) (preI adversary)
     (fun _ ↦ toWords (deployedIndex ()).vars (deployedIndex ()).table) (midI (deployedIndex ()))
     (fun b ↦ failOut b.2 .commit) (fun b _ ↦ failOut b.2 .iProve) (restI (deployedIndex ()))
     (fun o ↦ o.fail = some .iProve)
@@ -562,7 +564,7 @@ theorem Pr_tProve_le :
     have := honestCalls_le
     unfold proverCalls at this
     omega
-  refine (openingGame_le (fun _ ↦ ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩) (preT (deployedIndex ()) adversary)
+  refine (openingGame_le (fun _ ↦ ((deployedIndex ()).vars + 4)) (preT (deployedIndex ()) adversary)
     (fun x ↦ toWords ((deployedIndex ()).vars + 4)
       (tTable (deployedIndex ()).vars x.a.2.1 (tMaskOf (deployedIndex ()) x.a.2.2)))
     (midT (deployedIndex ())) (fun x ↦ failOut x.b.2 .commit) (fun x _ ↦ failOut x.b.2 .tProve)

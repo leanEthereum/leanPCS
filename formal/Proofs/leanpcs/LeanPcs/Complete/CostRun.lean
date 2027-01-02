@@ -2,7 +2,9 @@ module
 
 public import LeanPcs.Complete.CostCalls
 public import LeanPcs.Complete.CostProgram
-public import LeanPcs.Protocol.Compile.Cost
+public import LeanPcs.Protocol.Compile.Rom.Bridge
+public import LeanPcs.Protocol.WithHash
+public import LeanVM.Protocol.Compile.Cost
 
 /-!
 # The calls of the prover's run
@@ -17,9 +19,10 @@ honest script on every valid ladder).
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Spec.Prover (Script)
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+  LeanVM.Protocol
+  LeanPcs.Protocol.Rpm
+open LeanVM.Prover (Script)
 open OracleComp OracleSpec
 
 /-! ## Scripts that commit short rows -/
@@ -90,7 +93,7 @@ theorem follow [Inhabited α] : ∀ p : VerifierProgram α, ScriptWordsLE B (Scr
 /-- A sumcheck stays within the word bound. -/
 theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     ∀ (modes : List (Option E)) (st : σ),
-      ScriptWordsLE B (Spec.Prover.sumcheckBy round fold modes st)
+      ScriptWordsLE B (LeanVM.Prover.sumcheckBy round fold modes st)
   | [], _ => trivial
   | _ :: modes, _ =>
     bind (sendList _) fun _ ↦ bind sampleE fun _ ↦
@@ -98,7 +101,7 @@ theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) 
 
 /-- The fold rounds stay within the word bound. -/
 theorem foldRoundsA (k : ℕ) (w p : Array E) :
-    ScriptWordsLE B (Spec.Prover.foldRoundsA k w p) :=
+    ScriptWordsLE B (LeanVM.Prover.foldRoundsA k w p) :=
   bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
 
 end ScriptWordsLE
@@ -106,14 +109,14 @@ end ScriptWordsLE
 /-! ## The honest script -/
 
 /-- **The fold rounds with their grinds commit nothing.** -/
-theorem wordsLE_groundFoldRounds {B : ℕ} (bits : ℕ) :
-    ∀ (k : ℕ) (w p : Array E), ScriptWordsLE B (Prover.groundFoldRounds bits k w p)
-  | 0, _, _ => by unfold Prover.groundFoldRounds; trivial
+theorem wordsLE_foldRoundsA {B : ℕ} (bits : ℕ) :
+    ∀ (k : ℕ) (w p : Array E), ScriptWordsLE B (Prover.foldRoundsA bits k w p)
+  | 0, _, _ => by unfold Prover.foldRoundsA; trivial
   | k + 1, w, p => by
-    unfold Prover.groundFoldRounds
+    unfold Prover.foldRoundsA
     refine ScriptWordsLE.bind (ScriptWordsLE.sendList _) fun _ ↦ ScriptWordsLE.bind
       (ScriptWordsLE.grindBits _) fun _ ↦ ScriptWordsLE.bind ScriptWordsLE.sampleE fun _ ↦ ?_
-    exact wordsLE_groundFoldRounds bits k _ _
+    exact wordsLE_foldRoundsA bits k _ _
 
 /-- Three entries per index give three times the length. -/
 theorem length_flatMap_three {γ : Type} (f g h : ℕ → γ) :
@@ -132,7 +135,7 @@ theorem wordsLE_levelsA (height : ℕ) :
   | [], _, _, _, _ => by unfold Prover.levelsA; trivial
   | ⟨level, bits⟩ :: rest, mu, w, p, h => by
     unfold Prover.levelsA
-    refine ScriptWordsLE.bind (wordsLE_groundFoldRounds _ _ _ _) fun r ↦ ?_
+    refine ScriptWordsLE.bind (wordsLE_foldRoundsA _ _ _ _) fun r ↦ ?_
     obtain ⟨w, p⟩ := r
     cases rest with
     | nil =>
@@ -147,7 +150,7 @@ theorem wordsLE_levelsA (height : ℕ) :
         ScriptWordsLE.bind (ScriptWordsLE.grindBits _) fun _ ↦ ScriptWordsLE.bind
         (ScriptWordsLE.follow _) fun _ ↦ ScriptWordsLE.bind ScriptWordsLE.sampleE fun _ ↦
         ScriptWordsLE.bind ScriptWordsLE.queryS fun _ ↦ wordsLE_levelsA height _ _ _ _ h.2
-      · simp only [Spec.Prover.levelWordFast, Spec.Prover.levelWordFast.levelWordOf]
+      · simp only [LeanVM.Prover.levelWordFast, LeanVM.Prover.levelWordFast.levelWordOf]
         rw [length_flatMap_three, List.length_range]
         exact h.1.2
 
@@ -210,7 +213,7 @@ theorem calls_runFromLog (fuel height : ℕ) (hh : height ≤ 36) {α β : Type}
     ∀ (P : VerifierProgram α) (S : Option (Script β)) (sp : Sponge)
       (cs : List Prover.Tree) (n : ℕ) (Q : α → Prop),
       RCosts 96 height P n Q → OptWordsLE 96 S →
-      Calls (runFromLog callKeccakF1600 fuel P S sp cs) (n * runUnit fuel)
+      Calls (runFromLog LeanVM.callKeccakF1600 fuel P S sp cs) (n * runUnit fuel)
   | .ret _, _, _, _, _, _, _, _ => by
     unfold runFromLog
     exact Calls.pure' _ _

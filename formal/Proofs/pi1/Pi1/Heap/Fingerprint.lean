@@ -7,9 +7,9 @@
 -- `Leanth/ProofSystem/Logup.lean`).
 module
 
-public import LeanPcs.Protocol.ToCompPoly.Multilinear
-public import LeanPcs.Protocol.FieldOracle
-public import LeanPcs.Common.FieldLaws
+public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import LeanVM.Protocol.FieldOracle
+public import Common.FieldLaws
 public import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 public import Mathlib.Algebra.MvPolynomial.CommRing
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
@@ -30,8 +30,9 @@ bus with the multiset `P` of tuples has the product `Π_{t ∈ P} (β − π_α(
 -/
 
 namespace LeanPcs.Protocol.Eq4
+open LeanVM.Protocol
 
-open Spec.Field CompPoly CMlPolynomialEval OracleComp
+open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp
 open scoped ENNReal
 
 @[expose] public section

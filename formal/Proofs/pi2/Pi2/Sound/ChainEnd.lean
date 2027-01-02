@@ -21,10 +21,10 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain PcsUse.Rate
 open PcsUse.Chain (ncard_mono ncard_or_le ncard_exists_mem_le)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 
 variable {fold : Fold} {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program}
@@ -164,7 +164,7 @@ theorem ncard_allBad2_le (H : RateEvals) (m : Bytes) :
 
 theorem experimentV_cost (fold : Fold) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     {adversary : Adversary} {Q : ℕ} (hb : Budget adversary Q) :
-    (experimentV fold d program adversary).QueryCostAtMost Security.Rpm.permutationCallCost (2 ^ 41 + Q + 2 ^ 6) := by
+    (experimentV fold d program adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 41 + Q + 2 ^ 6) := by
   unfold experimentV
   refine cost_bind (PcsUse.queryCostAtMost_recorded (setupAdv_cost hb)) fun z ↦ ?_
   obtain ⟨⟨s, attempt⟩, log⟩ := z

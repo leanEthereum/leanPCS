@@ -19,7 +19,7 @@ the block fold needs); `stack_vars`.
 
 namespace Spec.Pi2
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- **The fold**: the row's cells at `t` from the fold values (D8t) or by the one-round block fold, for
 circuits whose products lie in one half of the row (S32) (`Fold`). -/

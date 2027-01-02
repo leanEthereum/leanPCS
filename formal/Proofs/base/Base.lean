@@ -12,7 +12,7 @@ public import Base.Ntt.Novel
 public import Base.Keccak.Bits
 public import Base.Keccak.Sponge
 public import Base.Keccak.Bytes
-public import LeanPcs.Common.Weight
+public import LeanPcs.Weight
 
 /-!
 # Base
@@ -30,7 +30,7 @@ The generic lemmas the proofs share, on leanPCS's proofs (`Proofs/leanpcs`):
   Keccak-f block compute;
 * `Base.Keccak.Sponge`: a sponge's bytes bit by bit (a block's lanes, a padded block, a SHAKE256-320 digest);
 * `Base.Keccak.Bytes`: an element and its 24 bytes determine each other;
-* `LeanPcs.Common.Weight` (re-exported): query weights of a prefix and through a simulation;
+* `Common.Weight` (re-exported): query weights of a prefix and through a simulation;
 * `Base.QuotientSecurity`, `Base.Chi`, `Base.Heap`: the Cantor and novel bases, multilinear extensions, tables, the
   sums over a Cantor subspace, the membership circuit's gate, and the heap's tree lemmas the membership, π1 and π2
   proofs build on (namespaces `QuotientSecurity`, `Chi`, `Heap`);

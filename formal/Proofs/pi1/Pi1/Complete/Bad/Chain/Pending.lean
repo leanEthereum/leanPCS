@@ -17,7 +17,8 @@ and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more
 
 namespace Pi1.Complete.Bad
 
-open Spec.LeanIsa Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.Prover
+  Spec.Pi1.FlockProver
 open Glue (Ext ext_pure ext_bind ext_send ext_sendAll)
 
 /-- **At least `1536` bytes written since the last draw**, the stream written. -/

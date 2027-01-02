@@ -15,10 +15,10 @@ apart, read them from here.
 
 @[expose] public section
 
-open Spec.Field Spec.Verifier Spec.Membership
+open LeanVM.Parameters LeanVM.Protocol.Verifier Spec.Membership
 
 /-- **A claim holds of words**: the multilinear extension of the words at the claim's point is its value
-(leanPCS's `PcsClaim.Holds` on a `Spec.Membership.Claim`). -/
+(leanPCS's `Claim.Holds` on a `Spec.Membership.Claim`). -/
 def Membership.Claims.Holds {n : ℕ} (words : Vector K (2 ^ n)) (c : Claim) : Prop :=
   multilinearEval (words.toList.map ofK) c.point = c.value
 

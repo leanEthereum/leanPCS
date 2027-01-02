@@ -26,7 +26,7 @@ Reads the vectors `crates/leanvm/rec/tests/lean_pi2_prover.rs` writes (`Test/Pi2
 `lake exe pi2-prover-diff [--open] Test/Pi2ProverVectors/*.txt`
 -/
 
-open Spec Spec.Pi2 Test Spec.Field
+open Spec Spec.Pi2 Test LeanVM.Parameters
 
 /-- The vector's lines, `(key, rest)`. -/
 def fieldsOf (text : String) : List (String × String) :=
@@ -187,7 +187,7 @@ def runReal (ok : IO.Ref Bool) (opening : Bool) (fs : List (String × String)) :
   let t0 ← lap t0
   -- `Membership.coefficients` on `K`, as `Test.Fast.coefficientsK` computes it (`coefficientsK_eq`).
   let wWords := subsetSums c.logN (Test.Fast.coefficientsK c.logN 0 (Membership.padTo w (2 ^ c.logN)))
-  check ok "W's words" (fingerprint wWords c.witnessShape.n == (hexNat (get "WWORDS")).toUInt64)
+  check ok "W's words" (fingerprint wWords c.witnessShape == (hexNat (get "WWORDS")).toUInt64)
   let t0 ← lap t0
   if opening then
     match Id.run (proveWitnessWith keccakPerm inst claim reads w) with

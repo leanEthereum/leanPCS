@@ -25,7 +25,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain (cost_bind cost_map always_true)
 
-open Spec Spec.Membership LeanPcs.Protocol
+open Spec Spec.Membership LeanPcs.Protocol LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 open Membership.Claims (Holds)
@@ -44,12 +44,13 @@ def IndexNotExtracted (o : TraceOutcome) : Prop :=
 
 /-- **A claim's bytes extracted**: words at its number of variables of which it holds. -/
 theorem claimExtracted_bytes {c : Claim} {cm : Spec.LeanPcs.Commitment} {log : Rpm.Log} {n : ℕ}
-    (hn : c.point.length = n) (hv : (⟨n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
+    (hn : c.point.length = n) (hv : Spec.LeanPcs.ValidSize n)
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (c.bytes cm)) :
-    ∃ words, LeanPcs.pcsExtractor ⟨n, Spec.Frame.logInvRate⟩ cm log = some words ∧ Holds words c := by
+    ∃ words, LeanPcs.pcsExtractor n cm log = some words ∧ Holds words c := by
   obtain ⟨point, value⟩ := c
   subst hn
-  exact (PcsUse.claimExtracted_claimBytes_iff _ _ hv rfl _ _).mp h
+  rw [Claim.bytes] at h
+  exact (PcsUse.claimExtracted_encode_iff _ _ hv).mp h
 
 /-- **A PCS break is one of the two events.** -/
 theorem pcsBreak_imp {o : TraceOutcome} (h : PcsBreak LeanPcs.pcsExtractor o) :

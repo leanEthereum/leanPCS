@@ -7,13 +7,13 @@ public import LeanPcs.Zk.Step.M1Defs
 
 The log is written and never read: a run over `quietBase`, its log forgotten, is the run over
 `plainBase` (`plain_run`, `plainState`, `plain_step`), so the two runs of a strategy give its history one law
-(`Security.Rpm.Free.map_transcript_runTrace`). The bound on the bad histories over `plainBase` that `M1` takes
+(`Rpm.Free.map_transcript_runTrace`). The bound on the bad histories over `plainBase` that `M1` takes
 (`leafBadLe_of_plain`) is `LeanPcs.Zk.Masked.Step.M1Plain`'s.
 -/
 
 @[expose] public section
 
-namespace Security.Rpm.Free
+namespace Rpm.Free
 
 open OracleComp
 
@@ -43,12 +43,13 @@ theorem map_transcript_runTrace (env₁ : (q : Q) → StateT σ₁ ProbComp (A q
     refine bind_congr fun z ↦ ?_
     rw [comp_map, comp_map, ih]
 
-end Security.Rpm.Free
+end Rpm.Free
 
 namespace LeanPcs.Zk
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

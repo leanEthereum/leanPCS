@@ -28,7 +28,7 @@ open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw mergeE)
 
 /-- **The degenerate `α`s are at most `2^26`** at `2^24` positions and public terms at most. -/
@@ -48,13 +48,13 @@ variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 
 /-- **What the run holds before π2's prover**: a stop not the chain's, or a claim of π2's form and π1's setup
 commitment's facts at a prefix of the record. -/
-def PreR (r : Except NOut B0) (T : LeanPcs.PermutationTranscript) : Prop :=
+def PreR (r : Except NOut B0) (T : LeanVM.PermutationTranscript) : Prop :=
   (∀ e, r = .error e → ¬ ChainEv d program e) ∧
     ∀ b, r = .ok b → Spec.Pi2.publicInputOf (claimOf b.choice).bytes = some b.publicInput ∧
       ∃ Tc, Tc <+: T ∧
         Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) b.setup.pi1 Tc
 
-theorem preR_error {e : NOut} {s : Stop} (hs : e.stop = some s) (hv : s ≠ .verify) (T : LeanPcs.PermutationTranscript) :
+theorem preR_error {e : NOut} {s : Stop} (hs : e.stop = some s) (hv : s ≠ .verify) (T : LeanVM.PermutationTranscript) :
     PreR d program (.error e) T := by
   refine ⟨fun e' he' ⟨_, _, h⟩ ↦ ?_, fun b hb ↦ by cases hb⟩
   cases he'
@@ -63,7 +63,7 @@ theorem preR_error {e : NOut} {s : Stop} (hs : e.stop = some s) (hv : s ≠ .ver
   · rw [hs] at h
     cases h
 
-theorem preR_ok {b : B0} {T Tc : LeanPcs.PermutationTranscript}
+theorem preR_ok {b : B0} {T Tc : LeanVM.PermutationTranscript}
     (hp : Spec.Pi2.publicInputOf (claimOf b.choice).bytes = some b.publicInput) (hpre : Tc <+: T)
     (hc : Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) b.setup.pi1
       Tc) : PreR d program (.ok b) T := by
@@ -72,7 +72,7 @@ theorem preR_ok {b : B0} {T Tc : LeanPcs.PermutationTranscript}
   exact ⟨hp, Tc, hpre, hc⟩
 
 /-- **Before π2's prover, recorded.** -/
-theorem alwaysR_pre0 (adversary : Setup → Security.Rpm.Comp CompletenessChoice) :
+theorem alwaysR_pre0 (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysR (pre0 d program adversary) (PreR d program) := by
   unfold pre0
   refine alwaysR_lift_bind (R := fun z T ↦ ∀ st, z = some st → ∃ Tc, Tc <+: T ∧
@@ -100,7 +100,7 @@ theorem alwaysR_pre0 (adversary : Setup → Security.Rpm.Comp CompletenessChoice
         exact alwaysR_pure _ (preR_ok d program (b := ⟨st, choice, pi1, publicInput⟩) hpi
           (hpre.trans (List.prefix_append _ _)) hc)
 
-theorem HitV.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hV : HitV T c) : HitV T'
+theorem HitV.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hV : HitV T c) : HitV T'
     c :=
   let ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0, h1, h3, h0', hch, hv⟩ := hV
   ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0.mono h, h1.mono h, h3.mono h, h0'.mono h, hch.mono h,
@@ -126,13 +126,13 @@ structure ChainFold (F : Fold) where
     ∀ (H : PcsUse.Evals) (m : Bytes),
       Fintype.card {e // rBad d program H m e} ≤ 2 ^ exp + (mul * H.length + add)
   after : Deployed F → WitnessNonzero F → ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (b : B0)
-    (T : LeanPcs.PermutationTranscript), PreR d program (.ok b) T →
+    (T : LeanVM.PermutationTranscript), PreR d program (.ok b) T →
     AlwaysR (after0 d b) fun r T' ↦
       ChainEv d program (mergeE r) → PcsUse.CapBad (T ++ T') ∨ FreshBad (rBad d program) (T ++ T')
 
 /-- **D8t's chain after π1's proof**: a chain event is a capacity collision or a fresh bad answer of the record. -/
 theorem alwaysR_after0_values (hd : Deployed .values) (hdd : d ∈ deployments .values) (b : B0)
-    (T : LeanPcs.PermutationTranscript) (hb : PreR d program (.ok b) T) :
+    (T : LeanVM.PermutationTranscript) (hb : PreR d program (.ok b) T) :
     AlwaysR (after0 d b) fun r T' ↦
       ChainEv d program (mergeE r) → PcsUse.CapBad (T ++ T') ∨ FreshBad (rBad d program) (T ++ T') := by
   obtain ⟨hP, Tc, hpre, hc⟩ := hb.2 b rfl

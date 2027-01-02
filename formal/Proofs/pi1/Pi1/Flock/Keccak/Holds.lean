@@ -18,7 +18,7 @@ Keccak-f block's R1CS and holds `1` at its constant position (`KeccakAux`'s firs
 
 namespace Pi1.Flock
 
-open Spec.Field LeanPcs.Protocol Pi1.Rounds
+open LeanVM.Parameters Pi1.Rounds LeanVM.Protocol
 
 /-- **What the Flock phase establishes** of a column of `2^(11 + κ)` cells: every block of `2^17` bits, packed `64`
 to a cell, satisfies the Keccak-f block's R1CS and holds `1` at its constant position (`KeccakAux`'s first conjunct

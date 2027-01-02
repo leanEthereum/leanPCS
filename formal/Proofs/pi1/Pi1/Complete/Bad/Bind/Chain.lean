@@ -17,7 +17,8 @@ Two list lemmas: `mem_drop_of_lt`, `split_at`.
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 
 /-- The capacity of the zero state, where a sponge starts. -/
 @[irreducible] def capZero : Common.KCap := capOf (Vector.replicate 25 0)

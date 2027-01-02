@@ -29,7 +29,7 @@ namespace Membership.F0
 
 open Base.Ntt
 
-open Spec.Membership Spec.Field
+open Spec.Membership LeanVM.Parameters
 open Membership.F1 (Cell)
 
 /-! ## The wiring and the instance -/

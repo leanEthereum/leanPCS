@@ -16,7 +16,8 @@ over Keccak-f[1600]: its root in the stream after Flock), then the values at `t`
 
 namespace Pi1Prover.C2Phase
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.Pi1.Prover
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Prover
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-- **The placed trace from the dump**: the tables (table by table, column by column, `2^height` words each), the
 memory's limbs and final counts, the bytecode's final counts, the public input. -/
@@ -91,8 +92,8 @@ def check (d : Dump) : IO Bool := do
       ((stream.drop (d.offset "flock")).take 40)
     let t3 ← IO.monoMsNow
     let pad := fun (n : Nat) (a : Array K) ↦ Array.ofFn (n := 2 ^ n) fun i ↦ a.getD i.val 0
-    let c1 := pad (c1Shape trace.shape).n (← d.kWords "c1.bin")
-    let setup := pad (setupShape trace.shape).n (← d.kWords "setup.bin")
+    let c1 := pad (c1Shape trace.shape) (← d.kWords "c1.bin")
+    let setup := pad (setupShape trace.shape) (← d.kWords "setup.bin")
     let t := (d.challenges "point").getD 0 0
     let values := valuesAt trace c1 setup c2 alphas beta t
     let okValues ← report s!"c2: the values at t ({(← IO.monoMsNow) - t3} ms)" (values.flatMap scalarBytes)

@@ -24,7 +24,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.LeanIsa
+open Spec LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Security.Recursion
 
 /-! ## The frame check: what it reads, then its verdict -/
@@ -45,7 +45,7 @@ def acceptsT (deployment : Spec.Recursion.Deployment) (setup : Setup) (attempt :
     | some reduced =>
       if statementOf (instanceAt deployment setup) reduced = statement then do
         let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-          Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+          Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation claim proof
         pure (some ⟨some reduced, some verdicts⟩)
       else pure (some ⟨some reduced, none⟩)
   | _, _ => pure none

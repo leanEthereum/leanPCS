@@ -74,9 +74,6 @@ def byteOfBits (f : Nat → Bool) : UInt8 := (bitsToNat ((List.range 8).map f)).
 def bytesOfBits (n : Nat) (f : Nat → Bool) : List UInt8 :=
   (List.range n).map fun p => byteOfBits fun t => f (8 * p + t)
 
-/-- The bits a level takes: the sibling's `320`, then the direction. -/
-def levelBits : Nat := 321
-
 /-- The secret whose input bits are `bits`: `x`'s `256`, then each level's `320` sibling bits and its direction
 bit. -/
 def secretOfBits (bits : Nat → Bool) : Secret where

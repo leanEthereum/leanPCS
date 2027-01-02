@@ -28,7 +28,7 @@ honest stacks, at every `t`.
 
 namespace Pi1.Complete.Core
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
 
 /-! ## The honest values and relations -/
 

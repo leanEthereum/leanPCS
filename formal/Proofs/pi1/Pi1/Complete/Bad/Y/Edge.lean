@@ -24,7 +24,8 @@ broken capacity chains (`CapChain`, `CapOutColl`).
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field Spec.Pi1 Security.Pi1 LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters Spec.Pi1 Security.Pi1 LeanPcs.Field
+open LeanVM.Semantics (KeccakState)
 
 /-- **A state's rate's first challenge**: the challenge of its first `40` rate bytes, read as a channel's state. -/
 def p0Of (x : KeccakState) : E := challengeAt (Spec.rateBytes x) 0

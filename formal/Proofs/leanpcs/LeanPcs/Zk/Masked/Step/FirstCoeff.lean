@@ -21,7 +21,7 @@ any value. So, given that history and the environment's point, the coefficient i
   and value the answer to `announce` gives.
 * `openingCoeff_shift`: the shift of the masks.
 * `firstCoeff_uniform`: the result. `firstCoeffHit_le` is its form for
-  `LeanPcs.Common.Interactive.secret_unpredictable`: no guess of an environment hits the coefficient but with
+  `Common.Interactive.secret_unpredictable`: no guess of an environment hits the coefficient but with
   probability its budget over `|E|`.
 -/
 
@@ -33,9 +33,10 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (prodRound)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -64,7 +65,7 @@ def firstCoeff {n : Nat} (data : Vector K (L.dataLen n)) (masks : Vector K (2 ^ 
 /-- **A shift of the masks moves the first round message.** At a point that hides the data, for
 each `c` some masks added to the masks add `c` to the first round message's coefficient of `X²`.
 -/
-theorem openingCoeff_shift [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
+theorem openingCoeff_shift [ZkLayoutFacts L] {n : Nat} (hvalid : L.Valid n)
     (data : Vector K (L.dataLen n)) (pv : Vector E n × E) (hp : L.hides pv.1 = true) (c : E) :
     ∃ ρ : Vector K (2 ^ (n + 2)), ∀ masks,
       openingCoeff L data (addWords masks ρ) pv = openingCoeff L data masks pv + c := by
@@ -81,17 +82,17 @@ theorem openingCoeff_shift [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Va
 At a point that hides the data, each value of the first round message's coefficient of `X²` has
 probability at most `1 / |E|` over the masks, among those whose strategy reaches a move after the
 history. -/
-theorem firstCoeff_uniform [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
+theorem firstCoeff_uniform [ZkLayoutFacts L] {n : Nat} (hvalid : L.Valid n)
     (data : Vector K (L.dataLen n)) (τ : GHistory n) (q : GMove n) (pv : Vector E n × E)
     (hp : L.hides pv.1 = true) (g : E) :
     Pr{let l ← masksLaw (n + 2)}[
-        (gameStrategy L (realPick L n data) logInvRate l).Reaches τ q ∧
+        (gameStrategy L (realPick L n data) l).Reaches τ q ∧
           firstCoeff L data l τ pv = some g] ≤
       (Fintype.card E : ℝ≥0∞)⁻¹ * Pr{let l ← masksLaw (n + 2)}[
-        (gameStrategy L (realPick L n data) logInvRate l).Reaches τ q] := by
+        (gameStrategy L (realPick L n data) l).Reaches τ q] := by
   by_cases hτ : ∃ z, τ = [⟨.plant, z⟩]
   · obtain ⟨z, rfl⟩ := hτ
-    have hR : ∀ l, (gameStrategy L (realPick L n data) logInvRate l).Reaches [⟨.plant, z⟩] q ↔
+    have hR : ∀ l, (gameStrategy L (realPick L n data) l).Reaches [⟨.plant, z⟩] q ↔
         q = .announce := fun l ↦ by
       simp only [gameStrategy, attemptMoves]
       rw [Rpm.Free.reaches_query_cons_self_iff, Rpm.Free.reaches_query_nil_iff]
@@ -119,13 +120,13 @@ def FirstCoeffHit {n : Nat} (data : Vector K (L.dataLen n)) (l : Vector K (2 ^ (
 
 /-- **No guess hits the first round message but with probability `1 / |E|`**, given that the
 strategy of the honest table reaches the move after the history. -/
-theorem firstCoeffHit_le [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
+theorem firstCoeffHit_le [ZkLayoutFacts L] {n : Nat} (hvalid : L.Valid n)
     (data : Vector K (L.dataLen n)) (τ : GHistory n) (q : GMove n) (guess : (Vector E n × E) × E) :
     Pr{let l ← masksLaw (n + 2)}[
-        (gameStrategy L (realPick L n data) logInvRate l).Reaches τ q ∧
+        (gameStrategy L (realPick L n data) l).Reaches τ q ∧
           FirstCoeffHit L data l τ q guess] ≤
       (Fintype.card E : ℝ≥0∞)⁻¹ * Pr{let l ← masksLaw (n + 2)}[
-        (gameStrategy L (realPick L n data) logInvRate l).Reaches τ q] := by
+        (gameStrategy L (realPick L n data) l).Reaches τ q] := by
   by_cases h : q = .announce ∧ L.hides guess.1.1 = true
   · obtain ⟨rfl, hp⟩ := h
     exact (prEvent_mono _ _ _ fun l hl ↦ ⟨hl.1, hl.2.2.2⟩).trans

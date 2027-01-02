@@ -146,7 +146,7 @@ def leanpcs_verifier(input, gas) -> bool:
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
-<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 / 6.3 / 4.5 s, Pixel 3a 50.9 / 88.3 / 46.6 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. The laptop's figures are of 2026-12-28, before the π2 prover of 2026-12-29, ML-DSA-87's `2^22` rows and the leaf's order of 2026-12-30. -->
+<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 / 6.3 / 4.5 s, Pixel 3a 50.9 / 88.3 / 46.6 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. The laptop's figures are of 2026-12-28, before the π2 prover of 2026-12-29, ML-DSA-87's `2^22` rows and the leaf's order of 2026-12-30. Each figure has the aggregation by the guest then vendored in this repository (leanVM `6a633f64`'s), not by leanVM's guest at the pin. -->
 
 | Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas | ML-DSA-87 |
 |---|---|---|---|---|
@@ -250,7 +250,7 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 ## Reference Implementation
 
-Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-basic-WHIR/crates/upstream/lean_pcs), leanVM's with the statement hash above and the commitment its root alone.
+Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/main/crates/lean_pcs), leanVM's with the statement hash above and the commitment its root alone.
 
 ## Security Considerations
 

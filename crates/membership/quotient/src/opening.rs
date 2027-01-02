@@ -84,5 +84,5 @@ pub fn verify(commitment: &Commitment, claim: &Claim, proof: &Proof) -> Result<(
     pcs_claim::lean_pcs::verify_claim(&commitment.pcs_claim(claim), proof)
 }
 
-/// Why an opening was rejected: `lean_pcs_verifier`'s errors.
+/// Why an opening was rejected: `lean_pcs`'s errors.
 pub type VerifierError = leanvm_verifier::VerifierError;

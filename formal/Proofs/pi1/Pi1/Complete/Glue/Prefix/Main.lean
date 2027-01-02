@@ -26,8 +26,9 @@ the honest output (`outE_honest`: the relations at `t` on the trace's shape are 
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
-  Pi1.Sound.Code
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+  Pi1.Complete.Core Pi1.Sound.Code
+open LeanVM.Semantics (KeccakState)
 
 /-- The setup's words depend on a shape only through its logarithms. -/
 theorem setupWords_toArray {program : Spec.KeccakVm.Program} {s s' : Shape} (hm : s.logMemory = s'.logMemory)

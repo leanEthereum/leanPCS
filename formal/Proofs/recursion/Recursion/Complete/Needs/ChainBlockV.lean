@@ -18,15 +18,15 @@ degenerate `α`, `t` or `x` (`verifyCore_block_refused`): a hit `HitA`, `HitTB` 
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Field
 open PcsUse (FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open Pi2.Complete.Alg (comBytes comBytes_length coefBytes foldInputsOf blockInputsOf)
 
 /-- **The prover's verifier refusing its own block-fold stream, in a transcript.** -/
-def HitVB (T : LeanPcs.PermutationTranscript) (inst : Instance) (claim : Bytes) : Prop :=
+def HitVB (T : LeanVM.PermutationTranscript) (inst : Instance) (claim : Bytes) : Prop :=
   ∃ (lab publicInput reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (w : Array K) (d0 : Digest320) (r1 : Bytes)
     (d3 d4 d0' : Digest320) (sts : List Bytes), publicInputOf claim = some publicInput ∧ reads.length = 120 ∧
     WFacts T inst.circuit wc w ∧ Pi2.Complete.wPoly inst.circuit.logN w ≠ 0 ∧
@@ -41,7 +41,7 @@ def HitVB (T : LeanPcs.PermutationTranscript) (inst : Instance) (claim : Bytes) 
       (blockStreamOf inst claim reads w wc qc (Pi2.Sound.chalOf r1) (Pi1.challengeAt r1 1) (chalOf d3) (chalOf d4))
       sts = none
 
-theorem HitVB.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {inst : Instance} {claim : Bytes}
+theorem HitVB.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {inst : Instance} {claim : Bytes}
     (hV : HitVB T inst claim) : HitVB T' inst claim :=
   let ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d4, d0', sts, hp, hreads, hw, hw0, h0, h1, h3, h4, h0', hch, hv⟩ := hV
   ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d4, d0', sts, hp, hreads, hw.mono h, hw0, h0.mono h, h1.mono h,
@@ -65,7 +65,7 @@ theorem halfBytes_length {c : Circuit} (hl : c.logRow = 5) (w : Array K) (t : E)
 
 /-- **Off collisions and changed answers, the prover's verifier refuses its block-fold stream only at a degenerate
 `α`, `t` or `x`.** -/
-theorem hitVB_hit {Bad : PcsUse.BadSet} {T : LeanPcs.PermutationTranscript} {inst : Instance} {claim : Bytes}
+theorem hitVB_hit {Bad : PcsUse.BadSet} {T : LeanVM.PermutationTranscript} {inst : Instance} {claim : Bytes}
     (hF : Pi2.Sound.Facts inst) (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = 5)
     (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) (hc : ¬ PcsUse.CapBad T) (hf : ¬ FreshBad Bad T)
     (h : HitVB T inst claim) : HitA T inst.circuit ∨ HitTB T inst.circuit ∨ HitXB T inst.circuit := by

@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Step.MerkleRel
 public import LeanPcs.Zk.Simulator
-public import LeanPcs.Common.RomComm
+public import Common.RomComm
 
 /-!
 # The logged run, a call at a time, and the planted tree's digests
@@ -28,8 +28,9 @@ open Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  Common LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
 
@@ -140,18 +141,6 @@ def BadKeeps (e e' : List Bytes) (Y : OracleComp LSpec β) : Prop :=
 theorem badKeeps {e e' : List Bytes} (he : e.Sublist e') (Y : OracleComp LSpec β) :
     BadKeeps e e' Y :=
   fun σ s hb w hw ↦ hb.mono he (runL_log_prefix Y σ s w hw)
-
-/-- A list a `mapM` can return has the length of its list. -/
-theorem length_of_mem_support_mapM {ι : Type} {spec : OracleSpec.{0, 0} ι} {κ : Type}
-    (f : κ → OracleComp spec β) : ∀ (l : List κ), ∀ r ∈ support (l.mapM f), r.length = l.length
-  | [], r, hr => by
-    simp only [List.mapM_nil, support_pure, Set.mem_singleton_iff] at hr
-    subst hr
-    rfl
-  | a :: l, r, hr => by
-    simp only [List.mapM_cons, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hr
-    obtain ⟨b, -, bs, hbs, rfl⟩ := hr
-    simp [length_of_mem_support_mapM f l bs hbs]
 
 /-! ## Recording a planted tree -/
 

@@ -19,7 +19,7 @@ in the same order (`lazyRounds_eq`).
 
 namespace Test.Fast
 
-open Spec.Field Spec.Prover Spec.Verifier
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -368,7 +368,7 @@ theorem LazySt.tables_eq (st : LazySt) (μ : Nat) (p : List E) (h : st.Inv μ p)
   simp only [LazySt.tables, parOfFn_eq]
   rw [blocked_tables _ _ _ _ hw _ (·.1) (fun _ ↦ rfl), blocked_tables _ _ _ _ hp _ (·.2) (fun _ ↦ rfl)]
 
-/-- **The first `k` fold rounds, lazily**: `groundFoldRounds`'s messages from the blocks, the tables made at the end
+/-- **The first `k` fold rounds, lazily**: `foldRoundsA`'s messages from the blocks, the tables made at the end
 (`lazyRounds_eq`). -/
 def lazyRounds (bits : Nat) : Nat → LazySt → Script (Array E × Array E)
   | 0, st => return st.tables
@@ -381,13 +381,13 @@ def lazyRounds (bits : Nat) : Nat → LazySt → Script (Array E × Array E)
 theorem lazyRounds_eq (bits μ : Nat) (p : List E) :
     ∀ k (st : LazySt), st.Inv μ p → st.rs.length + k ≤ 6 →
       lazyRounds bits k st =
-        Spec.LeanPcs.Prover.groundFoldRounds bits k (specTables μ p st.words st.rs).1
+        Spec.LeanPcs.Prover.foldRoundsA bits k (specTables μ p st.words st.rs).1
           (specTables μ p st.words st.rs).2
   | 0, st, h, _ => by
-    simp only [lazyRounds, Spec.LeanPcs.Prover.groundFoldRounds, st.tables_eq μ p h]
+    simp only [lazyRounds, Spec.LeanPcs.Prover.foldRoundsA, st.tables_eq μ p h]
   | k + 1, st, h, hk => by
     have ih : ∀ alpha, lazyRounds bits k (st.fold alpha) =
-        Spec.LeanPcs.Prover.groundFoldRounds bits k (prodFold (specTables μ p st.words st.rs) alpha).1
+        Spec.LeanPcs.Prover.foldRoundsA bits k (prodFold (specTables μ p st.words st.rs) alpha).1
           (prodFold (specTables μ p st.words st.rs) alpha).2 := by
       intro alpha
       have hinv : (st.fold alpha).Inv μ p := by
@@ -395,7 +395,7 @@ theorem lazyRounds_eq (bits μ : Nat) (p : List E) :
         exact ⟨a1, a2, a3, a4, a5, by simp [LazySt.fold]; omega⟩
       rw [lazyRounds_eq bits μ p k _ hinv (by simp [LazySt.fold]; omega)]
       simp only [LazySt.fold, specTables, List.foldl_append, List.foldl_cons, List.foldl_nil]
-    simp only [lazyRounds, Spec.LeanPcs.Prover.groundFoldRounds, st.round_eq μ p h (by omega), ih]
+    simp only [lazyRounds, Spec.LeanPcs.Prover.foldRoundsA, st.round_eq μ p h (by omega), ih]
 
 /-! ## The opening -/
 
@@ -411,14 +411,14 @@ theorem script_bind_assoc {α β γ : Type} (s : Script α) (f : α → Script �
 
 theorem script_bind_eq {α β : Type} (x : Script α) (f : α → Script β) : x >>= f = x.bind f := rfl
 
-theorem groundFoldRounds_add (bits k : Nat) :
-    ∀ L (w p : Array E), Spec.LeanPcs.Prover.groundFoldRounds bits (L + k) w p =
-      (Spec.LeanPcs.Prover.groundFoldRounds bits L w p).bind fun wp ↦ Spec.LeanPcs.Prover.groundFoldRounds bits k wp.1
+theorem foldRoundsA_add (bits k : Nat) :
+    ∀ L (w p : Array E), Spec.LeanPcs.Prover.foldRoundsA bits (L + k) w p =
+      (Spec.LeanPcs.Prover.foldRoundsA bits L w p).bind fun wp ↦ Spec.LeanPcs.Prover.foldRoundsA bits k wp.1
         wp.2
-  | 0, w, p => by simp only [Nat.zero_add, Spec.LeanPcs.Prover.groundFoldRounds]; rfl
+  | 0, w, p => by simp only [Nat.zero_add, Spec.LeanPcs.Prover.foldRoundsA]; rfl
   | L + 1, w, p => by
     rw [show L + 1 + k = (L + k) + 1 by omega]
-    simp only [Spec.LeanPcs.Prover.groundFoldRounds, groundFoldRounds_add bits k L, script_bind_eq, script_bind_assoc]
+    simp only [Spec.LeanPcs.Prover.foldRoundsA, foldRoundsA_add bits k L, script_bind_eq, script_bind_assoc]
 
 /-! ## The query table by entries -/
 
@@ -572,16 +572,15 @@ theorem tensor_entry (hats : List K) (k i : Nat) (hk : k ≤ hats.length) (hi : 
     rw [e]
 
 /-- `Spec.LeanPcs.Prover.levelsA` after the fold rounds of its first level. -/
-def levelsAfter (mu : Nat) (level : Spec.Verifier.Whir.Level) (rest : List Spec.LeanPcs.Level) (wp : Array E × Array E)
-    :
-    Script Unit :=
+def levelsAfter (mu : Nat) (level : LeanVM.Parameters.Whir.Level) (rest : List Spec.LeanPcs.Level)
+    (wp : Array E × Array E) : Script Unit :=
   let (w, p) := wp
   let mu := mu - level.fold
   let depth := mu + level.logInvRate
   match rest with
   | [] => do
     Script.sendList p.toList
-    Script.grindBits Spec.Verifier.Whir.queryGrindingBits
+    Script.grindBits LeanVM.Parameters.Whir.queryGrindingBits
     let _ ← Script.follow (sampleQueries depth level.queries)
     let _ ← Script.queryS
     (foldRoundsA mu w p).bind fun _ ↦ .ret ()
@@ -590,16 +589,16 @@ def levelsAfter (mu : Nat) (level : Spec.Verifier.Whir.Level) (rest : List Spec.
     let z ← Script.sampleN mu
     let e := eqTable z
     Script.sendE (dotA p e)
-    Script.grindBits Spec.Verifier.Whir.queryGrindingBits
+    Script.grindBits LeanVM.Parameters.Whir.queryGrindingBits
     let queries ← Script.follow (sampleQueries depth level.queries)
     let lam ← Script.sampleE
     let _ ← Script.queryS
     Spec.LeanPcs.Prover.levelsA mu rest (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)]) p
 
-theorem levelsA_cons (mu : Nat) (level : Spec.Verifier.Whir.Level) (bits : Nat) (rest : List Spec.LeanPcs.Level) (w p :
-    Array E) :
+theorem levelsA_cons (mu : Nat) (level : LeanVM.Parameters.Whir.Level) (bits : Nat) (rest : List Spec.LeanPcs.Level)
+    (w p : Array E) :
     Spec.LeanPcs.Prover.levelsA mu (⟨level, bits⟩ :: rest) w p =
-      (Spec.LeanPcs.Prover.groundFoldRounds bits level.fold w p).bind (levelsAfter mu level rest) := rfl
+      (Spec.LeanPcs.Prover.foldRoundsA bits level.fold w p).bind (levelsAfter mu level rest) := rfl
 
 /-- The fold rounds made lazily on `2^n` words: the first ones while the tables are above `2^25` entries, six at
 most. -/
@@ -615,7 +614,7 @@ def proveWhirPar (levels : List Spec.LeanPcs.Level) (n : Nat) (words : Array K) 
       let L := min level.fold (lazyFolds n)
       let st : LazySt := ⟨eqTable (point.take (n - 6)), point.drop (n - 6), words, 2 ^ (n - 6), []⟩
       (lazyRounds bits L st).bind fun wp ↦
-        (Spec.LeanPcs.Prover.groundFoldRounds bits (level.fold - L) wp.1 wp.2).bind (levelsAfter n level rest)
+        (Spec.LeanPcs.Prover.foldRoundsA bits (level.fold - L) wp.1 wp.2).bind (levelsAfter n level rest)
   else
     Spec.LeanPcs.Prover.levelsA n levels (basisTableA n [1] [.ood point 0]) (stackTableA n words)
 
@@ -629,7 +628,7 @@ def proveWhirPar (levels : List Spec.LeanPcs.Level) (n : Nat) (words : Array K) 
     | [] => rfl
     | ⟨level, bits⟩ :: rest =>
       simp only
-      have e := groundFoldRounds_add bits (level.fold - min level.fold (lazyFolds n)) (min level.fold (lazyFolds n))
+      have e := foldRoundsA_add bits (level.fold - min level.fold (lazyFolds n)) (min level.fold (lazyFolds n))
         (basisTableA n [1] [.ood point 0]) (stackTableA n words)
       rw [show min level.fold (lazyFolds n) + (level.fold - min level.fold (lazyFolds n)) = level.fold by omega] at e
       rw [levelsA_cons, e, script_bind_assoc,
@@ -674,27 +673,27 @@ theorem mleK2_eq (t : Array K) (point : List E) : mleKA t point = mleK2 t point 
   | r0 :: r1 :: point => simp only [mleK2, mleKA, mleA, List.foldl_cons, foldK2_eq]
 
 /-- `Spec.LeanPcs.Prover.Committed.claimAt` on `mleK2`. -/
-def claimAtP {shape : Spec.LeanPcs.Shape} (committed : Spec.LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
-    Spec.LeanPcs.PcsClaim shape.n :=
-  ⟨point, mleK2 committed.words.toArray point.toList⟩
+def claimAtP {n : Nat} (committed : Spec.LeanPcs.Prover.Committed n) (point : Vector E n) :
+    LeanPcs.Claim :=
+  ⟨committed.commitment, point.toList, mleK2 committed.words.toArray point.toList⟩
 
 @[csimp] theorem claimAt_eqP : @Spec.LeanPcs.Prover.Committed.claimAt = @claimAtP := by
   rw [claimAt_eq]
-  funext shape committed point
+  funext n committed point
   simp only [claimAtPar, claimAtP, mleK2_eq]
 
 section Prove
 
-variable {M : Type → Type} [Monad M] (π : Spec.Keccak.KeccakState → M Spec.Keccak.KeccakState)
+variable {M : Type → Type} [Monad M] (π : LeanVM.Semantics.KeccakState → M LeanVM.Semantics.KeccakState)
 
 /-- `Spec.LeanPcs.Prover.prove`, compiled after `proveWhir_eq`. -/
-def provePar {shape : Spec.LeanPcs.Shape} (committed : Spec.LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
-    M (Option Spec.Verifier.Compile.Proof) := do
-  let some levels := Spec.LeanPcs.ladder shape.n shape.logInvRate | pure none
+def provePar {n : Nat} (committed : Spec.LeanPcs.Prover.Committed n) (point : Vector E n) :
+    M (Option LeanVM.Protocol.Compile.Proof) := do
+  let some levels := Spec.LeanPcs.ladder n | pure none
   let claim := committed.claimAt point
-  let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
-  let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
-  let prover := Spec.LeanPcs.Prover.proveWhir levels shape.n committed.words.toArray point.toList
+  let seed ← LeanPcs.claimSeedWith π claim
+  let verifier := LeanPcs.verifyWhir levels n point.toList claim.value
+  let prover := Spec.LeanPcs.Prover.proveWhir levels n committed.words.toArray point.toList
   Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [committed.tree]
 
 end Prove

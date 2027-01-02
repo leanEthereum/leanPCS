@@ -6,10 +6,10 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # leanPCS's extraction from the random-permutation model to the random-oracle model
 
-The transfer for `pcsDetRun (twoPhase logInvRate A) W.V` and a verifier `W` over leanPCS's calls
+The transfer for `pcsDetRun (twoPhase A) W.V` and a verifier `W` over leanPCS's calls
 (`PcsVerifier`): the verifier follows the duplex discipline and makes at most `QV` permutation
 calls, and `twoPhase` makes at most the adversary's `Q` queries
-(`callsAtMost_isTotalQueryBound`), so every event costs at most `rpmError (Q + QV)`.
+(`callsAtMost_isTotalQueryBound`), so every event costs at most `LeanVM.rpmError (Q + QV)`.
 
 `detRun_le_romCommit` keeps where the commit phase ends: the random-oracle game of the transfer,
 before any derandomization, is the commit phase run with the indifferentiability simulator against
@@ -26,7 +26,8 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field
+  LeanVM.Protocol
 
 /-- The indifferentiability simulator's bookkeeping, on states with a digest part of 40 bytes. -/
 abbrev PcsSim := Common.SimState Common.DigestBytes320 Common.KRest320 Common.KCap
@@ -40,33 +41,33 @@ variable {QV : Nat} (W : PcsVerifier QV)
 /-! ## The commit phase in the random-oracle game -/
 
 /-- The opening phase of `twoPhase` from the commit phase's output and transcript. -/
-def twoPhaseRest (logInvRate : Nat) (x : CommitmentAndOpeningDet × PermutationTranscript) :
+def twoPhaseRest (x : CommitmentAndOpeningDet × LeanVM.PermutationTranscript) :
     OracleComp PermSpec ExtractionInput :=
-  x.1.opening >>= fun r ↦ pure ⟨⟨x.1.n, logInvRate⟩, x.1.commitment, x.2, r.1, r.2⟩
+  x.1.opening >>= fun r ↦ pure ⟨x.1.n, x.1.commitment, x.2, r.1, r.2⟩
 
 /-- **The commit phase in the random-oracle game**: the adversary until it commits, its transcript
 recorded, with the indifferentiability simulator, against the two random oracles from the empty
 cache. Its outcome: the commitment, the transcript, the simulator's state and the cache. -/
 noncomputable def commitRom (A : ExtractionAdversaryDet) :
-    ProbComp (((CommitmentAndOpeningDet × PermutationTranscript) × PcsSim) ×
+    ProbComp (((CommitmentAndOpeningDet × LeanVM.PermutationTranscript) × PcsSim) ×
       PcsHFS.QueryCache) :=
   (simulateQ PcsHFS.romImpl ((simulateQ (Common.advImpl2 pcsKit.pad) (pcsKit.advRG A)).run
     (Common.SimState.init pcsKit.iv))).run ∅
 
 /-- **The rest of the random-oracle game**: the opening phase with the simulator from its state
 `σ` and the cache `c`, then the verifier. -/
-noncomputable def openRom (logInvRate : Nat) (x : CommitmentAndOpeningDet × PermutationTranscript)
+noncomputable def openRom (x : CommitmentAndOpeningDet × LeanVM.PermutationTranscript)
     (σ : PcsSim) (c : PcsHFS.QueryCache) : ProbComp (ExtractionInput × Bool) :=
   (simulateQ PcsHFS.romImpl ((simulateQ (Common.advImpl2 pcsKit.pad)
-    ((simulateQ pcsKit.logRel (twoPhaseRest logInvRate x)).run x.2)).run' σ)).run c >>= fun p ↦
+    ((simulateQ pcsKit.logRel (twoPhaseRest x)).run x.2)).run' σ)).run c >>= fun p ↦
       (simulateQ PcsHFS.romImpl (pcsKit.postG W.V p.1)).run' p.2
 
-theorem twoPhase_eq_rest (logInvRate : Nat) (A : ExtractionAdversaryDet) :
-    twoPhase logInvRate A = (simulateQ recordPerm A).run [] >>= twoPhaseRest logInvRate := rfl
+theorem twoPhase_eq_rest (A : ExtractionAdversaryDet) :
+    twoPhase A = (simulateQ recordPerm A).run [] >>= twoPhaseRest := rfl
 
 /-- Recording a transcript inside the transfer's recording records the same transcript. -/
 theorem logRel_recordPerm {α : Type} (A : OracleComp PermSpec α) :
-    ∀ T : PermutationTranscript,
+    ∀ T : LeanVM.PermutationTranscript,
       (simulateQ pcsKit.logRel ((simulateQ recordPerm A).run T)).run T =
         (fun p ↦ (p, p.2)) <$> (simulateQ pcsKit.logRel A).run T := by
   induction A using OracleComp.inductionOn with
@@ -80,34 +81,34 @@ theorem logRel_recordPerm {α : Type} (A : OracleComp PermSpec α) :
     exact bind_congr fun a ↦ ih a _
 
 /-- The transfer's adversary of `twoPhase`: the commit phase, then the opening. -/
-theorem advRG_twoPhase (logInvRate : Nat) (A : ExtractionAdversaryDet) :
-    pcsKit.advRG (twoPhase logInvRate A) =
+theorem advRG_twoPhase (A : ExtractionAdversaryDet) :
+    pcsKit.advRG (twoPhase A) =
       pcsKit.advRG A >>= fun p ↦
-        (simulateQ pcsKit.logRel (twoPhaseRest logInvRate p)).run p.2 := by
+        (simulateQ pcsKit.logRel (twoPhaseRest p)).run p.2 := by
   rw [SpongeKit.advRG, twoPhase_eq_rest, simulateQ_bind, StateT.run_bind, logRel_recordPerm,
     bind_map_left]
   rfl
 
 /-- **The random-oracle game of `twoPhase`** is its commit phase, then the rest. -/
-theorem romGame_twoPhase (logInvRate : Nat) (A : ExtractionAdversaryDet) :
+theorem romGame_twoPhase (A : ExtractionAdversaryDet) :
     ((simulateQ PcsHFS.romImpl (Common.advS2 pcsKit.pad pcsKit.iv
-        (pcsKit.advRG (twoPhase logInvRate A)))).run ∅ >>= fun p ↦
+        (pcsKit.advRG (twoPhase A)))).run ∅ >>= fun p ↦
           (simulateQ PcsHFS.romImpl (pcsKit.postG W.V p.1)).run' p.2) =
-      commitRom A >>= fun y ↦ openRom W logInvRate y.1.1 y.1.2 y.2 := by
+      commitRom A >>= fun y ↦ openRom W y.1.1 y.1.2 y.2 := by
   simp only [advRG_twoPhase, Common.advS2, StateT.run'_eq, simulateQ_bind, StateT.run_bind,
     simulateQ_map, StateT.run_map, map_bind, bind_assoc, bind_map_left, commitRom, openRom]
 
 /-- **The transfer with the commit phase kept**: every event of
-`pcsDetRun (twoPhase logInvRate A) W.V` has at most the probability of the random-oracle game run
-as its commit phase (`commitRom`), then the rest (`openRom`), plus `rpmError (Q + QV)`. -/
-theorem detRun_le_romCommit (logInvRate : Nat) {A : ExtractionAdversaryDet} {Q : Nat}
+`pcsDetRun (twoPhase A) W.V` has at most the probability of the random-oracle game run
+as its commit phase (`commitRom`), then the rest (`openRom`), plus `LeanVM.rpmError (Q + QV)`. -/
+theorem detRun_le_romCommit {A : ExtractionAdversaryDet} {Q : Nat}
     (hA : A.CallsAtMost Q) (E : ExtractionInput × Bool → Prop) :
-    Pr{let z ← pcsDetRun (twoPhase logInvRate A) W.V}[E z] ≤
-      Pr{let z ← commitRom A >>= fun y ↦ openRom W logInvRate y.1.1 y.1.2 y.2}[E z] +
-        rpmError (Q + QV) := by
+    Pr{let z ← pcsDetRun (twoPhase A) W.V}[E z] ≤
+      Pr{let z ← commitRom A >>= fun y ↦ openRom W y.1.1 y.1.2 y.2}[E z] +
+        LeanVM.rpmError (Q + QV) := by
   rw [pcsDetRun_eq, ← romGame_twoPhase]
   exact pcsKit.detRun_le_romGame pcsKit_laws _ _ W.duplex
-    (callsAtMost_isTotalQueryBound logInvRate hA) W.cost E
+    (callsAtMost_isTotalQueryBound hA) W.cost E
 
 /-- **The commit log's evaluations are the cache's hash answers at the commitment**: on every
 outcome of the commit phase in the random-oracle game, the hash evaluations of the commit
@@ -115,7 +116,7 @@ transcript (`pcsEvaluations`, which the extractor reads) are the hash answers th
 every evaluation the extractor reads was asked before the commitment, and every hash the cache
 holds then is one it reads. -/
 theorem commitEvals_eq_prefix (A : ExtractionAdversaryDet)
-    {z : ((CommitmentAndOpeningDet × PermutationTranscript) × PcsSim) × PcsHFS.QueryCache}
+    {z : ((CommitmentAndOpeningDet × LeanVM.PermutationTranscript) × PcsSim) × PcsHFS.QueryCache}
     (hz : z ∈ support (commitRom A)) :
     lookupEval (pcsEvaluations z.1.1.2) = fun m ↦ (z.2 (.inl m)).map digest320Equiv.symm := by
   have hz' : (z.1.1, z.2) ∈ support ((simulateQ PcsHFS.romImpl

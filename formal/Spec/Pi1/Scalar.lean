@@ -22,7 +22,8 @@ they create and in which order is part of the recorded graph.
 
 namespace Spec.Pi1
 
-open Spec.Field
+open LeanVM.Parameters
+open LeanVM.Protocol.Verifier (gen)
 
 /-- Why the verifier stops before its checks (`VerifierError`'s `StreamExhausted`, `StreamNotConsumed`,
 `InvalidShape`). Every identity it requires is collected instead (`Channel.requireZero`), as the contract checks

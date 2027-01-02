@@ -15,7 +15,7 @@ The pure functions of π1's transcript the round-by-round argument reads.
 
 namespace Pi1.Rounds
 
-open Spec.Field KeccakVmProofs.UniStatement
+open LeanVM.Parameters KeccakVmProofs.UniStatement
 
 /-- **`squares(first, count)`**: `first, first², first⁴, …`, `count` terms, each the square of the one before. -/
 def squares : E → ℕ → List E

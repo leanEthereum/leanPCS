@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Masked.Step.MerkleRel
 public import LeanPcs.Zk.Masked.Simulator
-public import LeanPcs.Common.RomComm
+public import Common.RomComm
 public import LeanPcs.Zk.Step.MerkleCoupled
 
 /-!
@@ -36,8 +36,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  Common LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
 

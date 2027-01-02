@@ -20,7 +20,7 @@ point and last claim are `sumcheckOut` of the rounds' coefficients and challenge
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Pi1.Rounds
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Pi1.Rounds
 
 /-! ## The pure parts -/
 

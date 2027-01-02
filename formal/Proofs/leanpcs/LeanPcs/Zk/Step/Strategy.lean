@@ -26,10 +26,11 @@ open Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier Spec.Keccak LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Prover
-open Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash Common LeanPcs.Protocol.Compile LeanVM.Prover
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -61,11 +62,11 @@ def iopMoves {n : Nat} {α : Type} :
   | .query q k => .query (.iop q) fun r ↦ iopMoves (k r)
 
 /-- The levels of the table of `2^(n + 2)` words, none if the ladder has none. -/
-def zkLevels (n logInvRate : Nat) : List Spec.LeanPcs.Level := (ladder (n + 2) logInvRate).getD []
+def zkLevels (n : Nat) : List Spec.LeanPcs.Level := (Spec.LeanPcs.ladder (n + 2)).getD []
 
 /-- The height of the tree of level `0` of the table of `2^(n + 2)` words. -/
-def zkHeight (n logInvRate : Nat) : Nat :=
-  levelHeight (n + 2) (((zkLevels n logInvRate).head?.map (·.whir)).getD ⟨0, 0, 0⟩)
+def zkHeight (n : Nat) : Nat :=
+  levelHeight (n + 2) (((zkLevels n).head?.map (·.whir)).getD ⟨0, 0, 0⟩)
 
 /-! ## The run in the random-oracle model -/
 
@@ -134,8 +135,8 @@ end Rom
 /-! ## The environment -/
 
 /-- The root of the planted levels of a tree of level `0`. -/
-def plantedRoot (n logInvRate : Nat) (levels : Array (Array Digest320)) : Digest320 :=
-  (levels.getD (zkHeight n logInvRate) #[]).getD 0 default
+def plantedRoot (n : Nat) (levels : Array (Array Digest320)) : Digest320 :=
+  (levels.getD (zkHeight n) #[]).getD 0 default
 
 /-! ## The game after the commitment, on the game's own state -/
 

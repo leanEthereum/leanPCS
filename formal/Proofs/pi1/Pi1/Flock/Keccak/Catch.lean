@@ -27,8 +27,8 @@ The facts the catch (`catches3K`, `Rec3.lean`) reads off a completed transcript:
 namespace Pi1.Flock.Keccak
 
 open Pi1.Rounds hiding rd
-open KeccakVmProofs.UniStatement Spec.Field Finset Polynomial Pi1.Flock.Uni
-open LeanPcs.Protocol (Column)
+open KeccakVmProofs.UniStatement LeanVM.Parameters Finset Polynomial Pi1.Flock.Uni
+open LeanVM.Protocol (Column)
 
 variable {κ : ℕ}
 
@@ -87,8 +87,8 @@ theorem fitsK_of_doneFits {done : Done} (h : DoneFits (kRounds κ (r0Main κ)) d
 
 theorem wordFinM_eq (m κ : ℕ) (u : Cube (m + κ)) : wordFinM m κ (lowPart u, highPart u) = cubeFin (m + κ) u := by
   apply Fin.ext
-  simp only [wordFinM, Equiv.trans_apply, Equiv.prodCongr_apply, Prod.map, LeanPcs.Protocol.cubeSplit_apply,
-    LeanPcs.Protocol.cubeIndex]
+  simp only [wordFinM, Equiv.trans_apply, Equiv.prodCongr_apply, Prod.map, LeanVM.Protocol.cubeSplit_apply,
+    LeanVM.Protocol.cubeIndex]
   rw [← cubeFin_append_val, append_lowPart_highPart]
 
 /-- **The ring claim the verifier pushes on `q_flock`** (`FlockEndHoldsK`: the 64 twisted terms) **is `hring`'s left

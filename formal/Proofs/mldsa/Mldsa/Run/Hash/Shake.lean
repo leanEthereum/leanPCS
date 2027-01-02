@@ -35,7 +35,7 @@ messages whose meaning is forced by every satisfying valuation (`Forced`, assert
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 open Membership.F0.PcsCircuit (h40_length)
 
 /-! ## Bytes read from bits -/

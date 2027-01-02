@@ -28,7 +28,8 @@ zero vanishes given three algebraic facts about the honest prover's tables, the 
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
+open LeanVM.Semantics (KeccakState)
 
 /-! ## The honest prover's values -/
 
@@ -56,11 +57,6 @@ def LinInit (κ : Nat) (words : Array UInt64) : Prop :=
 variable (g : KeccakState → KeccakState)
 
 /-! ## Sizes and lengths -/
-
-theorem foldl_size_eq {α : Type} (f : Array E → α → Array E) (hf : ∀ x a, (f x a).size = x.size) :
-    ∀ (l : List α) (x : Array E), (l.foldl f x).size = x.size
-  | [], _ => rfl
-  | a :: l, x => by rw [List.foldl_cons, foldl_size_eq f hf l, hf]
 
 theorem id_map {α β : Type} (f : α → β) (x : Id α) : (f <$> x : Id β) = f x := rfl
 

@@ -144,7 +144,7 @@ fn input_round_trips() {
 }
 
 /// The honest proof's frame: `LEANPCS_VERIFIER` accepts it with exactly the gas its PIOP takes (and not one less),
-/// its dependency is the statement, which the block proves by the three claims' openings (`lean_pcs_verifier`); the
+/// its dependency is the statement, which the block proves by the three claims' openings (`lean_pcs`); the
 /// statement of the claims in another order, or of a claim changed, is not it.
 #[test]
 fn the_frame_proves_the_statement() {

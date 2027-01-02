@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Test-only: leanPCS's WHIR as the tests of the masked
-// layouts read it, on leanVM's own prover crates (`pcs`, its encode and `open_points`) and verifier
-// (`verifier::verify_whir`). The tree hash is `lean_pcs_prover`'s (`ShakeTree` there, private), copied.
+// layouts read it, on leanVM's own prover crates (`pcs`, its encode and `open_oracle`) and verifier
+// (`verifier::verify_whir`). The tree hash is leanPCS's, `pcs::merkle::Shake256_320`.
 //! What the tests of [`crate::mask`] and [`crate::lean_pcs`] need of a WHIR opening besides its bytes: the codeword's
 //! rows at chosen positions ([`encoded_rows`]), and an opening at coins that depend on no root ([`run_opening`]), with
 //! everything it shows ([`Opening`]: every scalar, every Merkle opening's rows and sibling digests, the fold
@@ -8,13 +8,13 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::mem::MaybeUninit;
 
 use fiat_shamir_prover::ProverState;
 use leanvm_verifier::{E, K, Transcript, Tree, VerifierError, eq_eval, verify_whir};
-use pcs::{CommitOptions, PointOpening, ProverData, StackClaim, TreeHash, commit_oracle, open_points, project_claims};
+use pcs::merkle::Shake256_320;
+use pcs::stack_open::{StackClaim, open_oracle, project_claims};
+use pcs::whir::{CommitOptions, ProverData, commit_oracle_with};
 use primitives::field::{F64, F192};
-use primitives::hash::{STATE_LANES, shake256_hash_many_from_state_uninit};
 
 use crate::lean_pcs::{DIGEST_BYTES, config};
 use crate::{LANE_FOLD, LOG_INV_RATE, evaluate};
@@ -61,21 +61,6 @@ pub(crate) fn encoded_rows(table: &[F64], n: usize, positions: &[usize]) -> Vec<
         .collect()
 }
 
-/// leanPCS's trees, of SHAKE256-320 (`lean_pcs_prover`'s `ShakeTree`).
-struct ShakeTree;
-
-// SAFETY: `shake256_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong length.
-unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
-    fn hash_many(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
-        shake256_hash_many_from_state_uninit(data, len, state, out, DIGEST_BYTES);
-    }
-
-    fn add_root(ps: &mut ProverState, root: &[u8; DIGEST_BYTES]) {
-        let [w0, w1, w2, w3, w4] = lean_pcs_verifier::Digest(*root).words();
-        ps.add_scalars(&[F192::new(w0, w1, w2), F192::new(w3, w4, 0)]);
-    }
-}
-
 /// One Merkle opening as an opening shows it: its positions as drawn, its rows (distinct positions, ascending), the
 /// sibling digests it sends.
 pub(crate) type MerkleOpening = (Vec<usize>, Vec<Vec<F64>>, Vec<[u8; DIGEST_BYTES]>);
@@ -85,38 +70,39 @@ thread_local! {
 }
 
 /// A tree that checks nothing and records what each opening reads (a replay of the proof's layout, as
-/// `lean_pcs_verifier`'s tree reads it: the rows at the distinct positions, ascending, then each sibling no path gives,
-/// bottom level first, left to right, all from the back).
+/// `Transcript::open_merkle` reads it: the rows at the distinct positions, ascending, then each sibling no path gives,
+/// bottom level first, left to right, all from the back). Its hashes are zero, so a checked transcript accepts it.
 struct Recorder;
 
 impl Tree for Recorder {
     type Root = ();
 
-    fn next_root(transcript: &mut Transcript) -> Result<(), VerifierError> {
+    fn next_root(&mut self, transcript: &mut Transcript) -> Result<(), VerifierError> {
         transcript.next_scalars(2).map(drop)
     }
 
     fn open(
+        &mut self,
         transcript: &mut Transcript,
         _root: (),
         height: usize,
         queries: &[u64],
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
+        let zero = [0u8; DIGEST_BYTES];
+        let opening =
+            transcript.open_merkle::<_, DIGEST_BYTES>(zero, height, queries, leaf_words, |_| zero, |_, _| zero)?;
         let mut known: Vec<u64> = queries.to_vec();
         known.sort_unstable();
         known.dedup();
-        let mut rows = Vec::with_capacity(known.len());
-        for _ in &known {
-            let bytes = transcript.back(8 * leaf_words)?;
-            rows.push(bytes.chunks(8).map(|w| K(u64::from_le_bytes(w.try_into().unwrap()))).collect::<Vec<K>>());
-        }
-        let by_position: Vec<(u64, Vec<K>)> = known.iter().copied().zip(rows).collect();
+        let paths = opening.paths(&known);
+        let by_position: Vec<(u64, Vec<K>)> = paths.iter().map(|path| (path.leaf_index, path.leaf.clone())).collect();
         let mut siblings = Vec::new();
-        for _ in 0..height {
+        for level in 0..height {
             for &i in &known {
                 if known.binary_search(&(i ^ 1)).is_err() {
-                    siblings.push(transcript.back(DIGEST_BYTES)?.try_into().unwrap());
+                    let path = paths.iter().find(|path| path.leaf_index >> level == i).unwrap();
+                    siblings.push(path.siblings[level]);
                 }
             }
             known = known.iter().map(|i| i >> 1).collect();
@@ -146,12 +132,14 @@ pub(crate) struct Opening {
     pub opens: Vec<MerkleOpening>,
 }
 
-/// leanPCS's opening of `eq(point, ·)` on the `2^n` words `table`, by leanVM's prover (`pcs::open_points`), its
-/// transcript seeded by `seed` alone (not by a claim, which would hold the root): two tables whose openings send the
-/// same messages are opened at the same coins. Read back by leanVM's verifier on a recording tree, nothing checked.
+/// leanPCS's opening of `eq(point, ·)` on the `2^n` words `table`, by leanVM's prover (`pcs::stack_open::open_oracle`),
+/// its transcript seeded by `seed` alone (not by a claim, which would hold the root): two tables whose openings send
+/// the same messages are opened at the same coins. Read back by leanVM's verifier on a recording tree, which checks no
+/// Merkle path.
 pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], seed: u64) -> Opening {
     let config = config(n);
-    let data: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(table, n, LOG_INV_RATE, &CommitOptions::default());
+    let data: ProverData<DIGEST_BYTES, Shake256_320> =
+        commit_oracle_with(table, n, LOG_INV_RATE, &CommitOptions::default());
     let at = |p: &[F192], value| StackClaim::Point {
         offset: 0,
         low_point: p.to_vec(),
@@ -160,16 +148,18 @@ pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], seed: u64) ->
     let projections = project_claims(table, data.shapes(), &config, &[at(point, F192::ZERO)]);
     let (iv, public_input) = ([seed, 1, 2, 3], [0u64; 4]);
     let v = evaluate(table, point);
-    let mut openings = [PointOpening {
-        ps: ProverState::new(iv, public_input),
-        claims: vec![at(point, v)],
-        scalars: vec![F192::ONE],
-        projections: projections.iter().map(|p| &p[..]).collect(),
-    }];
-    open_points(&config, pcs::Oracle::Owned(data), Cow::Borrowed(table), Some(1 << 26), &mut openings)
-        .expect("a grind finds a nonce");
-    let [opening] = openings;
-    let proof = opening.ps.into_proof();
+    let mut ps = ProverState::new(iv, public_input);
+    open_oracle(
+        &mut ps,
+        &config,
+        data,
+        Cow::Borrowed(table),
+        at(point, v),
+        Some(&projections[0]),
+        Some(1 << 26),
+    )
+    .expect("a grind finds a nonce");
+    let proof = ps.into_proof();
 
     let digest = |words: [u64; 4]| {
         let mut bytes = [0u8; 32];
@@ -178,15 +168,24 @@ pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], seed: u64) ->
         }
         leanvm_verifier::Digest(bytes)
     };
-    let mut tr = Transcript::new(&proof, digest(iv), digest(public_input), false);
+    let mut tr = Transcript::new(&proof, digest(iv), digest(public_input), true);
     let point_e: Vec<E> = point.iter().map(|&x| x.into()).collect();
-    let weight = |x: &[E]| eq_eval(&point_e, x);
+    // A checked transcript gives the weight the terminal point: the folds, then the last sumcheck's challenges, with the
+    // folds of level 0 (the lane variables) moved last.
+    let terminal = RefCell::new(Vec::new());
+    let weight = |x: &[E]| {
+        terminal.replace(x.to_vec());
+        eq_eval(&point_e, x)
+    };
     OPENED.with(|o| o.borrow_mut().clear());
-    let folds = verify_whir::<Recorder>(&mut tr, &config, 1 << LANE_FOLD, E::from(v), (), &weight)
+    verify_whir(&mut tr, &mut Recorder, &config, 1 << LANE_FOLD, E::from(v), (), &weight)
         .expect("the replay reads the whole opening");
     let read = tr.finish().expect("the replay reads the whole opening");
+    let terminal = terminal.into_inner();
+    let (in_lane, fold_count) = (terminal.len() - config.folds[0], config.folds.iter().sum());
+    let folds = [&terminal[in_lane..], &terminal[..in_lane]].concat();
     Opening {
-        folds: folds.into_iter().map(F192::from).collect(),
+        folds: folds.into_iter().take(fold_count).map(F192::from).collect(),
         scalars: read.scalars.into_iter().map(F192::from).collect(),
         opens: OPENED.with(|o| std::mem::take(&mut *o.borrow_mut())),
     }

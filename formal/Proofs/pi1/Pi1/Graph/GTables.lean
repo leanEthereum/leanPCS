@@ -10,7 +10,7 @@ public import Pi1.Graph.GTerminal
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 
 variable {env : Env}
 

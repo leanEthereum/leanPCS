@@ -1,7 +1,7 @@
 module
 
 public import Security.Membership
-public import LeanPcs.Common.Probability
+public import Common.Probability
 public import PcsUse.Run
 
 /-!
@@ -28,7 +28,8 @@ open Security
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field Spec.Keccak
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open Security.Membership (Outcome)
 
 /-! ## The PIOP: the challenges, then a function of them -/
@@ -143,7 +144,7 @@ def acceptsT (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt
         let returned ← Security.Frame.idealPcsStatement claims
         if returned = statement then do
           let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-            Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+            Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation claim proof
           let computed ← Security.Frame.idealPcsStatement (attempt.openings.map Prod.fst)
           pure (some ⟨chals, returned, some (verdicts, computed)⟩)
         else pure (some ⟨chals, returned, none⟩)

@@ -34,7 +34,7 @@ recording pass would not panic on them.
 
 namespace Spec.Mldsa.Circuit
 
-open Spec.Field Spec.Membership
+open LeanVM.Parameters Spec.Membership
 
 /-- `ORDER`: `N = 2^64 − 1`, the order of `g` in `K^×`. -/
 def order : Int := 2 ^ 64 - 1

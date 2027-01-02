@@ -9,7 +9,7 @@ public import Spec.Plain.Circuit
 /-!
 # v5p's knowledge-soundness statement
 
-In the random-permutation model (`Security/Rpm.lean`), for v5p (`Spec.Plain`) at `2^22` rows and **any circuit** of
+In the random-permutation model (`Security.Probability`), for v5p (`Spec.Plain`) at `2^22` rows and **any circuit** of
 membership's gate, given by its padded wiring `σ`: its PIOP contract run in a proof frame (`Security.Frame`), the
 circuit's index committed honestly by leanPCS over the permutation (`setup σ`), every sponge call of the game (the
 transcript's chain, domain byte `0x02`; leanPCS's trees and the frame's `pcs_statement`, SHAKE256-320) a call of the
@@ -30,7 +30,7 @@ depend on the rows (`Security.Membership.checkCalls`, `listW`, `listT`, `badT`, 
 
 namespace Plain.Model
 
-open Spec Spec.Field Spec.Keccak Security
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Security
 open Spec.Membership (Statement)
 open Security.Membership (Adversary Outcome statementOf checkCalls listW listT badT badR)
 

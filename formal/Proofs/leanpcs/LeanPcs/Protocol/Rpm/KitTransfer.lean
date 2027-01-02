@@ -9,8 +9,8 @@
 module
 
 public import LeanPcs.Protocol.Rpm.Kit
-public import LeanPcs.Protocol.Errors
-import LeanPcs.Common.RomComm
+public import LeanVM.Protocol.Errors
+import Common.RomComm
 import VCVio.EvalDist.Monad.Basic
 
 @[expose] public section
@@ -27,16 +27,18 @@ For a kit `K` with its laws (`SpongeKit.Laws`) and a lawful padding:
 * `detRun_le_rom`: for a deterministic adversary `A` of `π` and `π⁻¹` and a computation `V` over
   the calls that follows the duplex discipline (`DuplexVm`), every event of `K.detRun A V` has at
   most the probability of the same event for some adversary of the two random oracles of as many
-  queries, plus `rpmError (Q + QV)`;
-* `rpm_le_rom`, `rom_le_rpm`: an honest computation's events have probabilities within `rpmError`
+  queries, plus `LeanVM.rpmError (Q + QV)`;
+* `rpm_le_rom`, `rom_le_rpm`: an honest computation's events have probabilities within `LeanVM.rpmError`
   in the two models;
 * `K.evaluations`: the hash evaluations a transcript of permutation queries holds, which are the
   hash answers the random oracle cached for the transfer's adversary (`evaluations_eq_cache`).
 -/
 
 namespace LeanPcs.Protocol.Rpm
+open LeanVM.Protocol
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -53,7 +55,7 @@ def lookupEval {D : Type} (P : List (Bytes × D)) (x : Bytes) : Option D :=
 /-- There are `2^1600` Keccak states. -/
 theorem card_keccakState : Fintype.card KeccakState = 2 ^ 1600 := by
   rw [← Common.card_kState]
-  exact Fintype.card_congr stateEquiv
+  exact Fintype.card_congr LeanVM.RpmVcv.stateEquiv
 
 namespace SpongeKit
 
@@ -72,7 +74,7 @@ theorem card_state : Fintype.card (Common.SpState Dg E Common.KCap) = 2 ^ 1600 :
 
 /-- An admissible permutation call on lanes is admissible on split states. -/
 theorem admissible_state (hK : K.Laws) {hist : List KeccakState} {x : KeccakState}
-    (h : AdmissibleVm hist x) :
+    (h : LeanVM.RpmVcv.AdmissibleVm hist x) :
     Common.Admissible K.iv K.NF (hist.map K.state) (K.state x) := by
   rcases h with h | ⟨y, hy, h⟩
   · left
@@ -84,7 +86,7 @@ theorem admissible_state (hK : K.Laws) {hist : List KeccakState} {x : KeccakStat
 
 /-- **The discipline on lanes is the discipline on split states**: a computation over the calls
 whose permutation calls follow the duplex discipline on lanes, read on split states, follows
-`LeanPcs.Common`'s duplex discipline. -/
+`Common`'s duplex discipline. -/
 theorem duplex_toRHF (hK : K.Laws) (V : OracleComp (CallsOf D) β) (hist : List KeccakState)
     (hV : DuplexVm V hist) :
     Common.Duplex K.iv K.NF (simulateQ K.toRHF V) (hist.map K.state) := by
@@ -125,10 +127,10 @@ def blocks : (CallsOf D).Domain → ℕ
   | .inl x => (K.pad.pad x).length
   | .inr _ => 1
 
-/-- The cost of the game's queries (`LeanPcs.Common.queryCost2`). -/
+/-- The cost of the game's queries (`Common.queryCost2`). -/
 abbrev gameCost : (D2SpecOf Dg E).Domain → ℕ := Common.queryCost2 (Dg := Dg) K.pad
 
-/-- The cost of the adversary's queries (`LeanPcs.Common.queryCost`). -/
+/-- The cost of the adversary's queries (`Common.queryCost`). -/
 abbrev advCost : (RSpecOf Dg E).Domain → ℕ :=
   Common.queryCost (Dg := Dg) (St := Common.SpState Dg E Common.KCap) K.pad
 
@@ -149,22 +151,22 @@ theorem isWeightBound_hfEmbed_toRHF {V : OracleComp (CallsOf D) β} {n : ℕ}
   rcases t with m | x
   · simp only [QueryImpl.apply_compose, toRHF, simulateQ_map]
     refine Common.isWeightBound_map _ ?_
-    simp only [Common.hQuery, hq_eq, simulateQ_spec_query]
+    simp only [Common.hQuery, LeanVM.RpmVcv.hq_eq, simulateQ_spec_query]
     exact Common.isWeightBound_query (spec := D2SpecOf Dg E) K.gameCost (.inr (.inl m))
   · simp only [QueryImpl.apply_compose, toRHF, simulateQ_map]
     refine Common.isWeightBound_map _ ?_
-    simp only [Common.fQuery, hq_eq, simulateQ_spec_query]
+    simp only [Common.fQuery, LeanVM.RpmVcv.hq_eq, simulateQ_spec_query]
     exact Common.isWeightBound_query (spec := D2SpecOf Dg E) K.gameCost (.inr (.inr (.inr _)))
 
 /-! ## The experiment and its game -/
 
 /-- The adversary on split states, with its transcript. -/
 def advRG (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
-    OracleComp (RSpecOf Dg E) (α × PermutationTranscript) :=
+    OracleComp (RSpecOf Dg E) (α × LeanVM.PermutationTranscript) :=
   (simulateQ K.logRel A).run []
 
 /-- The computation on the adversary's output, its queries read on split states. -/
-def postG (V : α → OracleComp (CallsOf D) β) (z : α × PermutationTranscript) :
+def postG (V : α → OracleComp (CallsOf D) β) (z : α × LeanVM.PermutationTranscript) :
     OracleComp (HFSpecOf Dg E) (α × β) :=
   (fun v ↦ (z.1, v)) <$> simulateQ K.toRHF (V z.1)
 
@@ -182,28 +184,28 @@ theorem detRun_evalDistEq (A : OracleComp (Common.permutationOracleSpec KeccakSt
   simp only [postG, simulateQ_map, StateT.run_map, Functor.map_map, RR,
     QueryImpl.simulateQ_compose]
   have hadv := (K.adv_relabel A [] []).symm
-  simp only [logMap, List.map_nil, QueryImpl.simulateQ_compose] at hadv
+  simp only [LeanVM.RpmVcv.logMap, List.map_nil, QueryImpl.simulateQ_compose] at hadv
   rw [detRun, advRG]
   refine EvalDistEq.trans (EvalDistEq.bind_left hadv _) ?_
   rw [bind_map_left]
   refine EvalDistEq.bind_right _ fun p ↦ ?_
   have h := (K.post_relabel' (V p.1.1) p.2).symm.map fun v ↦ (p.1.1, v)
-  simp only [StateT.run'_eq, Functor.map_map, QueryImpl.simulateQ_compose, logMap] at h
+  simp only [StateT.run'_eq, Functor.map_map, QueryImpl.simulateQ_compose, LeanVM.RpmVcv.logMap] at h
   simp only [StateT.run'_eq, bind_pure_comp, Functor.map_map]
   exact h
 
 theorem duplex_postG (hK : K.Laws) (V : α → OracleComp (CallsOf D) β)
-    (hV : ∀ a, DuplexVm (V a) []) (z : α × PermutationTranscript) :
+    (hV : ∀ a, DuplexVm (V a) []) (z : α × LeanVM.PermutationTranscript) :
     Common.Duplex K.iv K.NF (K.postG V z) [] :=
   K.duplex_map _ _ [] (K.duplex_toRHF hK _ [] (hV z.1))
 
 theorem isWeightBound_advRG_cost {A : OracleComp (Common.permutationOracleSpec KeccakState) α}
     {Q : ℕ} (hA : A.IsTotalQueryBound Q) : Common.QueryCostAtMost (K.advRG A) K.advCost Q := by
   refine Common.isWeightBound_run_simulateQ K.logRel (fun _ ↦ 1) _ (fun q T ↦ ?_)
-    (isWeightBound_one_of_total hA) []
+    (LeanVM.RpmVcv.isWeightBound_one_of_total hA) []
   simp only [logRel, StateT.run_mk, relP]
   exact Common.isWeightBound_map _ (Common.isWeightBound_map _
-    (Common.isWeightBound_query K.advCost (.inr (.inr (mapQ K.state q)))))
+    (Common.isWeightBound_query K.advCost (.inr (.inr (LeanVM.RpmVcv.mapQ K.state q)))))
 
 /-- **The permutation calls of the transfer game**: the adversary's `Q`, then at most `QV` of the
 computation. -/
@@ -229,11 +231,11 @@ noncomputable def romAdvG (A : OracleComp (Common.permutationOracleSpec KeccakSt
 theorem isWeightBound_advRG {A : OracleComp (Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
     (hA : A.IsTotalQueryBound Q) : Common.QueryCostAtMost (K.advRG A) oracleCalls Q := by
   refine Common.isWeightBound_run_simulateQ K.logRel (fun _ ↦ 1) oracleCalls (fun q T ↦ ?_)
-    (isWeightBound_one_of_total hA) []
+    (LeanVM.RpmVcv.isWeightBound_one_of_total hA) []
   simp only [logRel, StateT.run_mk, relP]
   exact Common.isWeightBound_map _ (Common.isWeightBound_map _
     (Common.isWeightBound_query (spec := RSpecOf Dg E) oracleCalls
-      (.inr (.inr (mapQ K.state q)))))
+      (.inr (.inr (LeanVM.RpmVcv.mapQ K.state q)))))
 
 /-- Each step of the adversary with the simulator makes at most one call of the split-state
 random oracles, none for a coin. -/
@@ -340,8 +342,8 @@ variable [DecidablePred K.NF]
 
 /-- **The transfer's game in the random-oracle model**: every event of `K.detRun A V` has at most
 the probability of the same event in the transfer's random-oracle game (the adversary with the
-indifferentiability simulator against `LeanPcs.Common`'s two random oracles, then the computation), plus
-`rpmError (Q + QV)`. -/
+indifferentiability simulator against `Common`'s two random oracles, then the computation), plus
+`LeanVM.rpmError (Q + QV)`. -/
 theorem detRun_le_romGame (hK : K.Laws)
     (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp (CallsOf D) β) (hV : ∀ a, DuplexVm (V a) []) {Q QV : ℕ}
@@ -351,7 +353,7 @@ theorem detRun_le_romGame (hK : K.Laws)
       Pr{let z ← (simulateQ (HFSOf Dg E).romImpl
           (Common.advS2 K.pad K.iv (K.advRG A))).run ∅ >>= fun p ↦
             (simulateQ (HFSOf Dg E).romImpl (K.postG V p.1)).run' p.2}[Ev z] +
-        rpmError (Q + QV) := by
+        LeanVM.rpmError (Q + QV) := by
   rw [(K.detRun_evalDistEq A V).prEvent_eq, gameG]
   obtain ⟨h1, -⟩ := Common.transfer2_pow508 K.pad K.iv K.NF hK.final K.card_state
     Common.card_kCap (pure ()) (fun _ ↦ K.advRG A) (fun _ z ↦ K.postG V z)
@@ -364,7 +366,7 @@ theorem detRun_le_romGame (hK : K.Laws)
 `A` of at most `Q` queries to `π` and `π⁻¹`, and a computation `V` over the calls that follows the
 duplex discipline with at most `QV` permutation calls, every event of `K.detRun A V` has
 probability at most that of the random-oracle experiment of some adversary `A'` of at most `Q`
-queries to the two random oracles, plus `rpmError (Q + QV)`. -/
+queries to the two random oracles, plus `LeanVM.rpmError (Q + QV)`. -/
 theorem detRun_le_rom (hK : K.Laws) (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp (CallsOf D) β) (hV : ∀ a, DuplexVm (V a) []) {Q QV : ℕ}
     (hA : A.IsTotalQueryBound Q) (hVw : ∀ a, Common.QueryCostAtMost (V a) K.blocks QV)
@@ -372,7 +374,7 @@ theorem detRun_le_rom (hK : K.Laws) (A : OracleComp (Common.permutationOracleSpe
     ∃ A' : OracleComp (CallsOf D) α, A'.IsTotalQueryBound Q ∧
       Pr{let z ← K.detRun A V}[Ev z] ≤
         Pr{let z ← (simulateQ (CallsOf D).randomOracle A').run ∅ >>= romStepOf V}[Ev z] +
-          rpmError (Q + QV) := by
+          LeanVM.rpmError (Q + QV) := by
   obtain ⟨A', hA', hle⟩ := exists_det_ro (romStepOf V) Ev (K.romAdvG A) Q
     (K.isWeightBound_romAdvG hA) ∅
   refine ⟨A', hA', ?_⟩
@@ -385,23 +387,23 @@ theorem detRun_le_rom (hK : K.Laws) (A : OracleComp (Common.permutationOracleSpe
 /-! ## The hash evaluations of a transcript -/
 
 theorem mapQ_symm_apply (q : Common.PermutationQuery (Common.SpState Dg E Common.KCap)) :
-    mapQ K.state (mapQ K.state.symm q) = q := by
-  cases q <;> simp [mapQ]
+    LeanVM.RpmVcv.mapQ K.state (LeanVM.RpmVcv.mapQ K.state.symm q) = q := by
+  cases q <;> simp [LeanVM.RpmVcv.mapQ]
 
 theorem mapQ_apply_symm (q : Common.PermutationQuery KeccakState) :
-    mapQ K.state.symm (mapQ K.state q) = q := by
-  cases q <;> simp [mapQ]
+    LeanVM.RpmVcv.mapQ K.state.symm (LeanVM.RpmVcv.mapQ K.state q) = q := by
+  cases q <;> simp [LeanVM.RpmVcv.mapQ]
 
 /-- A transcript entry, on split states. -/
 def entryTo (e : Common.PermutationQuery KeccakState × KeccakState) :
     Common.PermutationQuery (Common.SpState Dg E Common.KCap) ×
       Common.SpState Dg E Common.KCap :=
-  (mapQ K.state e.1, K.state e.2)
+  (LeanVM.RpmVcv.mapQ K.state e.1, K.state e.2)
 
 /-- A transcript entry on split states, on lanes. -/
 def entryOf (e : Common.PermutationQuery (Common.SpState Dg E Common.KCap) ×
     Common.SpState Dg E Common.KCap) : Common.PermutationQuery KeccakState × KeccakState :=
-  (mapQ K.state.symm e.1, K.state.symm e.2)
+  (LeanVM.RpmVcv.mapQ K.state.symm e.1, K.state.symm e.2)
 
 theorem entryTo_entryOf (e : Common.PermutationQuery (Common.SpState Dg E Common.KCap) ×
     Common.SpState Dg E Common.KCap) : K.entryTo (K.entryOf e) = e := by
@@ -413,16 +415,16 @@ theorem entryOf_entryTo (e : Common.PermutationQuery KeccakState × KeccakState)
 
 /-- **The hash evaluations a transcript of permutation queries holds**: the inputs whose whole
 padded sponge path the transcript contains as a chain of forward queries from the initial state
-(`LeanPcs.Common.pathsOf`, on the transcript read on split states), each with the digest of the path's
+(`Common.pathsOf`, on the transcript read on split states), each with the digest of the path's
 last answer. -/
-def evaluations (T : PermutationTranscript) : List (Bytes × D) :=
+def evaluations (T : LeanVM.PermutationTranscript) : List (Bytes × D) :=
   (Common.pathsOf K.pad K.iv (T.map K.entryTo)).map fun p ↦ (p.1, K.digest.symm p.2)
 
 /-- **The lane transcript is the split-state log**: the adversary recording its transcript on
 lanes, with the simulator, is the adversary with the simulator logging the queries in its
 state. -/
 theorem advImpl2_logRel (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
-    (T : PermutationTranscript) (σ : Common.SimState Dg E Common.KCap) :
+    (T : LeanVM.PermutationTranscript) (σ : Common.SimState Dg E Common.KCap) :
     (fun x ↦ (x.1.1, (x.2, x.1.2.map K.entryTo))) <$>
         (simulateQ (Common.advImpl2 K.pad) ((simulateQ K.logRel A).run T)).run σ =
       (simulateQ (Common.advImplLog2 K.pad) (simulateQ K.relP A)).run (σ, T.map K.entryTo) := by
@@ -432,15 +434,15 @@ theorem advImpl2_logRel (A : OracleComp (Common.permutationOracleSpec KeccakStat
     simp only [StateT.run_bind, OracleQuery.input_query, relP, logRel,
       StateT.run_mk, bind_map_left, simulateQ_bind, simulateQ_query,
       OracleQuery.cont_query, id_map, map_bind]
-    have h1 : (Common.advImpl2 K.pad (.inr (.inr (mapQ K.state q)))).run σ =
-        (Common.simulator2 (Msg := Bytes) K.pad (mapQ K.state q)).run σ := rfl
-    have h2 : (Common.advImplLog2 K.pad (.inr (.inr (mapQ K.state q)))).run
-        (σ, T.map K.entryTo) = (fun z ↦ (z.1, (z.2, T.map K.entryTo ++ [(mapQ K.state q, z.1)])))
-          <$> (Common.simulator2 (Msg := Bytes) K.pad (mapQ K.state q)).run σ :=
+    have h1 : (Common.advImpl2 K.pad (.inr (.inr (LeanVM.RpmVcv.mapQ K.state q)))).run σ =
+        (Common.simulator2 (Msg := Bytes) K.pad (LeanVM.RpmVcv.mapQ K.state q)).run σ := rfl
+    have h2 : (Common.advImplLog2 K.pad (.inr (.inr (LeanVM.RpmVcv.mapQ K.state q)))).run
+        (σ, T.map K.entryTo) = (fun z ↦ (z.1, (z.2, T.map K.entryTo ++ [(LeanVM.RpmVcv.mapQ K.state q, z.1)])))
+          <$> (Common.simulator2 (Msg := Bytes) K.pad (LeanVM.RpmVcv.mapQ K.state q)).run σ :=
       rfl
     rw [h1, h2, bind_map_left]
     refine bind_congr fun z ↦ ?_
-    have e : T.map K.entryTo ++ [(mapQ K.state q, z.1)] =
+    have e : T.map K.entryTo ++ [(LeanVM.RpmVcv.mapQ K.state q, z.1)] =
         (T ++ [(q, K.state.symm z.1)]).map K.entryTo := by
       simp [entryTo]
     rw [e, ← ih]
@@ -566,9 +568,9 @@ theorem inv_run (I : Common.SimState Dg E Common.KCap →
     simp only [support_map, Set.mem_image] at hv
     obtain ⟨y, hy, rfl⟩ := hv
     have e : (Common.advImplLog2 (Msg := Bytes) K.pad
-        (.inr (.inr (mapQ K.state q)))).run s.1 =
-        (fun z ↦ (z.1, (z.2, s.1.2 ++ [(mapQ K.state q, z.1)]))) <$>
-          (Common.simulator2 (Msg := Bytes) K.pad (mapQ K.state q)).run s.1.1 := rfl
+        (.inr (.inr (LeanVM.RpmVcv.mapQ K.state q)))).run s.1 =
+        (fun z ↦ (z.1, (z.2, s.1.2 ++ [(LeanVM.RpmVcv.mapQ K.state q, z.1)]))) <$>
+          (Common.simulator2 (Msg := Bytes) K.pad (LeanVM.RpmVcv.mapQ K.state q)).run s.1.1 := rfl
     rw [e, simulateQ_map, StateT.run_map, support_map] at hy
     obtain ⟨u, hu, rfl⟩ := hy
     exact hstep _ _ _ _ hs _ hu
@@ -577,7 +579,7 @@ theorem inv_run (I : Common.SimState Dg E Common.KCap →
 adversary from the empty cache, the hash evaluations of the adversary's transcript are the random
 oracle's cached hash answers. -/
 theorem evaluations_eq_cache (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
-    {z : (α × PermutationTranscript) × (HFSOf Dg E).QueryCache}
+    {z : (α × LeanVM.PermutationTranscript) × (HFSOf Dg E).QueryCache}
     (hz : z ∈ support ((simulateQ (HFSOf Dg E).romImpl
       (Common.advS2 K.pad K.iv (K.advRG A))).run ∅)) :
     lookupEval (K.evaluations z.1.2) = fun m ↦ (z.2 (.inl m)).map K.digest.symm := by

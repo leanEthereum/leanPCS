@@ -20,20 +20,8 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
 open PcsUse (Always always_bind always_pure)
-
-/-- **An invariant of a loop in `Id`.** -/
-theorem id_forIn_inv {α β : Type} (P : β → Prop) (f : α → β → Id (ForInStep β))
-    (hf : ∀ a b, P b → P (Id.run (f a b)).value) : ∀ (l : List α) (b : β), P b → P (Id.run (forIn l b f))
-  | [], b, hb => hb
-  | a :: l, b, hb => by
-    rw [List.forIn_cons, Id.run_bind]
-    have h := hf a b hb
-    generalize Id.run (f a b) = r at h ⊢
-    rcases r with b' | b'
-    · exact h
-    · exact id_forIn_inv P f hf l b' h
 
 /-! ## The rounds -/
 

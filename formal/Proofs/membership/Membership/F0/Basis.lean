@@ -3,7 +3,7 @@ module
 
 public import Spec.Membership.Half
 public import Membership.F1.Cantor
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Base.Ntt.Basis
 
 /-!
@@ -26,7 +26,7 @@ namespace Membership.F0
 
 open Base.Ntt
 
-open Spec.Membership Spec.Field LeanPcs.Field
+open Spec.Membership LeanVM.Parameters LeanPcs.Field
 open Membership.F1 (Cell)
 
 /-! ## The basis -/

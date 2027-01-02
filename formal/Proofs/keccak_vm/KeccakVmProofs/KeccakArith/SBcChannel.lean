@@ -16,7 +16,7 @@ pulled counter, so it is well formed (Lv42's `EntryOk`, the bytecode pull's guar
 
 namespace KeccakArith
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)

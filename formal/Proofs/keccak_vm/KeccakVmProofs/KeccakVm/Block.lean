@@ -19,8 +19,10 @@ open Lv42.Parameters
 
 namespace KeccakVm
 
-open Spec.Field Spec.Keccak
-open LeanPcs.Protocol Lv42.Protocol CompPoly CPoly
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open Lv42.Protocol CompPoly CPoly LeanVM.Protocol
 open Lv42.Parameters.Flock (kSkip)
 
 /-! ## The Keccak-f block -/

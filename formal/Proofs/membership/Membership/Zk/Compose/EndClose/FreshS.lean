@@ -27,9 +27,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Protocol LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -101,7 +101,8 @@ theorem chalState_data {st st' : Bytes} (hst : st.length = 40) (hst' : st'.lengt
     refine List.ext_getElem (by simp [length_chainPad hd, hd]) fun i h1 h2 ↦ ?_
     have hi : i < 80 := by simp [length_chainPad hd] at h1; omega
     simp only [chainPad, Spec.Chain.spongePadBlock, List.getElem_take, List.getElem_modify, hd]
-    simp [show 80 ≠ i by omega, show Spec.Keccak.rate - 1 ≠ i by unfold Spec.Keccak.rate; omega,
+    simp [show 80 ≠ i by omega,
+      show LeanVM.Protocol.KeccakHash.rate - 1 ≠ i by unfold LeanVM.Protocol.KeccakHash.rate; omega,
       List.getElem_append_left (by omega : i < d.length)]
   rwa [ht _ (chalData_length hst r), ht _ (chalData_length hst' r')] at e
 
@@ -201,16 +202,15 @@ noncomputable def commitBoundG (h N Kl : Nat) : ℝ≥0∞ :=
 the commitment is not made, or makes one whose root's family is not all new or meets the list of the state after it,
 with probability at most `commitBoundG`. -/
 theorem commit_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) (m : Vector K (2 ^ (n + 2)))
+    {n : Nat} (hv : L.Valid n) (pick : Pick n) (m : Vector K (2 ^ (n + 2)))
     {Fam : Digest320 → Common.KState320 → Prop} (hF : RootFamily Fam)
     (Lf : RomSim → List Common.KState320) {Kl : Nat} (hK : ∀ s, (Lf s).length ≤ Kl) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate m) s c}[
+    Pr{let w ← runS (lazyCommit lazyOps pick m) s c}[
         w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ (ReadyF w.1.2 w.2 (Fam C.commitment.root) ∧
           ∀ p ∈ Lf w.1.2, ¬ Fam C.commitment.root p)] ≤
       commitBoundG (n - 4 + logInvRate) N Kl := by
   obtain ⟨hs, L, hLN, hL⟩ := h
-  obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
-  dsimp only at h2
+  obtain ⟨⟨-, h2⟩, h5⟩ := hv.zk
   unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
@@ -238,9 +238,9 @@ theorem commit_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
 /-- **A commitment gives one whose challenge's inputs are new**, from states of size at most `N`, except with
 probability `commitBoundF`. -/
 theorem commit_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
+    {n : Nat} (hv : L.Valid n) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) {st : Bytes} (hst : st.length = 40) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate m) s c}[
+    Pr{let w ← runS (lazyCommit lazyOps pick m) s c}[
         w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)] ≤
       commitBoundF (n - 4 + logInvRate) N := by
   refine (prEvent_mono _ _ _ fun w hw ↦ ?_).trans ((commit_readyG_le h hv pick m

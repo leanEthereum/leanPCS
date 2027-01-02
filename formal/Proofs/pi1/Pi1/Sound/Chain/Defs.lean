@@ -30,7 +30,7 @@ with a commitment, one without) and `B j` the rate answers turning round `j`.
 
 namespace Pi1.Sound.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
 
 /-- **A commitment's words**: their number of variables and the words. -/
 abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)
@@ -40,7 +40,7 @@ structure ChainSpec (St : Type) where
   /-- The rounds, as the round-by-round argument sees them. -/
   rounds : List RoundSpec
   /-- Round `k`'s commitment named in its chunk: its shape and its root. -/
-  commit : ℕ → Bytes → Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment)
+  commit : ℕ → Bytes → Option (Nat × Spec.LeanPcs.Commitment)
   /-- The values round `k`'s chunk carries for the round-by-round argument. -/
   values : ℕ → Bytes → List E
   /-- Round `k`'s challenges, read off its rate answer. -/
@@ -48,7 +48,7 @@ structure ChainSpec (St : Type) where
   /-- The statement a label names. -/
   label : Bytes → Option St
   /-- The shapes the commitments are at. -/
-  shapes : List Spec.LeanPcs.Shape
+  shapes : List Nat
 
 variable {St : Type} (S : ChainSpec St)
 
@@ -91,7 +91,7 @@ def digests (H : RateEvals) : PcsUse.Evals := H.map fun p ↦ (p.1, p.2.digest)
 abbrev ansOf (H : RateEvals) : Bytes → Option Digest320 := LeanPcs.Protocol.Rpm.lookupEval (digests H)
 
 /-- The digests of a prefix's rate evaluations are its evaluations. -/
-theorem lookupEval_digests (T' : LeanPcs.PermutationTranscript) :
+theorem lookupEval_digests (T' : LeanVM.PermutationTranscript) :
     LeanPcs.Protocol.Rpm.lookupEval (digests (rateEvals T')) = PcsUse.answersOf T' := by
   unfold digests
   rw [← pcsEvaluations_eq_map]
@@ -99,21 +99,21 @@ theorem lookupEval_digests (T' : LeanPcs.PermutationTranscript) :
 
 /-- **The words the extractor may read under a commitment**, as far as `H` answers (`PcsUse.Words.survOf`): the sole
 candidate of the word under its root, in each of two readings. -/
-noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
-    Set (Vector K (2 ^ shape.n)) :=
-  PcsUse.Words.survOf shape (ansOf H) cm.root
+noncomputable abbrev survOf (n : Nat) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
+    Set (Vector K (2 ^ n)) :=
+  PcsUse.Words.survOf n (ansOf H) cm.root
 
 /-- **At most two words under a commitment.** -/
-theorem survOf_facts (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
-    (survOf shape H cm).Finite ∧ (survOf shape H cm).ncard ≤ 2 :=
-  PcsUse.Words.survOf_facts shape (ansOf H) cm.root
+theorem survOf_facts (n : Nat) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
+    (survOf n H cm).Finite ∧ (survOf n H cm).ncard ≤ 2 :=
+  PcsUse.Words.survOf_facts n (ansOf H) cm.root
 
 /-- **Round `k`'s choices of words**, its chunk `chunk`: the words under the commitment it names (`survOf`), none
 without a commitment. -/
 noncomputable def ChainSpec.choices (H : RateEvals) (k : ℕ) (chunk : Bytes) : Set (Option Words) :=
   match S.commit k chunk with
   | none => {none}
-  | some (sh, cm) => (fun w ↦ some ⟨sh.n, w⟩) '' survOf sh H cm
+  | some (sh, cm) => (fun w ↦ some ⟨sh, w⟩) '' survOf sh H cm
 
 /-- The choices of the chain messages `xs` (without their suffix byte), in order. -/
 noncomputable def ChainSpec.choiceList (H : RateEvals) (xs : List Bytes) : List (Set (Option Words)) :=

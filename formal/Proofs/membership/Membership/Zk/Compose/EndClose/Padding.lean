@@ -27,8 +27,8 @@ padding words are drawn just before (`padD`), uniform on the lists of `paddingCo
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
-  Spec.LeanIsa LeanPcs.Field
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs LeanVM.Parameters
+  LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec RomCache RomSim chain lazyImpl plainBase runRom runS runS_bind)
 open Membership.Zk.W (wZkLayout)
@@ -104,7 +104,7 @@ theorem pr_padD_eq (l : List K) :
     Pr{let y ← padD}[y = l] = if l ∈ Set.range padList then (Fintype.card PadT : ℝ≥0∞)⁻¹ else 0 := by
   classical
   have hU := LeanPcs.Zk.draws_zUniformOn LeanPcs.Zk.uniformWord_zUniformOn paddingCount
-  rw [padD, Security.Rpm.prEvent_toProbComp, hU.2.2 l, ← range_padList]
+  rw [padD, Rpm.prEvent_toProbComp, hU.2.2 l, ← range_padList]
   split_ifs with h
   · rw [Set.ncard_range_of_injective padList_injective, Nat.card_eq_fintype_card, Rat.cast_div, Rat.cast_one,
       Rat.cast_natCast, ENNReal.ofReal_div_of_pos (by exact_mod_cast Fintype.card_pos), ENNReal.ofReal_one,
@@ -317,7 +317,7 @@ theorem contLate_le (cells₁ cells₂ : GoodStart → Array K) (g : GoodStart)
           let x : Run := ⟨g, index, colsOf #[] #[], m, revOf (cellsOf g) pad m.s, r⟩
           let _ ← wProveLazy x.m.wC (wPointR x.r) (wValueR x.r)
           let _ ← embedE (indexOpenE x.index x.r)
-          let _ ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
+          let _ ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) x.m.tC
             (tPointR x.r) (tValueR x.r)
           pure ()) >>= fun _ ↦ pure b := by
         rw [contLate_eq]

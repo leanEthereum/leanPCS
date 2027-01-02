@@ -25,9 +25,11 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak
+open LeanVM.Protocol.KeccakHash Security.LeanPcs
+open _root_.LeanPcs hiding Statement verify elementBytes
+open LeanVM.Semantics (KeccakState)
 open Spec.LeanPcs hiding elementBytes
-open Spec.Field Spec.LeanIsa Spec Spec.Membership
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
 
 /-- **Where the honest run stops.** -/
 inductive Fail where
@@ -63,12 +65,12 @@ def drawsT (index : Index) : m (Array (Array K)) := do
   return tMasks
 
 /-- **A commitment, or a stop.** -/
-def commitS (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (f : Fail) :
-    ExceptT ε m (Spec.LeanPcs.Prover.Committed shape) :=
-  someOr (Spec.LeanPcs.Prover.commit π shape words) (err f)
+def commitS (n : Nat) (words : Vector K (2 ^ n)) (f : Fail) :
+    ExceptT ε m (Spec.LeanPcs.Prover.Committed n) :=
+  someOr (Spec.LeanPcs.Prover.commit π n words) (err f)
 
 /-- **An opening, or a stop.** -/
-def proveS {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) (point : Vector E shape.n) (f : Fail)
+def proveS {n : Nat} (c : Spec.LeanPcs.Prover.Committed n) (point : Vector E n) (f : Fail)
     :
     ExceptT ε m Bytes :=
   someOr (Spec.LeanPcs.Prover.prove π c point) (err f)
@@ -126,12 +128,12 @@ abbrev proofAt (icom wcom tcom : Spec.LeanPcs.Commitment) (rev : List E) (commit
 
 /-- **The honest prover, staged**: `proveCellsWith`, each stop thrown with its name. -/
 def proveAll (index : Index) (statement : Statement) (cells : Array K) : ExceptT ε m Proof := do
-  let ic ← commitS π err ⟨index.vars, Frame.logInvRate⟩ (toWords index.vars index.table) .commit
+  let ic ← commitS π err index.vars (toWords index.vars index.table) .commit
   let d ← (drawsW draw index : m _)
-  let wc ← commitS π err ⟨index.vars + 2, Frame.logInvRate⟩
+  let wc ← commitS π err (index.vars + 2)
     (toWords (index.vars + 2) (wTableOf index cells d.1 d.2.1 d.2.2)) .commit
   let a ← stageA π draw err index statement cells ic.commitment d.1 wc.commitment
-  let tc ← commitS π err ⟨index.vars + 4, Frame.logInvRate⟩
+  let tc ← commitS π err (index.vars + 4)
     (toWords (index.vars + 4) (tTable index.vars a.2.1 (tMaskOf index a.2.2))) .commit
   let v ← stageS π err index statement cells d.1 ic.commitment wc.commitment a.1 tc.commitment
   let ow ← proveS π err wc (toPoint (index.vars + 2) v.2.2.witness.point) .wProve
@@ -149,10 +151,10 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
 
 variable (π : KeccakState → m KeccakState) (draw : UInt64 → ℕ → m (List K)) (err : Fail → ε)
 
-theorem res_commitS (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail)
-    (k : Spec.LeanPcs.Prover.Committed shape → ExceptT ε m β) :
-    Except.toOption <$> (commitS π err shape w f >>= k).run =
-      Spec.LeanPcs.Prover.commit π shape w >>= fun o ↦ match o with
+theorem res_commitS (n : Nat) (w : Vector K (2 ^ n)) (f : Fail)
+    (k : Spec.LeanPcs.Prover.Committed n → ExceptT ε m β) :
+    Except.toOption <$> (commitS π err n w f >>= k).run =
+      Spec.LeanPcs.Prover.commit π n w >>= fun o ↦ match o with
         | some c => Except.toOption <$> (k c).run
         | none => pure none := by
   unfold commitS someOr
@@ -162,7 +164,7 @@ theorem res_commitS (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f
   · simp [ExceptT.run_throw, Except.toOption]
   · simp
 
-theorem res_proveS {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n) (f :
+theorem res_proveS {n : Nat} (c : Spec.LeanPcs.Prover.Committed n) (z : Vector E n) (f :
     Fail)
     (k : Bytes → ExceptT ε m β) :
     Except.toOption <$> (proveS π err c z f >>= k).run =
@@ -269,8 +271,8 @@ variable {ε α β : Type}
 variable (err : Fail → ε)
 
 /-- Every stop of `commitS` is `err f`. -/
-theorem alwaysE_commitS (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
-    AlwaysE (commitS Rpm.queryPermutation err shape w f) fun e ↦ e = err f := by
+theorem alwaysE_commitS (n : Nat) (w : Vector K (2 ^ n)) (f : Fail) :
+    AlwaysE (commitS Rpm.queryPermutation err n w f) fun e ↦ e = err f := by
   unfold commitS someOr
   refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_
   rcases o with _ | c
@@ -278,7 +280,7 @@ theorem alwaysE_commitS (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)
   · exact alwaysE_pure _ _
 
 /-- Every stop of `proveS` is `err f`. -/
-theorem alwaysE_proveS {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n)
+theorem alwaysE_proveS {n : Nat} (c : Spec.LeanPcs.Prover.Committed n) (z : Vector E n)
     (f : Fail) : AlwaysE (proveS Rpm.queryPermutation err c z f) fun e ↦ e = err f := by
   unfold proveS someOr
   refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_

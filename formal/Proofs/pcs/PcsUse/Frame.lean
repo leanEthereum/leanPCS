@@ -1,6 +1,6 @@
 module
 
-public import LeanPcs.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
 public import PcsUse.Multi
 public import LeanPcs.OpenPruned
 
@@ -21,6 +21,30 @@ opened have the statement the PIOP contract returned.
 
 @[expose] public section
 
+namespace Spec.Frame
+
+open LeanVM.Semantics (KeccakState)
+
+/-- `keccakPermutation` in `Id` is `Spec.keccakPerm`, the permutation of every pure name. -/
+theorem keccakPermutation_id : (keccakPermutation : KeccakState → Id KeccakState) = keccakPerm := rfl
+
+/-- `h40` is the EIP draft's formula: SHAKE256-320 of `tag32 ‖ x` at Keccak-f[1600]. -/
+theorem h40_eq (tag x : Bytes) :
+    h40 tag x = Spec.LeanPcs.digestBytes (Id.run (Spec.LeanPcs.shake256_320With keccakPerm (tag32 tag ++ x))) := rfl
+
+/-- `pcs_statement` is the statement of the claims' hashes. -/
+theorem pcsStatement_eq (claims : List Bytes) :
+    pcsStatement claims = h40 statementTag (statementInput (claims.map claimHash)) := by
+  have hmap : (claims.mapM (claimHashWith keccakPerm) : Id (List Bytes)) = pure (claims.map claimHash) := by
+    induction claims with
+    | nil => rfl
+    | cons c cs ih => rw [List.mapM_cons, ih]; rfl
+  unfold pcsStatement pcsStatementWith
+  rw [hmap]
+  rfl
+
+end Spec.Frame
+
 open Security
 
 open OracleComp OracleSpec
@@ -28,15 +52,10 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Field Spec
+open LeanPcs LeanVM.Parameters Spec
 open Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/
-
-/-- Keccak-256 has 32 bytes. -/
-theorem length_keccak256 (x : Bytes) : (keccak256 x).length = 32 := by
-  show (Spec.Keccak.digestBytes _).length = 32
-  simp [Spec.Keccak.digestBytes, List.length_flatMap, LeanPcs.Protocol.KeccakHash.wordBytes_length]
 
 /-- `h40` has 40 bytes. -/
 theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by

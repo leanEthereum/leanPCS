@@ -31,7 +31,7 @@ six row counts, `C2`'s 64 slices) and its challenges
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.KeccakVm Spec.Field Pi1.Rounds
+open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters Pi1.Rounds
 
 /-! ## Reading a transcript -/
 

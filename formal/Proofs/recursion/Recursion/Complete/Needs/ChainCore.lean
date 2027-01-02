@@ -15,7 +15,7 @@ setup's at the second rate's `t` and the circuit shaped, that is `α ∈ alphaBa
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field
+open Spec Spec.Pi2 LeanVM.Parameters
 open Pi2.Sound (verifyCore)
 open Pi2.Complete.Alg (honestHead tailBytes)
 

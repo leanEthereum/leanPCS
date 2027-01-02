@@ -26,8 +26,10 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (LSpec lazyImpl plainBase runRom)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
@@ -47,11 +49,11 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
   let index ← embedE (Prover.commitH envOps.hash indexShapeD
     (toWords (deployedIndex ()).vars (deployedIndex ()).table))
   let wMasks ← lazyOps.lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-  let wCommitted := (← lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks).getD
+  let wCommitted := (← lazyCommit lazyOps (fakePick wZkLayout wDataVars) wMasks).getD
     (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (_, ch) ← embedE (alphaE statement (indexComOf index) wCommitted.commitment)
   let tMasks ← lazyOps.lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-  let tCommitted := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
+  let tCommitted := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) tMasks).getD
     (LeanPcs.Zk.LazyCommitted.none tDataVars)
   let tCom := tCommitted.commitment
   let (s, _) ← embedE ((ch.absorb (digestBytes tCom.root)).sampleWith envOps.perm)
@@ -60,7 +62,7 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
   let r ← embedE (verifyWith envOps.perm (indexComOf index) statement (streamOf wCommitted.commitment tCom revealed)
     (deployedIndex ()).circuit.logRows)
-  let (wO, _) ← lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wCommitted
+  let (wO, _) ← lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) wCommitted
     (match r with
       | some (_, claims) => wPointOf claims.witness.point
       | none => default)
@@ -68,7 +70,7 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
       | some (_, claims) => claims.witness.value
       | none => 0)
   let iO ← embedE (indexOpenE index r)
-  let (tO, _) ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tCommitted
+  let (tO, _) ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) tCommitted
     (match r with
       | some (_, claims) => tPointOf claims.copy.point
       | none => default)

@@ -8,7 +8,7 @@
 
 module
 
-public import LeanPcs.Protocol.ToArkLib.Whir.Fold
+public import LeanVM.Protocol.ToArkLib.Whir.Fold
 public import Mathlib.FieldTheory.Finite.GaloisField
 public import Mathlib.FieldTheory.SplittingField.Construction
 import Mathlib.Algebra.Polynomial.Basis
@@ -38,6 +38,7 @@ the same domain, then gives one exceptional set for all lanes.
 -/
 
 namespace LeanPcs.Protocol.Whir
+open LeanVM.Protocol LeanVM.Protocol.Whir
 
 open Finset Polynomial
 

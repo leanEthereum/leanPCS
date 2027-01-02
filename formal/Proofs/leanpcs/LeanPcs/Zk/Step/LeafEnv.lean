@@ -10,7 +10,7 @@ public import LeanPcs.Zk.Step.M1Plain
 What the histories of a distinguisher whose point hides the data (`LeanPcs.Zk.Masked.Step.LeafEnv`) read that
 is not of the layout.
 
-* `Security.Rpm.Free.forall_mem_transcript_of_mem_support`: every answer of a run has a property if, from states with
+* `Rpm.Free.forall_mem_transcript_of_mem_support`: every answer of a run has a property if, from states with
   an invariant, every step of the environment keeps it and gives answers with the property.
 * `outsideK`, `hidingPoint`, `hides_hidingPoint`: a fixed point that hides the data.
 * `Keeps`: what a computation of the game returns keeps a fact (`Keeps.bind`).
@@ -21,7 +21,7 @@ is not of the layout.
 
 @[expose] public section
 
-namespace Security.Rpm.Free
+namespace Rpm.Free
 
 open OracleComp
 
@@ -52,17 +52,19 @@ theorem forall_mem_transcript_of_mem_support (env : (q : Q) → StateT σ ProbCo
     · exact hP
     · exact ih z.1 z.2 hI y' hy' e he'
 
-end Security.Rpm.Free
+end Rpm.Free
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## A point that hides the data -/

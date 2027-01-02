@@ -36,7 +36,8 @@ for `σ(t)`; `W`'s one claim folds `b` at `(ρ, ρ², …)`, at `t`'s digit `r �
 
 namespace Pi2.Piop
 
-open Finset Polynomial Spec.Field Spec.Keccak Spec.Pi2 LeanPcs.Field
+open Finset Polynomial LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2 LeanPcs.Field
+open LeanVM.Semantics (KeccakState)
 
 local notation "sq" => QuotientSecurity.sq
 

@@ -23,7 +23,7 @@ relation, the layouts, the ring map, `ρ`, `λ`, `t` and Flock's point.
 
 @[expose] public section
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Flock
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Flock
 
 namespace Pi1.Complete.Glue
 

@@ -19,18 +19,20 @@ namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
 
-open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash
+open Common Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
+open LeanPcs hiding ladder
+open LeanVM.Semantics (KeccakState)
 open LeanPcs.Complete
-open LeanPcs.Protocol.EndToEnd (laneBits)
+open LeanVM.Protocol.EndToEnd (laneBits)
 
 /-- **The calls of a commitment's tree are its tree's calls** (`treeCalls`). -/
-theorem treeLog_sub_treeCalls (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} {first : Level}
-    {rest : List Level} (hl : ladder shape.n shape.logInvRate = some (first :: rest)) (words : Vector K (2 ^ shape.n))
+theorem treeLog_sub_treeCalls (g : KeccakState → KeccakState) {n : Nat} {first : Level}
+    {rest : List Level} (hl : ladder n = some (first :: rest)) (words : Vector K (2 ^ n))
     {c : KeccakState}
-    (hc : c ∈ treeLog g (levelHeight shape.n first.whir) (Spec.Prover.stackWordFast shape.n shape.logInvRate
-      words.toArray)) :
-    c ∈ treeCalls g shape words := by
+    (hc : c ∈ treeLog g (levelHeight n first.whir)
+      (LeanVM.Prover.stackWordFast n LeanPcs.logInvRate LeanPcs.lanes words.toArray)) :
+    c ∈ treeCalls g n words := by
   unfold treeCalls
   simp only [hl]
   rw [buildTreeM_logForm g _ _ []]
@@ -38,28 +40,28 @@ theorem treeLog_sub_treeCalls (g : KeccakState → KeccakState) {shape : Spec.Le
 
 /-- **One committed table a root**: two commitments on a valid shape at the edges' function, every call recorded,
 with the same root, are of the same words, unless some edge is a binding collision. -/
-theorem commit_unique {E : PermutationEdges KeccakState} {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
-    (w w' : Vector K (2 ^ shape.n))
-    (hrec : ∀ c ∈ treeCalls (gOf E) shape w ++ treeCalls (gOf E) shape w', Recorded E c)
-    {c c' : Spec.LeanPcs.Prover.Committed shape}
-    (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w) = some c)
-    (hc' : Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w') = some c')
+theorem commit_unique {E : PermutationEdges KeccakState} {n : Nat} (hv : ValidSize n)
+    (w w' : Vector K (2 ^ n))
+    (hrec : ∀ c ∈ treeCalls (gOf E) n w ++ treeCalls (gOf E) n w', Recorded E c)
+    {c c' : Spec.LeanPcs.Prover.Committed n}
+    (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) n w) = some c)
+    (hc' : Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) n w') = some c')
     (hr : c.commitment.root = c'.commitment.root) :
     SomeBad BindColl E ∨ w = w' := by
   obtain ⟨first, rest, hl, hfold, hrate, -, -⟩ := exists_ladder hv
-  rw [show Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w) =
-    Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w from rfl, commit_eq (gOf E) hl w] at hc
-  rw [show Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w') =
-    Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w' from rfl, commit_eq (gOf E) hl w'] at hc'
+  rw [show Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) n w) =
+    Spec.LeanPcs.Prover.commit (M := Id) (gOf E) n w from rfl, commit_eq (gOf E) hl w] at hc
+  rw [show Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) n w') =
+    Spec.LeanPcs.Prover.commit (M := Id) (gOf E) n w' from rfl, commit_eq (gOf E) hl w'] at hc'
   obtain rfl := Option.some.inj hc
   obtain rfl := Option.some.inj hc'
-  set height := levelHeight shape.n first.whir
-  have hheight : height = shape.n - laneBits + shape.logInvRate := by
+  set height := levelHeight n first.whir
+  have hheight : height = n - laneBits + LeanPcs.logInvRate := by
     simp only [height, levelHeight, hfold, hrate]
   have hroot : (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
-      (Spec.Prover.stackWordFast shape.n shape.logInvRate w.toArray))).root =
+      (LeanVM.Prover.stackWordFast n LeanPcs.logInvRate LeanPcs.lanes w.toArray))).root =
       (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
-        (Spec.Prover.stackWordFast shape.n shape.logInvRate w'.toArray))).root := hr
+        (LeanVM.Prover.stackWordFast n LeanPcs.logInvRate LeanPcs.lanes w'.toArray))).root := hr
   rcases tree_unique height _ _ (fun x _ ↦ by rw [LeanPcs.Zk.Calls.stackWordFast_length,
       LeanPcs.Zk.Calls.stackWordFast_length])
     (fun z hz ↦ hrec z (by
@@ -68,10 +70,10 @@ theorem commit_unique {E : PermutationEdges KeccakState} {shape : Spec.LeanPcs.S
       · exact List.mem_append_right _ (treeLog_sub_treeCalls _ hl w' hz))) hroot with hb | hw
   · exact Or.inl hb
   · right
-    have h6 : laneBits ≤ shape.n := le_trans (by decide) hv.1
-    have hn : shape.n ≤ 64 := le_trans hv.2.1 (by decide)
-    exact stackWordFast_inj h6 (by have := hv.2.1; have := hv.2.2.2; unfold maxVariables at *; omega) hn w w'
-      fun p hp ↦ hw p (by rw [hheight]; exact hp)
+    have h6 : laneBits ≤ n := le_trans (by decide) hv.1
+    have hn : n ≤ 64 := le_trans hv.2 (by decide)
+    exact stackWordFast_inj h6 (by have := hv.2; unfold maxVariables at *; show n - laneBits + 1 ≤ 64; omega) hn
+      w w' fun p hp ↦ hw p (by rw [hheight]; exact hp)
 
 end Pi1.Complete.Bad
 

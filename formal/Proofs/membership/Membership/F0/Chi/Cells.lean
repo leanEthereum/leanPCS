@@ -17,7 +17,7 @@ row whose gate holds (`GatesIdx`) has the gate's output on what it reads in its 
 
 namespace Membership.F0.ChiClosed
 
-open Spec.Membership ChiWiring Spec.Field
+open Spec.Membership ChiWiring LeanVM.Parameters
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

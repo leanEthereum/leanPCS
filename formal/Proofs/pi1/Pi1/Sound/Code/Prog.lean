@@ -26,7 +26,7 @@ scalar).
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Pi1.Rounds
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Pi1.Rounds
 
 /-- **How a round draws its challenges**: one (`sample`), or `n` from one hash's rate (`sampleWide n`). -/
 inductive Draw where

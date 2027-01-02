@@ -32,9 +32,12 @@ open Security
 
 namespace LeanPcs.Zk
 
-open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound grindTries)
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  LeanPcs.Protocol.Rpm
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (grindTries)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -44,7 +47,8 @@ open scoped ENNReal
 /-- **Every input of `π` with the last nine lanes of a state is new and answered by `F`.** -/
 def FreshAll (s : RomSim) (c : RomCache) (state : KeccakState) : Prop :=
   ∀ x : Common.KState320,
-    (∀ i, 16 ≤ i → i < 25 → F1600.lane (state320Equiv.symm x) i = F1600.lane state i) →
+    (∀ i, 16 ≤ i → i < 25 →
+      LeanVM.Semantics.Keccak.lane (state320Equiv.symm x) i = LeanVM.Semantics.Keccak.lane state i) →
       FreshF s c x
 
 /-- **The next duplex inputs of a sponge are new and answered by `F`**: those that hold the second

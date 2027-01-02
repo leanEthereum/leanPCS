@@ -287,7 +287,7 @@ compiler drops claim hashes, the last first. `2^22` is out of reach (below one p
   cells' cube formula, with constants and γ in the factors, and a product across the halves breaking it and refused;
   the contract = the Rust verifier word for word, the degenerate `p_0 = 0` rejected by both.
 - `tests/pi2_real.rs` (ignored; `PI2_VECTOR`, `PI2_ROWS`): `real_gas`; `real_end_to_end` and
-  `dropped_claim_end_to_end`: π2's openings verified by `lean_pcs_verifier`, the contract's statement
+  `dropped_claim_end_to_end`: π2's openings verified by `lean_pcs`, the contract's statement
   `pcs_statement` of exactly the claims the openings prove, `LEANPCS_VERIFIER` accepting with exactly its
   `limits.execution`, claims swapped, changed, missing or appended giving another statement, every calldata byte
   flipped at bits 0 and 7 rejected, the frame's attacks rejected; pinned (stream, roots, openings, bytecode, gas) at

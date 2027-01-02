@@ -11,7 +11,6 @@ public import Pi1.Ids.Polys.Identities
 import Pi1.Rounds.Mle
 public import Base.Ntt.Transform
 import LeanPcs.Field
-import LeanPcs.Field
 
 @[expose] public section
 
@@ -29,7 +28,7 @@ The verifier's basis `β_0 … β_31` (`Spec.Pi1.beta`) is a Cantor basis (`β_0
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Finset Polynomial LeanPcs.Field
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Finset Polynomial LeanPcs.Field
 
 theorem ofK_sq (a : K) : QuotientSecurity.sq (ofK a) = ofK (QuotientSecurity.sq a) := by
   simp only [QuotientSecurity.sq, ofK_add, ofK_mul]

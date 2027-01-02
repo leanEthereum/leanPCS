@@ -32,7 +32,7 @@ Keccak runs over a permutation `π` (`runWith`, the random-permutation model's f
 
 namespace Spec.Evm
 
-open Spec.Field Spec.Keccak Spec.LeanIsa
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
 
 /-- `2^256`: the EVM's words are below it. -/
 def wordModulus : Nat := 2 ^ 256
@@ -44,19 +44,6 @@ def ofE (x : E) : Nat := x.c0.lane.toNat + 2 ^ 64 * x.c1.lane.toNat + 2 ^ 128 * 
 def toE (w : Nat) : E :=
   ⟨K.ofLane (w % 2 ^ 64).toUInt64, K.ofLane (w / 2 ^ 64 % 2 ^ 64).toUInt64,
     K.ofLane (w / 2 ^ 128 % 2 ^ 64).toUInt64⟩
-
-/-- An element's word reads back as the element. -/
-theorem toE_ofE (x : E) : toE (ofE x) = x := by
-  obtain ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩ := x
-  have ha := a.toNat_lt; have hb := b.toNat_lt; have hc := c.toNat_lt
-  simp only [toE, ofE]
-  congr 2 <;> apply UInt64.toNat_inj.mp <;> simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat'] <;> omega
-
-/-- An element's word is below `2^192`: its top 64 bits are zero. -/
-theorem ofE_lt (x : E) : ofE x < 2 ^ 192 := by
-  obtain ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩ := x
-  have ha := a.toNat_lt; have hb := b.toNat_lt; have hc := c.toNat_lt
-  simp only [ofE]; omega
 
 /-- A word's 32 bytes, big-endian (`MSTORE`). -/
 def wordBytes (w : Nat) : Bytes := beBytes 32 w

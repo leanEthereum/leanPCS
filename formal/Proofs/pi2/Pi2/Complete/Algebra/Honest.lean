@@ -15,7 +15,7 @@ coefficient).
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 /-- `Q`'s committed words, as a list (`streamWith`'s step 4). -/
 def qTable (c : Circuit) (w : Array K) (α γ : E) : List K :=

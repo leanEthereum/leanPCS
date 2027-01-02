@@ -39,7 +39,8 @@ the stream as sent: `W`'s root (40 bytes), `T`'s, the five revealed values) it r
 
 namespace Spec.Membership
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 /-- The transcript's name (`v5z::NAME`). -/
 def name : Bytes := ascii "membership-v5g"
@@ -210,9 +211,10 @@ def verify (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : L
     Option (Commitments × Claims) :=
   Id.run (verifyWith Frame.keccakPermutation index statement stream logRows)
 
-/-- A claim's bytes on a commitment (`Commitment::pcs_claim`, `PcsClaim::encode`): leanPCS's. -/
+/-- A claim's bytes on a commitment (`Commitment::pcs_claim`, `encode`): leanPCS's
+(`Spec.LeanPcs.Claim.encode`). -/
 def Claim.bytes (claim : Claim) (on : Spec.LeanPcs.Commitment) : Bytes :=
-  Spec.LeanPcs.claimBytes ⟨claim.point.length, Frame.logInvRate⟩ on ⟨⟨⟨claim.point⟩, rfl⟩, claim.value⟩
+  (⟨on, claim.point, claim.value⟩ : Spec.LeanPcs.Claim).encode
 
 /-- **The three claims' bytes** in order `W`, index, `T` (`Claims::pcs_claims`). -/
 def Claims.pcsClaims (claims : Claims) (index : Spec.LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=

@@ -20,7 +20,7 @@ active row stops the prover (`none`).
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field Spec.KeccakVm
+open LeanVM.Parameters Spec.KeccakVm
 
 /-- **`eq_table(r)`**, least significant variable first: entry `k` is `Π_l (r_l if bit l of k else 1 + r_l)`. -/
 def eqTableE (r : List E) : Array E :=

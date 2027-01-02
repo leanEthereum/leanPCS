@@ -6,7 +6,7 @@ public import Spec.Bytes
 # ML-DSA-87: SHAKE128 and SHAKE256
 
 FIPS 204 §3.7 (the XOFs `G = SHAKE128` and `H = SHAKE256`), on FIPS 202's sponge over Keccak-f[1600]
-(`Spec.Keccak.keccakF1600`): the rate `r` bytes (168 for SHAKE128, 136 for SHAKE256), the message padded with
+(`LeanVM.Semantics.keccakF1600`): the rate `r` bytes (168 for SHAKE128, 136 for SHAKE256), the message padded with
 `0x1F ‖ 0^* ‖ 0x80` (FIPS 202's `SHAKE` suffix `1111` then pad10*1), each block XORed into the first `r/8` lanes
 little-endian and the state permuted; then the output read from the first `r` bytes of the state, the state permuted
 between blocks. Bytes throughout, as the Rust's `sha3` crate (`crates/mldsa/circuit/src/mldsa.rs`).
@@ -19,7 +19,8 @@ bytes, and a run of squeezes reads consecutive pieces of it (`Mldsa.Fips.xof_pre
 
 namespace Spec.Mldsa.Fips204
 
-open Spec.Keccak
+open LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-- SHAKE128's rate in bytes (`G`). -/
 def rate128 : Nat := 168
@@ -30,7 +31,8 @@ def rate256 : Nat := 136
 /-- One block absorbed: XORed into the first `rate / 8` lanes little-endian, then Keccak-f[1600]. -/
 def absorbBlock (rate : Nat) (state : KeccakState) (block : Bytes) : KeccakState :=
   keccakF1600 (Vector.ofFn fun i ↦
-    if i.val < rate / 8 then F1600.lane state i ^^^ littleEndianLane block i else F1600.lane state i)
+    if i.val < rate / 8 then LeanVM.Semantics.Keccak.lane state i ^^^ littleEndianLane block i
+    else LeanVM.Semantics.Keccak.lane state i)
 
 /-- The last block: the remaining `0` to `rate − 1` bytes, `0x1F` after them, zeros, and `0x80` XORed into the
 block's last byte. -/
@@ -50,7 +52,7 @@ def spongeState (rate : Nat) (data : Bytes) : KeccakState :=
 
 /-- The first `rate` bytes of a state: one block of output, lanes little-endian. -/
 def outputBlock (rate : Nat) (state : KeccakState) : Bytes :=
-  (List.range rate).map fun i ↦ (F1600.lane state (i / 8) >>> (8 * (i % 8)).toUInt64).toUInt8
+  (List.range rate).map fun i ↦ (LeanVM.Semantics.Keccak.lane state (i / 8) >>> (8 * (i % 8)).toUInt64).toUInt8
 
 /-- `blocks` blocks of output from `state`: its block, then the blocks of the permuted state. -/
 def squeezeBlocks (rate : Nat) : (blocks : Nat) → KeccakState → Bytes

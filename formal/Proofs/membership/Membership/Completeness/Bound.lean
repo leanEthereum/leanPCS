@@ -25,22 +25,22 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs Spec.Field Spec.LeanIsa Spec Spec.Membership
+open LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
 open Security.Membership (proofCalls)
 
 /-! ## The stops that never happen -/
 
 /-- **A commitment of a valid shape never stops.** -/
-theorem alwaysE_commitS_never {ε : Type} (err : Fail → ε) {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
-    (w : Vector K (2 ^ shape.n)) (f : Fail) (P : ε → Prop) :
-    AlwaysE (commitS Rpm.queryPermutation err shape w f) P := by
+theorem alwaysE_commitS_never {ε : Type} (err : Fail → ε) {n : Nat} (hv : ValidSize n)
+    (w : Vector K (2 ^ n)) (f : Fail) (P : ε → Prop) :
+    AlwaysE (commitS Rpm.queryPermutation err n w f) P := by
   unfold commitS someOr
   refine alwaysE_lift_bind _ (always_commit_some hv w) fun o ho ↦ ?_
   rcases o with _ | c
   · cases ho
   · exact alwaysE_pure _ _
 
-theorem indexShape_valid : indexShape.Valid := by decide
+theorem indexShape_valid : ValidSize indexShape := by decide
 
 /-- **The setup never stops.** -/
 theorem alwaysE_stage0_never (adversary : Security.Membership.CompletenessAdversary) (P : IOut → Prop) :

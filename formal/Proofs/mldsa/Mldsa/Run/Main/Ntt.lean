@@ -21,7 +21,7 @@ The middle of `Spec.Mldsa.Circuit.Gb.run`: `zHat ← zInt.mapM ntt`, `cHat ← n
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-! ## One NTT, `Array.mapM` -/
 

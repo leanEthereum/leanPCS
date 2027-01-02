@@ -16,7 +16,7 @@ public import Mldsa.Run.Inputs.Gadgets
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- **`μ`'s wires**: `512` wires, bits under every valuation satisfying the rows, spelling the `64` bytes
 `wireBytes val mu` (bit `p` of them is wire `p`'s, `bitOf_wireBytes`). -/

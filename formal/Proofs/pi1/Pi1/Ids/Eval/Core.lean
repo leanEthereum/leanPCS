@@ -23,7 +23,8 @@ public import Pi1.Ids.Polys.Identities
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds KeccakVmProofs.UniStatement Spec Spec.Pi1 Pi1.Sound.Code Finset Polynomial LeanPcs.Field
+open LeanVM.Parameters Pi1.Rounds KeccakVmProofs.UniStatement Spec Spec.Pi1 Pi1.Sound.Code Finset Polynomial
+  LeanPcs.Field
 
 /-! ## `StackLayout.new`'s blocks -/
 

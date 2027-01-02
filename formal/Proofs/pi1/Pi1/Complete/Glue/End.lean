@@ -26,8 +26,10 @@ at `g` (`verifyWith_honest`): **`coreFacts_of_pieces`**, `CorePieces → CoreFac
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core
   Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open LeanVM.Semantics (KeccakState)
+open Spec.LeanPcs (ValidSize)
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
@@ -42,35 +44,31 @@ theorem toList_pointVector (point : List E) {n : Nat} (h : n ≤ point.length) :
     simp [pointVector, List.getElem?_eq_getElem hi]
 
 /-- **An opening's claim**: the claim of the committed words at the point. -/
-theorem openingWith_fst {sh : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed sh) (point : List E) {a : Bytes ×
+theorem openingWith_fst {n : Nat} (c : Spec.LeanPcs.Prover.Committed n) (point : List E) {a : Bytes ×
     Bytes}
     (h : Id.run (openingWith (permOf g) c point) = some a) :
-    a.1 = Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
+    a.1 = (c.claimAt (pointVector point n)).encode := by
   unfold openingWith at h
   dsimp only at h
-  generalize Spec.LeanPcs.Prover.prove (permOf g) c (pointVector point sh.n) = pr at h
+  generalize Spec.LeanPcs.Prover.prove (permOf g) c (pointVector point n) = pr at h
   rcases pr with _ | pr
   · have e : (none : Option (Bytes × Bytes)) = some a := h
     cases e
-  · have e : some (Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)), pr) = some a := h
+  · have e : some ((c.claimAt (pointVector point n)).encode, pr) = some a := h
     rw [← Option.some.inj e]
 
 /-- **The verifier's claim on a commitment is the opening's**, its root bytes `rb` naming the commitment's root. -/
-theorem claimOf_eq {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : Spec.LeanPcs.Prover.Committed sh) (point :
-    List E)
-    (hlen : sh.n ≤ point.length) (rb : Bytes) (hrb : Spec.LeanPcs.digestOfBytes rb = c.commitment.root) :
-    claimOf rb (point.take sh.n)
-        (Spec.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
-      Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
-  obtain ⟨n, r⟩ := sh
-  simp only at hr hlen
-  subst hr
+theorem claimOf_eq {n : Nat} (c : Spec.LeanPcs.Prover.Committed n) (point : List E)
+    (hlen : n ≤ point.length) (rb : Bytes) (hrb : Spec.LeanPcs.digestOfBytes rb = c.commitment.root) :
+    claimOf rb (point.take n)
+        (LeanVM.Protocol.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take n)) =
+      (c.claimAt (pointVector point n)).encode := by
   have hp := toList_pointVector point hlen
   have hc : (⟨Spec.LeanPcs.digestOfBytes rb⟩ : Spec.LeanPcs.Commitment) = c.commitment := by
     rw [hrb]
-  unfold claimOf Spec.LeanPcs.claimBytes Spec.LeanPcs.Prover.Committed.claimAt
+  unfold claimOf Spec.LeanPcs.Prover.Committed.claimAt
   rw [hc]
-  simp only [hp, List.length_take, Nat.min_eq_left hlen, Vector.toList_mk, Vector.toList_toArray]
+  simp only [hp, Vector.toList_toArray]
 
 theorem rootBytes_rootScalarsOf (d : Spec.LeanPcs.Digest320) :
     rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes d)).1 (rootScalarsOf (Spec.LeanPcs.digestBytes d)).2 =
@@ -82,11 +80,11 @@ theorem rootBytes_rootScalarsOf (d : Spec.LeanPcs.Digest320) :
 /-! ## `C2`'s words -/
 
 /-- **A commitment holds its words.** -/
-theorem commit_words {sh : Spec.LeanPcs.Shape} {w : Vector K (2 ^ sh.n)} {c : Spec.LeanPcs.Prover.Committed sh}
-    (h : Spec.LeanPcs.Prover.commit (permOf g) sh w = pure (some c)) : c.words = w := by
+theorem commit_words {n : Nat} {w : Vector K (2 ^ n)} {c : Spec.LeanPcs.Prover.Committed n}
+    (h : Spec.LeanPcs.Prover.commit (permOf g) n w = pure (some c)) : c.words = w := by
   unfold Spec.LeanPcs.Prover.commit at h
   revert h
-  generalize Spec.LeanPcs.ladder sh.n sh.logInvRate = l
+  generalize Spec.LeanPcs.ladder n = l
   rcases l with _ | ⟨_ | ⟨first, tail⟩⟩
   · intro h; cases h
   · intro h; cases h
@@ -101,7 +99,7 @@ theorem c2c_words (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   rw [commit_words s.hc2c]
   have hsz := P.sizes g deployment hD choice hV s .c2
   obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
-  have hn : (c2Shape deployment.shape s.c2).n = (Sound.Code.layoutOf (layoutsOf deployment.shape) .c2).vars := by
+  have hn : c2Shape deployment.shape s.c2 = (Sound.Code.layoutOf (layoutsOf deployment.shape) .c2).vars := by
     rw [layoutOf_c2, c2_layout_vars P hD s.hc2 hlm hlb hh]
     rfl
   apply List.ext_getElem
@@ -124,21 +122,21 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   have hord := P.order g deployment hD choice hV s
   have ho : honestOpenings s.out s.stacks point = [.c1, .c2, .setup].map fun c ↦
       (c, point.take (Sound.Code.layoutOf s.out.layouts c).vars,
-        Spec.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
+        LeanVM.Protocol.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
           (point.take (Sound.Code.layoutOf s.out.layouts c).vars)) := by
     rw [← hord, List.map_map]
     rfl
   have hle : ∀ c, (Sound.Code.layoutOf s.out.layouts c).vars ≤ point.length := fun c ↦ by
     rw [hlen]; exact layoutOf_le _ c
-  have v1 : (Sound.Code.layoutOf s.out.layouts .c1).vars = (c1Shape s.trace.shape).n := by
+  have v1 : (Sound.Code.layoutOf s.out.layouts .c1).vars = c1Shape s.trace.shape := by
     show (Sound.Code.layoutOf (layoutsOf deployment.shape) .c1).vars = _
     rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_c1, c1Shape_traceOf s.htrace]
     rfl
-  have v2 : (Sound.Code.layoutOf s.out.layouts .c2).vars = (c2Shape deployment.shape s.c2).n := by
+  have v2 : (Sound.Code.layoutOf s.out.layouts .c2).vars = c2Shape deployment.shape s.c2 := by
     show (Sound.Code.layoutOf (layoutsOf deployment.shape) .c2).vars = _
     rw [layoutOf_c2, c2_layout_vars P hD s.hc2 hlm hlb hh]
     rfl
-  have v3 : (Sound.Code.layoutOf s.out.layouts .setup).vars = (setupShape deployment.shape).n := by
+  have v3 : (Sound.Code.layoutOf s.out.layouts .setup).vars = setupShape deployment.shape := by
     show (Sound.Code.layoutOf (layoutsOf deployment.shape) .setup).vars = _
     rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_setup]
     rfl
@@ -152,16 +150,16 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   simp only [claims, List.map_cons, List.map_nil, v1, v2, v3]
   rw [openingWith_fst s.c1 point h1, openingWith_fst s.c2c point h2, openingWith_fst s.f point h3]
   refine List.cons_eq_cons.mpr ⟨?_, List.cons_eq_cons.mpr ⟨?_, List.cons_eq_cons.mpr ⟨?_, rfl⟩⟩⟩
-  · exact claimOf_eq rfl s.c1 point l1 _ (by
+  · exact claimOf_eq s.c1 point l1 _ (by
       show Spec.LeanPcs.digestOfBytes (rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)).1
         (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)).2) = _
       rw [rootBytes_rootScalarsOf, LeanPcs.digestOfBytes_digestBytes])
   · rw [show (s.stacks .c2).toList = s.c2c.words.toArray.toList from (c2c_words P hD hV s).symm]
-    exact claimOf_eq rfl s.c2c point l2 _ (by
+    exact claimOf_eq s.c2c point l2 _ (by
       show Spec.LeanPcs.digestOfBytes (rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).1
         (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).2) = _
       rw [rootBytes_rootScalarsOf, LeanPcs.digestOfBytes_digestBytes])
-  · exact claimOf_eq rfl s.f point l3 _ (LeanPcs.digestOfBytes_digestBytes _)
+  · exact claimOf_eq s.f point l3 _ (LeanPcs.digestOfBytes_digestBytes _)
 
 /-! ## The core -/
 
@@ -189,14 +187,16 @@ theorem coreFacts_of_pieces (P : CorePieces) : CoreFacts Bad := by
   · rw [verifyWith_honest P hD hV s hw hstream hfin, claims_eq P hD hV s hlen h1 h2 h3]
     rfl
   · obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
-    have v1 : (c1Shape s.trace.shape).Valid := by rw [c1Shape_traceOf s.htrace]; exact c1Shape_valid hD
-    have v2 : (c2Shape deployment.shape s.c2).Valid := by
+    have v1 : ValidSize (c1Shape s.trace.shape) := by rw [c1Shape_traceOf s.htrace]; exact c1Shape_valid hD
+    have v2 : ValidSize (c2Shape deployment.shape s.c2) := by
       rw [c2_layout_vars P hD s.hc2 hlm hlb hh]; exact c2Vars_valid hD
     have v3 := setupShape_valid hD
     simp only [List.map_cons, List.map_nil]
     rw [openingWith_fst s.c1 point h1, openingWith_fst s.c2c point h2, openingWith_fst s.f point h3]
-    simp [PcsUse.Honest.wellFormed_claimBytes v1, PcsUse.Honest.wellFormed_claimBytes v2,
-      PcsUse.Honest.wellFormed_claimBytes v3]
+    have w : ∀ {n} (c : Spec.LeanPcs.Prover.Committed n) (p : Vector E n), ValidSize n →
+        Spec.Frame.wellFormed (c.claimAt p).encode = true := fun _ _ hv ↦
+      PcsUse.Honest.wellFormed_encode (by simpa [Spec.LeanPcs.Prover.Committed.claimAt] using hv)
+    simp [w _ _ v1, w _ _ v2, w _ _ v3]
 
 end Pi1.Complete.Glue
 

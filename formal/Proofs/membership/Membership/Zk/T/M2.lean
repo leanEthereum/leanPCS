@@ -15,17 +15,19 @@ probability at most `m2Error` (`t_m2`).
 
 namespace Membership.Zk.T
 
-open LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Whir
+  LeanVM.Protocol LeanVM.Protocol.Whir
+  LeanPcs.Field
 open Base.Ntt (bitsOf)
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
-open Spec.Prover (stackWordFast)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
+open LeanVM.Prover (stackWordFast)
 open LeanPcs.Zk.Masked (tDataLen)
 open OracleComp
 open scoped ENNReal
 
 /-- The bytes of the row of `T`'s table at a position. -/
 def leafAtT (δ : Vector K tDataLen) (ρ : Vector K (2 ^ (20 + 6 + 2))) (π : ℕ) : Bytes :=
-  (stackWordFast (20 + 6 + 2) 1 (tTab (n := 20 + 6) δ ρ).toArray π).flatMap K.toBytes
+  (stackWordFast (20 + 6 + 2) 1 64 (tTab (n := 20 + 6) δ ρ).toArray π).flatMap K.toBytes
 
 /-- `T`'s leaves `π` and `π'` of the masks are equal. -/
 def CollideT (δ : Vector K tDataLen) (π π' : ℕ) (masks : Vector K (2 ^ (20 + 6 + 2))) : Prop :=
@@ -34,11 +36,11 @@ def CollideT (δ : Vector K tDataLen) (π π' : ℕ) (masks : Vector K (2 ^ (20 
 section M2
 
 theorem plantedLeaves_eqT (δ : Vector K tDataLen) (ρ : Vector K (2 ^ (20 + 6 + 2))) :
-    Masked.plantedLeaves tZkLayout (20 + 6) 1 δ ρ = (List.range (2 ^ (20 + 6 - 4 + 1))).map (leafAtT δ ρ) :=
+    Masked.plantedLeaves tZkLayout (20 + 6) δ ρ = (List.range (2 ^ (20 + 6 - 4 + 1))).map (leafAtT δ ρ) :=
   rfl
 
 theorem exists_collideT (δ : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 6 + 2)))
-    (h : Masked.PlantedCollide tZkLayout (20 + 6) 1 δ masks) :
+    (h : Masked.PlantedCollide tZkLayout (20 + 6) δ masks) :
     ∃ g ∈ M2.pairs (2 ^ (20 + 6 - 4 + 1)), g.1 ≠ g.2 ∧ CollideT δ g.1 g.2 masks := by
   unfold Masked.PlantedCollide at h
   obtain ⟨π, hπ, π', hπ', hh, hne⟩ : ∃ π ∈ List.range (2 ^ (20 + 6 - 4 + 1)),
@@ -202,8 +204,8 @@ theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ 
 
 /-- **Two planted leaves of `T`'s tables are equal rarely** (`ZkLayoutM2` for `tZkLayout`). -/
 instance t_m2 : Masked.ZkLayoutM2 tZkLayout where
-  plantedCollide {n logInvRate} hv data := by
-    obtain ⟨rfl, rfl⟩ := valid_eq hv
+  plantedCollide {n} hv data := by
+    obtain rfl := valid_eq hv
     exact (prEvent_mono _ _ _ fun masks hc ↦ exists_collideT data masks hc).trans
       (pairs_collide_le_T data _ (by norm_num))
 

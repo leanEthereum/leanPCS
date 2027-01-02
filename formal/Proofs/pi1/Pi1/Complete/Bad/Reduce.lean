@@ -18,14 +18,14 @@ most `badBound Q = (Q + 2^34) / 2^160`. **`ExpCost C`**: the experiment makes at
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Common LeanPcs.Complete
+open OracleComp OracleSpec Common LeanPcs.Complete
 open Spec Security.Pi1
 open scoped ENNReal
 
 /-- **The experiment's calls**: at most `Q + C` calls of `π`, `π⁻¹` for an adversary within `Q`. -/
 def ExpCost (C : Nat) : Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
-    Within adversary Q → QueryCostAtMost (Security.Rpm.toOracleComp (expI deployment adversary)) permutationCallCost (Q
+    Within adversary Q → QueryCostAtMost (Rpm.toOracleComp (expI deployment adversary)) permutationCallCost (Q
       + C)
 
 /-- `2^1439 / 2^1599 = 1 / 2^160`. -/

@@ -10,7 +10,7 @@
 
 use evm_link::frame::{block_proves, proof_start, statement};
 use evm_link::wire::{claim_hash, h40, pcs_statement, well_formed};
-use lean_pcs_verifier::shake256_320;
+use lean_pcs::shake256_320;
 use pcs_claim::element_bytes;
 use primitives::field::F192;
 

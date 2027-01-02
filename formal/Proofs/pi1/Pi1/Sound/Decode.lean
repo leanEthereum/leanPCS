@@ -26,7 +26,7 @@ conversions, given the sizes admissible (`KeccakArith.Admissible`).
 
 namespace Pi1.Sound
 
-open Spec Spec.Field Security.Pi1
+open Spec LeanVM.Parameters Security.Pi1
 open KeccakVm.KeccakIsa (Col kappa memCol blocks stackOrder)
 
 /-- The memory's log-size a shape gives the Keccak VM (at least one: two cells). -/
@@ -63,7 +63,7 @@ section Link
 variable {deployment : Deployment} {publicInput : Bytes} {counts : List ℕ}
 
 /-- The trace's memory is `C1`'s: the Keccak VM's stack read off `C1` has `decodeMemory` as its memory image. -/
-theorem imageOf_kvStack (hp : deployment.program.Valid) (w : Vector K (2 ^ (c1Shape deployment.shape).n))
+theorem imageOf_kvStack (hp : deployment.program.Valid) (w : Vector K (2 ^ (c1Shape deployment.shape)))
     (hκ : logMemoryOf deployment.shape ≤ Lv42.Parameters.maxLogMem) :
     let prog := KeccakVmProofs.progOf deployment.program hp
     let s := sizesAt deployment counts
@@ -101,7 +101,7 @@ theorem imageOf_kvStack (hp : deployment.program.Valid) (w : Vector K (2 ^ (c1Sh
 /-- **The first link**: at a deployment whose program is in scope, round `0`'s relation on `C1`'s words, at sizes
 the Keccak VM admits, gives a valid execution of the program on the public input: the decoded witness. -/
 theorem kvHolds_decode_of_admissible (hval : deployment.Valid) (bytes : Bytes)
-    (w : Vector K (2 ^ (c1Shape deployment.shape).n)) (h : RelK deployment publicInput counts ⟨_, w⟩)
+    (w : Vector K (2 ^ (c1Shape deployment.shape))) (h : RelK deployment publicInput counts ⟨_, w⟩)
     (hadm : ∀ hp : deployment.program.Valid,
       KeccakArith.Admissible (KeccakVmProofs.progOf deployment.program hp) (sizesAt deployment counts)) :
     Spec.KeccakVm.KvHolds deployment.program publicInput (decode deployment bytes w) := by
@@ -204,7 +204,7 @@ theorem admissible_of_fit (hd : deployment.shape ∈ shapes) (hval : deployment.
 /-- **The first link** at the reference shapes: round `0`'s relation on `C1`'s words gives a valid execution of a
 program in scope on the public input, the decoded witness. -/
 theorem kvHolds_decode (hd : deployment.shape ∈ shapes) (hval : deployment.Valid) (bytes : Bytes)
-    (w : Vector K (2 ^ (c1Shape deployment.shape).n)) (h : RelK deployment publicInput counts ⟨_, w⟩) :
+    (w : Vector K (2 ^ (c1Shape deployment.shape))) (h : RelK deployment publicInput counts ⟨_, w⟩) :
     Spec.KeccakVm.KvHolds deployment.program publicInput (decode deployment bytes w) :=
   kvHolds_decode_of_admissible hval bytes w h (admissible_of_fit hd hval h.1)
 

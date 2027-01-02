@@ -21,7 +21,7 @@ asserted zero, and the exponent integer `int_from_bits(v, 2^k, q − ZMAX)`.
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-- One coefficient of `z`: `20` free bits, `gt_const(bits, 2 ZMAX)` asserted zero, the exponent integer. -/
 def zCoeff : GbM ExpInt := do

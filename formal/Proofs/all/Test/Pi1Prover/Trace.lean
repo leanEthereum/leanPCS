@@ -16,7 +16,8 @@ against the dump's.
 
 namespace Pi1Prover.TracePhase
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.Pi1.Prover
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Prover
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-- Keccak-f[1600] in `Id`. -/
 def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)
@@ -92,7 +93,8 @@ def check (d : Dump) : IO Bool := do
   | none => IO.println "FAIL trace: no setup commitment"; ok := false
   | some committed =>
     IO.println s!"     trace: the setup committed in {← since t4} ms"
-    ok := (← report "trace: the setup's commitment" committed.commitment.bytes d.setup.bytes) && ok
+    ok := (← report "trace: the setup's commitment" (Spec.LeanPcs.digestBytes committed.commitment.root)
+      (Spec.LeanPcs.digestBytes d.setup.root)) && ok
   pure ok
 
 end Pi1Prover.TracePhase

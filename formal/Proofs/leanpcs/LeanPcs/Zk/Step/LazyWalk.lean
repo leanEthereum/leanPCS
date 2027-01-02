@@ -4,7 +4,7 @@ public import LeanPcs.Zk.Stop.Defs
 public import LeanPcs.Zk.Hybrids
 public import LeanPcs.Complete.Coupling
 public import LeanPcs.Complete.Moves
-import LeanPcs.Protocol.KeccakHash
+import LeanVM.Protocol.KeccakHash
 
 /-!
 # What a verifier's program returns of its challenges
@@ -24,13 +24,12 @@ namespace LeanPcs.Zk
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural claimSeedWith_natural)
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
-open LeanPcs.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
-  moves_sampleQueriesAux)
-open Spec.Prover (Script)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Protocol.Whir.Complete (Follows Commits answerOf)
+open LeanVM.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck moves_sampleQueriesAux)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 
@@ -104,7 +103,7 @@ theorem Tracks.mono {Q Q' : List E → A → Prop} (hQ : ∀ cs a, Q cs a → Q'
 /-- **A program that reads no commitment only adds challenges**, and returns what its moves
 say. -/
 theorem tracks_of_moves {g : ℕ → Prop} {R G : A → Prop} :
-    ∀ (P : VerifierProgram A) (cs₀ cs : List E), Moves g False R G P → cs₀ <+: cs →
+    ∀ (P : VerifierProgram A) (cs₀ cs : List E), EndToEnd.Sound.Moves g False R G P → cs₀ <+: cs →
       Tracks p (fun cs' a ↦ cs₀ <+: cs' ∧ R a) cs P := by
   intro P
   induction P with
@@ -180,20 +179,20 @@ theorem tracks_whirLevels (hp : ∀ f, p (3 * 2 ^ f)) (logN lf : ℕ) (basis : L
     | nil =>
       dsimp only
       refine Tracks.bind (fun cs₂ _ h₂ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.readN (g := fun _ ↦ True) _) (List.prefix_refl _))
+        (EndToEnd.Sound.Moves.readN (g := fun _ ↦ True) _) (List.prefix_refl _))
       refine Tracks.bind (fun cs₃ _ h₃ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial) h₂.1)
+        (EndToEnd.Sound.Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial) h₂.1)
       refine Tracks.bind (fun cs₄ _ h₄ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (moves_sampleQueriesAux (g := fun _ ↦ True) _ _ _) h₃.1)
+        (EndToEnd.Sound.moves_sampleQueriesAux (g := fun _ ↦ True) _ _ _) h₃.1)
       refine Tracks.bind (fun cs₅ _ h₅ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.queryP (g := fun _ ↦ True) _ _) h₄.1)
+        (EndToEnd.Sound.Moves.queryP (g := fun _ ↦ True) _ _) h₄.1)
       refine Tracks.bind (fun cs₆ _ h₆ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.require (g := fun _ ↦ True) _) h₅.1)
+        (EndToEnd.Sound.Moves.require (g := fun _ ↦ True) _) h₅.1)
       refine Tracks.bind (fun cs₇ b h₇ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (moves_sumcheck (g := fun _ ↦ True) _ _ _) h₆.1)
+        (EndToEnd.Sound.moves_sumcheck (g := fun _ ↦ True) _ _ _) h₆.1)
       obtain ⟨tail, claim''⟩ := b
       refine Tracks.bind (fun cs₈ _ h₈ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.require (g := fun _ ↦ True) _) h₇.1)
+        (EndToEnd.Sound.Moves.require (g := fun _ ↦ True) _) h₇.1)
       exact ⟨h₈.1, List.prefix_refl _⟩
     | cons next rest' =>
       obtain ⟨next, nextBits⟩ := next
@@ -201,17 +200,17 @@ theorem tracks_whirLevels (hp : ∀ f, p (3 * 2 ^ f)) (logN lf : ℕ) (basis : L
       refine Tracks.bind (fun cs₂ _ h₂ ↦ ?_) _ _
         (tracks_readCommitment (hp _) _ (List.prefix_refl _))
       refine Tracks.bind (fun cs₃ _ h₃ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.sampleN (g := fun _ ↦ True) _) h₂.1)
+        (EndToEnd.Sound.Moves.sampleN (g := fun _ ↦ True) _) h₂.1)
       refine Tracks.bind (fun cs₄ _ h₄ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.readE (g := fun _ ↦ True) (G := fun _ ↦ False)) h₃.1)
+        (EndToEnd.Sound.Moves.readE (g := fun _ ↦ True) (G := fun _ ↦ False)) h₃.1)
       refine Tracks.bind (fun cs₅ _ h₅ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial) h₄.1)
+        (EndToEnd.Sound.Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial) h₄.1)
       refine Tracks.bind (fun cs₆ _ h₆ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (moves_sampleQueriesAux (g := fun _ ↦ True) _ _ _) h₅.1)
+        (EndToEnd.Sound.moves_sampleQueriesAux (g := fun _ ↦ True) _ _ _) h₅.1)
       refine Tracks.bind (fun cs₇ _ h₇ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.sampleE (g := fun _ ↦ True) (G := fun _ ↦ False)) h₆.1)
+        (EndToEnd.Sound.Moves.sampleE (g := fun _ ↦ True) (G := fun _ ↦ False)) h₆.1)
       refine Tracks.bind (fun cs₈ _ h₈ ↦ ?_) _ _ (tracks_of_moves _ _ _
-        (Moves.queryP (g := fun _ ↦ True) _ _) h₇.1)
+        (EndToEnd.Sound.Moves.queryP (g := fun _ ↦ True) _ _) h₇.1)
       refine Tracks.mono (fun cs' a h ↦ ?_) _ _
         (tracks_whirLevels hp logN lf basis (⟨next, nextBits⟩ :: rest') (index + 1) _ cs₈)
       obtain ⟨βs, h1, h2, -⟩ := h
@@ -220,15 +219,15 @@ theorem tracks_whirLevels (hp : ∀ f, p (3 * 2 ^ f)) (logN lf : ℕ) (basis : L
 /-- **The fold challenges of level `0` that the opening's program returns are its challenges `0`
 to `5`.** Every commitment it reads is three times a power of two wide. -/
 theorem tracks_verifyWhir (hp : ∀ f, p (3 * 2 ^ f)) (first : Level) (rest : List Level)
-    (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold) (n : ℕ) (point : List E) (value : E) :
-    Tracks p (fun cs a ↦ a.take Spec.Verifier.Whir.initialFold = cs.take Spec.Verifier.Whir.initialFold) []
+    (hfold : first.whir.fold = LeanVM.Parameters.Whir.initialFold) (n : ℕ) (point : List E) (value : E) :
+    Tracks p (fun cs a ↦ a.take LeanVM.Parameters.Whir.initialFold = cs.take LeanVM.Parameters.Whir.initialFold) []
       (Spec.LeanPcs.verifyWhir (first :: rest) n point value) := by
   unfold Spec.LeanPcs.verifyWhir
   refine Tracks.mono (fun cs' a h ↦ ?_) _ _ (tracks_whirLevels hp _ _ _ (first :: rest) 0 _ [])
   obtain ⟨αs, ⟨t₁, rfl⟩, ⟨t₂, rfl⟩, hl⟩ := h
-  have hα : αs.length = Spec.Verifier.Whir.initialFold := by simpa [hfold] using hl
-  show List.take Spec.Verifier.Whir.initialFold (αs ++ t₂) =
-    List.take Spec.Verifier.Whir.initialFold (αs ++ t₁)
+  have hα : αs.length = LeanVM.Parameters.Whir.initialFold := by simpa [hfold] using hl
+  show List.take LeanVM.Parameters.Whir.initialFold (αs ++ t₂) =
+    List.take LeanVM.Parameters.Whir.initialFold (αs ++ t₁)
   rw [List.take_left' hα, List.take_left' hα]
 
 end Tracks

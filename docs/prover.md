@@ -64,21 +64,21 @@ Measured not to help: overlapping π1's openings with π2's proof (the machine i
 
 ## The aggregation of the openings
 
-`mobile/aggregate` proves a frame's openings in one leanVM node (leanVM `6a633f64`'s aggregation, vendored). Its
+`mobile/aggregate` proves a frame's openings in one leanVM node (leanVM's aggregation, branch `lean-pcs`). Its
 prover makes each opening's hints as a task of the pool, rebuilds the low-memory leaves a chunk a task, and has three
 memory modes (`--memory full|medium|low|auto`, `pcs::whir::Memory`): every mode gives the same proof bytes.
-Measurements: [`mobile/aggregate/README.md`](../mobile/aggregate/README.md); what changed in leanVM's code:
-[`crates/upstream/README.md`](../crates/upstream/README.md).
+Measurements: [`mobile/aggregate/README.md`](../mobile/aggregate/README.md).
 
 ## One process: the recursion and its aggregation (`mobile/e2e`)
 
 A warm proof has nothing to overlap: at 8 threads the pipeline keeps 7.5 of 8 cores busy, and the aggregation keeps them
 busy after its first 80 ms. A process that proves once also pays two setups that the benchmarks leave out. Each is
 mostly one thread's work: π2's per-circuit setup (the compiler, the witness plan, the setup commitment: about 1.0–1.3 s
-at Fast-Prover/High-Gas, 1.6–1.9 s at Slow-Prover/Low-Gas) and the aggregation guest's compilation (about 1.0–1.5 s).
+at Fast-Prover/High-Gas, 1.6–1.9 s at Slow-Prover/Low-Gas) and the aggregation's setup (the parse of the guest that
+the build embeds).
 `mobile/e2e` runs π1, π2 and the aggregation of the frame's openings in one process and overlaps the setups:
 
-- the guest compiles on its own thread from the start;
+- the guest is parsed on its own thread from the start;
 - π1's proof runs while π2's setup is made (`Pipeline::new_proving`);
 - the witness plan is made while the setup commitment is (`WitnessPlan::compile_with`).
 
@@ -106,16 +106,15 @@ One process holds the pipeline's tables while it aggregates. Its peak is 4.9–5
 With the low-memory aggregation on the Core Ultra at Fast-Prover/High-Gas, the peak is 2.09 GB sequential, 2.24–2.31 GB
 overlapped and 2.08 GB with `--once`. The gain shrinks with fewer cores: on the Core Ultra at Fast-Prover/High-Gas with
 the low-memory aggregation it is −24% on 4 cores and −10% on 2. Shipping the per-circuit artifacts (π2's plan, adapted
-circuit and `σ`'s commitment; the compiled guest) would take π2's setup off the cold path. That is not done.
+circuit and `σ`'s commitment) would take π2's setup off the cold path. That is not done.
 
 ## Checks of the fast paths
 
-`pcs_claim`'s options on `lean_pcs_prover` (lanes' shapes, codeword kept or not, a commitment in parts, its first
+`pcs_claim`'s options on `lean_pcs` (lanes' shapes, codeword kept or not, a commitment in parts, its first
 lane) against its dense commitment and opening, byte for byte (`lean_pcs::tests`, `tests/lean_pcs_reference.rs`,
 `tests/review_deployed_layouts.rs`); Flock's skip kernels against the generic ones and leanVM's at skip 6
 (`tests/flock_skip.rs`); the pins above. The workspace's tests also run with
-`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`, five excepted: tests that
+`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`, three excepted: tests that
 hand a prover a false claim or other words, which its debug assertions refuse first (`pcs_claim`'s
-`changed_openings_are_rejected`, `leanvm_rec`'s `v8_attacks`, `lean_pcs_prover`'s `a_commitment_refuses_other_words`),
-an overflow in `leanvm_statement`'s `writer_and_channel_agree`, and a shape's assertion in `pcs`'s
-`split_lanes_give_the_plain_encode`.
+`changed_openings_are_rejected`, `leanvm_rec`'s `v8_attacks`), and an overflow in `leanvm_statement`'s
+`writer_and_channel_agree`.

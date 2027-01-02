@@ -28,8 +28,9 @@ The two statements on the edges the binding uses (`Bus.Keyed`'s `busBound_of`, w
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Field LeanPcs.Protocol.KeccakHash
+open OracleComp OracleSpec Common Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open LeanPcs hiding ladder
 open Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
 
 /-! ## The calls of `C1`'s commitment -/
@@ -41,13 +42,13 @@ def logPerm (g : KeccakState → KeccakState) (x : KeccakState) : StateM (List K
 
 /-- **The calls of leanPCS's tree of `words` at `g`**: the inputs of its leaves' and nodes' hashes (`buildTreeM`), in
 the commitment. -/
-def treeCalls (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+def treeCalls (g : KeccakState → KeccakState) (n : Nat) (words : Vector K (2 ^ n)) :
     List KeccakState :=
-  match ladder shape.n shape.logInvRate with
+  match ladder n with
   | some (first :: _) =>
     ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g)
-      (Spec.Verifier.levelHeight shape.n first.whir)
-      (Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray)).run []).2
+      (LeanVM.Protocol.Verifier.levelHeight n first.whir)
+      (LeanVM.Prover.stackWordFast n LeanPcs.logInvRate LeanPcs.lanes words.toArray)).run []).2
   | _ => []
 
 /-- **A trace's `C1` commitment recorded in the edges, with a root**: every call of the commitment's tree at the
@@ -79,7 +80,7 @@ deployment's (the bus message carries the row counts and `C1`'s root, not these)
 most `31` variables. -/
 def BoundAt (d : Security.Pi1.Deployment) (E : PermutationEdges KeccakState) (msg : Bytes) (T : Trace) : Prop :=
   Bound E msg T ∧ T.shape.logMemory = d.shape.logMemory ∧ T.shape.logBytecode = d.shape.logBytecode ∧
-    (c1Shape T.shape).Valid ∧ T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31
+    ValidSize (c1Shape T.shape) ∧ T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31
 
 open Classical in
 /-- **The trace the edges bind a bus message to** at a deployment: one bound to it at its sizes, if any. -/
@@ -145,8 +146,9 @@ theorem take_padBlock {data : Bytes} (h : data.length < rate) :
 
 /-- The lanes of a one-block message's input: its padded block's, on the rate. -/
 theorem lane_blockOf (data : Bytes) (i : ℕ) (hi : i < 17) :
-    F1600.lane (blockOf data) i = littleEndianLane (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data) i := by
-  unfold blockOf F1600.lane
+    LeanVM.Semantics.Keccak.lane (blockOf data) i =
+      littleEndianLane (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data) i := by
+  unfold blockOf LeanVM.Semantics.Keccak.lane
   generalize Spec.Chain.spongePadBlock Spec.Chain.chainDomain data = pb
   simp [hi, show i < 25 by omega]
 
@@ -158,16 +160,16 @@ theorem rateBytes_blockOf {data : Bytes} (h : data.length < rate) :
     simp only [List.length_modify, List.length_append, List.length_replicate]
     have hr : rate = 136 := rfl
     omega
-  have h1 : (List.range 17).map (F1600.lane (blockOf data)) =
+  have h1 : (List.range 17).map (LeanVM.Semantics.Keccak.lane (blockOf data)) =
       List.ofFn fun i : Fin 17 ↦ littleEndianLane (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data) i := by
     refine List.ext_getElem (by simp) fun i h1 _ ↦ ?_
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn]
     exact lane_blockOf data i (by simpa using h1)
   have h2 : Spec.rateBytes (blockOf data) =
-      LeanPcs.Protocol.Rpm.lanesBytes ((List.range 17).map (F1600.lane (blockOf data))) := by
-    unfold Spec.rateBytes LeanPcs.Protocol.Rpm.lanesBytes
+      LeanVM.RpmVcv.lanesBytes ((List.range 17).map (LeanVM.Semantics.Keccak.lane (blockOf data))) := by
+    unfold Spec.rateBytes LeanVM.RpmVcv.lanesBytes
     rw [List.flatMap_map]
-  rw [h2, h1, LeanPcs.Protocol.Rpm.lanesBytes_ofFn_leLane _ _ hlen]
+  rw [h2, h1, LeanVM.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
 
 /-- **The rate of a one-block message's input holds the message**: its first `n` bytes. -/
 theorem blockData_blockOf {data : Bytes} (h : data.length < rate) :

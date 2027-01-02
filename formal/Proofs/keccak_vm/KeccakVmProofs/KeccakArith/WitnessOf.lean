@@ -22,9 +22,10 @@ tables and `sha3M3_flushes`, `sha3M3_constraints`, `sha3M3_count`.
 
 namespace KeccakArith
 
-open Spec.Field
+open LeanVM.Parameters hiding minLogMem maxLogMem maxLogRows
 open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa
-open LeanPcs.Protocol (Column M3Table)
+open LeanVM.Protocol (Column)
+open LeanPcs.Protocol (M3Table)
 open Lv42.Protocol (M3Instance Side)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)

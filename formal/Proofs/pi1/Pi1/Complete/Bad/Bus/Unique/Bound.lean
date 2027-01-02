@@ -25,7 +25,8 @@ memory and bytecode sizes equal, `C1`'s shape valid, the sizes of at most `31` v
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Common LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
+open Common LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open Spec.Pi1 Spec.Pi1.Prover LeanPcs.Complete Pi1.Complete.Glue
 
 /-! ## The row counts -/
@@ -132,7 +133,7 @@ some edge is a binding collision; `C1`'s shape valid, the sizes of at most `31` 
 theorem treeUnique_keyed (E : PermutationEdges KeccakState) (msg : Spec.Bytes) (T T' : Trace)
     (program : Spec.KeccakVm.Program) (hB : Bound E msg T) (hB' : Bound E msg T')
     (hlm : T.shape.logMemory = T'.shape.logMemory) (hlb : T.shape.logBytecode = T'.shape.logBytecode)
-    (hc1 : (c1Shape T.shape).Valid) (h31 : T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31) :
+    (hc1 : ValidSize (c1Shape T.shape)) (h31 : T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31) :
     SomeBad BindColl E ∨ betaPairs T program = betaPairs T' program := by
   obtain ⟨Ts, Tt, Tm, Tb, Tp⟩ := T
   obtain ⟨Ts', Tt', Tm', Tb', Tp'⟩ := T'
@@ -167,7 +168,7 @@ equal, `C1`'s shape valid and the sizes of at most `31` variables. -/
 def TreeUniqueKeyed : Prop :=
   ∀ (E : PermutationEdges KeccakState) (msg : Spec.Bytes) (T T' : Trace) (program : Spec.KeccakVm.Program),
     Bound E msg T → Bound E msg T' → T.shape.logMemory = T'.shape.logMemory →
-      T.shape.logBytecode = T'.shape.logBytecode → (c1Shape T.shape).Valid →
+      T.shape.logBytecode = T'.shape.logBytecode → ValidSize (c1Shape T.shape) →
         T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31 →
           SomeBad BindColl E ∨ betaPairs T program = betaPairs T' program
 

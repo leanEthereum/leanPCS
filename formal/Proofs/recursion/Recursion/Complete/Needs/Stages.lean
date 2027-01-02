@@ -18,7 +18,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open PcsUse (Always always_bind)
@@ -101,7 +101,7 @@ def kM (seed : Bytes) (wCom : WCom d b) : ExceptT NOut Rpm.Comp NOut := do
 /-- `W`'s commitment. -/
 def kW (seed : Bytes) : ExceptT NOut Rpm.Comp NOut := do
   let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d b).circuit.witnessShape
-    (stackOf (instOf d b).circuit.witnessShape.n (wWordsOf (instOf d b).circuit (wOf d b)))) (stopB d b .commit)
+    (stackOf (instOf d b).circuit.witnessShape (wWordsOf (instOf d b).circuit (wOf d b)))) (stopB d b .commit)
   kM d b seed wCom
 
 /-- **`after0` stage by stage.** -/

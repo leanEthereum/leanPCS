@@ -23,7 +23,8 @@ is read through its input and output positions (`InstIO`), D8t's and S32's alike
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Keccak Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2 Spec.Pi2.Compile Lay
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-! ## Keccak-f instances by their inputs and outputs -/
 

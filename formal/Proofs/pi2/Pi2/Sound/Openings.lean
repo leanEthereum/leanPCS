@@ -24,14 +24,14 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2
+open Spec LeanVM.Parameters Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
 open Security.Frame (recorded)
 open PcsUse (Always)
 
 /-- An honest commitment's log is its record. -/
-theorem always_recorded_honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (recorded (Security.Frame.honestCommitment shape words)) fun p ↦ p.1.2 = p.2 := by
+theorem always_recorded_honestCommitment (n : Nat) (words : Vector K (2 ^ n)) :
+    Always (recorded (Security.Frame.honestCommitment n words)) fun p ↦ p.1.2 = p.2 := by
   unfold Security.Frame.honestCommitment
   rw [PcsUse.recorded_recorded]
   exact PcsUse.always_map ((always_true _).mono fun _ _ ↦ rfl)

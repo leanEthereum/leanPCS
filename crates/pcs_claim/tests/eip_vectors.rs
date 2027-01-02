@@ -2,10 +2,10 @@
 //! Every test vector of the EIP draft's "Test Cases" (`eip-draft_leanPCS.md`): the Merkle tree's hash of two one-byte
 //! leaves, the claims' hashes, `pcs_statement` in both orders and its five `K` words, and the
 //! claims at `n = 7, 24, 32`. Our claim encoding is
-//! `lean_pcs_verifier`'s, which is the draft's (big-endian `c || b || a` elements).
+//! `lean_pcs`'s, which is the draft's (big-endian `c || b || a` elements).
 
 use evm_link::wire::{claim_hash, pcs_statement};
-use lean_pcs_verifier::shake256_320;
+use lean_pcs::shake256_320;
 use pcs_claim::element_bytes;
 use primitives::field::F192;
 

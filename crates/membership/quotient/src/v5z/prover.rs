@@ -166,7 +166,7 @@ pub struct Proved<T = Tables> {
 /// The membership prover's memory settings, process-wide (night `mmem2`, `docs/prover.md`), for a binary whose
 /// global allocator is `prover_alloc::ProverAlloc`: `prover_alloc`'s big-buffer arena off (this prover's peak is its
 /// live set: the arena lowers nothing here and costs +2–3% on AVX2; a binary may set it after, by
-/// `prover_alloc::set_arena`). The Merkle trees are `lean_pcs_prover`'s, their levels below 4 never stored.
+/// `prover_alloc::set_arena`). The Merkle trees are `lean_pcs`'s, their levels below 4 never stored.
 pub fn set_memory_defaults() {
     prover_alloc::set_arena(0);
 }
@@ -230,7 +230,7 @@ mod cheat {
 use super::tests::cheat;
 
 /// The parts `T`'s commitment encodes each coset of its codeword in, a coset's buffer a `T_PARTS`-th at once
-/// (`lean_pcs_prover`'s `CommitOptions::parts`, docs/prover.md). The same
+/// (`lean_pcs`'s `CommitOptions::parts`, docs/prover.md). The same
 /// commitment. Four on iOS, whose per-app memory limit counts every page touched (`mobile/ios`): `T`'s commitment then
 /// peaks 0.3 GiB lower, for +8% on the reduction (a GitHub M1 runner).
 const T_PARTS: usize = if cfg!(target_os = "ios") { 4 } else { 2 };

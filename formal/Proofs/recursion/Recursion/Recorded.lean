@@ -30,7 +30,8 @@ open Security
 
 namespace Recursion.Recorded
 
-open OracleComp Spec Spec.Field Spec.Keccak Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
+open OracleComp Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
+open LeanVM.Semantics (KeccakState)
 
 /-! ## The graph and the prefix through a monad morphism -/
 

@@ -41,8 +41,8 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds
-open LeanPcs (PermutationTranscript)
+open Spec LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
+open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 open PcsUse.Chain (ncard_mono ncard_or_le ncard_exists_mem_le)
 
@@ -72,7 +72,7 @@ theorem ncard_rootBad_le (H : RateEvals) (m : Spec.Bytes) :
   have hround : ∀ (x : Spec.Bytes) (k : ℕ), {a : RateAns |
       ∃ sh cm, S.commit k x = some (sh, cm) ∧ cm.root = a.digest}.ncard ≤ 2 ^ 768 := fun x k ↦ by
     rcases hc : S.commit k x with _ | ⟨sh, cm⟩
-    · have he : {a : RateAns | ∃ sh cm, (none : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment)) = some (sh, cm) ∧
+    · have he : {a : RateAns | ∃ sh cm, (none : Option (Nat × Spec.LeanPcs.Commitment)) = some (sh, cm) ∧
           cm.root = a.digest} = ∅ := Set.eq_empty_iff_forall_notMem.mpr fun a ⟨_, _, h, _⟩ ↦ by cases h
       rw [he, Set.ncard_empty]
       exact Nat.zero_le _
@@ -116,7 +116,7 @@ theorem ncard_allBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
 
 /-- **A transcript holds a chain lost at the start and won at the end**, read with the words extracted from a log of
 a prefix of it. -/
-def LostWonIn (T : LeanPcs.PermutationTranscript) : Prop :=
+def LostWonIn (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ (lab : Spec.Bytes) (msgs : List (Spec.Bytes × RateAns)) (s : St) (log : Rpm.Log) (tc : ℕ)
     (ws : List (Option Words)), ChainIn T lab msgs ∧ msgs.length ≤ S.rounds.length ∧ S.label lab = some s ∧
       LeanPcs.commitQueries log = T.take tc ∧ tc ≤ T.length ∧

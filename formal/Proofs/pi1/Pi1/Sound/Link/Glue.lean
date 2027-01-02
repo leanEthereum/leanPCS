@@ -18,7 +18,8 @@ The facts an instance of `Parts.link` reads off its hypotheses:
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code PcsUse.Rate
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code PcsUse.Rate
+open Spec.LeanPcs (ValidSize)
 
 theorem doneFits_iff : ∀ (rs : List RoundSpec) (done : Done),
     DoneFits rs done ↔ done.length = rs.length ∧ ∀ k (hk : k < done.length) (hk' : k < rs.length),
@@ -68,12 +69,12 @@ theorem doneFits_of (L : Layout) (rounds : List RoundSpec) (hfit : L.Fits rounds
 
 /-- **An extracted claim of `claimOf`** holds of the words leanPCS's extractor reads under the root and answer it
 names, at a valid shape. -/
-theorem claimExtracted_claimOf {log : Security.Rpm.Log} {root : Bytes} {pt : List E} {v : E}
-    (hv : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
+theorem claimExtracted_claimOf {log : Rpm.Log} {root : Bytes} {pt : List E} {v : E}
+    (hv : ValidSize pt.length)
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf root pt v)) :
-    ∃ words, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ log =
-      some words ∧ (⟨⟨pt.toArray, rfl⟩, v⟩ : Spec.LeanPcs.PcsClaim pt.length).Holds words :=
-  h _ (PcsUse.decodeClaim_claimBytes hv _ _)
+    ∃ words, LeanPcs.pcsExtractor pt.length ⟨Spec.LeanPcs.digestOfBytes root⟩ log =
+      some words ∧ (⟨⟨Spec.LeanPcs.digestOfBytes root⟩, pt, v⟩ : Spec.LeanPcs.Claim).Holds words :=
+  h _ (_root_.LeanPcs.Claim.decode_encode _ hv)
 
 /-- **A round's root read off a whole chunk is the commitment the chunk names**: its root's two halves written back
 are the chunk's root bytes, the root the chunk's last 40 bytes. -/

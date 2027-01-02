@@ -29,7 +29,7 @@ bytecode's final counts.
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field Spec.LeanIsa Spec.KeccakVm
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec.KeccakVm
 
 /-- **The placed trace** (the Rust's `Trace`, `placed`): the shape (its row counts the execution's), each table's
 columns (opcode order, column order of `KeccakVm.tables`) as `2^height` values in the verifier's row order, the
@@ -178,7 +178,7 @@ def paddingValue (t c : Nat) : K :=
   else
     let name := table.columns.getD c ""
     if t = opSha3 ∧ name.startsWith "out_" then
-      K.ofLane (Keccak.F1600.lane (sha3Step (Vector.replicate 25 0)) ((name.drop 4).toString.toNat?.getD 0))
+      K.ofLane (LeanVM.Semantics.Keccak.lane (sha3Step (Vector.replicate 25 0)) ((name.drop 4).toString.toNat?.getD 0))
     else 0
 
 /-- **A placed table** of `2^r` rows from its active rows: column by column. -/

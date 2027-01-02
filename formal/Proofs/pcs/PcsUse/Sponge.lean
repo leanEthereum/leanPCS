@@ -9,7 +9,7 @@ public import PcsUse.Run
 `PcsUse.fresh_le` reads the hash answers a transcript holds (`answersOf`,
 `LeanPcs.pcsEvaluations`: the messages whose whole sponge path the transcript holds as a chain of
 fresh forward queries from the initial state). A hash computed inside the game over the model's `π`
-(`LeanPcs.pcsHashWith Security.Rpm.queryPermutation x`, so SHAKE256-320 and the chain's hash) puts its sponge run
+(`LeanPcs.pcsHashWith Rpm.queryPermutation x`, so SHAKE256-320 and the chain's hash) puts its sponge run
 in the transcript (`always_recorded_pcsHashWith`); the run is a chain of the replay, and its result
 the transcript's answer at `x` (`mem_pcsEvaluations_of_run`, `answersOf_of_run`), unless a fresh
 answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier edge's, or its query's
@@ -39,9 +39,9 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Protocol
 open Security.Frame (recorded)
 
 /-! ## Capacity freshness -/
@@ -281,15 +281,15 @@ theorem mem_simEvals_of_run {L : SimLog} (h : CapFree L) {m : Bytes} {t : SpSt}
 
 /-- **A forward query of the transcript and its answer**, on states with a digest part of 40
 bytes. -/
-def FwdIn (T : PermutationTranscript) (p : SpSt × SpSt) : Prop :=
+def FwdIn (T : LeanVM.PermutationTranscript) (p : SpSt × SpSt) : Prop :=
   (Common.PermutationQuery.forward p.1, p.2) ∈ T.map pcsKit.entryTo
 
 /-- **A bad step of the transcript**: its replay is not capacity-fresh. -/
-def CapBad (T : PermutationTranscript) : Prop := ¬ CapFree (T.map pcsKit.entryTo)
+def CapBad (T : LeanVM.PermutationTranscript) : Prop := ¬ CapFree (T.map pcsKit.entryTo)
 
 /-- **A sponge run of a message's padding in a transcript is an evaluation of it**, unless the
 transcript has a bad step. -/
-theorem mem_pcsEvaluations_of_run {T : PermutationTranscript} (h : ¬ CapBad T) {m : Bytes}
+theorem mem_pcsEvaluations_of_run {T : LeanVM.PermutationTranscript} (h : ¬ CapBad T) {m : Bytes}
     {t : SpSt} (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad m) t) :
     (m, pcsKit.digest.symm t.1.1) ∈ pcsEvaluations T := by
   rw [pcsEvaluations_eq]
@@ -306,7 +306,7 @@ theorem simEvals_replayStep_le (σ : SimSt) (e : SpQuery × SpSt) :
   omega
 
 /-- **Without a changed answer, an evaluation of the transcript is its answer.** -/
-theorem answersOf_of_mem {Bad : BadSet} {T : PermutationTranscript} (hT : ¬ FreshBad Bad T)
+theorem answersOf_of_mem {Bad : BadSet} {T : LeanVM.PermutationTranscript} (hT : ¬ FreshBad Bad T)
     {m : Bytes} {d : Digest320} (hm : (m, d) ∈ pcsEvaluations T) : answersOf T m = some d := by
   suffices h : ∀ n, n ≤ T.length → (m, d) ∈ pcsEvaluations (T.take n) →
       ∃ k, answersOf (T.take k) m = some d by
@@ -345,14 +345,14 @@ theorem answersOf_of_mem {Bad : BadSet} {T : PermutationTranscript} (hT : ¬ Fre
 
 /-- **A sponge run of a message's padding in a transcript is its answer**, unless the transcript
 has a bad step or a changed answer. -/
-theorem answersOf_of_run {Bad : BadSet} {T : PermutationTranscript} (hcap : ¬ CapBad T)
+theorem answersOf_of_run {Bad : BadSet} {T : LeanVM.PermutationTranscript} (hcap : ¬ CapBad T)
     (hT : ¬ FreshBad Bad T) {m : Bytes} {t : SpSt}
     (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad m) t) :
     answersOf T m = some (pcsKit.digest.symm t.1.1) :=
   answersOf_of_mem hT (mem_pcsEvaluations_of_run hcap hrun)
 
 /-- More queries, more runs. -/
-theorem FwdIn.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {p : SpSt × SpSt}
+theorem FwdIn.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {p : SpSt × SpSt}
     (hp : FwdIn T p) : FwdIn T' p := by
   obtain ⟨e, he, hep⟩ := List.mem_map.mp hp
   exact List.mem_map.mpr ⟨e, h e he, hep⟩
@@ -490,7 +490,7 @@ theorem always_recorded_absorbAll :
     intro a
     refine always_map ((always_recorded_absorbAll bs (pcsKit.state a)).mono fun p hp ↦ ?_)
     refine RunIn.cons s B bs (pcsKit.state a) p.1 ?_ (hp.mono fun q hq ↦ ?_)
-    · simp [FwdIn, commitQueries, SpongeKit.entryTo, mapQ]
+    · simp [FwdIn, commitQueries, SpongeKit.entryTo, LeanVM.RpmVcv.mapQ]
     · simp only [FwdIn, commitQueries, List.singleton_append, List.filterMap_cons] at hq ⊢
       exact List.mem_cons_of_mem _ hq
 
@@ -674,7 +674,7 @@ theorem prEvent_simRun_capStep_le {α : Type}
     obtain ⟨hQ, hk⟩ := hA
     rw [simRun_query_bind]
     refine (prEvent_bind_le_prEvent_add_of_support _ _
-      (fun v ↦ CapStep s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
+      (fun v ↦ CapStep s.1.1 (LeanVM.RpmVcv.mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
         (((2 * N : ℕ) : ℝ≥0∞) / 2 ^ 512)) fun v hv hnot ↦ ?_).trans ?_
     · have hs' := simInv_step hs _ hv
       refine (prEvent_mono_of_support _ _ _ fun w hw hbad ↦ ?_).trans
@@ -686,7 +686,7 @@ theorem prEvent_simRun_capStep_le {α : Type}
         have := length_edges_replay s.1.2
         rw [← hs.1] at this
         omega
-      have h1 := (prEvent_capStep_le (mapQ pcsKit.state q) s.1.1 s.2 hF).trans
+      have h1 := (prEvent_capStep_le (LeanVM.RpmVcv.mapQ pcsKit.state q) s.1.1 s.2 hF).trans
         (ENNReal.div_le_div_right (Nat.cast_le.mpr hlen) _)
       calc _ ≤ ((2 * N : ℕ) : ℝ≥0∞) / 2 ^ 512 +
             ((Q - 1 : ℕ) : ℝ≥0∞) * (((2 * N : ℕ) : ℝ≥0∞) / 2 ^ 512) := add_le_add h1 le_rfl
@@ -718,22 +718,22 @@ theorem prEvent_simRun_capBad_le {α : Type}
       (fun x hx ↦ by simp at hx) (by simp))
 
 /-- **A deterministic adversary of at most `Q` queries makes a capacity-bad transcript with
-probability at most `Q · 2Q / 2^512 + rpmError Q`.** -/
+probability at most `Q · 2Q / 2^512 + LeanVM.rpmError Q`.** -/
 theorem prEvent_detRun_capBad_le {α : Type}
     {A : OracleComp (Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
     (hA : A.IsTotalQueryBound Q) :
-    Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[CapBad p.2.2] ≤
-      Q * (((2 * Q : ℕ) : ℝ≥0∞) / 2 ^ 512) + rpmError Q := by
+    Pr{let p ← (simulateQ LeanVM.RpmVcv.loggedPermDet A).run ([], [])}[CapBad p.2.2] ≤
+      Q * (((2 * Q : ℕ) : ℝ≥0∞) / 2 ^ 512) + LeanVM.rpmError Q := by
   have hA' : ((simulateQ recordPerm A).run []).IsTotalQueryBound Q := by
     have h := isTotalQueryBound_recordPerm (fun a ↦ (pure a : OracleComp PermSpec α)) A [] Q
       (by simpa using hA)
     rw [← isTotalQueryBound_map_iff _ Prod.fst]
     simpa [map_eq_bind_pure_comp] using h
   have e : pcsDetRun ((simulateQ recordPerm A).run []) noPost =
-      (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ loggedPermDet A).run ([], []) := by
+      (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ LeanVM.RpmVcv.loggedPermDet A).run ([], []) := by
     rw [pcsDetRun, loggedPermDet_recordPerm A [] []]
     simp [noPost]
-  have h1 : Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[CapBad p.2.2] =
+  have h1 : Pr{let p ← (simulateQ LeanVM.RpmVcv.loggedPermDet A).run ([], [])}[CapBad p.2.2] =
       Pr{let z ← pcsDetRun ((simulateQ recordPerm A).run []) noPost}[CapBad z.1.2] := by
     rw [e, prEvent_map]
   have h2 := pcsKit.detRun_le_romGame pcsKit_laws ((simulateQ recordPerm A).run []) noPost
@@ -745,9 +745,9 @@ theorem prEvent_detRun_capBad_le {α : Type}
 /-- The bound `Q · 2Q / 2^512 + Q² / 2^508` of `Rat`, read in `ℝ≥0∞`. -/
 theorem ofReal_capBound (Q : ℕ) :
     ENNReal.ofReal ((((Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508 : ℚ)) : ℝ) =
-      Q * (((2 * Q : ℕ) : ℝ≥0∞) / 2 ^ 512) + rpmError Q := by
+      Q * (((2 * Q : ℕ) : ℝ≥0∞) / 2 ^ 512) + LeanVM.rpmError Q := by
   rw [Rpm.ofReal_ratCast_add (by positivity) (by positivity), Rpm.ofReal_ratCast_div_two_pow,
-    Rpm.ofReal_ratCast_div_two_pow, rpmError]
+    Rpm.ofReal_ratCast_div_two_pow, LeanVM.rpmError]
   have hm : ENNReal.ofReal (((Q : ℚ) * ((2 * Q : ℕ) : ℚ) : ℚ) : ℝ) =
       (Q : ℝ≥0∞) * ((2 * Q : ℕ) : ℝ≥0∞) := by
     rw [← Nat.cast_mul, Rpm.ofReal_ratCast_natCast, Nat.cast_mul]
@@ -766,17 +766,17 @@ theorem capBad_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
       (Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508 := by
   rw [Rpm.Pr_run_le_iff _ _ (by positivity), ofReal_capBound]
   have h1 : Rpm.toOracleComp (recorded G) =
-      (fun p ↦ (p.1, transcriptOfVcv p.2)) <$>
+      (fun p ↦ (p.1, LeanVM.transcriptOfVcv p.2)) <$>
         (simulateQ Common.loggedOracles (Rpm.toOracleComp G)).run [] :=
-    toOracleComp_run_interp_recordQuery G [] [] rfl
+    LeanVM.toOracleComp_run_interp_recordQuery G [] [] rfl
   have hl := congrArg (fun X ↦ Pr{let w ← X}[CapBad w.2.2])
-    (logged_run (Rpm.toOracleComp G) [] [])
-  simp only [prEvent_map, permutationQueriesVcv_nil] at hl
+    (LeanVM.logged_run (Rpm.toOracleComp G) [] [])
+  simp only [prEvent_map, LeanVM.permutationQueriesVcv_nil] at hl
   rw [h1, Common.runWithRandomPermutation_map, prEvent_map, Common.runWithRandomPermutation,
     StateT.run'_eq, prEvent_map]
   simp only [commitQueries_transcriptOfVcv]
   rw [hl]
-  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ pure p) (fun y ↦ CapBad y.2.2)
+  obtain ⟨A, hA, hle⟩ := LeanVM.RpmVcv.exists_det_rpm (fun p ↦ pure p) (fun y ↦ CapBad y.2.2)
     ((Rpm.queryCostAtMost_permutationCallCost_iff G Q).1 hG)
   simp only [bind_pure] at hle
   exact hle.trans (prEvent_detRun_capBad_le hA)
@@ -789,7 +789,7 @@ theorem pcsEvaluations_nil : pcsEvaluations [] = [] := by
   exact length_simPaths_init
 
 /-- **Two messages of one step**: a step gives at most one message its first answer. -/
-theorem eq_of_born_same {T : PermutationTranscript} {k : ℕ} (hk : k < T.length) {m m' : Bytes}
+theorem eq_of_born_same {T : LeanVM.PermutationTranscript} {k : ℕ} (hk : k < T.length) {m m' : Bytes}
     (hm : answersOf (T.take k) m = none) (hm1 : answersOf (T.take (k + 1)) m ≠ none)
     (hm' : answersOf (T.take k) m' = none) (hm1' : answersOf (T.take (k + 1)) m' ≠ none) :
     m = m' := by
@@ -812,7 +812,7 @@ theorem eq_of_born_same {T : PermutationTranscript} {k : ℕ} (hk : k < T.length
   · simp at hl1
 
 /-- The step at which a message answered at the end gets its first answer. -/
-theorem exists_birth_nil {T : PermutationTranscript} {m : Bytes} (h : answersOf T m ≠ none) :
+theorem exists_birth_nil {T : LeanVM.PermutationTranscript} {m : Bytes} (h : answersOf T m ≠ none) :
     ∃ k, k < T.length ∧ answersOf (T.take k) m = none ∧ answersOf (T.take (k + 1)) m ≠ none := by
   obtain ⟨k, -, hk⟩ := exists_birth (t := 0) (Nat.zero_le _)
     (by rw [List.take_zero, answersOf, pcsEvaluations_nil]; rfl) h
@@ -825,7 +825,7 @@ def collisionBad {α : Type} (P : Bytes → Prop) (f : Digest320 → α) : BadSe
 
 /-- **Without a new answer in a collision's bad set or a changed answer, two evaluations of a transcript of messages
 with `P`, with one image by `f`, are of one message.** -/
-theorem collision_inj {α : Type} {P : Bytes → Prop} {f : Digest320 → α} {T : PermutationTranscript}
+theorem collision_inj {α : Type} {P : Bytes → Prop} {f : Digest320 → α} {T : LeanVM.PermutationTranscript}
     (hT : ¬ FreshBad (collisionBad P f) T) {m m' : Bytes} {d d' : Digest320} (hm : (m, d) ∈ pcsEvaluations T)
     (hm' : (m', d') ∈ pcsEvaluations T) (hk : P m) (hk' : P m') (hdd : f d = f d') : m = m' := by
   by_contra hne
@@ -884,7 +884,7 @@ theorem shakeCollision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
 
 /-- **SHAKE256-320 computed twice in a game, with one result, is computed on one input**, unless the transcript has a
 bad step, a new SHAKE256-320 answer equal to an earlier one, or a changed answer. -/
-theorem shake_eq_of_runs {T : PermutationTranscript} (hcap : ¬ CapBad T)
+theorem shake_eq_of_runs {T : LeanVM.PermutationTranscript} (hcap : ¬ CapBad T)
     (hT : ¬ FreshBad shakeBad T) {x x' : Bytes} {t t' : SpSt}
     (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t)
     (hrun' : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x' ++ [shakeTag])) t')

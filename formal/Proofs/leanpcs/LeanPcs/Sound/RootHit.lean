@@ -22,11 +22,11 @@ outputs, the length `k` of the log at the commitment and the final log.
 
 /- The enumerations of the digests and of the states must never be unfolded by unification. -/
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest
-  LeanPcs.Protocol.Compile.instFintypeKState instFintypeVector
+  LeanVM.Protocol.Compile.instFintypeKState instFintypeVector
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open LeanPcs.Protocol.Compile
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal

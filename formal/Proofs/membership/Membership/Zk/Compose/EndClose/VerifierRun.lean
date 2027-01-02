@@ -24,8 +24,11 @@ coordinate (`chainTwoCalls_le`).
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs hiding Statement
 open LeanPcs.Zk (EdgesLe FreshAt KeysWithin block320 prEvent_cap_eq simKey LSpec LazyCommitted RomCache RomSim Sized
     callCost chain
     forwardLookup_cons_of_ne forwardLookup_cons_self lazyImpl natCast_div_two_pow
@@ -366,12 +369,12 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
       Pr{let z ← runS (((⟨st, []⟩ : Chain).absorb (Spec.LeanPcs.digestBytes C.commitment.root)).sampleWith
           lazyOps.perm >>= fun sc ↦ K' (some C) sc) σ' c'}[
         Ev z.1.1] ≤ ε) :
-    Pr{let z ← runS (lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate m >>=
+    Pr{let z ← runS (lazyCommit lazyOps (fakePick tZkLayout tDataVars) m >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorb
           (Spec.LeanPcs.digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).sampleWith
               envOps.perm) >>=
           fun sc ↦ K' made sc) σ c}[Ev z.1.1] ≤
-      commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) N + ε := by
+      commitBoundF (tDataVars - 4 + logInvRate) N + ε := by
   rw [runS_bind]
   refine (prEvent_bind_le_prEvent_add _ _ (fun w ↦ ¬ ((∃ C, w.1.1 = some C ∧
       ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)) ∧ SimOk w.1.2 w.2 ∧
@@ -414,7 +417,7 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
     Pr{let z ← runS (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
       ¬ IsConst z.1.1.g ∧ z.1.1.m.alpha ∉ Membership.Completeness.alphaBadC ∧
         ¬ Membership.Completeness.SBad z.1.1.m.alpha z.1.1.m.s ∧ z.1.1.r = none] ≤
-      commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
+      commitBoundF (tDataVars - 4 + logInvRate) (sCalls Q) +
         (((sCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
           (1 / 2 ^ 512 + ((3 * (sCalls Q + 2 ^ 33 + 1) + 2 : ℕ) : ℝ≥0∞) / 2 ^ 320 +
             (((sCalls Q + 2 ^ 33 + 3 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 192))) := by
@@ -465,7 +468,7 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
 set_option exponentiation.threshold 600 in
 /-- **The verifier's bound in closed form**: within `halfError Q`. -/
 theorem tBound_le (Q : Nat) :
-    commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
+    commitBoundF (tDataVars - 4 + logInvRate) (sCalls Q) +
         (((sCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
           (1 / 2 ^ 512 + ((3 * (sCalls Q + 2 ^ 33 + 1) + 2 : ℕ) : ℝ≥0∞) / 2 ^ 320 +
             (((sCalls Q + 2 ^ 33 + 3 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 192))) ≤ ENNReal.ofReal (halfError Q) := by

@@ -34,7 +34,7 @@ attribute [local irreducible] Spec.Pi1.record
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
@@ -301,12 +301,12 @@ theorem setup_cost (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F) 
     (program : Spec.KeccakVm.Program) :
     (setup d program).QueryCostAtMost Rpm.permutationCallCost (commitMax + commitMax) := by
   unfold setup
-  refine cost_bind (honestCommitment_costM (pi1SetupShape_valid d hdd) rfl _) fun r ↦ ?_
+  refine cost_bind (honestCommitment_costM (pi1SetupShape_valid d hdd) _) fun r ↦ ?_
   match r with
   | (none, _) => exact trivial
   | (some pi1, l1) =>
     rw [← Nat.add_zero commitMax]
-    exact cost_bind (honestCommitment_costM (pi2Shapes_valid (hd.facts d hdd ⟨pi1, default, []⟩)).2.2 rfl
+    exact cost_bind (honestCommitment_costM (pi2Shapes_valid (hd.facts d hdd ⟨pi1, default, []⟩)).2.2
       (Spec.Pi2.setupWords (circuitAt d pi1))) fun _ ↦ trivial
 
 /-- **Before π2's prover**, at most `2^31 + Q + 2^34` calls. -/

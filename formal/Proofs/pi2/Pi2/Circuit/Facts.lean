@@ -19,7 +19,8 @@ On any witness satisfying the compiled circuit `Spec.Pi2.compileLayout rows grap
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Keccak Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 variable {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K}
 

@@ -23,8 +23,8 @@ open LeanPcs Security
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Spec.LeanIsa Spec.Keccak
-open Spec.Field Spec Spec.Pi1 Security.Pi1 LeanPcs.Field
+open OracleComp OracleSpec LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.KeccakHash Spec
+  Spec.Pi1 Security.Pi1 LeanPcs.Field
 open PcsUse.Honest (FComp FQuery fixedH evalAt embed fwdF evalAt_bind evalAt_fwdF embed_pure embed_bind)
 
 /-! ## Forward inputs -/

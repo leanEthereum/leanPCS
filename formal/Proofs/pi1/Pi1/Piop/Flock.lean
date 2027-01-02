@@ -19,7 +19,7 @@ sizes `dBound3K κ`, given the structured terminal (`TerminalSpecK F`); round `j
 namespace Pi1.Piop
 
 open Pi1.Rounds hiding rd
-open Spec.Field LeanPcs.Protocol Finset Pi1.Flock Pi1.Flock.Keccak
+open LeanVM.Parameters LeanPcs.Protocol Finset Pi1.Flock Pi1.Flock.Keccak LeanVM.Protocol
 open scoped ENNReal
 
 /-- **Flock's front on the Keccak-f block, round by round.** -/

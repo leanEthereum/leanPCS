@@ -13,7 +13,7 @@ public import Spec.Membership.Circuit
 public import Fast.Keccak
 public import Spec.Bytes
 public import Base.Chi.Protocol
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Base.Chi.Cantor
 public import Spec.Membership.Prover
 public import LeanPcs.Zk.Alg.Layout
@@ -40,14 +40,14 @@ public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
 public import Security.Membership
-public import LeanPcs.Common.Probability
+public import Common.Probability
 public import LeanPcs.Complete.ExpTools
 public import Base.Evm.Words
 public import LeanPcs.Complete.Deterministic
 public import Base.Keccak.Bytes
 public import LeanPcs.OpenPruned
 public import LeanPcs.Natural
-public import LeanPcs.Common.MonadMorphism
+public import Common.MonadMorphism
 import Base.Facts
 
 /-!
@@ -59,7 +59,7 @@ the model by `embed`) run against the lazily sampled permutation is its run at a
 edges (`evalAt`, **`bridge`**); staged games in `ExceptT`, each stop named: `someOr`, `AlwaysE` (every stop satisfies a
 predicate), `AlwaysR` (with the transcript), `AlwaysOk`, the costs `CostE`, the merge `mergeE`; a game's probability
 compared step by step on the lazy permutation (`Pr_runFrom_bind_mono_always`); the honest frame's facts
-(`wellFormed_claimBytes`, `pcsStatement_length`, `toPoint_eq`).
+(`wellFormed_encode`, `pcsStatement_length`, `toPoint_eq`).
 -/
 
 @[expose] public section
@@ -71,7 +71,11 @@ namespace PcsUse.Honest
 /-! ## Through a monad morphism -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
+  LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
   (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
@@ -90,20 +94,20 @@ theorem forIn_natural {α β : Type} (f : α → β → m (ForInStep β)) :
     | yield b' => exact forIn_natural f l b'
 
 /-- **leanPCS's verifier on bytes.** -/
-theorem verifyBytesWith_natural (logInvRate : ℕ) (bytes proof : Bytes) :
-    φ (Spec.LeanPcs.verifyBytesWith π logInvRate bytes proof) =
-      Spec.LeanPcs.verifyBytesWith (fun y ↦ φ (π y)) logInvRate bytes proof := by
+theorem verifyBytesWith_natural (bytes proof : Bytes) :
+    φ (Spec.LeanPcs.verifyBytesWith π bytes proof) =
+      Spec.LeanPcs.verifyBytesWith (fun y ↦ φ (π y)) bytes proof := by
   unfold Spec.LeanPcs.verifyBytesWith
   split
   · exact hpure _
-  · exact LeanPcs.Natural.verifyWith_natural φ hpure hbind π _ _ _ _
+  · simp only [hbind, hpure, LeanPcs.Natural.verifyReadWith_natural φ hpure hbind]
 
 /-- **What the block proves.** -/
 theorem blockProvesWith_natural (pcsStatementOf : List Bytes → m Bytes) (statement : Bytes)
     (openings : List (Bytes × Bytes)) :
     φ (Frame.blockProvesWith π pcsStatementOf statement openings) =
       Frame.blockProvesWith (fun y ↦ φ (π y)) (fun c ↦ φ (pcsStatementOf c)) statement openings := by
-  simp only [Frame.blockProvesWith, hbind, hpure, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind,
+  simp only [Frame.blockProvesWith, hbind, hpure, HashSig.OverPermutation.mapM_natural φ hpure hbind,
     verifyBytesWith_natural φ hpure hbind]
 
 end
@@ -111,15 +115,19 @@ end
 /-! ## The honest frame -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
+  LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 /-- `pcs_statement` is `40` bytes. -/
 theorem pcsStatement_length (g : KeccakState → KeccakState) (claims : List Bytes) :
     (Id.run (Frame.pcsStatementWith (m := Id) g claims)).length = 40 := by
   simp [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.h40With, LeanPcs.digestBytes_length]
 
 /-- An honest commitment holds the words it was given. -/
-theorem commit_words_id (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    {c : Spec.LeanPcs.Prover.Committed shape} (h : Spec.LeanPcs.Prover.commit (M := Id) g shape w = some c) : c.words =
+theorem commit_words_id (g : KeccakState → KeccakState) {n : Nat} {w : Vector K (2 ^ n)}
+    {c : Spec.LeanPcs.Prover.Committed n} (h : Spec.LeanPcs.Prover.commit (M := Id) g n w = some c) : c.words =
       w := by
   unfold Spec.LeanPcs.Prover.commit at h
   split at h
@@ -133,21 +141,22 @@ theorem toPoint_eq (point : List E) : toPoint point.length point = ⟨point.toAr
   intro i hi
   simp [toPoint]
 
-/-- **A claim's bytes at a valid shape are well-formed.** -/
-theorem wellFormed_claimBytes {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Commitment)
-    (cl : Spec.LeanPcs.PcsClaim shape.n) : Frame.wellFormed (Spec.LeanPcs.claimBytes shape c cl) = true := by
-  obtain ⟨n, r⟩ := shape
+/-- **A claim's bytes at a valid size are well-formed.** -/
+theorem wellFormed_encode {claim : LeanPcs.Claim} (hv : ValidSize claim.point.length) :
+    Frame.wellFormed claim.encode = true := by
+  obtain ⟨n, hn'⟩ : ∃ n, claim.point.length = n := ⟨_, rfl⟩
+  rw [hn'] at hv
   have hn : n.toUInt8.toNat = n := by
-    have : n ≤ 32 := hv.2.1
+    have : n ≤ 32 := hv.2
     interval_cases n <;> rfl
   have h16 : 16 ≤ n := hv.1
-  have h32 : n ≤ 32 := hv.2.1
-  simp only [Spec.LeanPcs.claimBytes, Spec.LeanPcs.Commitment.bytes, List.cons_append, List.nil_append,
+  have h32 : n ≤ 32 := hv.2
+  simp only [LeanPcs.Claim.encode, hn', List.cons_append, List.nil_append,
     Frame.wellFormed,
     hn, LeanPcs.digestBytes_length, Frame.claimLen, Frame.rootLen, Frame.elementLen,
     List.length_cons, List.length_append, List.length_flatMap, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
   refine ⟨⟨⟨rfl, by omega⟩, by unfold Frame.maxPcsVariables; omega⟩, ?_⟩
-  simp [LeanPcs.length_elementBytes]
+  simp [LeanPcs.length_elementBytes, hn']
   ring
 
 end
@@ -155,7 +164,10 @@ end
 /-! ## Runs at a function -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 section Pure
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (g : KeccakState → KeccakState)
 /-- `Id` into `m`. -/
@@ -171,10 +183,10 @@ theorem liftId_bind {α β : Type} (x : Id α) (f : α → Id β) :
   simp [liftId]
 
 /-- With a pure permutation `g`, `commit` in any lawful monad is `pure` of its run in `Id`. -/
-theorem commit_pure (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
-    Spec.LeanPcs.Prover.commit (M := m) (fun x ↦ pure (g x)) shape w =
-      pure (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape w)) :=
-  (LeanPcs.Natural.commit_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g shape w).symm
+theorem commit_pure (n : Nat) (w : Vector K (2 ^ n)) :
+    Spec.LeanPcs.Prover.commit (M := m) (fun x ↦ pure (g x)) n w =
+      pure (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g n w)) :=
+  (LeanPcs.Natural.commit_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g n w).symm
 
 end Pure
 section Walk
@@ -185,7 +197,10 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 /-- A query of a computation with no inverse call: a coin of `n`, or `π x`. -/
 inductive FQuery where
   | coin (n : ℕ)
@@ -312,7 +327,10 @@ end
 /-! ## Embedded computations -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 section Natural
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -348,7 +366,10 @@ end
 /-! ## Staged runs -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 section Stages
 variable {m : Type → Type} [Monad m]
 
@@ -428,7 +449,10 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Always)
 /-- **A computation whose every path ends in `P`** is a computation of `{a // P a}`. -/
 theorem exists_subtype_of_always {α : Type} {P : α → Prop} :
@@ -492,7 +516,12 @@ end
 /-! ## Costs and refusals -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol Spec
+  LeanVM.Protocol
+  LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
@@ -599,24 +628,29 @@ end
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol Spec
+  LeanVM.Protocol
+  LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Always)
 open Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 section AlwaysR
 variable {ε α β : Type}
 /-- **Every recorded path of a staged computation ends in `P`** of its result and its log's transcript. -/
-def AlwaysR (x : ExceptT ε Rpm.Comp α) (P : Except ε α → LeanPcs.PermutationTranscript → Prop) : Prop :=
+def AlwaysR (x : ExceptT ε Rpm.Comp α) (P : Except ε α → LeanVM.PermutationTranscript → Prop) : Prop :=
   Always (recorded x.run) fun p ↦ P p.1 (LeanPcs.commitQueries p.2)
 
-theorem AlwaysR.mono {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → LeanPcs.PermutationTranscript → Prop}
+theorem AlwaysR.mono {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → LeanVM.PermutationTranscript → Prop}
     (h : AlwaysR x P) (hPQ : ∀ r T, P r T → Q r T) : AlwaysR x Q :=
   Always.mono (fun _ hp ↦ hPQ _ _ hp) h
 
 /-- `AlwaysR` composes through `bind`, the transcripts appended. -/
 theorem alwaysR_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β}
-    {P : Except ε α → LeanPcs.PermutationTranscript → Prop} {Q : Except ε β → LeanPcs.PermutationTranscript → Prop}
+    {P : Except ε α → LeanVM.PermutationTranscript → Prop} {Q : Except ε β → LeanVM.PermutationTranscript → Prop}
     (hx : AlwaysR x P) (herr : ∀ e T, P (.error e) T → Q (.error e) T)
     (hf : ∀ a T, P (.ok a) T → AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) : AlwaysR (x >>= f) Q := by
   unfold AlwaysR
@@ -632,7 +666,7 @@ theorem alwaysR_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Com
     rw [PcsUse.commitQueries_append]
     exact hp'
 
-theorem alwaysR_lift (c : Rpm.Comp α) {P : Except ε α → LeanPcs.PermutationTranscript → Prop}
+theorem alwaysR_lift (c : Rpm.Comp α) {P : Except ε α → LeanVM.PermutationTranscript → Prop}
     (h : Always (recorded c) fun p ↦ P (.ok p.1) (LeanPcs.commitQueries p.2)) :
     AlwaysR (monadLift c : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysR
@@ -640,8 +674,8 @@ theorem alwaysR_lift (c : Rpm.Comp α) {P : Except ε α → LeanPcs.Permutation
   exact PcsUse.always_map h
 
 /-- A lifted computation, then a staged one. -/
-theorem alwaysR_lift_bind (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} {R : α → LeanPcs.PermutationTranscript → Prop}
-    {Q : Except ε β → LeanPcs.PermutationTranscript → Prop}
+theorem alwaysR_lift_bind (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} {R : α → LeanVM.PermutationTranscript → Prop}
+    {Q : Except ε β → LeanVM.PermutationTranscript → Prop}
     (h : Always (recorded c) fun p ↦ R p.1 (LeanPcs.commitQueries p.2))
     (hf : ∀ a T, R a T → AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) :
     AlwaysR ((monadLift c : ExceptT ε Rpm.Comp α) >>= f) Q :=
@@ -650,14 +684,14 @@ theorem alwaysR_lift_bind (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} 
     fun a T ⟨a', ha, hR⟩ ↦ (by cases ha; exact hf a T hR)
 
 /-- `pure a` is `AlwaysR` when `P` holds of `a` with the empty transcript. -/
-theorem alwaysR_pure (a : α) {P : Except ε α → LeanPcs.PermutationTranscript → Prop} (h : P (.ok a) []) :
+theorem alwaysR_pure (a : α) {P : Except ε α → LeanVM.PermutationTranscript → Prop} (h : P (.ok a) []) :
     AlwaysR (pure a : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysR
   rw [ExceptT.run_pure]
   exact h
 
 /-- `throw e` is `AlwaysR` when `P` holds of `e` with the empty transcript. -/
-theorem alwaysR_throw (e : ε) {P : Except ε α → LeanPcs.PermutationTranscript → Prop} (h : P (.error e) []) :
+theorem alwaysR_throw (e : ε) {P : Except ε α → LeanVM.PermutationTranscript → Prop} (h : P (.error e) []) :
     AlwaysR (throw e : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysR
   rw [ExceptT.run_throw]
@@ -672,10 +706,13 @@ end
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 /-- A commitment at a valid shape is always `some`. -/
-theorem always_commit_some {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
-    PcsUse.Always (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape w) fun o ↦ o.isSome := by
+theorem always_commit_some {n : Nat} (hv : ValidSize n) (w : Vector K (2 ^ n)) :
+    PcsUse.Always (Spec.LeanPcs.Prover.commit Rpm.queryPermutation n w) fun o ↦ o.isSome := by
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hv
   unfold Spec.LeanPcs.Prover.commit
   rw [hl]
@@ -695,7 +732,10 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec LeanPcs.Field
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 /-- `evalAt g` of `pure` is `pure`. -/
 theorem evalAt_morphism_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
     evalAt g (pure a : FComp α) = pure a := rfl

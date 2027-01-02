@@ -16,7 +16,7 @@ interest among them) and on an honest plain proof's stream on a `2^14`-row circu
 count and fails if any line disagrees, or if there is none.
 -/
 
-open Spec Spec.Membership Spec.Field Spec.Plain
+open Spec Spec.Membership LeanVM.Parameters Spec.Plain
 
 namespace PlainDifferential
 

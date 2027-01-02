@@ -24,9 +24,9 @@ namespace Membership.Soundness
 open PcsUse.Chain (Born born_mem not_bad_of_born freshBad_mono)
 open PcsUse.TranscriptChain (stateBad)
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 
 /-! ## Off the bad answers -/
@@ -34,7 +34,7 @@ open Spec.LeanPcs (Digest320)
 section Bad
 
 variable {kit : ChainKit} {bad₁ : Statement → kit.WWords → E → Prop}
-  {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop} {T : LeanPcs.PermutationTranscript}
+  {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop} {T : LeanVM.PermutationTranscript}
   (hf : ¬ FreshBad (allBad kit bad₁ bad₂) T)
 include hf
 
@@ -64,10 +64,10 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
 /-- **The words the extractor reads under a named commitment** are the sole candidate's there, from the naming
 message's birth on (`PcsUse.Words.mem_survOf`). -/
 theorem mem_survOf {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) d k)
-    {sh : Spec.LeanPcs.Shape} {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
-    {log : Security.Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
-    {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh ⟨r⟩ log = some W) :
-    W ∈ survOf sh (LeanPcs.pcsEvaluations (T.take j)) r :=
+    {n : Nat} {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
+    {log : Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
+    {W : Vector K (2 ^ n)} (hW : LeanPcs.pcsExtractor n ⟨r⟩ log = some W) :
+    W ∈ survOf n (LeanPcs.pcsEvaluations (T.take j)) r :=
   PcsUse.Words.mem_survOf (not_stable hf) hjT (known_of_named hf hb hr hkj hjT) hlog htc hW
 
 end Bad

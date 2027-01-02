@@ -17,7 +17,7 @@ every non-hole position and the ports' tags.
 
 namespace Spec.Pi2.Layout
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- A polynomial of degree at most 2 in a row's cells, coefficients in `K` (`Poly`). -/
 structure Poly where

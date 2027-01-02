@@ -31,10 +31,10 @@ open Security
 
 namespace PcsUse.TranscriptChain
 
-open Spec Spec.Field LeanPcs.Protocol
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always Evals BadSet FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 
 /-! ## Chain runs -/
@@ -69,29 +69,30 @@ open LeanPcs LeanPcs.Protocol.Rpm Spec.LeanPcs
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- **The sponge of a hash's suffix byte over a permutation of the lanes** (`Spec.Chain.spongeStateWith`) is
-`LeanPcs.Common`'s sponge of the padding `LeanPcs.Common.padding320` of `x ++ [d]`, read back on lanes. -/
+`Common`'s sponge of the padding `Common.padding320` of `x ++ [d]`, read back on lanes. -/
 theorem spongeStateWith_lanePerm (π₀ : Common.KState → m Common.KState) {d : UInt8}
     (hd : Common.isHashSuffix d = true) (x : Bytes) :
-    Spec.Chain.spongeStateWith (lanePerm π₀) d x =
-      (fun y ↦ KState.ofRpm (Common.stateRegroup.symm y)) <$>
+    Spec.Chain.spongeStateWith (LeanVM.RpmVcv.lanePerm π₀) d x =
+      (fun y ↦ LeanVM.RpmVcv.KState.ofRpm (Common.stateRegroup.symm y)) <$>
         Common.absorbAll (fun y ↦ Common.stateRegroup <$> π₀ (Common.stateRegroup.symm y))
           Common.KState320.zero (Common.padding320.pad (x ++ [d])) := by
-  have h := absorbSuffixWith_lanePerm π₀ d (x.length / Spec.Keccak.rate) (Vector.replicate 25 0) x rfl
-  rw [Spec.Chain.spongeStateWith, spongeAbsorbWith_eq, h, toRpm_zero, Common.padding320_pad, Common.tagPadBytes,
+  have h := absorbSuffixWith_lanePerm π₀ d (x.length / LeanVM.Protocol.KeccakHash.rate) (Vector.replicate 25 0) x rfl
+  rw [Spec.Chain.spongeStateWith, spongeAbsorbWith_eq, h, LeanVM.RpmVcv.toRpm_zero, Common.padding320_pad,
+    Common.tagPadBytes,
     Common.tagSplit_concat hd, ← Common.stateRegroup_zero,
     Common.absorbAll_mapRate Common.regroup Common.regroup_rxor π₀, Functor.map_map]
   simp only [Equiv.symm_apply_apply]
 
 /-- **The sponge of a hash's suffix byte over a permutation is the kit's sponge** of `x ++ [d]`, read back on
 lanes. -/
-theorem spongeStateWith_eq_kit (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) {d : UInt8}
+theorem spongeStateWith_eq_kit (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) {d : UInt8}
     (hd : Common.isHashSuffix d = true) (x : Bytes) :
     Spec.Chain.spongeStateWith π d x = pcsKit.state.symm <$>
       Common.absorbAll (fun y ↦ pcsKit.state <$> π (pcsKit.state.symm y)) pcsKit.iv
         (pcsKit.pad.pad (x ++ [d])) := by
-  have hπ : π = lanePerm (fun y ↦ KState.toRpm <$> π (KState.ofRpm y)) := by
+  have hπ : π = LeanVM.RpmVcv.lanePerm (fun y ↦ LeanVM.KState.toRpm <$> π (LeanVM.RpmVcv.KState.ofRpm y)) := by
     funext s
-    simp only [lanePerm, Functor.map_map, ofRpm_toRpm, id_map']
+    simp only [LeanVM.RpmVcv.lanePerm, Functor.map_map, LeanVM.RpmVcv.ofRpm_toRpm, id_map']
   conv_lhs => rw [hπ]
   rw [spongeStateWith_lanePerm _ hd]
   simp only [Functor.map_map]
@@ -183,7 +184,7 @@ theorem card_chalsAt_le {A : Type} [Fintype A] {enc : A → Bytes} (henc : Funct
             ⟨(Finset.mem_filter.mp (Finset.mem_coe.mp ha)).2, Finset.mem_univ _⟩))
           (fun a _ a' _ h ↦ henc (eq_of_chalsAt hrd hoc (hn a) (hn a') (Prod.mk.inj h).1 (Prod.mk.inj h).2))
     _ = S.card * 2 ^ (8 * (n - 24 * c)) := by
-        rw [Finset.card_product, Finset.card_univ, LeanPcs.Common.card_vector_uInt8,
+        rw [Finset.card_product, Finset.card_univ, Common.card_vector_uInt8,
           show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul]
 
 omit hrd
@@ -210,7 +211,7 @@ theorem card_take_eq_le {A : Type} [Fintype A] {enc : A → Bytes} (henc : Funct
             simpa using this
           · rw [List.getElem?_eq_none (by rw [hn]; omega), List.getElem?_eq_none (by rw [hn]; omega)]
     _ = 2 ^ (8 * (n - p)) := by
-        rw [Finset.card_univ, LeanPcs.Common.card_vector_uInt8, show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul]
+        rw [Finset.card_univ, Common.card_vector_uInt8, show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul]
 
 end Count
 
@@ -303,7 +304,7 @@ end Digest
 
 section Born
 
-open LeanPcs.Protocol
+open LeanPcs.Protocol LeanVM.Protocol
 
 /-- **The chain evaluation of `H` whose chain state is `st`**, the first found. -/
 def prevOf (H : Evals) (st : Bytes) : Option (Bytes × Digest320) :=

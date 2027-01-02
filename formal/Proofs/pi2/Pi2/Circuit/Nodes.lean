@@ -19,7 +19,7 @@ the ports are.
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Parameters Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 /-- **An element held by three limbs.** -/
 def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=
@@ -157,7 +157,7 @@ theorem mul_limbs (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Boo
     have := hcell 0 (by decide); simpa using this
   have f := fun i (hi : i < 6) ↦ hcell i hi
   refine ⟨hL, ?_⟩
-  rw [← hx.2, ← hy.2, LeanPcs.Field.mul_limbs, hval 0 (by decide), hval 1 (by decide), hval 2 (by decide),
+  rw [← hx.2, ← hy.2, LeanVM.Parameters.mul_limbs, hval 0 (by decide), hval 1 (by decide), hval 2 (by decide),
     mulPoly_sem _ _ hb, mulPoly_sem _ _ hb, mulPoly_sem _ _ hb]
   simp only [f0, f 1 (by decide), f 2 (by decide), f 3 (by decide), f 4 (by decide), f 5 (by decide)]
   simp

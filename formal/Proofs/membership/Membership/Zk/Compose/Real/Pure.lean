@@ -18,36 +18,36 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover
-  LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
 
 /-- With pure oracles, `commitH` is the value of its run in `Id`. -/
-theorem commitH_pure (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem commitH_pure (shape : Nat) (words : Vector K (2 ^ shape)) :
     commitH (M := m) (fun x ↦ pure (h x)) shape words =
       pure (commitH (M := Id) h shape words).run :=
   (LeanPcs.Prover.commitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) h shape words).symm
 
 /-- With pure oracles, `proveH` is the value of its run in `Id`. -/
-theorem proveH_pure {shape : Spec.LeanPcs.Shape} (c : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
+theorem proveH_pure {shape : Nat} (c : Committed shape) (point : Vector E shape) (fuel : Nat) :
     proveH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c point fuel =
       pure (proveH (M := Id) h p c point fuel).run :=
   (LeanPcs.Prover.proveH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) h p c point fuel).symm
 
 /-- With pure oracles, `maskedCommitH` is the value of its run in `Id`. -/
-theorem maskedCommitH_pure {L : ZkLayout} {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
+theorem maskedCommitH_pure {L : ZkLayout} {n : Nat} (data : Vector K (L.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) :
-    maskedCommitH L (M := m) (fun x ↦ pure (h x)) logInvRate data masks =
-      pure (maskedCommitH L (M := Id) h logInvRate data masks).run :=
+    maskedCommitH L (M := m) (fun x ↦ pure (h x)) data masks =
+      pure (maskedCommitH L (M := Id) h data masks).run :=
   (maskedCommitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) h logInvRate data masks).symm
+    (fun x f ↦ idPure_bind x f) h data masks).symm
 
 /-- With pure oracles, `zkProveStopH` is the value of its run in `Id`. -/
-theorem zkProveStopH_pure {L : ZkLayout} {n logInvRate : Nat} (c : Committed ⟨n + 2, logInvRate⟩) (q : Vector E n)
+theorem zkProveStopH_pure {L : ZkLayout} {n : Nat} (c : Committed (n + 2)) (q : Vector E n)
     (fuel : Nat) :
     zkProveStopH L (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c q fuel =
       pure (zkProveStopH L (M := Id) h p c q fuel).run :=

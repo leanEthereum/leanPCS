@@ -17,11 +17,14 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open LeanPcs.Zk (ZSpec callH callPi chain hashCost_zCost liftZ liftZ_liftCoins_bind_cost zCost)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -76,14 +79,14 @@ end Generic
 section W
 
 /-- `W`'s shape is valid for the zero-knowledge layout. -/
-theorem wValid : ZkValid wDataVars Spec.Frame.logInvRate :=
-  ZkLayout.Valid.zk (show wZkLayout.Valid wDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
+theorem wValid : ZkValid wDataVars :=
+  ZkLayout.Valid.zk (show wZkLayout.Valid wDataVars from rfl)
 
 theorem wCommitZ_cost (data : Vector K (wZkLayout.dataLen wDataVars)) (masks : Vector K (2 ^ (wDataVars + 2))) :
-    Common.QueryCostAtMost (maskedCommitH wZkLayout callH Spec.Frame.logInvRate data masks) zCost commitCalls :=
-  Calls.zkCommitH_cost hashCost_zCost _ wValid data masks
+    Common.QueryCostAtMost (maskedCommitH wZkLayout callH data masks) zCost commitCalls :=
+  Calls.zkCommitH_cost hashCost_zCost wValid data masks
 
-theorem wOpenZ_cost (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E wDataVars) :
+theorem wOpenZ_cost (c : Prover.Committed (wDataVars + 2)) (p : Vector E wDataVars) :
     Common.QueryCostAtMost (zkProveStopH wZkLayout callH callPi c p grindTries) zCost (openCalls + foldsCalls) :=
   Calls.zkProveStopH_cost' hashCost_zCost wValid c p grindTries
 
@@ -92,10 +95,10 @@ end W
 section T
 
 theorem tCommitZ_cost (data : Vector K (tZkLayout.dataLen tDataVars)) (masks : Vector K (2 ^ (tDataVars + 2))) :
-    Common.QueryCostAtMost (maskedCommitH tZkLayout callH Spec.Frame.logInvRate data masks) zCost commitCalls :=
-  Calls.zkCommitH_cost hashCost_zCost _ tValid data masks
+    Common.QueryCostAtMost (maskedCommitH tZkLayout callH data masks) zCost commitCalls :=
+  Calls.zkCommitH_cost hashCost_zCost tValid data masks
 
-theorem tOpenZ_cost (c : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E tDataVars) :
+theorem tOpenZ_cost (c : Prover.Committed (tDataVars + 2)) (p : Vector E tDataVars) :
     Common.QueryCostAtMost (zkProveStopH tZkLayout callH callPi c p grindTries) zCost (openCalls + foldsCalls) :=
   Calls.zkProveStopH_cost' hashCost_zCost tValid c p grindTries
 
@@ -123,11 +126,11 @@ theorem prefixWithZ_bind_cost {β : Type} (witness : Witness)
 
 /-- What the masked prover does after `α`, from `T`'s masks on. -/
 theorem maskedAfterAlpha_cost (st : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (a : E × Chain)
+    (wC : Prover.Committed (wDataVars + 2)) (a : E × Chain)
     (h1 : a.2.state.length = 40) (h2 : a.2.pending = [])
     (hl : blocks (label (indexComOf index) st).length ≤ labelCalls) :
     Common.QueryCostAtMost (liftZ (Rpm.liftCoins (uniformTable (tDataVars + 2))) >>= fun tm ↦
-      maskedCommitH tZkLayout callH (n := tDataVars) Spec.Frame.logInvRate (tWordsOf (tDataAt st cols a.1)) tm
+      maskedCommitH tZkLayout callH (n := tDataVars) (tWordsOf (tDataAt st cols a.1)) tm
         >>= fun c ↦ match c with
         | none => do
           let _ ← zkProveStopH wZkLayout callH callPi wC default grindTries

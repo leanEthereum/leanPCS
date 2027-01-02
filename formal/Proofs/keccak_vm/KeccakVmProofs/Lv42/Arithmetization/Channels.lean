@@ -12,7 +12,7 @@
 
 module
 
-public import LeanPcs.CleanField
+public import LeanVM.Parameters.CleanField
 public import KeccakVmProofs.Lv42.Semantics.Lemmas
 public import KeccakVmProofs.Lv42.Arithmetization.Bytecode
 public import Clean.Circuit.Basic
@@ -142,7 +142,7 @@ end Lv42.Semantics
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
+open LeanVM.Parameters hiding maxLogMem
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## Messages -/

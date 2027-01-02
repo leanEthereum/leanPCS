@@ -2,7 +2,7 @@
 // crates/membership/quotient/src/protocol.rs (`prove_with_randomness`, adapted there from leanVM's `flock::quotient`,
 // branch PCS-openings-aggregation, commit 651453c6), without its hiding; the transforms are crates/membership/quotient's
 // (`ntt`, AVX-512), the commitments and openings the EIP draft's PCS claims (`crates/pcs_claim`, leanPCS's by
-// leanVM's `lean_pcs_prover`). MIT OR Apache-2.0; see AGENTS.md.
+// leanVM's `lean_pcs`). MIT OR Apache-2.0; see AGENTS.md.
 //! π2's prover (`docs/recursion.md`; the linear copy argument with virtual pushes: `docs/recursion.md`), for any
 //! [`Circuit`]:
 //!
@@ -90,7 +90,7 @@ fn extension_offset(log_n: usize) -> F64 {
 /// −0.3 GB at the proof's peak).
 const SUBCOSETS: usize = 2;
 
-/// The parts `Memory::Low` encodes each coset of `Q`'s codeword in (`lean_pcs_prover`'s `CommitOptions::parts`).
+/// The parts `Memory::Low` encodes each coset of `Q`'s codeword in (`lean_pcs`'s `CommitOptions::parts`).
 const QUOTIENT_PARTS: usize = 2;
 
 /// The parts with [`Setup::map_files`]: the encode's buffer a quarter of a coset (0.34 GB at `2^24` positions); on

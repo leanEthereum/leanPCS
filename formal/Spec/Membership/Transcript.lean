@@ -19,7 +19,8 @@ permutation `π` (`…With`).
 
 namespace Spec.Membership
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 /-- **`root_halves`**: a 40-byte root as two scalars, its first 16 bytes as a big-endian number (`c₁` its first 8
 bytes, `c₀` the next 8, `c₂ = 0`), then its last 24 as an element. -/

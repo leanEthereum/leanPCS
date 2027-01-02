@@ -21,8 +21,9 @@ leaf is held by an older edge, and every call of its hash is old (`old_of_shake`
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open Common Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open LeanPcs hiding ladder ladderShape
 open Spec.Pi1.Prover LeanPcs.Complete
 open PcsUse (leafBytes)
 
@@ -113,16 +114,17 @@ theorem zipWith_zip_head {α β γ δ : Type} (f : α × β → γ → δ) (a : 
       simp only [List.zip_cons_cons, List.zipWith_cons_cons, List.cons.injEq] at h
       exact ⟨q, b, h.1.symm⟩
 
-/-- The first level of a ladder is at the ladder's rate exponent. -/
-theorem ladder_head {n r : ℕ} {first : Spec.LeanPcs.Level} {rest : List Spec.LeanPcs.Level}
-    (h : ladder n r = some (first :: rest)) : first.whir.logInvRate = r := by
+/-- The first level of a ladder is at the rate exponent `1`. -/
+theorem ladder_head {n : ℕ} {first : Spec.LeanPcs.Level} {rest : List Spec.LeanPcs.Level}
+    (h : ladder n = some (first :: rest)) : first.whir.logInvRate = 1 := by
   unfold ladder at h
   split_ifs at h with h1
   simp only at h
   split_ifs at h with h2
-  simp only [Option.some.injEq, ladderShape] at h
+  simp only [Option.some.injEq, _root_.LeanPcs.ladderShape] at h
   obtain ⟨q, b, hfirst⟩ := zipWith_zip_head _ _ _ _ _ _ _ h
-  rw [hfirst]
+  subst hfirst
+  rfl
 
 /-- The bus message's root is its block's window at `64`. -/
 theorem windowAt_bus {msg : Spec.Bytes} (hml : msg.length = 104) : windowAt (blockOf msg) 64 = busRoot msg := by
@@ -147,8 +149,8 @@ theorem treeFirst : TreeFirst := by
   split at hcm
   next first rest hl =>
     simp only [hl] at hcalls ⊢
-    set h := Spec.Verifier.levelHeight (c1Shape T.shape).n first.whir with hh
-    set word := Spec.Prover.stackWordFast (c1Shape T.shape).n (c1Shape T.shape).logInvRate
+    set h := LeanVM.Protocol.Verifier.levelHeight (c1Shape T.shape) first.whir with hh
+    set word := LeanVM.Prover.stackWordFast (c1Shape T.shape) LeanPcs.logInvRate LeanPcs.lanes
       (c1Words T (qflockOf T)).toArray with hword
     have hlog : ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) h word).run []).2 =
         treeLog g h word := by
@@ -161,8 +163,7 @@ theorem treeFirst : TreeFirst := by
       rfl
     have hh1 : 1 ≤ h := by
       have hr := ladder_head hl
-      have : (c1Shape T.shape).logInvRate = 1 := rfl
-      rw [hh, Spec.Verifier.levelHeight, hr, this]
+      rw [hh, LeanVM.Protocol.Verifier.levelHeight, hr]
       omega
     have htop : HeldE E' x y (topOf g h (leavesOf g h word)) := by
       refine ⟨(x, y), List.mem_cons_self .., ?_⟩

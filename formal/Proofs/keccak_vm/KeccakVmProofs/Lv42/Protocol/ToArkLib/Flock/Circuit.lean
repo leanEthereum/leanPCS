@@ -23,7 +23,7 @@ through it.
 -/
 
 namespace Lv42.Protocol
-open LeanPcs.Protocol
+open LeanVM.Protocol
 
 open CompPoly
 

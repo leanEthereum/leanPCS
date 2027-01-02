@@ -29,7 +29,8 @@ namespace Mldsa.Shake
 
 open Membership.F0.ChiCircuit
 open Membership.F0.ChiCircuit.Builder (State)
-open Base.Keccak Spec.Keccak
+open Base.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 variable {R : Type} [CommRing R] [CharP R 2]
 

@@ -18,7 +18,8 @@
 #   * a proof package without its axiom audit: `<Root>/Axioms.lean` running `#audit_axioms <Root>`, a root of the
 #     library `<Root>` in the package's `lakefile.toml` (so that `lake build <Root>` runs it), and loading every
 #     module of the package (`<Root>.lean` and `<Root>/…`): imported by it, or publicly by a module it loads (a
-#     module reached only through a private import further down is not loaded, and the audit would not see it).
+#     module reached only through a private import further down is not loaded, and the audit would not see it);
+#   * two different `rev`s of leanVM in `Cargo.toml` and the lakefiles (Lake keeps one of them and gives no error).
 # Comments and string literals are ignored. Non-terminal `simp` is the build's to reject: every proof package of this
 # repository sets Mathlib's `linter.flexible`, and warnings are errors.
 set -u
@@ -133,7 +134,6 @@ check "#print axioms outside an Axioms.lean (one audit a package: #audit_axioms)
 # Each proof package's axiom audit: present, a root of its library, importing every module of the package.
 for lake in Proofs/*/lakefile.toml; do
   dir=${lake%/lakefile.toml}
-  case "$dir" in Proofs/fast) continue ;; esac  # `Fast` is audited with `Spec` and `Security` (`EipFormal.Axioms`)
   root=$(awk -F'"' '/^\[\[lean_lib\]\]/ { getline; print $2; exit }' "$lake")
   audit="$dir/$root/Axioms.lean"
   if ! grep -qE "^#audit_axioms $root( |$)" "$audit" 2>/dev/null; then
@@ -160,6 +160,15 @@ for lake in Proofs/*/lakefile.toml; do
     }' $(find "$dir/$root" "$dir/$root.lean" -name '*.lean') | sort)
   if [ -n "$unaudited" ]; then printf '%s\n' "== $audit does not load (import them, or publicly through a module it loads)" "$unaudited"; fail=1; fi
 done
+
+# One revision of leanVM: each `rev` of a leanVM requirement in `Cargo.toml` and the lakefiles is the same.
+revs=$( { grep 'git = "https://github.com/leanEthereum/leanVM"' ../Cargo.toml | grep -o 'rev = "[^"]*"'
+  find . -name lakefile.toml -not -path '*/.lake/*' -not -path './.packages/*' -exec awk '
+    FNR == 1 || /^\[/ { if (g) print r; g = 0; r = "" }
+    /^git = "https:\/\/github.com\/leanEthereum\/leanVM"/ { g = 1 }
+    /^rev = / { r = $0 }
+    END { if (g) print r }' {} + ; } | sort -u)
+if [ "$(printf '%s\n' "$revs" | grep -c .)" -ne 1 ]; then printf '%s\n' "== leanVM not at one rev (Cargo.toml, lakefile.toml)" "$revs"; fail=1; fi
 
 if [ -s "$denied" ]; then fail=1; fi
 if [ $fail -eq 0 ]; then echo "lint: $(echo "$files" | wc -l | tr -d ' ') files clean"; fi

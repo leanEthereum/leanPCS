@@ -4,7 +4,7 @@ public import LeanPcs.Zk.Step.RunIdealOpening
 public import LeanPcs.Zk.Step.RunIdealOpeningCoins
 public import LeanPcs.Zk.Step.RunIdealPlant
 public import LeanPcs.Zk.Step.RunIdealSeed
-public import LeanPcs.Protocol.Compile.Rom.Complete
+public import LeanVM.Protocol.Compile.Rom.Complete
 
 /-!
 # The driver against the ideal driver: the pieces
@@ -33,9 +33,11 @@ every nonce of a search asks `π` at one input and the search fails as its first
 
 namespace LeanPcs.Zk
 
-open Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (prodRound grindTries)
+open LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier LeanVM.Protocol
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (grindTries)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Zk.Calls (cost_bind cost_pure)
 open OracleComp OracleSpec
@@ -389,18 +391,20 @@ theorem secondOf_duplexInput (st : KeccakState) (e : E × Nat) (g : E) (t : Nat)
     (rest : List (E × Nat)) (gr : Option E) :
     secondOf (state320Equiv (duplexInput ⟨st, e :: (g, t) :: rest, gr⟩)) = g := by
   rw [secondOf_eq_slotE, state320Equiv.symm_apply_apply, Rom.duplexInput_eq]
-  show Rom.slotE (Rom.duplexOf (Rom.capOf st) (e :: (g, t) :: rest)) 1 = g
-  exact Rom.slotE_duplexOf (Rom.capOf st) (e :: (g, t) :: rest) (i := 1) (by simp)
+  show Rom.slotE
+    (Rom.duplexOf (Rom.capOf st) (e :: (g, t) :: rest)) 1 = g
+  exact Rom.slotE_duplexOf (Rom.capOf st) (e :: (g, t) :: rest)
+    (i := 1) (by simp)
     (by norm_num)
 
 /-- **The duplex input of a sponge whose next inputs are new is new and answered by `F`.** -/
 theorem SpFresh.freshF_duplexInput {s : RomSim} {c : RomCache} {sp : Sponge} (h : SpFresh s c sp) :
     FreshF s c (state320Equiv (duplexInput sp)) := by
   have hl : ∀ i, 16 ≤ i → i < 25 →
-      F1600.lane (state320Equiv.symm (state320Equiv (duplexInput sp))) i =
-        F1600.lane sp.state i := by
+      LeanVM.Semantics.Keccak.lane (state320Equiv.symm (state320Equiv (duplexInput sp))) i =
+        LeanVM.Semantics.Keccak.lane sp.state i := by
     intro i hi hi'
-    rw [state320Equiv.symm_apply_apply, lane_eq_getElem _ _ hi', lane_eq_getElem _ _ hi']
+    rw [state320Equiv.symm_apply_apply, LeanVM.RpmVcv.lane_eq_getElem _ _ hi', LeanVM.RpmVcv.lane_eq_getElem _ _ hi']
     exact Seed.duplexInput_keep sp ⟨i, hi'⟩ hi
   obtain ⟨st, pending, gr⟩ := sp
   match pending, h with
@@ -422,7 +426,7 @@ theorem SpFresh.append {s : RomSim} {c : RomCache} {sp : Sponge} (h : SpFresh s 
 /-- The moves that the comparison admits of a program: its proofs of work are of at most
 `Whir.queryGrindingBits` bits, each followed by a challenge. -/
 abbrev MovesOk (p : VerifierProgram (List E)) : Prop :=
-  LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True (fun _ ↦ True)
+  EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True (fun _ ↦ True)
     (fun _ ↦ False) p
 
 /-- **The states of the comparison of the two drivers**: the driver's state `d` and the oracles'
@@ -551,13 +555,14 @@ theorem getElem?_of_heights {trees trees' : List Tree}
 state `base`. -/
 def nonceIn (base : KeccakState) (pend : List (E × Nat)) (g : Option E) (n : Nat) :
     Common.KState320 :=
-  state320Equiv (duplexInput ⟨base, pend ++ [(Spec.Prover.nonceOf n, dsPowNonce)], g⟩)
+  state320Equiv (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], g⟩)
 
 /-- A scalar absorbed after fewer than `rateScalars` waiting ones is in its slot of the duplex
 input. -/
 theorem slotE_append (cap : Fin 9 → UInt64) (pend : List (E × Nat))
     (hpend : pend.length < rateScalars) (x : E) (tag : Nat) :
-    Rom.slotE (Rom.duplexOf cap (pend ++ [(x, tag)])) pend.length = x := by
+    Rom.slotE (Rom.duplexOf cap (pend ++ [(x, tag)])) pend.length =
+      x := by
   rw [Rom.slotE_duplexOf cap (pend ++ [(x, tag)]) (i := pend.length)
     (by rw [List.length_append, List.length_singleton]; omega) hpend]
   simp
@@ -570,18 +575,19 @@ theorem nonceIn_inj {base : KeccakState} {pend : List (E × Nat)} {g : Option E}
   have h1 := state320Equiv.injective h
   rw [Rom.duplexInput_eq, Rom.duplexInput_eq] at h1
   have h2 := congrArg (fun t ↦ Rom.slotE t pend.length) h1
-  have e : ∀ m, Rom.slotE (Rom.duplexOf (Rom.capOf base)
-      (pend ++ [(Spec.Prover.nonceOf m, dsPowNonce)])) pend.length = Spec.Prover.nonceOf m :=
+  have e : ∀ m, Rom.slotE
+      (Rom.duplexOf (Rom.capOf base)
+        (pend ++ [(LeanVM.Prover.nonceOf m, dsPowNonce)])) pend.length = LeanVM.Prover.nonceOf m :=
     fun m ↦ slotE_append _ _ hpend _ _
-  exact Rom.nonceOf_inj hn hn' ((e n).symm.trans (h2.trans (e n')))
+  exact LeanVM.Protocol.Compile.Rom.nonceOf_inj hn hn' ((e n).symm.trans (h2.trans (e n')))
 
 /-- The inputs of the nonces have one capacity. -/
 theorem nonceIn_cap (base : KeccakState) (pend : List (E × Nat)) (g : Option E) (n n' : Nat) :
     (nonceIn base pend g n).2 = (nonceIn base pend g n').2 := by
   unfold nonceIn
   refine (state320_keep
-    (duplexInput ⟨base, pend ++ [(Spec.Prover.nonceOf n, dsPowNonce)], g⟩)
-    (duplexInput ⟨base, pend ++ [(Spec.Prover.nonceOf n', dsPowNonce)], g⟩) fun i hi ↦ ?_).1
+    (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], g⟩)
+    (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n', dsPowNonce)], g⟩) fun i hi ↦ ?_).1
   rw [Seed.duplexInput_keep _ i hi, Seed.duplexInput_keep _ i hi]
 
 /-- **A scalar is absorbed with no new call**, into the queue `pend` on the state `base`: the
@@ -610,7 +616,7 @@ theorem missProb_le_one (bits : Nat) : Rom.missProb bits ≤ 1 := tsub_le_self
 
 /-- **A search of `grindTries` nonces for a proof of work of at most `Whir.queryGrindingBits`
 bits finds none with probability at most `2^-320`.** -/
-theorem missProb_fuel_le {bits : Nat} (h : bits ≤ Spec.Verifier.Whir.queryGrindingBits) :
+theorem missProb_fuel_le {bits : Nat} (h : bits ≤ LeanVM.Parameters.Whir.queryGrindingBits) :
     Rom.missProb bits ^ grindTries ≤ 1 / 2 ^ 320 := by
   have h17 : bits ≤ 17 := h
   have hm : Rom.missProb bits ≤ Rom.missProb 17 := by
@@ -627,19 +633,19 @@ theorem missProb_fuel_le {bits : Nat} (h : bits ≤ Spec.Verifier.Whir.queryGrin
 /-- **The average over a uniform state of the challenge's value where the proof of work passes
 and of a constant where it fails.** -/
 theorem avg_pass_miss (bits : Nat) (hbits : bits ≤ 64) (g : E → ℝ≥0∞) (v : ℝ≥0∞) :
-    (∑ u : KeccakState, if powOk bits (F1600.lane u 3) = true then g (challengeOf u) else v) /
+    (∑ u : KeccakState, if powOk bits (LeanVM.Semantics.Keccak.lane u 3) = true then g (challengeOf u) else v) /
         Fintype.card KeccakState =
       2⁻¹ ^ bits * ((∑ ch : E, g ch) / Fintype.card E) + Rom.missProb bits * v := by
   have h1 := Rom.sum_powOk_mul_challengeOf_div bits g
   rw [Rom.sum_powOk_lane_div_eq hbits] at h1
-  have h2 : (∑ u : KeccakState, Rom.ind (powOk bits (F1600.lane u 3) = false)) /
+  have h2 : (∑ u : KeccakState, Rom.ind (powOk bits (Keccak.lane u 3) = false)) /
       Fintype.card KeccakState = Rom.missProb bits := Rom.avg_missProb_eq hbits
   have e : ∀ u : KeccakState,
-      (if powOk bits (F1600.lane u 3) = true then g (challengeOf u) else v) =
-        Rom.ind (powOk bits (F1600.lane u 3) = true) * g (challengeOf u) +
-          Rom.ind (powOk bits (F1600.lane u 3) = false) * v := by
+      (if powOk bits (LeanVM.Semantics.Keccak.lane u 3) = true then g (challengeOf u) else v) =
+        Rom.ind (powOk bits (Keccak.lane u 3) = true) * g (challengeOf u) +
+          Rom.ind (powOk bits (Keccak.lane u 3) = false) * v := by
     intro u
-    cases powOk bits (F1600.lane u 3) <;> simp [Rom.ind]
+    cases powOk bits (Keccak.lane u 3) <;> simp [Rom.ind]
   rw [Finset.sum_congr rfl fun u _ ↦ e u, Finset.sum_add_distrib, ENNReal.add_div, h1,
     ← Finset.sum_mul, ENNReal.mul_div_right_comm, h2]
 
@@ -657,7 +663,7 @@ theorem search_arith (p q P B ε cT : ℝ≥0∞) (hpq : p + q = 1) (hq : q ≤ 
 
 /-- **A search of `grindTries` nonces is paid from the budget**: its calls, the probability that
 it finds no nonce, and the error after it. -/
-theorem herr_grind {bits : Nat} (hb : bits ≤ Spec.Verifier.Whir.queryGrindingBits) {M r : Nat}
+theorem herr_grind {bits : Nat} (hb : bits ≤ LeanVM.Parameters.Whir.queryGrindingBits) {M r : Nat}
     (hr : 2 * grindTries + 2 ≤ r) :
     herr (M + 1 + grindTries) (r - (2 * grindTries + 2)) +
         (grindTries * callErr (M + 1 + grindTries) +

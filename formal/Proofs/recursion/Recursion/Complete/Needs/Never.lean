@@ -31,12 +31,13 @@ attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Pi2.Sound (quotientShape)
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
   alwaysE_lift_bind always_commit_some)
+open Spec.LeanPcs (ValidSize)
 
 -- The programs' predicates, kept folded: elaborating against them would unfold the programs.
 attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
@@ -114,7 +115,7 @@ theorem noFail_tailQ (inst : Instance) (w : Array K) (claim reads : Bytes)
 /-! ## Valid shapes -/
 
 /-- **π1's setup shapes at the deployments are valid.** -/
-theorem pi1SetupShape_valid {F : Fold} : ∀ d ∈ deployments F, (Spec.Pi1.setupShape d.pi1Shape).Valid := by
+theorem pi1SetupShape_valid {F : Fold} : ∀ d ∈ deployments F, ValidSize (Spec.Pi1.setupShape d.pi1Shape) := by
   intro d hd
   simp only [deployments, List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl
@@ -123,16 +124,17 @@ theorem pi1SetupShape_valid {F : Fold} : ∀ d ∈ deployments F, (Spec.Pi1.setu
 
 /-- **π2's shapes at a deployment's instance are valid** (`Pi2.Sound.Facts`: `16 ≤ log N ≤ 24`). -/
 theorem pi2Shapes_valid {inst : Instance} (h : Pi2.Sound.Facts inst) :
-    inst.circuit.witnessShape.Valid ∧ (quotientShape inst.circuit).Valid ∧ inst.circuit.setupShape.Valid := by
+    ValidSize inst.circuit.witnessShape ∧ ValidSize (quotientShape inst.circuit) ∧
+      ValidSize inst.circuit.setupShape := by
   have h1 := h.logN_ge
   have h2 := h.logN_le
   refine ⟨shape_valid ?_ ?_, shape_valid ?_ ?_, shape_valid ?_ ?_⟩ <;>
-    simp only [stackVars, minLogStack] <;> omega
+    simp only [Circuit.witnessShape, Circuit.setupShape, quotientShape, stackVars, minLogStack] <;> omega
 
 /-- **An honest commitment of a valid shape is made.** -/
-theorem always_honestCommitment {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
-    Always (Security.Frame.honestCommitment shape w) fun r ↦ r.1.isSome := by
-  have h : Always (Prod.fst <$> Security.Frame.honestCommitment shape w) fun o ↦ o.isSome := by
+theorem always_honestCommitment {n : Nat} (hv : ValidSize n) (w : Vector K (2 ^ n)) :
+    Always (Security.Frame.honestCommitment n w) fun r ↦ r.1.isSome := by
+  have h : Always (Prod.fst <$> Security.Frame.honestCommitment n w) fun o ↦ o.isSome := by
     rw [Security.Frame.honestCommitment, PcsUse.fst_recorded]
     exact always_map ((always_commit_some hv w).mono fun o h ↦ by
       rcases o with _ | c
@@ -144,12 +146,13 @@ theorem always_honestCommitment {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) 
 theorem always_setup {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) : Always (setup d program) fun o ↦ o.isSome := by
   unfold setup
-  refine always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (shape := Spec.Pi1.setupShape d.pi1Shape)
+  refine always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (n := Spec.Pi1.setupShape d.pi1Shape)
     (pi1SetupShape_valid d hdd) (Spec.Pi1.setupWords program d.pi1Shape)) fun r hr ↦ ?_
   match r, hr with
   | (some pi1, l1), _ =>
-    have hv2 : (circuitAt d pi1).setupShape.Valid := (pi2Shapes_valid (hd.facts d hdd (Setup.mk pi1 default []))).2.2
-    exact always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (shape := (circuitAt d pi1).setupShape)
+    have hv2 : ValidSize (circuitAt d pi1).setupShape :=
+      (pi2Shapes_valid (hd.facts d hdd (Setup.mk pi1 default []))).2.2
+    exact always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (n := (circuitAt d pi1).setupShape)
       hv2 (Spec.Pi2.setupWords (circuitAt d pi1))) fun r' hr' ↦ match r', hr' with
         | (some _, _), _ => always_pure rfl
 

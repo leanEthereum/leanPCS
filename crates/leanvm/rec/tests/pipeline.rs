@@ -16,7 +16,7 @@
 //! codewords, on Android by default when 6 GiB are available, `PIPELINE_LOW` for the low-memory ones there;
 //! `PIPELINE_TRACING` for the last pass's span tree). Low memory (the default): `Q` committed in parts, the allocations
 //! of at least 2 MiB from the provers' allocator's first-fit arena (`prover_alloc`); the trees and the openings' deeper
-//! codewords are `lean_pcs_prover`'s to keep or not. `PIPELINE_FILES`: π2's big tables in files (by default on Android
+//! codewords are `lean_pcs`'s to keep or not. `PIPELINE_FILES`: π2's big tables in files (by default on Android
 //! below 3 GiB available, `PIPELINE_NO_FILES` to refuse; docs/prover.md). `PI2_ROWS=32`: π2's circuit in S32's rows of
 //! 32 (recursion Fast-Prover/High-Gas), D8t's rows of 8 (Slow-Prover/Low-Gas) by default.
 
@@ -105,7 +105,7 @@ fn trace_to_recursion() {
             if fast { "fast" } else { "low-memory" },
             available.unwrap_or(0) as f64 / 1e9
         );
-        // The commitments and openings are `lean_pcs_prover`'s: its trees keep no level below 4, its deeper levels'
+        // The commitments and openings are `lean_pcs`'s: its trees keep no level below 4, its deeper levels'
         // codewords are kept or encoded again as it decides. Low memory: the allocations of at least
         // `prover_alloc::DEFAULT_ARENA_MIB` (2 MiB) from the provers' allocator's arena, first fit from its lowest
         // address, their pages kept (`prover_alloc`); the fast provers: jemalloc's.

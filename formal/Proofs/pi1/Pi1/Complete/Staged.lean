@@ -24,7 +24,8 @@ never unfolded.
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Spec.KeccakVm
 
 /-- **Where the honest run stops.** -/
 inductive Fail where
@@ -43,12 +44,12 @@ def someOrS {α : Type} (x : m (Option α)) (e : ε) : ExceptT ε m α := do
   pure a
 
 /-- **A commitment, or a stop.** -/
-def commitS (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : ExceptT ε m (Spec.LeanPcs.Prover.Committed
-    shape) :=
-  someOrS (Spec.LeanPcs.Prover.commit pcs shape words) (err .commit)
+def commitS (n : Nat) (words : Vector K (2 ^ n)) : ExceptT ε m (Spec.LeanPcs.Prover.Committed
+    n) :=
+  someOrS (Spec.LeanPcs.Prover.commit pcs n words) (err .commit)
 
 /-- `C2`'s words as a vector of its shape. -/
-def c2Vector (shape : Shape) (c2 : C2Data) : Vector K (2 ^ (c2Shape shape c2).n) :=
+def c2Vector (shape : Shape) (c2 : C2Data) : Vector K (2 ^ (c2Shape shape c2)) :=
   Vector.ofFn fun i ↦ c2.words.getD i.val 0
 
 /-- **The writer to the bus's draw** (`front`'s first steps): the row counts, `C1`'s root, the wide draw of four. -/
@@ -88,7 +89,7 @@ def back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Ar
   pure (some (out.combined.map (·.1), point))
 
 /-- **One commitment's opening** at the batch's point. -/
-def openOf {s1 s2 s3 : Spec.LeanPcs.Shape} (c1 : Spec.LeanPcs.Prover.Committed s1) (c2 : Spec.LeanPcs.Prover.Committed
+def openOf {s1 s2 s3 : Nat} (c1 : Spec.LeanPcs.Prover.Committed s1) (c2 : Spec.LeanPcs.Prover.Committed
     s2)
     (f : Spec.LeanPcs.Prover.Committed s3) (point : List E) : Commitment → m (Option (Bytes × Bytes))
   | .c1 => openingWith pcs c1 point

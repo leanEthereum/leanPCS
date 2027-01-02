@@ -25,8 +25,8 @@ Every lane column of every placed `SHA3` row is `q_flock`'s port word of its blo
 
 namespace Pi1.Complete.Core.Trace.Copies
 
-open Spec.Field Spec.Keccak Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock
-open Spec.Keccak (KeccakState keccakF1600)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-- A placed `SHA3` row's read state: its input lanes. -/
 def cellsVec (trace : Trace) (i : ℕ) : KeccakState :=
@@ -46,7 +46,7 @@ theorem size_rowInput (trace : Trace) (i : ℕ) : (rowInput trace i).size = 25 :
 /-- **A row's block input** is its read state with `END_BIT` on lane 16 (`Trace::keccak_flock`). -/
 theorem rowInput_eq (trace : Trace) (i : ℕ) :
     (⟨rowInput trace i, size_rowInput trace i⟩ : KeccakState) =
-      (cellsVec trace i).setIfInBounds endLane (Spec.Keccak.F1600.lane (cellsVec trace i)
+      (cellsVec trace i).setIfInBounds endLane (LeanVM.Semantics.Keccak.lane (cellsVec trace i)
           endLane ^^^ endBit) := by
   apply Vector.ext
   intro l hl
@@ -56,7 +56,7 @@ theorem rowInput_eq (trace : Trace) (i : ℕ) :
   rw [h1]
   by_cases h16 : l = 16
   · subst h16
-    simp [cellsVec, endLane, Spec.Keccak.F1600.lane]
+    simp [cellsVec, endLane, LeanVM.Semantics.Keccak.lane]
   · simp [cellsVec, endLane, h16, Ne.symm h16]
 
 /-- `K`'s sum is the lanes' XOR. -/

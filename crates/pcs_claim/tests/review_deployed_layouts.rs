@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Written by the adversarial review of the deployed
 // membership benchmark (v5c with the pruned masks and the prover's memory paths, 2026-12-19).
 //! The membership prover's two commitments, **on the paths it takes as deployed**, against leanVM's own prover
-//! (`lean_pcs_prover`, dense): tables with the pruned layouts' supports (`docs/membership.md`) at `2^22` words,
+//! (`lean_pcs`, dense): tables with the pruned layouts' supports (`docs/membership.md`) at `2^22` words,
 //! where the short runs are shorter than a lane's slots, as at the real size (`lean_pcs_reference`'s default sizes
 //! are too small for a short run, and its sparse patterns have one run a lane, not `T`'s four).
 //!
@@ -21,11 +21,11 @@ use pcs_claim::{FreshWords, LANE_FOLD};
 use primitives::field::{F64, F192};
 use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
-/// leanPCS's own prover on the whole table: its claim and its proof.
+/// leanPCS's dense prover, without options, on the whole table: its claim and its proof.
 fn reference(words: &[F64], point: &[F192]) -> (PcsClaim, Vec<u8>) {
-    let committed = lean_pcs_prover::commit(words.to_vec());
+    let committed = lean_pcs::commit(words.iter().map(|w| w.0).collect());
     let point: Vec<E> = point.iter().map(|&x| E::from(x)).collect();
-    let (claim, proof) = lean_pcs_prover::open(committed, &point);
+    let (claim, proof) = lean_pcs::open(committed, &point);
     (PcsClaim::of_reference(&claim), proof)
 }
 

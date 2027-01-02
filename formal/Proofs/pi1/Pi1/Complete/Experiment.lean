@@ -24,7 +24,7 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Security.Pi1
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Security.Pi1
 open PcsUse.Honest (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE bind_congr_always)
 open PcsUse.Honest.AlwaysE (mono)
 
@@ -36,7 +36,7 @@ def acceptsG {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) 
   | none => pure false
   | some claims =>
     let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-      Spec.LeanPcs.verifyBytesWith π Spec.Frame.logInvRate claim proof
+      Spec.LeanPcs.verifyBytesWith π claim proof
     return attempt.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && verdicts.all id
 
 theorem acceptsWith_eq (deployment : Deployment) (setup : Spec.LeanPcs.Commitment) (attempt : Attempt) :

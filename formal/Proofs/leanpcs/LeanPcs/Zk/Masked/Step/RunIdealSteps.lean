@@ -33,9 +33,10 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound)
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -62,7 +63,7 @@ def AnnouncePost (choice : EnvChoice L) (N Q₂ : Nat) (st : GState choice.n)
     | none => w.2.1.driver = st.1.driver
     | some (p, v) =>
       v = L.value choice.data p ∧ L.hides p = true ∧
-        ∃ seed, w.2.1.driver = openDriver L choice.n choice.logInvRate st.1.levels p v seed ∧
+        ∃ seed, w.2.1.driver = openDriver L choice.n st.1.levels p v seed ∧
           SeedAt w.2.2.1 seed
 
 end LeanPcs.Zk.Masked

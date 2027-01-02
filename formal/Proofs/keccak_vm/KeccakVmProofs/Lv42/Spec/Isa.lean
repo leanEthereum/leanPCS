@@ -31,7 +31,9 @@ through which the verifier receives a program.
 -/
 
 namespace Lv42.Parameters
-open Spec.Field
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 @[expose] public section
 
@@ -72,7 +74,9 @@ end Lv42.Parameters
 
 namespace Lv42.Semantics
 
-open Spec.Field
+open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Lv42.Parameters
 
 @[expose] public section
@@ -203,7 +207,9 @@ end Lv42.Semantics
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
+open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open Lv42.Parameters Lv42.Semantics
 
 @[expose] public section

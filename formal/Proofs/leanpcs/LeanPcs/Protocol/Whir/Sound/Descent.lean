@@ -7,6 +7,7 @@
 module
 
 public import LeanPcs.Protocol.Whir.Sound.Spec
+public import LeanVM.Protocol.Whir.Sound.Descent
 
 /-!
 # The descent of a good trace
@@ -15,10 +16,11 @@ public import LeanPcs.Protocol.Whir.Sound.Spec
 does not satisfy level 0's predicate pulled back through every round and level. Unfolding the
 pull-backs gives the descent the agreement-set extractor computes:
 
-* `exists_of_not_predFrom`: within a level, a tuple failing the predicate after its rounds has,
-  at each round going back, a tuple agreeing with the unfolded word on all of the agreement set
-  with the fold, failing the predicate before it, down to a tuple of the level's lanes of degree
-  at most `d` agreeing with the level's oracle on at least the threshold `A`.
+* upstream's `LeanVM.Protocol.Whir.Sound.exists_of_not_predFrom`: within a level, a tuple failing
+  the predicate after its rounds has, at each round going back, a tuple agreeing with the unfolded
+  word on all of the agreement set with the fold, failing the predicate before it, down to a tuple
+  of the level's lanes of degree at most `d` agreeing with the level's oracle on at least the
+  threshold `A`.
 * `exists_of_traceGood`: across levels, through the polynomial of each next tuple's message
   (`nextPred`), down to level `i`'s lanes.
 * `exists_good_candidate`: at level 0, a list member at level 0's threshold, so its stack is a
@@ -26,34 +28,13 @@ pull-backs gives the descent the agreement-set extractor computes:
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound
+open LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.EndToEnd Polynomial Finset
+open LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
+  Polynomial Finset
+open LeanVM.Protocol.Compile (Word)
 
 @[expose] public section
-
-/-- **The descent within a level**: a tuple failing the predicate after the rounds `rs` has a
-tuple of `m + |rs|` lanes failing the level's predicate, of degree at most `d` and agreeing with
-the oracle on at least `A` columns when `rs` is not empty. -/
-theorem exists_of_not_predFrom {n : ℕ} (dom : Fin n ↪ E) (d A : ℕ) (O : ℕ → Fin n → E)
-    (B : TPred) :
-    ∀ (rs : List E) (m : ℕ) (U : (Fin m → Bool) → E[X]), ¬ predFrom dom d A O rs B m U →
-      ∃ k, ∃ T : (Fin k → Bool) → E[X], k = m + rs.length ∧ ¬ B k T ∧
-        (rs ≠ [] → DegLE d T ∧ A ≤ (agreeT dom T (rowsOf k O)).card) := by
-  intro rs
-  induction rs using List.reverseRecOn with
-  | nil => intro m U h; exact ⟨m, U, rfl, h, fun h' ↦ absurd rfl h'⟩
-  | append_singleton rs r ih =>
-    intro m U h
-    rw [predFrom_concat] at h
-    simp only [pullT, not_imp, not_forall] at h
-    obtain ⟨hA, T₁, hd₁, hsub, hT₁⟩ := h
-    by_cases hne : rs = []
-    · subst hne
-      refine ⟨m + 1, T₁, by simp, hT₁, fun _ ↦ ⟨hd₁, ?_⟩⟩
-      simp only [foldsA_nil] at hA hsub
-      exact hA.trans (card_le_card hsub)
-    · obtain ⟨k, T, hk, hT, hrest⟩ := ih (m + 1) T₁ hT₁
-      exact ⟨k, T, by rw [hk]; simp; omega, hT, fun _ ↦ hrest hne⟩
 
 /-- Within a level: a tuple failing the predicate after the level's rounds descends to one of the
 level's lanes failing it before them, close to the oracle when the level folds. -/
@@ -103,7 +84,7 @@ theorem good_candidate_of_tuple {μ R : ℕ} (P₀ : LevelCode) (hμ : laneBits 
     (Bad : Column μ → Prop) (cs : List (ℕ × ℕ × Word)) (T : (Fin P₀.ℓ → Bool) → E[X])
     (hT : ¬ lvl0Pred μ Bad cs P₀.ℓ T) (hd : DegLE P₀.deg T)
     (hag : P₀.A ≤ (agreeT P₀.dom T (rowsOf P₀.ℓ (laneO 0 cs P₀.n))).card) :
-    ∃ q ∈ Candidates μ R P₀.A (wordOf cs 0), ¬ Bad q := by
+    ∃ q ∈ Candidates μ R P₀.A (Sound.wordOf cs 0), ¬ Bad q := by
   obtain ⟨κ, R', ℓ, A, h64, hR1⟩ := P₀
   dsimp only at hκ hR hℓ hthr hT hd hag ⊢
   subst hκ hR hℓ
@@ -124,7 +105,7 @@ theorem exists_good_candidate (codes : ℕ → LevelCode) {μ R : ℕ} (hμ : la
     (hκ₀ : (codes 0).κ = μ - laneBits) (hR₀ : (codes 0).R = R) (hℓ₀ : (codes 0).ℓ = laneBits)
     (hthr : (codes 0).deg < (codes 0).A) (Bad : Column μ → Prop) (tr : WhirTrace)
     (cs : List (ℕ × ℕ × Word)) (h : traceGood codes 0 (lvl0Pred μ Bad) tr cs) :
-    ∃ q ∈ Candidates μ R (codes 0).A (wordOf cs 0), ¬ Bad q := by
+    ∃ q ∈ Candidates μ R (codes 0).A (Sound.wordOf cs 0), ¬ Bad q := by
   obtain ⟨T, hT, hrest⟩ := exists_of_traceGood codes cs tr 0 (lvl0Pred μ Bad) h
   obtain ⟨hd, hag⟩ := hrest (by rw [hℓ₀]; decide)
   exact good_candidate_of_tuple (codes 0) hμ hκ₀ hR₀ hℓ₀ hthr Bad cs T hT hd hag

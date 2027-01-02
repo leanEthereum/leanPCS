@@ -17,7 +17,7 @@ open Spec.LeanPcs Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg LeanPcs.Field
+open LeanVM.Parameters LeanPcs.ZkAlg LeanPcs.Field LeanVM.Protocol.Whir
 
 /-! ## Helpers -/
 

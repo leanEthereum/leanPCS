@@ -1,15 +1,16 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanPcs.Generator
+public import LeanVM.Parameters.Generator
 public import Mathlib.Algebra.Group.Units.Basic
 import Mathlib.Tactic.NormNum
 
 /-!
 # Exponent integers: `g^e` for `e ∈ ℤ`, and when `g^u = g^v` gives `u = v`
 
-The circuit (`crates/mldsa/circuit/src/gadgets.rs`) holds an integer `e` as the cell `g^e`, `g = x` (`Spec.Field.g`),
-of order `N = 2^64 − 1` (`LeanPcs.Generator.orderOf_g`, a kernel-checked certificate, reused here). This module:
+The circuit (`crates/mldsa/circuit/src/gadgets.rs`) holds an integer `e` as the cell `g^e`, `g = x`
+(`LeanVM.Parameters.g`),
+of order `N = 2^64 − 1` (`LeanVM.Parameters.orderOf_g`, a kernel-checked certificate, reused here). This module:
 
 - `gz e`, `g^e` for an integer `e` (a power in `K^×`), and the Rust's `gexp(e) = 2^(e mod N)`: `gz_eq_pow_emod`;
 - its arithmetic: `gz_add`, `gz_mul_nat` (`(g^e)^n = g^(e·n)`), `gz_ne_zero`;
@@ -20,7 +21,7 @@ of order `N = 2^64 − 1` (`LeanPcs.Generator.orderOf_g`, a kernel-checked certi
 
 namespace Mldsa.Exp
 
-open Spec.Field LeanPcs.Generator
+open LeanVM.Parameters
 
 /-- `N = 2^64 − 1`: `|K^×|`, the order of `g` (`ORDER` in `gadgets.rs`). -/
 abbrev N : ℕ := 2 ^ 64 - 1

@@ -38,7 +38,7 @@ contract computing `verifyFrame` (tested, not proved).
 
 namespace Security.Mldsa
 
-open Spec Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open Spec LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 open Security.Membership (Outcome statementOf)
 
 /-- **The cells spell a valid signature at `words`**: the `64` bytes `μ` read off them, the signature read off them
@@ -80,10 +80,6 @@ wiring of the circuit for OpenSSL's key and the deployed constant: leanPCS's com
 the game's setup commits (`plainIndexWords σ`, `2^24` words) is `Spec.Mldsa.Circuit.Data.indexCommitment`. -/
 def IndexIsDeployed : Prop :=
   Plain.Model.IndexIsDeployed (deployedSigma ()) Spec.Mldsa.Circuit.Data.indexCommitment
-
-/-- **`deployedIndexCheck` decides `IndexIsDeployed`** (`Security.MldsaIndex`). -/
-theorem deployedIndexCheck_iff : deployedIndexCheck () = true ↔ IndexIsDeployed :=
-  decide_eq_true_iff
 
 end Security.Mldsa
 

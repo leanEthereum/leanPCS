@@ -19,7 +19,7 @@ open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
   Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap Pi1.Complete.Core.Rel.Quot
 open Base.Novel (nov)
 
@@ -66,7 +66,7 @@ theorem sevenOf_getD4 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas
 theorem memoryPrint_one (W : Array E) (β a c l0 l1 l2 : E) :
     memoryPrint W β a 1 [l0, l1, l2] = memoryPrint W β a c [l0, l1, l2] + W.getD 2 0 * (1 + c) := by
   rw [Values.memoryPrint_three, Values.memoryPrint_three]
-  linear_combination (-(W.getD 2 0 * c)) * LeanPcs.Field.two_eq_zero_E
+  linear_combination (-(W.getD 2 0 * c)) * LeanVM.Protocol.Whir.Complete.two_eq_zero_E
 
 /-- The verifier's bytecode pull is the tuple's fingerprint, slot `2` the final count. -/
 theorem bcPull_eq (W : Array E) (β fin : E) (slot : ℕ → E) :
@@ -96,7 +96,7 @@ theorem bcPrint_one (W : Array E) (β fin : E) (slot : ℕ → E) :
     show (9 : ℕ) ≠ 2 by decide, show (10 : ℕ) ≠ 2 by decide, show (11 : ℕ) ≠ 2 by decide,
     show (12 : ℕ) ≠ 2 by decide, show (13 : ℕ) ≠ 2 by decide, show (14 : ℕ) ≠ 2 by decide,
     show (15 : ℕ) ≠ 2 by decide]
-  linear_combination (-(W.getD 2 0 * fin)) * LeanPcs.Field.two_eq_zero_E
+  linear_combination (-(W.getD 2 0 * fin)) * LeanVM.Protocol.Whir.Complete.two_eq_zero_E
 
 /-! ## The relations -/
 

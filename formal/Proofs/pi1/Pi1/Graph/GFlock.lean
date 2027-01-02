@@ -11,7 +11,7 @@ public import Pi1.Graph.GTranscript
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 
 variable {env : Env}
 

@@ -1,11 +1,11 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The commitment and the opening are leanPCS's own prover
-// (`lean_pcs_prover`, leanVM 10a632c8, https://github.com/leanEthereum/leanVM, vendored in `crates/upstream`), as
+// (`::lean_pcs`, leanVM's branch `lean-pcs`, https://github.com/leanEthereum/leanVM), as
 // crates/membership/quotient/src/opening.rs calls it.
 //! The EIP draft's PCS claims (`eip-draft_leanPCS.md`, "PCS claims"; `docs/pcs.md`): leanPCS's
 //! ([`lean_pcs`], leanVM `10a632c8`), that the multilinear polynomial `f` over `K = GF(2^64)` in `n` variables
 //! committed to as `commitment` takes the value `value` (in `E = GF(2^192)`) at `point` (in `E^n`).
 //!
-//! This root holds what the claims' prover is made of: [`Committed`] (`lean_pcs_prover`'s commitment, which holds the
+//! This root holds what the claims' prover is made of: [`Committed`] (`::lean_pcs`'s commitment, which holds the
 //! committed words, with its root), the committed words' memory ([`FreshWords`],
 //! [`mapped_words`]), [`evaluate`] and [`evaluate_lanes`], and the elements' bytes ([`element_bytes`]). [`lean_pcs`] commits, claims, opens and verifies; [`mask`] is the masked layout that makes a
 //! plain opening reveal nothing beyond the claim.
@@ -15,8 +15,8 @@
 //! words, `x_{n-6} .. x_{n-1}` the lane's index (word `i` is word `i mod 2^(n-6)` of lane `i >> (n-6)`), which is
 //! the order WHIR's prover and verifier read a point of the stack in.
 
-/// leanPCS, leanVM's 160-bit PCS (leanVM `10a632c8`): its claims, commitments and openings, by `lean_pcs_prover`,
-/// checked by `lean_pcs_verifier`.
+/// leanPCS, leanVM's 160-bit PCS (leanVM `10a632c8`): its claims, commitments and openings, by `::lean_pcs`,
+/// checked by its verifier.
 pub mod lean_pcs;
 
 use primitives::field::{F64, F192};
@@ -33,14 +33,14 @@ pub const LOG_INV_RATE: usize = 1;
 pub const LANE_FOLD: usize = 6;
 
 /// An element of `E` as a claim encodes it: the 192-bit integer `c0 | c1 << 64 | c2 << 128` (`c_k` the coefficient
-/// of `X^k`), big-endian, 24 bytes: the low 24 bytes of the EVM word `MULFIELD` takes (`lean_pcs_verifier`'s).
+/// of `X^k`), big-endian, 24 bytes: the low 24 bytes of the EVM word `MULFIELD` takes (`::lean_pcs`'s).
 pub fn element_bytes(x: F192) -> [u8; ELEMENT_BYTES] {
-    lean_pcs_verifier::element_bytes(x.into())
+    ::lean_pcs::element_bytes(x.into())
 }
 
 /// The element 24 bytes encode ([`element_bytes`]'s inverse; every 24 bytes encode one).
 pub fn element_of(bytes: &[u8; ELEMENT_BYTES]) -> F192 {
-    lean_pcs_verifier::element_of_bytes(bytes).into()
+    ::lean_pcs::element_of_bytes(bytes).into()
 }
 
 /// `f`'s value at `point`, `f` of the commitments' variable order (`f_i`'s weight `eq(point, bits of i)`, bit 0 first).
@@ -77,16 +77,16 @@ pub fn evaluate_lanes_from(words: &[F64], first_lane: usize, point: &[F192]) -> 
     lanes.zip(&weights[first_lane..]).map(|(v, &w)| v * w).sum()
 }
 
-/// A commitment with its words: `lean_pcs_prover`'s, which holds the committed words (the whole lanes of the `2^n`
+/// A commitment with its words: `::lean_pcs`'s, which holds the committed words (the whole lanes of the `2^n`
 /// from the commitment's first lane on, the rest zero) and what its openings need, with its `n` and root.
 pub struct Committed {
     pub n: usize,
     pub root: lean_pcs::Root,
-    inner: lean_pcs_prover::Committed,
+    inner: ::lean_pcs::options::Committed,
 }
 
 impl Committed {
-    fn new(inner: lean_pcs_prover::Committed, n: usize) -> Self {
+    fn new(inner: ::lean_pcs::options::Committed, n: usize) -> Self {
         let root = inner.commitment().root.0;
         Self { n, root, inner }
     }
@@ -106,8 +106,8 @@ impl Committed {
         self.inner.into_words()
     }
 
-    /// The commitment's prover's state apart from its words (`lean_pcs_prover::Committed::into_parts`): the words may
-    /// be dropped and made again for the opening ([`Oracle::with_words`]).
+    /// The commitment's prover's state apart from its words (`::lean_pcs::options::Committed::into_parts`): the words
+    /// may be dropped and made again for the opening ([`Oracle::with_words`]).
     pub fn into_parts(self) -> (Oracle, Vec<F64>) {
         let (inner, words) = self.inner.into_parts();
         (
@@ -126,11 +126,11 @@ impl Committed {
 pub struct Oracle {
     pub n: usize,
     pub root: lean_pcs::Root,
-    inner: lean_pcs_prover::CommittedOracle,
+    inner: ::lean_pcs::options::CommittedOracle,
 }
 
 impl Oracle {
-    fn new(inner: lean_pcs_prover::CommittedOracle, n: usize) -> Self {
+    fn new(inner: ::lean_pcs::options::CommittedOracle, n: usize) -> Self {
         let root = inner.commitment().root.0;
         Self { n, root, inner }
     }
@@ -140,7 +140,7 @@ impl Oracle {
         self.inner.first_lane()
     }
 
-    /// The commitment, its words given back: `words` must be the committed words (`lean_pcs_prover::Committed::
+    /// The commitment, its words given back: `words` must be the committed words (`::lean_pcs::options::Committed::
     /// from_parts`: other words of the same length give openings that do not verify).
     ///
     /// # Panics
@@ -150,12 +150,12 @@ impl Oracle {
         Committed {
             n: self.n,
             root: self.root,
-            inner: lean_pcs_prover::Committed::from_parts(self.inner, words),
+            inner: ::lean_pcs::options::Committed::from_parts(self.inner, words),
         }
     }
 
-    /// The opening of `claim` on this commitment, its words lent back (`lean_pcs_prover::open_claim_parts`): the proof
-    /// [`lean_pcs::open`] gives on the whole commitment. `words` must be the committed words.
+    /// The opening of `claim` on this commitment, its words lent back (`::lean_pcs::options::open_claim_parts`): the
+    /// proof [`lean_pcs::open`] gives on the whole commitment. `words` must be the committed words.
     ///
     /// # Panics
     ///
@@ -166,7 +166,7 @@ impl Oracle {
             "a claim on this commitment"
         );
         assert!(claim.is_consistent(), "a claim's point of n = {} coordinates", claim.n);
-        lean_pcs_prover::open_claim_parts(&self.inner, words, &claim.reference())
+        ::lean_pcs::options::open_claim_parts(&self.inner, words, &claim.reference())
     }
 }
 

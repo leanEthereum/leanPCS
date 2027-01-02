@@ -23,7 +23,7 @@ result is named (`GSpecAt.result`), so that the wires of `μ` and of the signatu
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-! ## The parts of a signature -/
 

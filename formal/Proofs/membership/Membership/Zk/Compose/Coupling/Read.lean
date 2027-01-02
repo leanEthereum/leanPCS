@@ -29,7 +29,7 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open Spec.Field LeanPcs Security.LeanPcs LeanPcs.Field
+open LeanVM.Parameters LeanPcs Security.LeanPcs LeanPcs.Field
 open LeanPcs.Zk (addWords addWords_getD addWords_cancel_right)
 /-! ## The prover's loop -/
 

@@ -20,9 +20,12 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -35,8 +38,8 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
   (lift : ∀ {α : Type}, Rpm.Comp α → m α) (index : Index)
 
 /-- `maskedFl` after the verifier's claims: the openings' flags. -/
-noncomputable def flOpen (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
-    (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) :
+noncomputable def flOpen (idx : Option (Prover.Committed index.vars))
+    (wC : Committed (wDataVars + 2)) (tC : Committed (tDataVars + 2)) :
     Option (Commitments × Claims) → m KFlags
   | none => pure KFlags.none
   | some (cm, claims) => do
@@ -47,9 +50,9 @@ noncomputable def flOpen (idx : Option (Prover.Committed ⟨index.vars, Spec.Fra
       wHides (tPointOf claims.copy.point) && tO.isNone⟩
 
 /-- `maskedFl` after `T`'s commitment. -/
-noncomputable def flAfterT (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
-    (cols : Columns) (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) :
-    Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) → m KFlags
+noncomputable def flAfterT (statement : Statement) (idx : Option (Prover.Committed index.vars))
+    (cols : Columns) (wC : Committed (wDataVars + 2)) (ch : Chain) :
+    Option (Committed (tDataVars + 2)) → m KFlags
   | none => pure KFlags.none
   | some tC => do
     let (s, _) ← (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root)).sampleWith π
@@ -59,14 +62,14 @@ noncomputable def flAfterT (statement : Statement) (idx : Option (Prover.Committ
     (fun f ↦ { f with sn := decide (s ∈ sNear) || f.sn }) <$> flOpen H π index idx wC tC r
 
 /-- `maskedFl` after `W`'s commitment. -/
-noncomputable def flAfterW (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
-    (cols : Columns) : Option (Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) → m KFlags
+noncomputable def flAfterW (statement : Statement) (idx : Option (Prover.Committed index.vars))
+    (cols : Columns) : Option (Committed (wDataVars + 2)) → m KFlags
   | none => pure KFlags.none
   | some wC => do
     let (alpha, ch) ← alphaWith π statement (indexComOfG index idx) wC.commitment
     let data := tDataAtG index statement cols alpha
     let tMasks ← lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-    let tres ← maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks
+    let tres ← maskedCommitH tZkLayout H (n := tDataVars) (tWordsOf data) tMasks
     flAfterT H π index statement idx cols wC ch tres
 
 /-- **`maskedFl` in parts.** -/
@@ -74,7 +77,7 @@ theorem maskedFl_eq (statement : Statement) (cells : Array K) :
     maskedFl H π lift index statement cells = (do
       let (idx, cols) ← prefixG H lift index cells
       let wMasks ← lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-      let wres ← maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks
+      let wres ← maskedCommitH wZkLayout H (n := wDataVars) (wDataOf cols) wMasks
       flAfterW H π lift index statement idx cols wres) := by
   unfold maskedFl tailFl
   refine bind_congr fun p ↦ ?_
@@ -91,8 +94,8 @@ theorem maskedFl_eq (statement : Statement) (cells : Array K) :
 variable [LawfulMonad m]
 
 /-- The openings raise no flag but `ws`, `ts`. -/
-theorem flOpen_proj (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
-    (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩)
+theorem flOpen_proj (idx : Option (Prover.Committed index.vars))
+    (wC : Committed (wDataVars + 2)) (tC : Committed (tDataVars + 2))
     (r : Option (Commitments × Claims)) :
     (fun f : KFlags ↦ f.sn) <$> flOpen H π index idx wC tC r =
       (fun _ ↦ false) <$> flOpen H π index idx wC tC r := by
@@ -115,22 +118,11 @@ noncomputable def flL {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Stat
     | some (st, w) => i <$> maskedFl lazyOps.hash lazyOps.perm lazyOps.lift (deployedIndex ()) st
         (cells (deployedIndex ()).circuit w)
 
-/-- **A bit decided by the first step**: an event of the bit after a step and a continuation that keeps it. -/
-theorem pr_runS_const {α : Type} (A : OracleComp LSpec α) (X : α → OracleComp LSpec KFlags) (g : α → Bool)
-    (σ : RomSim) (c : RomCache) :
-    Pr{let z ← runS (A >>= fun r ↦ (fun _ ↦ g r) <$> X r) σ c}[z.1.1 = true] =
-      Pr{let z ← runS A σ c}[g z.1.1 = true] := by
-  rw [runS_bind]
-  refine pr_bind_eq_of_support _ _ _ _ fun z b hb ↦ ?_
-  rw [runS_map, support_map] at hb
-  obtain ⟨y, -, rfl⟩ := hb
-  exact Iff.rfl
-
 /-- A layout's honest commitment as an environment's, in the game. -/
-theorem embedE_maskedCommitH_any {L : ZkLayout} {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
+theorem embedE_maskedCommitH_any {L : ZkLayout} {n : Nat} (data : Vector K (L.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) :
-    embedE (maskedCommitH L envOps.hash (n := n) logInvRate data masks) =
-      maskedCommitH L lazyOps.hash (n := n) logInvRate data masks := by
+    embedE (maskedCommitH L envOps.hash (n := n) data masks) =
+      maskedCommitH L lazyOps.hash (n := n) data masks := by
   rw [maskedCommitH_natural (L := L) (fun {_} x ↦ embedE x) (fun a ↦ embedE_pure' a)
     (fun x f ↦ embedE_bind' x f), embedE_envOps_hash]
 
@@ -153,7 +145,7 @@ noncomputable def preSn {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (St
   | some (st, w) => do
     let (idx, cols) ← prefixE w
     let wMasks ← liftE (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-    match ← maskedCommitH wZkLayout envOps.hash (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols)
+    match ← maskedCommitH wZkLayout envOps.hash (n := wDataVars) (wDataOf cols)
         wMasks with
     | none => pure (tWordsOf none, List.replicate 40 0)
     | some wC => do
@@ -161,8 +153,8 @@ noncomputable def preSn {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (St
       pure (tWordsOf (tDataAt st cols alpha), ch.state)
 
 /-- After the claims, the flag `sn` is `s`'s. -/
-theorem sn_open (d : Bool) (idx : Option (Prover.Committed ⟨(deployedIndex ()).vars, Spec.Frame.logInvRate⟩))
-    (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩)
+theorem sn_open (d : Bool) (idx : Option (Prover.Committed ((deployedIndex ()).vars)))
+    (wC : Committed (wDataVars + 2)) (tC : Committed (tDataVars + 2))
     (r : Option (Commitments × Claims)) :
     (fun f : KFlags ↦ d || f.sn) <$> flOpen lazyOps.hash lazyOps.perm (deployedIndex ()) idx wC tC r =
       (fun _ ↦ d) <$> flOpen lazyOps.hash lazyOps.perm (deployedIndex ()) idx wC tC r := by
@@ -174,7 +166,7 @@ theorem sn_open (d : Bool) (idx : Option (Prover.Committed ⟨(deployedIndex ())
 /-- **The flag `sn` is at most `s ∈ sNear` after the `T`-cut first phase's commitment.** -/
 theorem flL_sn_le_chal {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.sn))}[b = true] ≤
-      Pr{let b ← romWorldE (chalEnv Spec.Frame.logInvRate (preSn pre sel) fun s ↦ decide (s ∈ sNear))}[
+      Pr{let b ← romWorldE (chalEnv (preSn pre sel) fun s ↦ decide (s ∈ sNear))}[
         b = true] := by
   unfold romWorldE
   rw [pr_runRom, pr_runRom]
@@ -199,7 +191,7 @@ theorem flL_sn_le_chal {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Sta
   dsimp only
   rcases wres with _ | wC
   · simp [flAfterW, runS_pure, KFlags.none]
-  have hv : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : tZkLayout.Valid tDataVars := rfl
   simp only [flAfterW, map_bind, embedE_bind', embedE_pure', bind_assoc, pure_bind, hv, ite_true]
   rw [← indexComOf_eq_G, ← embedE_alphaE, runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun ya hya ↦ ?_
@@ -248,7 +240,7 @@ theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
   obtain ⟨idx, cols⟩ := x
   refine liftE_liftCoins_bind_cost _ _ _ fun masks _ ↦ ?_
   refine LeanPcs.Zk.Calls.cost_bind (a := wCommitCallsD) (b := labelBlocks + 1)
-    ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ masks).mono
+    ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ masks).mono
       LeanPcs.Zk.Masked.Calls.commitCost_26) (fun r ↦ ?_) le_rfl
   rcases r with _ | wC
   · exact Common.isWeightBound_pure _ _ _
@@ -281,7 +273,7 @@ theorem preSn_state {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statem
 theorem chalEnvSn_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
     (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) (Bad : E → Bool) :
-    (chalEnv Spec.Frame.logInvRate (preSn pre sel) Bad).CallsAtMost (tCutCalls N + 2) := by
+    (chalEnv (preSn pre sel) Bad).CallsAtMost (tCutCalls N + 2) := by
   intro commitment proof
   unfold chalEnv
   simp only [bind_assoc, pure_bind]
@@ -307,10 +299,10 @@ theorem flL_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statemen
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
     (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.sn))}[b = true] ≤
-      commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
+      commitBoundF (tDataVars - 4 + logInvRate) (tCutCalls N) +
         (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) +
           ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) :=
-  (flL_sn_le_chal pre sel).trans (romChal_le (L := tZkLayout) ⟨rfl, rfl⟩ (preSn_cost hN hsel) (preSn_state pre sel)
+  (flL_sn_le_chal pre sel).trans (romChal_le (L := tZkLayout) rfl (preSn_cost hN hsel) (preSn_state pre sel)
     _ prEvent_shakeCoord_sNear_le (chalEnvSn_calls hN hsel _))
 
 /-! ## The transfer's flagged game -/
@@ -336,7 +328,7 @@ theorem flag_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
     (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (LeanPcs.Zk.embedZ (flGameZ pre sel KFlags.sn)))}[b = true] ≤
-      commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
+      commitBoundF (tDataVars - 4 + logInvRate) (tCutCalls N) +
         (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) +
           ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) := by
   rw [embedZ_flGameZ]

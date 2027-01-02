@@ -22,8 +22,8 @@ as `heapRelationsE` states them: the heap's (**`heapValue_rel`**) and the constr
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open Spec.Field Finset Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Stack LeanPcs.Field
-open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
+open LeanVM.Parameters Finset Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Stack LeanPcs.Field
+open LeanVM.Prover.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
 
 /-! ## The equality table -/
 
@@ -113,8 +113,8 @@ theorem fold_low : ∀ (p : List E) (n : Nat) (c : Array E), c.size = 2 ^ (p.len
     have h1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
     have e0 : 2 * i + 2 * 2 ^ p.length * k = 2 * (i + 2 ^ p.length * k) := by ring
     have e1 : 2 * i + 1 + 2 * 2 ^ p.length * k = 2 * (i + 2 ^ p.length * k) + 1 := by ring
-    simp only [testBit_two_mul_succ, testBit_two_mul_add_one_succ, h0, h1, List.getD_cons_succ, List.getD_cons_zero,
-      Bool.false_eq_true, ↓reduceIte, e0, e1]
+    simp only [LeanVM.Prover.Enc.testBit_two_mul_succ, LeanVM.Prover.Enc.testBit_two_mul_add_one_succ, h0, h1,
+      List.getD_cons_succ, List.getD_cons_zero, Bool.false_eq_true, ↓reduceIte, e0, e1]
     ring
 
 /-- `mleE` of a table is linear: a combination of tables' multilinears. -/
@@ -166,7 +166,7 @@ theorem setup_addressLimbs : (StackLayout.new (setupColumns shape)).limbs .addre
   rw [setupLayout_gen shape hlm]
   simp [StackLayout.limbs]
 
-theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape).n := by
+theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape) := by
   unfold setupShape
   rw [setupLayout_gen shape hlm]
   refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
@@ -188,7 +188,7 @@ theorem setupTuple_block (program : Spec.KeccakVm.Program) :
   have hfit := setup_fits shape hlm
   refine Array.ext (by simp; omega) fun j h1 h2 ↦ ?_
   have hj : j < 2 ^ (shape.logBytecode + 4) := by simpa using h2
-  have hj' : j < 2 ^ (setupShape shape).n := lt_of_lt_of_le hj hfit
+  have hj' : j < 2 ^ (setupShape shape) := lt_of_lt_of_le hj hfit
   simp only [Array.getElem_extract, Nat.zero_add, Array.getElem_ofFn, Vector.getElem_toArray]
   unfold setupWords
   simp only [Vector.getElem_ofFn]

@@ -18,7 +18,7 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Field
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open OracleComp OracleSpec
 open scoped ENNReal
 

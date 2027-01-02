@@ -4,7 +4,6 @@ module
 public import Membership.F0.Chi.Secret
 public import LeanPcs.Field
 public import Base.Field.F64
-public import LeanPcs.Field
 
 @[expose] public section
 
@@ -20,7 +19,7 @@ public import LeanPcs.Field
 
 namespace Membership.F0.ChiWords
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 
 /-- A bit as an element of `E`. -/
 def bE (b : Bool) : E := if b then 1 else 0
@@ -31,7 +30,7 @@ theorem gate_bE (x y c : Bool) : bE y + bE c + bE x * bE c = bE (Spec.Membership
 
 /-- **An input row's value is a bit**: `v + v + v + v·v = 0` in characteristic two is `v (1 + v) = 0`. -/
 theorem bit_of_input (a : E) (h : a + a + a + a * a = 0) : a = 0 ∨ a = 1 := by
-  have h' : a * (a + 1) = 0 := by linear_combination h - a * LeanPcs.Field.two_eq_zero_E
+  have h' : a * (a + 1) = 0 := by linear_combination h - a * LeanVM.Protocol.Whir.Complete.two_eq_zero_E
   rcases mul_eq_zero.mp h' with h0 | h1
   · exact Or.inl h0
   · right

@@ -3,7 +3,7 @@ module
 public import LeanPcs.Sound.Verifier
 public import LeanPcs.Ladder
 public import LeanPcs.Protocol.OpenWithHashC
-public import LeanPcs.Common.QueryCost
+public import Common.QueryCost
 
 /-!
 # The permutation calls of leanPCS's verifier: the counting
@@ -22,9 +22,10 @@ oracles whose hash costs the blocks of its padded message and whose permutation 
 
 namespace LeanPcs.Sound.Calls
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
+ 
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 
 /-- The blocks of the padded message of `len` bytes, the permutation calls of its hash. -/
@@ -151,7 +152,7 @@ theorem openWithHashC_cost (hS : ∀ data : Bytes, Common.QueryCostAtMost (S dat
       have hp2 : p.2.length = width := by rw [he, hw]
       exact (hS _).mono (blocks_mono (by rw [flatMap_toBytes_length, hp2]))
     · refine cost_bind (a := height * leaves.length) (b := 0) ?_ (fun r ↦ ?_) (by omega)
-      · exact Merkle.climbLevels_induction S (fun {_} x n ↦ Common.QueryCostAtMost x w n)
+      · exact climbLevelsWithHash_induction S (fun {_} x n ↦ Common.QueryCostAtMost x w n)
           (fun a ↦ cost_pure a 0) (fun x f a b hx hf ↦ cost_bind hx hf le_rfl)
           (fun x a b hab h ↦ h.mono hab)
           (fun l r ↦ (hS _).mono (by
@@ -497,56 +498,50 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
   {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
 
 /-- **The claim's seed** costs the blocks of the claim's bytes and one call. -/
-theorem claimSeedWithHash_cost (hc : HashCost w S F) (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) :
-    Common.QueryCostAtMost (claimSeedWithHash S F shape commitment claim) w
-      (blocks (66 + 24 * shape.n) + 1) :=
+theorem claimSeedWithHash_cost (hc : HashCost w S F) (claim : Claim) :
+    Common.QueryCostAtMost (claimSeedWithHash S F claim) w (blocks (66 + 24 * claim.point.length) + 1) :=
   cost_bind (by
-    have := hc.hash (claimBytes shape commitment claim)
-    rwa [length_claimBytes] at this) (fun _ ↦ hc.perm _) le_rfl
+    have := hc.hash claim.encode
+    rwa [Claim.encode_length claim rfl] at this) (fun _ ↦ hc.perm _) le_rfl
 
 end Verify
 
-/-! ## The numbers at each shape -/
+/-! ## The numbers at each size -/
 
-/-- The bound on the heights of the commitments of a shape: level `0`'s, `n - ℓ_0 + ν_0`, at most
+/-- The bound on the heights of the commitments of a size: level `0`'s, `n - ℓ_0 + ν_0`, at most
 `n + ν_0`. -/
-def heightBound (n logInvRate : Nat) : Nat := n + logInvRate
+def heightBound (n : Nat) : Nat := n + logInvRate
 
 /-- **The calls of the verifier at `levels`**, at most: the seed and the run. -/
-def totalCalls (n logInvRate : Nat) (levels : List Level) : Nat :=
-  (blocks (66 + 24 * n) + 1) + whirCost (heightBound n logInvRate) 96 n 0 levels
+def totalCalls (n : Nat) (levels : List Level) : Nat :=
+  (blocks (66 + 24 * n) + 1) + whirCost (heightBound n) 96 n 0 levels
 
-/-- Whether the levels of the shape `(n, logInvRate)` have commitments of heights at most
+/-- Whether the levels of the size `n` have commitments of heights at most
 `heightBound`, later commitments of at most `96` words a leaf, and the verifier at most `2^15 - 2`
 calls. -/
-def checkCalls (n logInvRate : Nat) : Bool :=
-  match ladder n logInvRate with
-  | some levels => heightsOk (heightBound n logInvRate) n 0 levels &&
-      (levels.take 1).all (fun l ↦ decide (levelHeight n l.whir ≤ heightBound n logInvRate)) &&
+def checkCalls (n : Nat) : Bool :=
+  match Spec.LeanPcs.ladder n with
+  | some levels => heightsOk (heightBound n) n 0 levels &&
+      (levels.take 1).all (fun l ↦ decide (levelHeight n l.whir ≤ heightBound n)) &&
       levels.tail.all (fun l ↦ decide (3 * 2 ^ l.whir.fold ≤ 96)) &&
-      decide (totalCalls n logInvRate levels ≤ 2 ^ 15 - 2)
+      decide (totalCalls n levels ≤ 2 ^ 15 - 2)
   | none => false
 
-theorem checkCalls_all :
-    (List.range' 16 17).all (fun n ↦ (List.range' 1 4).all (checkCalls n)) = true := by
+theorem checkCalls_all : (List.range' 16 17).all checkCalls = true := by
   decide +kernel
 
-/-- **The levels of a valid shape**: commitments of heights at most `heightBound`, later
+/-- **The levels of a valid size**: commitments of heights at most `heightBound`, later
 commitments of at most `96` words a leaf, and at most `2^15 - 2` calls. -/
-theorem calls_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {levels : List Level}
-    (hl : ladder shape.n shape.logInvRate = some levels) :
-    heightsOk (heightBound shape.n shape.logInvRate) shape.n 0 levels = true ∧
-      (∀ l ∈ levels.take 1, levelHeight shape.n l.whir ≤ heightBound shape.n shape.logInvRate) ∧
+theorem calls_facts {n : Nat} (hv : ValidSize n) {levels : List Level}
+    (hl : Spec.LeanPcs.ladder n = some levels) :
+    heightsOk (heightBound n) n 0 levels = true ∧
+      (∀ l ∈ levels.take 1, levelHeight n l.whir ≤ heightBound n) ∧
       (∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 96) ∧
-      totalCalls shape.n shape.logInvRate levels ≤ 2 ^ 15 - 2 := by
-  obtain ⟨n, r⟩ := shape
-  obtain ⟨h1, h2, h3, h4⟩ := hv
-  dsimp only at h1 h2 h3 h4 hl ⊢
+      totalCalls n levels ≤ 2 ^ 15 - 2 := by
+  obtain ⟨h1, h2⟩ := hv
   unfold minVariables at h1
   unfold maxVariables at h2
   have hc := List.all_eq_true.1 checkCalls_all n (List.mem_range'_1.2 (by omega))
-  have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
   unfold checkCalls at hc
   rw [hl] at hc
   simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hc
@@ -555,27 +550,26 @@ theorem calls_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {levels : Li
 /-- **The verifier's run of an opening** makes at most `verifierCallBound` calls. -/
 theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
     {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
-    (hc : HashCost w S F) (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
-    Common.QueryCostAtMost (verifyFoldsWithHash S F shape commitment claim proof) w
+    (hc : HashCost w S F) (n : Nat) (claim : Claim) (hn : claim.point.length = n) (proof : Proof) :
+    Common.QueryCostAtMost (verifyFoldsWithHash S F n claim proof) w
       verifierCallBound := by
   unfold verifyFoldsWithHash
   split
   next levels first rest hl =>
-    have hv : shape.Valid := valid_of_ladder hl
+    have hv : ValidSize n := valid_of_ladder hl
     obtain ⟨hh, hf, hw, ht⟩ := calls_facts hv hl
     unfold totalCalls at ht
     unfold verifierCallBound
-    refine cost_bind (a := blocks (66 + 24 * shape.n) + 1)
-      (b := whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0 (first :: rest))
-      (claimSeedWithHash_cost hc shape commitment claim) (fun seed ↦ ?_) (by omega)
-    refine cost_bind (a := whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0
+    refine cost_bind (a := blocks (66 + 24 * n) + 1)
+      (b := whirCost (heightBound n) 96 n 0 (first :: rest))
+      (by subst hn; exact claimSeedWithHash_cost hc claim) (fun seed ↦ ?_) (by omega)
+    refine cost_bind (a := whirCost (heightBound n) 96 n 0
       (first :: rest)) (b := 0) (runWithHashC_cost hc (by norm_num) LeanPcs.kit
-      (heightBound shape.n shape.logInvRate) 96 (fun _ ↦ True) _ _ _ _
+      (heightBound n) 96 (fun _ ↦ True) _ _ _ _
       (verifyWhir_cost _ _ _ _ _ hh hw) ?_) (fun r ↦ ?_) (by omega)
     · intro r hr
       obtain rfl := List.mem_singleton.1 hr
-      exact ⟨hf first (by simp), by simp [Shape.lanes, Spec.Verifier.Whir.initialFold]⟩
+      exact ⟨hf first (by simp), by simp [LeanPcs.lanes, LeanVM.Parameters.Whir.initialFold]⟩
     · rcases r with _ | ⟨⟨folds, s⟩⟩ <;> exact cost_pure _ _
   · exact cost_pure _ _
 

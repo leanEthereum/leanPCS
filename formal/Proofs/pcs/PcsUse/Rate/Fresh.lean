@@ -12,7 +12,7 @@ public import PcsUse.Rate.Unique
 A message gets its first rate answer at some query of a transcript; in the random-permutation model the answer is
 then fresh as a whole: the two-oracle simulator answers the query completing the message's path with the random
 oracle's digest of the message, which no one asked before, and uniform bits for the rest of the state
-(`LeanPcs.Common.rootedAnswer2`). So whatever was known before, the rate answer falls in a set of at most `b` rate
+(`Common.rootedAnswer2`). So whatever was known before, the rate answer falls in a set of at most `b` rate
 blocks
 with probability at most `b / 2^1088`.
 
@@ -31,9 +31,8 @@ open scoped ENNReal
 
 namespace PcsUse.Rate
 
-open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol
 open PcsUse (SimSt SpSt SpQuery SimLog Hfs simRun SimInv)
 
 /-- **A bad set of rate answers**, of the rate evaluations before and the message. -/
@@ -41,7 +40,7 @@ abbrev RateBadSet : Type := RateEvals → Bytes → RateAns → Prop
 
 /-- **A new rate answer in the bad set**: at some query of the transcript, a message with no rate answer before
 gets the answer `a`, in the bad set `Bad H m a` of the rate evaluations before it and the message. -/
-def FreshRateBad (Bad : RateBadSet) (T : PermutationTranscript) : Prop :=
+def FreshRateBad (Bad : RateBadSet) (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ t < T.length, ∃ m a, rateAnswersOf (T.take (t + 1)) m = some a ∧ rateAnswersOf (T.take t) m = none ∧
     Bad (rateEvals (T.take t)) m a
 

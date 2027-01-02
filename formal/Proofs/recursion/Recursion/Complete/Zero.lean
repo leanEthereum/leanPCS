@@ -25,7 +25,7 @@ open Security
 namespace Recursion.Complete
 
 open OracleComp OracleSpec
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open Security.Recursion
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF evalAt_bind evalAt_fwdF
   liftId liftId_pure liftId_bind bridge mem_support_runFrom_bind mem_support_runFrom)
@@ -200,12 +200,12 @@ theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F
     (hQ st)) p.2 (by omega) q hq
   obtain ⟨r, hr, rfl⟩ := mem_support_runFrom ho
   set g := LeanPcs.Complete.gOf r.2
-  have hg : ∀ x y, LeanPcs.Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
+  have hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
   obtain ⟨hext2, hev⟩ := bridge g (honestWith fwdF d program st q.1) q.2 r hr
   obtain ⟨t, ht⟩ := hev hg
   -- the setup at `g`
   have hps : ((p.1.map fun st ↦ (st.pi1, st.pi2)), p.2) ∈
-      support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp (embed (setupWith fwdF d
+      support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (embed (setupWith fwdF d
         program)))).run
         []) := by
     rw [embed_setupWith, ← setup_map, Rpm.toOracleComp_map, simulateQ_map, StateT.run_map, support_map]

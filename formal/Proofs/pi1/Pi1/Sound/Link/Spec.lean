@@ -25,7 +25,7 @@ specification (`specOf`) reads a chunk the way the channel does (`Spec.Pi1.Kecca
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code PcsUse.Rate Pi1.Sound.Chain
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code PcsUse.Rate Pi1.Sound.Chain
 
 /-- The scalars `n` 24-byte groups of `b` are, in order. -/
 def scalarsAt (b : Bytes) (n : Nat) : List E :=
@@ -63,7 +63,7 @@ def drawChals : Draw → RateAns → List E
 /-- **The chain specification of a laid-out chain program**: its rounds; round `k`'s commitment the one its chunk
 names, at the shape `shapes k` (none where the round commits nothing); its values and challenges read as the channel
 reads them; the statement a label names. -/
-def specOf {St : Type} (rounds : List RoundSpec) (L : Layout) (shapes : Nat → Option Spec.LeanPcs.Shape)
+def specOf {St : Type} (rounds : List RoundSpec) (L : Layout) (shapes : Nat → Option Nat)
     (label : Bytes → Option St) : ChainSpec St where
   rounds := rounds
   commit k b := (shapes k).map fun sh ↦ (sh, chunkCommitment L k b)

@@ -24,8 +24,8 @@ open Spec Security.Pi1
 /-! ## The extractor -/
 
 /-- **`C1`'s shape** at a shape: the stack of `c1_columns`, at leanPCS's rate. -/
-def c1Shape (shape : Spec.Pi1.Shape) : Spec.LeanPcs.Shape :=
-  ⟨(Spec.Pi1.StackLayout.new (Spec.Pi1.c1Columns shape)).vars, Spec.Frame.logInvRate⟩
+def c1Shape (shape : Spec.Pi1.Shape) : Nat :=
+  (Spec.Pi1.StackLayout.new (Spec.Pi1.c1Columns shape)).vars
 
 /-- **`C1`'s commitment a stream names**: its root, the bytes `24 … 64` (after the six 4-byte row counts; `next_root`
 reads them as two scalars, which `rootBytes` writes back). -/
@@ -36,7 +36,7 @@ def c1Commitment (stream : Bytes) : Spec.LeanPcs.Commitment :=
 setup and the adversary, decoded by `decode` (with the deployment and the stream's row counts); the default witness
 where nothing is extracted. -/
 noncomputable def extractor (pcsExt : Security.LeanPcs.CommitmentExtractor)
-    (decode : (deployment : Deployment) → Bytes → Vector Spec.Field.K (2 ^ (c1Shape deployment.shape).n) →
+    (decode : (deployment : Deployment) → Bytes → Vector LeanVM.Parameters.K (2 ^ (c1Shape deployment.shape)) →
       Spec.KeccakVm.Witness) : Extractor :=
   fun deployment _ stream log ↦
     match pcsExt (c1Shape deployment.shape) (c1Commitment stream) log with

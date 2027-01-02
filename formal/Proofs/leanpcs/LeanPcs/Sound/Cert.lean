@@ -2,7 +2,13 @@ module
 
 public import LeanPcs.Params.Deployed
 public import LeanPcs.Ladder
-public import LeanPcs.Protocol.Compile.SpecRules.Cert
+public import LeanPcs.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Spec
+public import LeanVM.Protocol.Compile.SpecRules.Basic
+public import Mathlib.Tactic.GCongr
+public import LeanVM.Protocol.Compile.SpecRules.Bind
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import LeanVM.Protocol.Compile.SpecRules.Cert
 
 /-!
 # The doom certificate of leanPCS's verifier
@@ -28,23 +34,24 @@ program of the certificate reads the statement first.
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd Spec.Verifier.Compile.VerifierProgram
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol
+  LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Protocol.Whir.Sound
+  LeanVM.Protocol.Compile.VerifierProgram LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
 
 @[expose] public section
 
-variable (shape : Shape)
+variable (shape : Nat)
 
 /-! ## The program -/
 
 /-- The height of the tree of level `0`: `2^(n − 6 + ν_0)` leaves. -/
-def rootHeight : ℕ := shape.n - laneBits + shape.logInvRate
+def rootHeight : ℕ := shape - laneBits + LeanPcs.logInvRate
 
 /-- **The statement's part of the program**: the commitment of level `0`, the point and the
 value. -/
 def rootReads : VerifierProgram (List E × E) :=
   readCommitment (rootHeight shape) (2 ^ laneBits) >>= fun _ ↦
-  readScalars shape.n >>= fun point ↦
+  readScalars shape >>= fun point ↦
   readScalar >>= fun value ↦
   VerifierProgram.ret (point, value)
 
@@ -52,11 +59,11 @@ def rootReads : VerifierProgram (List E × E) :=
 accepting where the opening returns. -/
 def pcsProgramOn (levels : List Level) : VerifierProgram Bool :=
   (rootReads shape).bind fun r ↦
-    (verifyWhirG levels shape.n r.1 r.2).bind fun _ ↦ VerifierProgram.ret true
+    (verifyWhirG levels shape r.1 r.2).bind fun _ ↦ VerifierProgram.ret true
 
 /-- **The program of an opening at a shape**, on the levels of its ladder. -/
 def pcsProgramI : VerifierProgram Bool :=
-  pcsProgramOn shape ((ladder shape.n shape.logInvRate).getD [])
+  pcsProgramOn shape ((Spec.LeanPcs.ladder shape).getD [])
 
 /-- **The root history of a statement**: the commitment of the word `W₀`, then the statement's
 scalars. -/
@@ -67,8 +74,8 @@ def rootHistory (W₀ : Word) (point : List E) (value : E) : List Ev :=
 def rootLen (n : ℕ) : ℕ := n + 2
 
 theorem length_rootHistory (W₀ : Word) (point : List E) (value : E)
-    (hpoint : point.length = shape.n) :
-    (rootHistory shape W₀ point value).length = rootLen shape.n := by
+    (hpoint : point.length = shape) :
+    (rootHistory shape W₀ point value).length = rootLen shape := by
   simp only [rootHistory, rootLen, List.length_cons, List.length_map, List.length_append, hpoint,
     List.length_nil]
 
@@ -100,15 +107,15 @@ theorem rootHistory_inj {W₀ W₀' : Word} {point point' : List E} {value value
 /-- **The static condition** of a committed word and a claim: some candidate of the word at level
 `0`'s threshold satisfies the claim. -/
 def Static (W₀ : Word) (point : List E) (value : E) : Prop :=
-  ∃ q ∈ Candidates shape.n shape.logInvRate (thr0 shape) W₀,
-    StackClaim.Holds shape.n (eqEval point, value) q
+  ∃ q ∈ Candidates shape LeanPcs.logInvRate (thr0 shape) W₀,
+    StackClaim.Holds shape (eqEval point, value) q
 
 /-- **The static condition of a history**: it holds a root history, and whenever its root history
 is that of the word `W₀` and a claim, they are `Static`. -/
 def StaticG (h : List Ev) : Prop :=
-  rootLen shape.n ≤ h.length ∧ ∀ (W₀ : Word) (point : List E) (value : E),
-    WellShaped (2 ^ laneBits) W₀ → point.length = shape.n →
-    h.take (rootLen shape.n) = rootHistory shape W₀ point value →
+  rootLen shape ≤ h.length ∧ ∀ (W₀ : Word) (point : List E) (value : E),
+    WellShaped (2 ^ laneBits) W₀ → point.length = shape →
+    h.take (rootLen shape) = rootHistory shape W₀ point value →
     Static shape W₀ point value
 
 /-- The static condition is one of the root history: later events keep it. -/
@@ -119,12 +126,12 @@ theorem staticG_append (h l : List Ev) (hs : StaticG shape h) : StaticG shape (h
 
 /-- A scalar, the history recorded. -/
 noncomputable def readTrack {εmax T : ENNReal} (I : List Ev → Prop) (hT : T ≤ εmax) :
-    Spec readScalar I (fun x h ↦ ∃ h', I h' ∧ h = h' ++ [Ev.read x]) εmax 0 T :=
+    Compile.Spec readScalar I (fun x h ↦ ∃ h', I h' ∧ h = h' ++ [Ev.read x]) εmax 0 T :=
   Spec.readE (fun h₀ _ hI ↦ ⟨h₀, hI, rfl⟩) hT
 
 /-- `n` scalars, the history recorded. -/
 noncomputable def readNTrack {εmax : ENNReal} (I : List Ev → Prop) :
-    (n : ℕ) → Spec (readScalars n) I
+    (n : ℕ) → Compile.Spec (readScalars n) I
       (fun xs h ↦ xs.length = n ∧ ∃ h', I h' ∧ h = h' ++ xs.map Ev.read) εmax 0 0
   | 0 => (Spec.ret (Post := fun xs h ↦ xs.length = 0 ∧ ∃ h', I h' ∧ h = h' ++ xs.map Ev.read)
       (T := 0) []).mono (fun h hI ↦ ⟨rfl, h, hI, by simp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
@@ -140,19 +147,19 @@ noncomputable def readNTrack {εmax : ENNReal} (I : List Ev → Prop) :
 /-- After the statement: the history is the root history of a well-shaped word and the scalars
 read. -/
 def RootAt (r : List E × E) (h : List Ev) : Prop :=
-  ∃ W₀ : Word, WellShaped (2 ^ laneBits) W₀ ∧ r.1.length = shape.n ∧
+  ∃ W₀ : Word, WellShaped (2 ^ laneBits) W₀ ∧ r.1.length = shape ∧
     h = rootHistory shape W₀ r.1 r.2
 
 /-- **The statement's part**: from the empty history, `rootReads` leaves the root history of a
 well-shaped word and the scalars it returns; its last scalar may be followed by a group of lead
 `T`. -/
 noncomputable def rootReadsSpec {εmax T : ENNReal} (hT : T ≤ εmax) :
-    Spec (rootReads shape) (fun h ↦ h = []) (fun r h ↦ RootAt shape r h) εmax 0 T :=
+    Compile.Spec (rootReads shape) (fun h ↦ h = []) (fun r h ↦ RootAt shape r h) εmax 0 T :=
   (Spec.commitP (Pre := fun h ↦ h = [])
     (Post := fun _ h ↦ ∃ W₀ : Word, WellShaped (2 ^ laneBits) W₀ ∧
       h = [Ev.commit (rootHeight shape) (2 ^ laneBits) W₀]) _ _
     (fun h₀ W hp hW ↦ ⟨W, hW, by rw [hp]; rfl⟩) zero_le).bind' fun _ ↦
-  (readNTrack _ shape.n).bind' fun point ↦
+  (readNTrack _ shape).bind' fun point ↦
   (readTrack _ hT).bind' fun value ↦
   (Spec.ret (Post := fun r h ↦ RootAt shape r h) (T := T) (point, value)).mono
     (fun h hp ↦ by
@@ -168,7 +175,7 @@ variable {shape}
 committed word violates the claim. -/
 theorem openingPre_of_root (r : List E × E) {h : List Ev} (hr : RootAt shape r h)
     (hS : ¬ StaticG shape h) :
-    OpeningPre shape.n shape.logInvRate (thr0 shape) (eqEval r.1, r.2) (fun _ ↦ True)
+    OpeningPre shape LeanPcs.logInvRate (thr0 shape) (eqEval r.1, r.2) (fun _ ↦ True)
       (commits h) := by
   obtain ⟨W₀, hW, h1, rfl⟩ := hr
   have hlen := length_rootHistory shape W₀ r.1 r.2 h1
@@ -180,14 +187,13 @@ theorem openingPre_of_root (r : List E × E) {h : List Ev} (hr : RootAt shape r 
   rw [wordOf_eq (i := 0) rfl] at hq
   exact ⟨q, hq, hc⟩
 
-open Classical in
 variable (shape) in
 /-- **The opening after the statement**: it returns only where the static condition holds. -/
-noncomputable def bodySpec (hv : shape.Valid) {levels : List Level}
-    (hc : ladder shape.n shape.logInvRate = some levels) (r : List E × E) :
-    Spec (verifyWhirG levels shape.n r.1 r.2) (fun h ↦ RootAt shape r h)
+noncomputable def bodySpec (hv : ValidSize shape) {levels : List Level}
+    (hc : Spec.LeanPcs.ladder shape = some levels) (r : List E × E) :
+    Compile.Spec (verifyWhirG levels shape r.1 r.2) (fun h ↦ RootAt shape r h)
       (fun _ h ↦ False ∨ StaticG shape h) pcsEps 0 0 :=
-  if hl : r.1.length = shape.n then
+  if hl : r.1.length = shape then
     (orInvSpec ((deployedOpeningSpec hv hc r.1 r.2 hl fun _ ↦ True).mono
         (Pre' := fun h ↦ RootAt shape r h ∧ ¬ StaticG shape h)
         (Post' := fun _ _ ↦ False)
@@ -211,9 +217,9 @@ variable (shape) in
 /-- **The specification of the program on the levels of a valid shape**, from the empty history:
 every group at most `pcsEps` after its grind, and an accepting return satisfies the static
 condition. -/
-noncomputable def pcsSpecOn (hv : shape.Valid) {levels : List Level}
-    (hc : ladder shape.n shape.logInvRate = some levels) :
-    Spec (pcsProgramOn shape levels) (fun h ↦ h = [])
+noncomputable def pcsSpecOn (hv : ValidSize shape) {levels : List Level}
+    (hc : Spec.LeanPcs.ladder shape = some levels) :
+    Compile.Spec (pcsProgramOn shape levels) (fun h ↦ h = [])
       (fun b h ↦ b = false ∨ StaticG shape h) pcsEps 0 0 :=
   (rootReadsSpec shape zero_le).bind fun r ↦
   (bodySpec shape hv hc r).bind fun _ ↦
@@ -222,41 +228,41 @@ noncomputable def pcsSpecOn (hv : shape.Valid) {levels : List Level}
 
 /-- The program of a valid shape is the program on its levels. -/
 theorem pcsProgramI_eq {levels : List Level}
-    (hc : ladder shape.n shape.logInvRate = some levels) :
+    (hc : Spec.LeanPcs.ladder shape = some levels) :
     pcsProgramOn shape levels = pcsProgramI shape := by
   rw [pcsProgramI, hc]
   rfl
 
 variable (shape) in
 /-- **The specification of the program of a valid shape** from the empty history. -/
-noncomputable def pcsSpec0 (hv : shape.Valid) :
-    Spec (pcsProgramI shape) (fun h ↦ h = []) (fun b h ↦ b = false ∨ StaticG shape h)
+noncomputable def pcsSpec0 (hv : ValidSize shape) :
+    Compile.Spec (pcsProgramI shape) (fun h ↦ h = []) (fun b h ↦ b = false ∨ StaticG shape h)
       pcsEps 0 0 :=
   Spec.congr (pcsProgramI_eq (ladder_facts hv).choose_spec.1)
     (pcsSpecOn shape hv (ladder_facts hv).choose_spec.1)
 
 /-- A specification from the empty history, read from no history: its potential is the same. -/
 theorem monoFalse_V {P : VerifierProgram Bool} {Post : Bool → List Ev → Prop} {εmax : ENNReal}
-    (S : Spec P (fun h ↦ h = []) Post εmax 0 0) (h₀ l : List Ev) :
+    (S : Compile.Spec P (fun h ↦ h = []) Post εmax 0 0) (h₀ l : List Ev) :
     (S.mono (Pre' := fun _ ↦ False) (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).V
       h₀ l = S.V h₀ l := rfl
 
 variable (shape) in
 /-- The specification of the program of a valid shape, as a certificate reads it. -/
-noncomputable def pcsSpecF (hv : shape.Valid) :
-    Spec (pcsProgramI shape) (fun _ ↦ False) (fun b h ↦ b = false ∨ StaticG shape h)
+noncomputable def pcsSpecF (hv : ValidSize shape) :
+    Compile.Spec (pcsProgramI shape) (fun _ ↦ False) (fun b h ↦ b = false ∨ StaticG shape h)
       pcsEps 0 0 :=
   (pcsSpec0 shape hv).mono (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 variable (shape) in
 /-- **The doom certificate of leanPCS's verifier**: from doom, it accepts only where the static
 condition holds. -/
-noncomputable def pcsCert (hv : shape.Valid) : CertG (pcsProgramI shape) (StaticG shape) :=
+noncomputable def pcsCert (hv : ValidSize shape) : CertG (pcsProgramI shape) (StaticG shape) :=
   (pcsSpecF shape hv).toCertG
 
 /-- **The certificate's bound**: every group's escape, after the grind before it, is at most
 `pcsEps = 2^-160`. -/
-theorem pcsCert_bound (hv : shape.Valid) (h : List Ev) :
+theorem pcsCert_bound (hv : ValidSize shape) (h : List Ev) :
     (2 : ENNReal)⁻¹ ^ grindBits h * (pcsCert shape hv).ε h ≤ pcsEps :=
   Spec.toCertG_bound (pcsSpecF shape hv) (fun _ ↦ by
     rw [pcsSpecF, monoFalse_V]

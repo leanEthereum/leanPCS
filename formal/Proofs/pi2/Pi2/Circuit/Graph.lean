@@ -28,7 +28,7 @@ nodes.
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile
+open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile
 
 /-! ## Bytes of bits -/
 

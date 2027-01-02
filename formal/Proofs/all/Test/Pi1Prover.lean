@@ -22,7 +22,8 @@ lean_pi1_prover -- --ignored`). The phases (all by default):
 It fails if any check fails.
 -/
 
-open Spec.Pi1 Spec.Keccak
+open Spec.Pi1 LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 namespace Pi1Prover
 

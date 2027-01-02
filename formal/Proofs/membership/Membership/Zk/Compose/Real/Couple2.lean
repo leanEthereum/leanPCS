@@ -25,10 +25,12 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
-  Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash
+  LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -37,23 +39,23 @@ section First
 variable {L : ZkLayout} (h : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
 /-- **The stopped opening gives none** where the honest opening's report holds at a point that hides the data. -/
-theorem zkProveStopH_none_of_bad {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
+theorem zkProveStopH_none_of_bad {n : Nat} (hv : L.Valid n) (c : Committed (n + 2)) (q : Vector E n)
     (fuel : Nat) {proof : Spec.Bytes} (hh : L.hides q = wHides q)
     (hp : (proveH h π c (L.point q) fuel).run = some proof)
     (hb : (openBad h π c (L.point q) q proof).run = true) (hw : wHides q = true) :
     (zkProveStopH L h π c q fuel).run = none := by
   rw [Id.run, ← zkProveH_eq_stop h π hv c q fuel]
-  have hb' : (!wHides q || match (verifyFoldsH h π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof :
+  have hb' : (!wHides q || match (verifyFoldsH h π (n + 2) (c.claimAt (L.point q)) proof :
       Option (List E)) with
     | none => true
-    | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)) = true := hb
+    | some folds => !((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x)) = true := hb
   rw [hw] at hb'
   unfold maskedProveH
   rw [hh, hw]
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   rw [show (proveH h π c (L.point q) fuel : Option Spec.Bytes) = some proof from hp]
   simp only [bind, pure]
-  cases hf : (verifyFoldsH h π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof : Option (List E)) with
+  cases hf : (verifyFoldsH h π (n + 2) (c.claimAt (L.point q)) proof : Option (List E)) with
   | none => rfl
   | some folds =>
     rw [hf] at hb'
@@ -61,18 +63,18 @@ theorem zkProveStopH_none_of_bad {n l : Nat} (hv : L.Valid n l) (c : Committed �
     simp [hb']
 
 /-- `W`'s stopped opening gives none at a report on a point that hides the data. -/
-theorem wStop_none (c : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (q : Vector E wDataVars) {proof : Spec.Bytes}
+theorem wStop_none (c : Committed (wDataVars + 2)) (q : Vector E wDataVars) {proof : Spec.Bytes}
     (hp : (proveH h π c (wZkLayout.point q) grindTries).run = some proof)
     (hb : (openBad h π c (wZkLayout.point q) q proof).run = true) (hw : wHides q = true) :
     (zkProveStopH wZkLayout h π c q grindTries).run = none :=
-  zkProveStopH_none_of_bad (L := wZkLayout) (n := wDataVars) h π ⟨rfl, rfl⟩ c q grindTries rfl hp hb hw
+  zkProveStopH_none_of_bad (L := wZkLayout) (n := wDataVars) h π rfl c q grindTries rfl hp hb hw
 
 /-- `T`'s stopped opening gives none at a report on a point that hides the data. -/
-theorem tStop_none (c : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (q : Vector E tDataVars) {proof : Spec.Bytes}
+theorem tStop_none (c : Committed (tDataVars + 2)) (q : Vector E tDataVars) {proof : Spec.Bytes}
     (hp : (proveH h π c (tZkLayout.point q) grindTries).run = some proof)
     (hb : (openBad h π c (tZkLayout.point q) q proof).run = true) (hw : wHides q = true) :
     (zkProveStopH tZkLayout h π c q grindTries).run = none :=
-  zkProveStopH_none_of_bad (L := tZkLayout) (n := tDataVars) h π ⟨rfl, rfl⟩ c q grindTries rfl hp hb hw
+  zkProveStopH_none_of_bad (L := tZkLayout) (n := tDataVars) h π rfl c q grindTries rfl hp hb hw
 
 end First
 
@@ -88,13 +90,6 @@ theorem relTriple_all {x : ProbComp α} {y : ProbComp β} {R : α → β → Pro
 
 /-- The relation of the flags' coupling. -/
 def FlagRel (pb : (Option Proof × Bool) × Bool) (fl : KFlags) : Prop := pb.1.2 = true → fl.any = true ∨ pb.2 = true
-
-/-- A pure value on the right coupled with anything where the relation holds of it. -/
-theorem relTriple_pure_right_all {x : ProbComp α} {b : β} {R : α → β → Prop} (h : ∀ a, R a b) :
-    RelTriple x (pure b : ProbComp β) R := by
-  have := relTriple_bind (R := fun _ _ ↦ True) (relTriple_true x (pure () : ProbComp Unit))
-    (fun a _ _ ↦ relTriple_pure_pure (spec₁ := unifSpec) (spec₂ := unifSpec) (h a))
-  simpa only [pure_bind, bind_pure] using this
 
 /-- A raised flag answers every report. -/
 theorem flagRel_of_any {pb : (Option Proof × Bool) × Bool} {fl : KFlags} (h : fl.any = true) : FlagRel pb fl :=
@@ -168,8 +163,8 @@ theorem t_ne_one_of_tOneOf {words : List K} {α s t r x c sum nU nV : E} {cl : C
 `α` its. -/
 theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakState) (index : Index)
     (hlog : index.circuit.logRows = logRows)
-    (st : Statement) (ic : Committed ⟨index.vars, Spec.Frame.logInvRate⟩)
-    (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨wDataVars + 4, Spec.Frame.logInvRate⟩)
+    (st : Statement) (ic : Committed index.vars)
+    (wC : Committed (wDataVars + 2)) (tC : Committed (wDataVars + 4))
     (cols : Columns) (alpha : E) (ch : Chain)
     (hch : (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb
         (Spec.LeanPcs.digestBytes wC.commitment.root))).run = (alpha, ch)) :
@@ -225,7 +220,7 @@ theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakSta
         (by rw [htp]; exact hto) (by rw [htp]; exact hb) (hhides h1).2, (hhides h1).2⟩
     unfold openingsHFG
     simp only [proveH_pure, openBad_pure, pure_bind]
-    rw [zkProveStopH_pure (L := tZkLayout) (n := tDataVars) (logInvRate := Spec.Frame.logInvRate)
+    rw [zkProveStopH_pure (L := tZkLayout) (n := tDataVars)
       H p tC]
     simp only [pure_bind]
     split
@@ -265,15 +260,15 @@ theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakSta
 it: the second reporting prover on uniform tables and `maskedFl`. -/
 theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakState) (index : Index)
     (hlog : index.circuit.logRows = logRows)
-    (hvI : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) (st : Statement) (cells : Array K) :
+    (hvI : ValidSize index.vars) (st : Statement) (cells : Array K) :
     RelTriple
       (proveCellsHFG2 (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run) (fun x ↦ pure (p x))
         (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) wDataVars
         index st cells)
       (maskedFl (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run) (fun x ↦ pure (p x))
         (fun c ↦ atPerm σ c) index st cells) FlagRel := by
-  have hvW : (⟨wDataVars + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by decide
-  have hvT : (⟨wDataVars + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by decide
+  have hvW : ValidSize (wDataVars + 2) := by decide
+  have hvT : ValidSize (wDataVars + 4) := by decide
   unfold proveCellsHFG2 maskedFl prefixG
   simp only [commitH_pure, Completeness.initWith_pure, Completeness.sampleWith_pure,
     maskedCommitH_pure, alphaWith_pure, pure_bind, bind_assoc]
@@ -289,7 +284,7 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
     refine relTriple_bind (relTriple_refl _) fun a _ ha ↦ ?_
     obtain rfl := ha
     rw [wTable_layout _ (wData_size hlog cells pad.toArray) a,
-      maskedCommitH_eq (L := wZkLayout) _ (n := wDataVars) ⟨rfl, rfl⟩]
+      maskedCommitH_eq (L := wZkLayout) _ (n := wDataVars) rfl]
     -- `W`'s commitment
     split
     next wC hW =>
@@ -304,11 +299,11 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
       simp only [unifTTbl_eq, bind_map_left]
       refine relTriple_bind (relTriple_refl _) fun a' _ ha ↦ ?_
       obtain rfl := ha
-      rw [tTable_eq, maskedCommitH_eq (L := tZkLayout) _ (n := tDataVars) ⟨rfl, rfl⟩]
+      rw [tTable_eq, maskedCommitH_eq (L := tZkLayout) _ (n := tDataVars) rfl]
       split
       next tC hTc =>
         have hmT : (commitH (M := Id) (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run)
-            ⟨tDataVars + 2, Spec.Frame.logInvRate⟩
+            (tDataVars + 2)
             (tZkLayout.table (n := tDataVars) (tWordsOf (some data)) a')).run = some tC := hTc
         rw [hmT]
         dsimp only

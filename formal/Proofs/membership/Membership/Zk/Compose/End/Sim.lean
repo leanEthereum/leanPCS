@@ -24,7 +24,8 @@ statement alone (`fake`), it answers a call as leanPCS's does and makes a proof 
 
 @[expose] public section
 
-open Security LeanPcs
+open Security Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 
 namespace Membership.Zk.Compose
 

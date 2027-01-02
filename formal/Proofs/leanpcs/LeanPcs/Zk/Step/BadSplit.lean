@@ -21,8 +21,9 @@ open Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 
 /-! ## Prefixes -/
@@ -37,7 +38,7 @@ theorem iopPart_prefix {n : Nat} {τ' τ : GHistory n} (h : τ' <+: τ) :
 /-- **The challenges of level `0` of a history**: its first six challenges, and the positions of
 its openings of the committed matrix `0`. -/
 def coinsOf (history : History) : Level0Coins where
-  alphas := (challengesOf history).take Spec.Verifier.Whir.initialFold
+  alphas := (challengesOf history).take LeanVM.Parameters.Whir.initialFold
   queries := history.flatMap fun
     | ⟨.query, opening⟩ =>
       if (show Nat × List Nat from opening).1 = 0 then (show Nat × List Nat from opening).2 else []
@@ -46,7 +47,7 @@ def coinsOf (history : History) : Level0Coins where
 /-- **A history is within its own challenges.** -/
 theorem within_coinsOf (history : History) : Within (coinsOf history) history := by
   refine ⟨fun j c hj hc _ ↦ ?_, fun ps hmem x hx ↦ ?_⟩
-  · show ((challengesOf history).take Spec.Verifier.Whir.initialFold)[j]? = some c
+  · show ((challengesOf history).take LeanVM.Parameters.Whir.initialFold)[j]? = some c
     rw [List.getElem?_take_of_lt hj]
     exact hc
   · show x ∈ history.flatMap _
@@ -69,10 +70,10 @@ theorem within_of_completes {history : History} {coins : Level0Coins}
     (h : Completes (coinsOf history) coins) : Within coins history := by
   obtain ⟨hq, hα⟩ := h
   have hw := within_coinsOf history
-  have key : ∀ j c, j < Spec.Verifier.Whir.initialFold →
+  have key : ∀ j c, j < LeanVM.Parameters.Whir.initialFold →
       ((challengesOf history)[j]? = some c ↔ (coinsOf history).alphas[j]? = some c) :=
     fun j c hj ↦ by
-      show _ ↔ ((challengesOf history).take Spec.Verifier.Whir.initialFold)[j]? = some c
+      show _ ↔ ((challengesOf history).take LeanVM.Parameters.Whir.initialFold)[j]? = some c
       rw [List.getElem?_take_of_lt hj]
   refine ⟨fun j c hj hc hK ↦ ?_, fun ps hmem x hx ↦ ?_⟩
   · exact hα j c ((key j c hj).mp hc) fun i hi x' hx' ↦
@@ -81,12 +82,12 @@ theorem within_of_completes {history : History} {coins : Level0Coins}
     exact hw.2 ps hmem x hx
 
 /-- **Some good challenges complete the challenges `c` of a history.** -/
-def goodStop (n logInvRate : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
-  ∃ coins, Completes c coins ∧ good n logInvRate p coins
+def goodStop (n : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
+  ∃ coins, Completes c coins ∧ good n p coins
 
 /-- Good challenges are good as challenges of a history. -/
-theorem good.goodStop {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins}
-    (h : good n logInvRate p c) : goodStop n logInvRate p c :=
+theorem good.goodStop {n : Nat} {p : Vector E n} {c : Level0Coins}
+    (h : good n p c) : goodStop n p c :=
   ⟨c, Completes.refl c, h⟩
 
 /-- **The challenges of the opening of a history are in `B`**: an answer to `announce` gives a

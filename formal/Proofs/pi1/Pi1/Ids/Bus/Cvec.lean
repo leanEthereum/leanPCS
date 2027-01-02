@@ -14,7 +14,7 @@ import all Init.Data.String.Pattern.String
 import all Init.Data.Repr
 public import Std.Data.String.ToNat
 public import Pi1.Ids.Eval.Tables
-public import LeanPcs.ToMathlib.List
+public import LeanVM.ToMathlib.List
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ Where every entry of every row's constraint vector (`cvecOf`) vanishes on the co
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial LeanPcs.Field
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial LeanPcs.Field
 
 /-! ## The polynomials at the domain's points -/
 

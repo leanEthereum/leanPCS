@@ -21,7 +21,7 @@ data lane (`a = 0`) and the partner lanes of `G`.
 
 namespace Membership.Zk.W
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field LeanVM.Protocol.Whir
 
 /-! ## Tables on the low bits -/
 

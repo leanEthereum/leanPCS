@@ -16,7 +16,8 @@ SHAKE256-320 over the permutation `g` (in `Id`) is the kit's sponge over the blo
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open LeanPcs Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 
 /-- **The blocks SHAKE256-320 absorbs** for `x`: its padding with the suffix byte. -/
 def shakeBlocks (x : Spec.Bytes) : List (Common.DigestBytes320 × Common.KRest320) :=

@@ -27,8 +27,10 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs LeanPcs.Protocol Spec.Keccak
-open Spec.Field Spec Spec.Membership
+open LeanPcs.Protocol LeanVM.Protocol.KeccakHash Security.LeanPcs LeanVM.Protocol
+open _root_.LeanPcs hiding Claim Statement elementBytes elementOfBytes
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Parameters Spec Spec.Membership
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind0)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
@@ -230,7 +232,7 @@ theorem checkTWith_cost (index : Spec.LeanPcs.Commitment) (att : Security.Frame.
           unfold Spec.Frame.blockProvesWith
           simp only []
           refine cost_bind ?_ fun _ ↦ ?_
-          · refine cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
+          · refine cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _) ?_
             have h16 : att.openings.length ≤ 16 := by simpa using hk
             calc att.openings.length * LeanPcs.verifierCallBound
                 ≤ 16 * LeanPcs.verifierCallBound := Nat.mul_le_mul_right _ h16
@@ -265,14 +267,14 @@ theorem frameS_cost (index : Spec.LeanPcs.Commitment) (choice : Security.Members
 variable {ε : Type} (err : Fail → ε)
 
 /-- A commitment costs at most `commitCost shape`. -/
-theorem commitS_cost (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
-    CostE (commitS Rpm.queryPermutation err shape w f) (commitCost shape) :=
-  costE_someOr (PcsUse.commit_cost' shape w) _
+theorem commitS_cost (n : Nat) (w : Vector K (2 ^ n)) (f : Fail) :
+    CostE (commitS Rpm.queryPermutation err n w f) (commitCost n) :=
+  costE_someOr (PcsUse.commit_cost' n w) _
 
 /-- An opening at a valid shape costs at most `openCost`. -/
-theorem proveS_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Prover.Committed shape)
-    (z : Vector E shape.n) (f : Fail) :
-    CostE (proveS Rpm.queryPermutation err c z f) (openCost Spec.Prover.grindTries shape) :=
+theorem proveS_cost {n : Nat} (hv : ValidSize n) (c : Spec.LeanPcs.Prover.Committed n)
+    (z : Vector E n) (f : Fail) :
+    CostE (proveS Rpm.queryPermutation err c z f) (openCost LeanVM.Prover.grindTries n) :=
   costE_someOr (PcsUse.prove_cost' hv c z) _
 
 /-- `stageA` costs at most `2` on a well-formed statement. -/
@@ -374,7 +376,7 @@ theorem alwaysOk_stageS (index : Index) (hl : index.circuit.logRows = logRows) (
 theorem claimBytes_length (cl : Claim) (on : Spec.LeanPcs.Commitment) :
     (cl.bytes on).length = 66 + 24 * cl.point.length := by
   unfold Claim.bytes
-  rw [LeanPcs.length_claimBytes]
+  exact LeanPcs.Claim.encode_length _ rfl
 
 /-- **The honest proof's three claims.** -/
 theorem proofShape_proofAt (icom wcom tcom : Spec.LeanPcs.Commitment) (rev : List E) (cm : Commitments) {cl : Claims}

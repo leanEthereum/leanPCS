@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Whir.Sound.FoldRound
 
-  One fold round of the deployed WHIR verifier against the round-by-round invariant: the
-  fold-round lemma as a counting bound, from ArkLib's exact line agreement and the sumcheck's
-  two roots.
+  The fold-round lemma as a counting bound, from ArkLib's exact line agreement and the
+  sumcheck's two roots.
 -/
 
 module
@@ -11,8 +10,9 @@ module
 public import LeanPcs.Protocol.Whir.Sound.Tuple
 public import LeanPcs.Protocol.ToArkLib.Whir.FoldInterleaved
 import ToCslib.Data.Fin.Cases
-import LeanPcs.Protocol.ToArkLib.Whir.Counting
+import LeanVM.Protocol.ToArkLib.Whir.Counting
 import Mathlib.Algebra.CharP.Two
+public import LeanVM.Protocol.Whir.Sound.FoldRound
 
 /-!
 # A fold round
@@ -22,12 +22,9 @@ Annex B of leanVM's specification, `lem:fold-list` and the proof of
 claim `(Φ, σ)` on a word `Q` of `m + 1` lane variables reads a quadratic `q` with
 `q(0) + q(1) = σ` (`QuadOK`, the sumcheck round `sumcheckRoundPoly 3 σ none`), draws `α`, and
 continues with the claim `(Φ(α, ·), q(α))` on the fold `foldQ α Q`. Every round of a level is
-analysed at the level's one degree `d` and threshold `A`.
+analysed at the level's one degree `d` and threshold `A`. `QuadOK`, `pullT` and `foldEsc` are
+those of `LeanVM.Protocol.Whir.Sound.FoldRound`.
 
-* `pullT dom Q A d α B`: the predicate `B` on tuples of `Q` pulled back to the fold's tuples: if
-  the tuple agrees with the fold on at least `A` columns, every tuple of `Q` of degree at most `d`
-  agreeing with `Q` on all of that agreement set satisfies `B`. With `A > d` there is at most one
-  such tuple, the one the descent interpolates.
 * `card_foldEsc_le_of_pair`: **the fold-round lemma, counting form.** From the invariant
   `TViol κ dom Q Φ σ A d B` and a set of `X` challenges outside which a tuple agreeing with the
   fold on a set `S` of at least `A` columns is the fold of a pair of tuples agreeing with the
@@ -41,109 +38,18 @@ analysed at the level's one degree `d` and threshold `A`.
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound
+open LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
 
-open Spec.Field Spec.Verifier Polynomial Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Polynomial Finset
 
 @[expose] public section
 
-/-- The round polynomial has three coefficients and `q(0) + q(1) = σ`. -/
-def QuadOK (quad : List E) (σ : E) : Prop :=
-  ∃ c₀ c₁ c₂, quad = [c₀, c₁, c₂] ∧ polyEval quad 0 + polyEval quad 1 = σ
-
-/-- The quadratic `sumcheckRoundPoly 3 σ none` builds from `c₀` and `[c₂]` has `q(0)+q(1) = σ`. -/
-theorem quadOK_roundPoly (σ c₀ c₂ : E) :
-    QuadOK (c₀ :: (σ + sumE [c₂]) :: [c₂]) σ := by
-  refine ⟨_, _, _, rfl, ?_⟩
-  simp only [polyEval_three, sumE, List.foldl_cons, List.foldl_nil, zero_add]
-  ring_nf
-  rw [show (2 : E) = 0 from CharTwo.two_eq_zero]
-  ring
-
-theorem natDegree_le_of_degree_lt {P : E[X]} {k : ℕ} (h : P.degree < (k : ℕ)) :
-    P.natDegree ≤ k - 1 := by
-  by_cases hP : P = 0
-  · simp [hP]
-  · have := (natDegree_lt_iff_degree_lt hP).mpr h
-    omega
-
-theorem degree_lt_of_natDegree_le {P : E[X]} {d : ℕ} (h : P.natDegree ≤ d) :
-    P.degree < (d + 1 : ℕ) :=
-  (degree_le_of_natDegree_le h).trans_lt (by exact_mod_cast Nat.lt_succ_self d)
-
-/-! ## Tuples split on the first lane variable -/
-
 variable {n m : ℕ}
-
-/-- The tuple with halves `F` and `G`. -/
-noncomputable def joinT (F G : (Fin m → Bool) → E[X]) : (Fin (m + 1) → Bool) → E[X] :=
-  fun v ↦ if v 0 then G (Fin.tail v) else F (Fin.tail v)
-
-@[simp] theorem joinT_false (F G : (Fin m → Bool) → E[X]) (u : Fin m → Bool) :
-    joinT F G (Fin.cons false u) = F u := by simp [joinT]
-
-@[simp] theorem joinT_true (F G : (Fin m → Bool) → E[X]) (u : Fin m → Bool) :
-    joinT F G (Fin.cons true u) = G u := by simp [joinT]
-
-theorem forall_cube_succ {P : (Fin (m + 1) → Bool) → Prop} :
-    (∀ v, P v) ↔ (∀ u, P (Fin.cons false u)) ∧ ∀ u, P (Fin.cons true u) := by
-  refine ⟨fun h ↦ ⟨fun u ↦ h _, fun u ↦ h _⟩, fun h v ↦ ?_⟩
-  rw [← Fin.cons_self_tail v]
-  cases v 0
-  · exact h.1 _
-  · exact h.2 _
-
-theorem agreeT_joinT (dom : Fin n ↪ E) (Q : (Fin (m + 1) → Bool) → Fin n → E)
-    (F G : (Fin m → Bool) → E[X]) :
-    agreeT dom (joinT F G) Q =
-      agreeT dom F (fun u ↦ Q (Fin.cons false u)) ∩ agreeT dom G (fun u ↦ Q (Fin.cons true u)) := by
-  ext x
-  simp only [mem_agreeT, Finset.mem_inter]
-  rw [forall_cube_succ]
-  simp
-
-theorem degLE_joinT {F G : (Fin m → Bool) → E[X]} {d : ℕ} (hF : DegLE d F) (hG : DegLE d G) :
-    DegLE d (joinT F G) := fun v ↦ by
-  unfold joinT
-  split
-  · exact hG _
-  · exact hF _
 
 /-! ## The round -/
 
 variable (κ : ℕ) (dom : Fin n ↪ E) (Q : (Fin (m + 1) → Bool) → Fin n → E) (Φ : List E → E)
   (σ : E) (A d : ℕ)
-
-/-- **The pull-back of a predicate through a fold** at threshold `A`: if `U` agrees with the fold
-on at least `A` columns, every tuple of `Q` of degree at most `d` agreeing with `Q` on all of that
-agreement set satisfies `B`. -/
-def pullT (α : E) (B : ((Fin (m + 1) → Bool) → E[X]) → Prop) :
-    ((Fin m → Bool) → E[X]) → Prop :=
-  fun U ↦ A ≤ (agreeT dom U (foldQ α Q)).card →
-    ∀ T, DegLE d T → agreeT dom U (foldQ α Q) ⊆ agreeT dom T Q → B T
-
-open Classical in
-/-- The challenges `α` after which the fold escapes the invariant at `(A, d)`, relativised to
-the pull-back of `B`, for the round polynomial `quad`. -/
-noncomputable def foldEsc (B : ((Fin (m + 1) → Bool) → E[X]) → Prop) (quad : List E) : Finset E :=
-  univ.filter fun α ↦ ¬ TViol κ dom (foldQ α Q) (fun r ↦ Φ (α :: r)) (polyEval quad α) A d
-    (pullT dom Q A d α B)
-
-/-- The messages of a tuple's lanes. -/
-noncomputable def msgsT {m : ℕ} (T : (Fin m → Bool) → E[X]) : (Fin m → Bool) → (Fin κ → Bool) → E :=
-  fun v ↦ lowMsg κ (T v)
-
-omit Q in
-/-- The folded weight against a fold of a pair is the sumcheck's folded claim on its messages. -/
-theorem tclaim_fold (F G : (Fin m → Bool) → E[X]) (α : E) :
-    tclaim κ (fun r ↦ Φ (α :: r)) (fun u ↦ (1 - C α) * F u + C α * G u) =
-      claimSum (fun r ↦ Φ (α :: r)) (foldRows α (msgsT κ (joinT F G))) := by
-  simp only [tclaim]
-  refine congrArg (claimSum _) (funext fun u ↦ funext fun x ↦ ?_)
-  simp only [foldRows, msgsT, joinT_false, joinT_true]
-  have h : (1 - C α) * F u + C α * G u = (1 - α) • F u + α • G u := by
-    simp only [smul_eq_C_mul, map_sub, map_one]
-  rw [h, map_add, map_smul, map_smul]
-  rfl
 
 open Classical in
 /-- **A fold round**: from the invariant at `(A, d)` and `X` challenges outside which a tuple
