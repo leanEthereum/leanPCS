@@ -64,13 +64,16 @@ theorem tables_bounds : LeanVM.Protocol.Verifier.tables.length = 6 ∧
     ∀ t ∈ LeanVM.Protocol.Verifier.tables, t.width ≤ 137 := by
   decide +kernel
 
+private theorem bytecodeWords_length (p : LeanIsaProgram) : (bytecodeWords p).length = 2 ^ (p.logSize + 4) := by
+  simp only [bytecodeWords, List.length_flatMap, List.length_map, List.length_finRange, List.map_const',
+    List.sum_replicate, smul_eq_mul, pow_add]
+  omega
+
 private theorem logBytecode_eq {p : LeanIsaProgram} {r : Range} {l : LeanVM.Protocol.Verifier.Layout}
     (hr : r.layout (bytecodeWords p) = some l) : l.logBytecode = p.logSize := by
   obtain ⟨-, -, -, -, top, built, rfl⟩ := range_layout_facts hr
   obtain ⟨n, hn, -, -, -, -, -, -, -, -, -, eq, -⟩ := buildLayout_parts built
-  have length : (bytecodeWords p).length = 2 ^ (p.logSize + 4) := by
-    simp [bytecodeWords, List.length_flatMap, pow_add]
-    omega
+  have length := bytecodeWords_length p
   rw [LeanVM.Protocol.Verifier.log2Strict, length] at hn
   split at hn
   · cases hn
@@ -269,22 +272,56 @@ def closeBound (s : WhirSizes) (units : Nat) : Sizes :=
   let q := (s.levels.map (·.queries)).sum
   closeCost q ⟨units, units + s.levels.length + 1, q + 1⟩
 
-/-- The facts of `ladder_bounds` but the pool for one pair of stack logs, as a kernel check. -/
-private def ladderCheck (low high : Nat) : Bool :=
-  match grid low high with
-  | none => true
-  | some configs => configs.isEmpty ||
-    match ladderSizes low 1 64 configs with
-    | none => false
-    | some s => s.levels.all (fun l => 0 < l.low && 1 ≤ l.queries) && s.high ≤ 32 &&
-      let w := whirCost s openBound 0 (closeBound s poolBound)
-      w.gates ≤ 1250000 && w.calls ≤ 12000 && w.records ≤ 17000 && s.lanes ≤ 64 &&
-      let n := newCost s
-      n.gates ≤ 260000 && n.calls ≤ 0 && n.records ≤ 0
+/-- The facts of `ladder_bounds` but the pool for the configurations `configs` from the stack log `low`, as a kernel
+check. -/
+private def ladderCheck (low : Nat) (configs : List (List Whir.Config)) : Bool :=
+  match ladderSizes low 1 64 configs with
+  | none => false
+  | some s => s.levels.all (fun l => 0 < l.low && 1 ≤ l.queries) && s.high ≤ 32 &&
+    let w := whirCost s openBound 0 (closeBound s poolBound)
+    w.gates ≤ 1250000 && w.calls ≤ 12000 && w.records ≤ 17000 && s.lanes ≤ 64 &&
+    let n := newCost s
+    n.gates ≤ 260000 && n.calls ≤ 0 && n.records ≤ 0
 
-private theorem ladderCheck_true : ∀ high < 33, ∀ low < 33, ladderCheck low high = true := by
-  intro high h
-  interval_cases high <;> decide +kernel
+/-- `ladderCheck` for each range `low..=high` of the stack logs `16..=32`. The ranges share the configurations of one
+grid. -/
+private def ladderChecks : Bool :=
+  match grid 16 32 with
+  | none => false
+  | some g => (List.range' 16 17).all fun high => (List.range' 16 (high - 15)).all fun low =>
+    ladderCheck low ((g.take (high - 15)).drop (low - 16))
+
+private theorem ladderChecks_true : ladderChecks = true := by
+  decide +kernel
+
+/-- The grid of the stack logs `low..=high` is a part of the grid of the stack logs `16..=32`. -/
+private theorem grid_part {low high : Nat} {g : List (List Whir.Config)} (hg : grid 16 32 = some g)
+    (h16 : 16 ≤ low) (hlow : low ≤ high) (h32 : high ≤ 32) :
+    grid low high = some ((g.take (high - 15)).drop (low - 16)) := by
+  obtain ⟨a, rfl⟩ : ∃ a, low = 16 + a := ⟨low - 16, by omega⟩
+  obtain ⟨b, hb⟩ : ∃ b, high + 1 - (16 + a) = b := ⟨_, rfl⟩
+  unfold grid at hg ⊢
+  rw [show 32 + 1 - 16 = a + (b + (32 - high)) by omega, ← List.range'_append_1, ← List.range'_append_1,
+    show 16 + a + b = high + 1 by omega, List.mapM_append, List.mapM_append] at hg
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at hg
+  obtain ⟨x, hx, yz, ⟨y, hy, z, -, rfl⟩, rfl⟩ := hg
+  have lx := (option_mapM (Q := fun _ _ => True) (fun _ _ _ => trivial) _ _ hx).1
+  have ly := (option_mapM (Q := fun _ _ => True) (fun _ _ _ => trivial) _ _ hy).1
+  rw [List.length_range'] at lx ly
+  rw [hb, show high - 15 = x.length + y.length by omega, show 16 + a - 16 = x.length by omega,
+    ← List.append_assoc, List.take_left' List.length_append, List.drop_left]
+  exact hy
+
+/-- The grid of a nonempty range starts at an admissible stack log. -/
+private theorem low_admitted {low high : Nat} {configs : List (List Whir.Config)} (hlow : low ≤ high)
+    (hg : grid low high = some configs) : 16 ≤ low := by
+  refine Nat.le_of_not_lt fun h => ?_
+  have none : LeanVM.Parameters.Whir.ladder low 1 = none := by
+    simp [LeanVM.Parameters.Whir.ladder, LeanVM.Parameters.Whir.Admissible,
+      Nat.not_le.mpr (show low < LeanVM.Parameters.Whir.minLogStack from h)]
+  rw [grid, show high + 1 - low = (high - low) + 1 by omega, List.range'_succ (s := low), List.mapM_cons,
+    show List.range' 1 4 = 1 :: List.range' 2 3 from rfl, List.mapM_cons] at hg
+  simp [none] at hg
 
 private theorem poolNodes_le : ∀ k < 33, ∀ r < 5,
     (LeanVM.Parameters.Whir.ladder k r).all (fun ls => poolNodes ⟨k, ls⟩ ≤ poolBound) = true := by
@@ -309,8 +346,16 @@ theorem ladder_bounds {low high : Nat} {configs : List (List Whir.Config)}
       simpa [Option.bind_eq_some_iff] using hc
     have := poolNodes_le k (by simp at hk; omega) r (by simp at hr; omega)
     simpa [hls] using this
-  · have h := ladderCheck_true high (by omega) low (by omega)
-    simp only [ladderCheck, hg, List.isEmpty_eq_false_iff.mpr hne, Bool.false_or] at h
+  · have h16 := low_admitted hlow hg
+    have checks := ladderChecks_true
+    unfold ladderChecks at checks
+    split at checks
+    · contradiction
+    rename_i g hg16
+    simp only [List.all_eq_true, List.mem_range'_1] at checks
+    have h := checks high (by omega) low (by omega)
+    rw [Option.some.inj ((grid_part hg16 h16 hlow (by omega)).symm.trans hg)] at h
+    simp only [ladderCheck] at h
     split at h
     · simp at h
     · rename_i s hs
