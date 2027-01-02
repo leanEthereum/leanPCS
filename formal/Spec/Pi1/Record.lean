@@ -235,7 +235,7 @@ def Word.bytes (stream : Bytes) (values : Array Value) : Word → Bytes
   | .const w => beBytes 32 w
   | .stream at_ => bytesAt stream at_ 32
 
-/-- A claim from its words (`PcsClaim::of_words`): the root's first word and the second's first 8 bytes, then each
+/-- A claim from its words (`of_words`): the root's first word and the second's first 8 bytes, then each
 element's low 24 bytes. -/
 def claimOfWords (words : List Bytes) : Bytes :=
   match words with

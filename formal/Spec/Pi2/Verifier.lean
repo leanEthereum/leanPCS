@@ -424,11 +424,11 @@ def Instance.iv (inst : Instance) : Bytes :=
   Id.run <| Pi1.chainStateWith keccakPerm (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
     inst.circuit.digest ++ [inst.circuit.logN.toUInt8])
 
-/-- **The shape of `W`'s commitment** for a circuit (`stack_vars`), at leanPCS's rate. -/
-def Circuit.witnessShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).1⟩
+/-- **The variables of `W`'s commitment** for a circuit (`stack_vars`), at leanPCS's rate. -/
+def Circuit.witnessShape (c : Circuit) : Nat := (stackVars c.logN).1
 
-/-- **The shape of the setup's commitment** for a circuit, `σ` alone (`stack_vars`), at leanPCS's rate. -/
-def Circuit.setupShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.2⟩
+/-- **The variables of the setup's commitment** for a circuit, `σ` alone (`stack_vars`), at leanPCS's rate. -/
+def Circuit.setupShape (c : Circuit) : Nat := (stackVars c.logN).2.2
 
 /-- **`W`'s commitment as a transcript names it** (`reduce`'s reads): its root after the public data, if the
 transcript holds it. -/
@@ -442,12 +442,12 @@ def Instance.witnessCommitment (inst : Instance) (transcript : Bytes) : Option S
 /-- An element's contract word: 8 zero bytes, then its 24 bytes (`element_word`). -/
 def elementWord (x : E) : Bytes := List.replicate 8 0 ++ elementBytes x
 
-/-- A leanPCS claim's bytes from its words (`PcsClaim::of_words`, then `encode`): the root's 32 bytes and its tail
+/-- A leanPCS claim's bytes from its words (`of_words`, then `encode`): the root's 32 bytes and its tail
 word's top 8, the point, the value, each element its word's low 24 bytes. -/
 def claimOfWords (root0 root1 : Bytes) (point : List Bytes) (value : Bytes) : Bytes :=
   [Frame.version, point.length.toUInt8] ++ root0 ++ root1.take 8 ++ point.flatMap (·.drop 8) ++ value.drop 8
 
-/-- A claim's bytes from its root (40 bytes), point and value (`PcsClaim::encode`). -/
+/-- A claim's bytes from its root (40 bytes), point and value (`encode`). -/
 def claimBytesOf (root : Bytes) (claim : Claim) : Bytes :=
   [Frame.version, claim.1.length.toUInt8] ++ root ++ claim.1.flatMap elementBytes ++ elementBytes claim.2
 

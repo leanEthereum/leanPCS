@@ -20,8 +20,8 @@ namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters Spec.KeccakVm
 
-/-- **`C1`'s commitment's shape** at a shape: its stack's variables, at leanPCS's rate. -/
-def c1Shape (shape : Shape) : Spec.LeanPcs.Shape := ⟨(StackLayout.new (c1Columns shape)).vars⟩
+/-- **`C1`'s commitment's variables** at a shape: its stack's variables, at leanPCS's rate. -/
+def c1Shape (shape : Shape) : Nat := (StackLayout.new (c1Columns shape)).vars
 
 /-- **Table `t`'s counters' inverse column** (`c1_polys`): row `i`'s counters' product, inverted (`0` stays `0`). -/
 def inverseColumn (trace : Trace) (t : Nat) : Array K :=
@@ -48,7 +48,7 @@ def fillStack (n : Nat) (blocks : List (Nat × Array K)) : Vector K (2 ^ n) :=
   Vector.ofFn fun i ↦ words.getD i.val 0
 
 /-- **`C1`'s words** of a placed trace and `q_flock`'s words. -/
-def c1Words (trace : Trace) (z : Array K) : Vector K (2 ^ (c1Shape trace.shape).n) :=
+def c1Words (trace : Trace) (z : Array K) : Vector K (2 ^ c1Shape trace.shape) :=
   let layout := StackLayout.new (c1Columns trace.shape)
   fillStack layout.vars (layout.blocks.map fun (column, _, vars, offset) ↦
     (offset, (c1ColumnWords trace z column vars).extract 0 (2 ^ vars)))

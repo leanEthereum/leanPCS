@@ -29,11 +29,11 @@ instance Rpm.Comp.instInhabited {α : Type} [Inhabited α] : Inhabited (Rpm.Comp
 (`Rpm.recordQuery`). -/
 def recorded {α : Type} (c : Rpm.Comp α) : Rpm.Comp (α × Rpm.Log) := (c.interp Rpm.recordQuery).run []
 
-/-- **An honest commitment in the model**: leanPCS's commitment of `words` at `shape` over the random permutation
-(`Spec.LeanPcs.Prover.commit`), with the calls it made; `none` if the shape has no commitment. -/
-def honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector LeanVM.Parameters.K (2 ^ shape.n)) :
+/-- **An honest commitment in the model**: leanPCS's commitment of the `2^n` `words` over the random permutation
+(`Spec.LeanPcs.Prover.commit`), with the calls it made; `none` if the size has no commitment. -/
+def honestCommitment (n : Nat) (words : Vector LeanVM.Parameters.K (2 ^ n)) :
     Rpm.Comp (Option Spec.LeanPcs.Commitment × Rpm.Log) :=
-  recorded ((·.map (·.commitment)) <$> Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)
+  recorded ((·.map (·.commitment)) <$> Spec.LeanPcs.Prover.commit Rpm.queryPermutation n words)
 
 /-- **A frame as submitted**: its `data` (`claim ‖ statement ‖ transcript`) and the openings given to the block, each a
 claim's bytes and its leanPCS opening. -/

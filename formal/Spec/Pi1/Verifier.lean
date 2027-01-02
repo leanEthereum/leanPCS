@@ -534,9 +534,9 @@ def reduceWithK4 (shape : Shape) (iv publicInput stream : Bytes) : Option (Reduc
 def contractIv (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) : Bytes :=
   Id.run (contractIvWith keccakPerm shape programIv setup)
 
-/-- A leanPCS claim's bytes on a root, a point and a value (`Spec.LeanPcs.claimBytes`). -/
+/-- A leanPCS claim's bytes on a root, a point and a value (`Spec.LeanPcs.Claim.encode`). -/
 def claimOf (root : Bytes) (point : List E) (value : E) : Bytes :=
-  Spec.LeanPcs.claimBytes ⟨point.length⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ ⟨⟨point.toArray, rfl⟩, value⟩
+  (⟨⟨Spec.LeanPcs.digestOfBytes root⟩, point, value⟩ : Spec.LeanPcs.Claim).encode
 
 /-- **The three claims' bytes** (`contract::expected_claims`): `C1`'s and `C2`'s on their roots as the stream holds
 them, the setup's on the commitment the contract binds; each at the batch's point cut to its stack's variables. -/

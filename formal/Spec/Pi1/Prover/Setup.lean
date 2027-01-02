@@ -20,8 +20,8 @@ namespace Spec.Pi1
 
 open LeanVM.Parameters
 
-/-- **The setup commitment's shape** at a shape (`f_stack`): the stack of `setup_columns`, at leanPCS's rate. -/
-def setupShape (shape : Shape) : Spec.LeanPcs.Shape := ⟨(StackLayout.new (setupColumns shape)).vars⟩
+/-- **The setup commitment's variables** at a shape (`f_stack`): the stack of `setup_columns`, at leanPCS's rate. -/
+def setupShape (shape : Shape) : Nat := (StackLayout.new (setupColumns shape)).vars
 
 /-! ## A column's coefficients (`Column::from_values`) -/
 
@@ -58,7 +58,7 @@ def tupleSlot (program : KeccakVm.Program) (s i : Nat) : K :=
 tuple slots' `B` coefficients interleaved (word `slot + 16 k` the `k`-th coefficient of slot `slot`, over the shape's
 `2^logBytecode` instructions) at the `bytecodeTuple` block, the `B` coefficients of the memory's addresses `g^i`
 (`2^logMemory` of them) at the `address` block, zero elsewhere. -/
-def setupWords (program : KeccakVm.Program) (shape : Shape) : Vector K (2 ^ (setupShape shape).n) :=
+def setupWords (program : KeccakVm.Program) (shape : Shape) : Vector K (2 ^ setupShape shape) :=
   let layout := StackLayout.new (setupColumns shape)
   let n := 2 ^ shape.logBytecode
   let slots : Array (Array K) := Array.ofFn (n := 16) fun s ↦
