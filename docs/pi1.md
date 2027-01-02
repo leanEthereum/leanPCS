@@ -236,6 +236,19 @@ nested packs from pack `f'_t = M + M/4`. Another circuit has one table of `P = 2
 the page number is
 the top two row variables of the main table, and the overflow table has `d − 2` row variables.
 
+The rule is greedy and keeps the committed words of the tables near the calls. The main table is the largest power
+of two of packs at or below the packs of the calls, so each of its packs is used. The rest goes to the smallest place
+that holds it. The first such place is a second table of one page. The second is the last plane group of that table,
+because Keccak-f uses 15 of the 16 plane groups of a pack. The last is a main table of twice the size. The bound
+`M ≥ 64` keeps a page at 16 packs or more, which the prover's vector width needs.
+
+The rule has two limits that the argument does not need. The second table is one page of the main table, `M/4` packs,
+because the terminal is written for that shape. The last plane group of the main table holds no nested packs. A third
+table or another size of the second table needs a new terminal, and each new terminal adds gates to π2. So a change
+of the rule is compared against the pins of `crates/leanvm/rec_2/tests/pi1.rs`. Such a change moves
+`Packs::for_calls` and the terminal in `crates/leanvm/packed_chi`, `Spec.Pi1.Keccak.Packs.forCalls` in
+`formal/Spec/Pi1/Setup.lean` with the proofs of the packed χ layer, and the guard `Test.Capacity.layout_packs`.
+
 A table of one page uses the planes `0 … 119` of each pack. Nested pack `e < P_t/16` of table `t` keeps its bit `z`
 and its round `j_0`, and its plane group `g = y + 5 j_1 < 15` selects the pack of the table. Its `B_j[x, y, z]` is at
 word `o_t + x 2^(d_t) + (e + g P_t/16) + P_t (z + 64 (120 + j_0))` of `C1`, the planes `120 … 127` of the table's pack
