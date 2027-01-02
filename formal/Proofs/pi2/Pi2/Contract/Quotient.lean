@@ -119,7 +119,7 @@ theorem quotientPostR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {t den
   have hsize : w.size = we.size := by have := hw.length_eq; simpa using this
   obtain ⟨hz, haT, haS, hcH, htz, hy1, hy2, hn1, hp1, hp2, hp3, hp4, hall⟩ := hq
   unfold quotientPostR quotientPost
-  rw [hsize]
+  rw [hsize, extensionK_eq]
   apply Holds.bind
   refine (C.inverseR_is hall).weaken fun invAll hinvAll ↦ ?_
   apply Holds.bind

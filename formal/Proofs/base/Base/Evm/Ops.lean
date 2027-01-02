@@ -67,13 +67,29 @@ end Holds
 
 /-! ## Lookups -/
 
-theorem NodeTree.mem_insert {e : Nat × Node} {key idx : Nat} {n : Node} {t : NodeTree} :
-    e ∈ (t.insert key idx n).entries ↔ e = (idx, n) ∨ e ∈ t.entries := by
-  induction t with
-  | leaf => simp [NodeTree.insert, NodeTree.entries]
-  | node l k i m r ihl ihr =>
-    unfold NodeTree.insert
-    split_ifs <;> simp only [NodeTree.entries, List.mem_cons, List.mem_append, ihl, ihr] <;> tauto
+theorem NodeTree.mem_build {e : Nat × Node} :
+    ∀ {fuel : Nat} {es : List (Nat × Nat × Node)}, e ∈ (build fuel es).entries → ∃ k, (k, e) ∈ es
+  | 0, _, h | _ + 1, [], h => by simp [build, entries] at h
+  | fuel + 1, (k, i, n) :: rest, h => by
+    simp only [build, entries, List.mem_cons, List.mem_append] at h
+    rcases h with rfl | h | h
+    · exact ⟨k, List.mem_cons_self⟩
+    all_goals obtain ⟨k', hk⟩ := mem_build h; exact ⟨k', List.mem_cons_of_mem _ (List.mem_filter.mp hk).1⟩
+
+theorem NodeTree.mem_ofSorted {e : Nat × Node} :
+    ∀ {len : Nat} {es : List (Nat × Nat × Node)}, e ∈ (ofSorted len es).entries → ∃ k, (k, e) ∈ es
+  | 0, _, h => by simp [ofSorted, entries] at h
+  | len + 1, es, h => by
+    unfold ofSorted at h
+    split at h
+    · simp [entries] at h
+    · rename_i k i n rest hd
+      have hm : ∀ x ∈ (k, i, n) :: rest, x ∈ es := fun x hx ↦ List.mem_of_mem_drop (hd ▸ hx)
+      simp only [entries, List.mem_cons, List.mem_append] at h
+      rcases h with rfl | h | h
+      · exact ⟨k, hm _ List.mem_cons_self⟩
+      · obtain ⟨k', hk⟩ := mem_ofSorted h; exact ⟨k', List.mem_of_mem_take hk⟩
+      · obtain ⟨k', hk⟩ := mem_ofSorted h; exact ⟨k', hm _ (List.mem_cons_of_mem _ hk)⟩
 
 theorem NodeTree.find_mem {key : Nat} {ok : Nat → Node → Bool} {t : NodeTree} {e : Nat × Node}
     (h : t.find key ok = some e) : e ∈ t.entries ∧ ok e.1 e.2 = true := by
@@ -88,31 +104,19 @@ theorem NodeTree.find_mem {key : Nat} {ok : Nat → Node → Bool} {t : NodeTree
 
 /-- **The trees of `L` index `L`.** -/
 theorem Index.of_sound (L : List Node) : (Index.of L).Sound L := by
-  suffices h : ∀ (l : List (Node × Nat)) (ix : Index),
-      (∀ i n, (i, n) ∈ ix.byNode.entries ∨ (i, n) ∈ ix.byIdx.entries → (n, i) ∈ L.zipIdx) →
-      (∀ p ∈ l, p ∈ L.zipIdx) →
-      ∀ i n, (i, n) ∈ (l.foldl (fun ix (n, i) ↦ (⟨ix.byNode.insert (nodeKey n) i n,
-        ix.byIdx.insert (idxKey i) i n⟩ : Index)) ix).byNode.entries ∨
-        (i, n) ∈ (l.foldl (fun ix (n, i) ↦ (⟨ix.byNode.insert (nodeKey n) i n,
-        ix.byIdx.insert (idxKey i) i n⟩ : Index)) ix).byIdx.entries → (n, i) ∈ L.zipIdx by
-    intro i n hm
-    have := h L.zipIdx ⟨.leaf, .leaf⟩ (fun _ _ h ↦ by simp [NodeTree.entries] at h) (fun _ h ↦ h) i n hm
-    rw [List.mem_zipIdx_iff_getElem?] at this
-    simpa using this
-  intro l
-  induction l with
-  | nil => intro ix h _; exact h
-  | cons p l ih =>
-    intro ix h hl
-    apply ih
-    · intro i n hm
-      simp only [NodeTree.mem_insert, Prod.mk.injEq] at hm
-      rcases hm with (⟨rfl, rfl⟩ | hm) | (⟨rfl, rfl⟩ | hm)
-      · exact hl p List.mem_cons_self
-      · exact h i n (Or.inl hm)
-      · exact hl p List.mem_cons_self
-      · exact h i n (Or.inr hm)
-    · exact fun q hq ↦ hl q (List.mem_cons_of_mem _ hq)
+  intro i n h
+  have : (n, i) ∈ L.zipIdx := by
+    rcases h with h | h
+    · obtain ⟨k, hk⟩ := NodeTree.mem_build h
+      obtain ⟨⟨m, j⟩, hm, he⟩ := List.mem_map.mp hk
+      cases he
+      exact hm
+    · obtain ⟨k, hk⟩ := NodeTree.mem_ofSorted h
+      obtain ⟨⟨m, j⟩, hm, he⟩ := List.mem_map.mp hk
+      cases he
+      exact hm
+  rw [List.mem_zipIdx_iff_getElem?] at this
+  simpa using this
 
 section Lookups
 
@@ -130,7 +134,7 @@ theorem look_spec {n : Node} {k : Nat} (h : look ix n = some k) : L[k]? = some n
 
 theorem nodeAt_spec {i : Nat} {m : Node} (h : nodeAt ix i = some m) : L[i]? = some m := by
   unfold nodeAt at h
-  rcases hf : ix.byIdx.find (idxKey i) (fun j _ ↦ j == i) with _ | ⟨j, m'⟩ <;> rw [hf] at h <;> cases h
+  rcases hf : ix.byIdx.find i (fun j _ ↦ j == i) with _ | ⟨j, m'⟩ <;> rw [hf] at h <;> cases h
   obtain ⟨hm, hok⟩ := NodeTree.find_mem hf
   have := hix _ _ (Or.inr hm)
   simp only [beq_iff_eq] at hok

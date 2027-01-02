@@ -30,8 +30,6 @@ theorem nodes_eq (fold : Fold) : (Release.xmss.contract fold).nodes.toList = nod
 theorem d8t_check : factsCheck (Release.xmss.sigma .values) (Release.xmss.contract .values) (nodes .values)
     (View.xmss .values) (rootWords (Release.xmss.sigma .values)) = true := by decide +kernel
 
--- The kernel evaluates S32's contract facts (`decide +kernel`) past its default recursion depth.
-set_option maxRecDepth 100000 in
 theorem s32_check : factsCheck (Release.xmss.sigma .block) (Release.xmss.contract .block) (nodes .block)
     (View.xmss .block) (rootWords (Release.xmss.sigma .block)) = true := by decide +kernel
 
