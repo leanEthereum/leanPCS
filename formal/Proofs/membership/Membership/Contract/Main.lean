@@ -2,6 +2,7 @@ module
 
 public import Membership.Contract.Transcript
 public import Security.Contracts
+import PcsUse.Frame
 
 /-!
 # The membership contract is its verifier
@@ -27,6 +28,12 @@ graph evaluates every node, and its four chain hashes are the verifier's chain's
 -/
 
 @[expose] public section
+
+namespace Security.Contracts
+
+theorem membershipIndexCheck_iff : membershipIndexCheck () = true ↔ MembershipIndexIsDeployed := decide_eq_true_iff
+
+end Security.Contracts
 
 namespace Membership.Contract
 

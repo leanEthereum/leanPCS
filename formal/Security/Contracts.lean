@@ -54,8 +54,6 @@ def membershipIndexCheck (_ : Unit) : Bool :=
   decide (keccakCommitment Spec.Membership.indexShape (Spec.Membership.indexWords ()) =
     some Spec.Membership.Data.indexCommitment)
 
-theorem membershipIndexCheck_iff : membershipIndexCheck () = true ↔ MembershipIndexIsDeployed := decide_eq_true_iff
-
 /-- **Membership's model is its verifier**: the deployed index commitment is the game's setup's with Keccak-f[1600]
 (`MembershipIndexIsDeployed`), and with Keccak-f[1600] and that commitment the verifier over a permutation returns the
 claims whose `pcs_statement` the deployed verifier returns, on every input. The first conjunct is a fact about data,

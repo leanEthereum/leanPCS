@@ -36,11 +36,6 @@ def statementTag : Bytes := ascii "leanPCS-statement"
 tag: both tags used are shorter). -/
 def tag32 (tag : Bytes) : Bytes := tag.take tagBytes ++ List.replicate (tagBytes - tag.length) 0
 
-/-- `tag32 tag` has `32` bytes. -/
-theorem tag32_length (tag : Bytes) : (tag32 tag).length = 32 := by
-  simp only [tag32, tagBytes, List.length_append, List.length_take, List.length_replicate]
-  omega
-
 /-- **A statement's hashed input** after its tag: the claims' hashes, then their count `k`, one byte
 (`h_1 ‖ … ‖ h_k ‖ k`, `wire::statement_of_hashes`; `k ≤ 64` where it is used): `40 k + 1` bytes, odd. -/
 def statementInput (hashes : List Bytes) : Bytes := hashes.flatten ++ [hashes.length.toUInt8]
@@ -78,21 +73,6 @@ def statementOfHashes (hashes : List Bytes) : Bytes := Id.run (statementOfHashes
 
 /-- `pcs_statement` at Keccak-f[1600]. -/
 def pcsStatement (claims : List Bytes) : Bytes := Id.run (pcsStatementWith keccakPerm claims)
-
-/-- `h40` is the EIP draft's formula: SHAKE256-320 of `tag32 ‖ x` at Keccak-f[1600]. -/
-theorem h40_eq (tag x : Bytes) :
-    h40 tag x = Spec.LeanPcs.digestBytes (Id.run (Spec.LeanPcs.shake256_320With keccakPerm (tag32 tag ++ x))) := rfl
-
-/-- `pcs_statement` is the statement of the claims' hashes. -/
-theorem pcsStatement_eq (claims : List Bytes) :
-    pcsStatement claims = h40 statementTag (statementInput (claims.map claimHash)) := by
-  have hmap : (claims.mapM (claimHashWith keccakPerm) : Id (List Bytes)) = pure (claims.map claimHash) := by
-    induction claims with
-    | nil => rfl
-    | cons c cs ih => rw [List.mapM_cons, ih]; rfl
-  unfold pcsStatement pcsStatementWith
-  rw [hmap]
-  rfl
 
 end Spec.Frame
 

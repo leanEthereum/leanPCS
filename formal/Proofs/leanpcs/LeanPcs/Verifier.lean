@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanPcs.Prover
+public import Security.LeanPcs
 public import Spec.Schemes.LeanPcsVerifier
 public import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.LeanPcs.RunWithHash
@@ -25,6 +25,9 @@ open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithm
 
 /-- `ν_0`, the rate exponent of level `0`: upstream's rate `1/2`. -/
 abbrev Shape.logInvRate (_ : Shape) : Nat := _root_.LeanPcs.logInvRate
+
+/-- `2^(ℓ_0)`, the number of lanes of level `0`. -/
+abbrev Shape.lanes (_ : Shape) : Nat := _root_.LeanPcs.lanes
 
 /-! ## The levels -/
 

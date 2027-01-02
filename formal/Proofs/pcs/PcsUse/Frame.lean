@@ -21,6 +21,30 @@ opened have the statement the PIOP contract returned.
 
 @[expose] public section
 
+namespace Spec.Frame
+
+open LeanVM.Semantics (KeccakState)
+
+/-- `keccakPermutation` in `Id` is `Spec.keccakPerm`, the permutation of every pure name. -/
+theorem keccakPermutation_id : (keccakPermutation : KeccakState → Id KeccakState) = keccakPerm := rfl
+
+/-- `h40` is the EIP draft's formula: SHAKE256-320 of `tag32 ‖ x` at Keccak-f[1600]. -/
+theorem h40_eq (tag x : Bytes) :
+    h40 tag x = Spec.LeanPcs.digestBytes (Id.run (Spec.LeanPcs.shake256_320With keccakPerm (tag32 tag ++ x))) := rfl
+
+/-- `pcs_statement` is the statement of the claims' hashes. -/
+theorem pcsStatement_eq (claims : List Bytes) :
+    pcsStatement claims = h40 statementTag (statementInput (claims.map claimHash)) := by
+  have hmap : (claims.mapM (claimHashWith keccakPerm) : Id (List Bytes)) = pure (claims.map claimHash) := by
+    induction claims with
+    | nil => rfl
+    | cons c cs ih => rw [List.mapM_cons, ih]; rfl
+  unfold pcsStatement pcsStatementWith
+  rw [hmap]
+  rfl
+
+end Spec.Frame
+
 open Security
 
 open OracleComp OracleSpec

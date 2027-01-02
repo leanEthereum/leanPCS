@@ -17,6 +17,44 @@ first five lanes, little-endian (`Base.Keccak.bitOf_digestBytes`). `h40 tag x` i
 (`Spec.Chain.spongeStateWith` at `0x1F`, as `x`'s hash `Spec.Membership.xhWith` reads it).
 -/
 
+namespace Spec.Frame
+
+/-- `tag32 tag` has `32` bytes. -/
+theorem tag32_length (tag : Bytes) : (tag32 tag).length = 32 := by
+  simp only [tag32, tagBytes, List.length_append, List.length_take, List.length_replicate]
+  omega
+
+end Spec.Frame
+
+namespace Spec.Membership
+
+open LeanVM.Parameters
+
+/-- The sponge with SHAKE256's domain byte `0x1F` is SHAKE256's (`Spec.LeanPcs.shakeAbsorbWith`). -/
+theorem spongeAbsorbWith_shake {m : Type → Type} [Monad m]
+    (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) :
+    ∀ (n : Nat) (s : LeanVM.Semantics.KeccakState) (d : Bytes),
+      Chain.spongeAbsorbWith π 0x1F n s d = Spec.LeanPcs.shakeAbsorbWith π n s d
+  | 0, _, _ => rfl
+  | n + 1, s, d => by
+    rw [Chain.spongeAbsorbWith, Spec.LeanPcs.shakeAbsorbWith]
+    congr 1
+    funext st
+    exact spongeAbsorbWith_shake π n st _
+
+/-- **The leaf is `h40("membership-x", x)`**: the first 40 bytes of SHAKE256 of the same input. -/
+theorem leafOf_eq (x : Bytes) : leafOf x = Frame.h40 xTag x := by
+  have h : ∀ S : LeanVM.Semantics.KeccakState, ((rateBytes S).take xhBytes).take 40 =
+      Spec.LeanPcs.digestBytes (Spec.LeanPcs.digest320Of S) := by
+    intro S
+    simp [rateBytes, xhBytes, Spec.LeanPcs.digestBytes, List.range_succ, LeanVM.Protocol.KeccakHash.wordBytes]
+  show ((rateBytes (Id.run (Chain.spongeStateWith keccakPerm 0x1F (Frame.tag32 xTag ++ x)))).take xhBytes).take 40 =
+    Spec.LeanPcs.digestBytes (Spec.LeanPcs.digest320Of
+      (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm (Frame.tag32 xTag ++ x))))
+  rw [h, Chain.spongeStateWith, Spec.LeanPcs.shakeStateWith, spongeAbsorbWith_shake]
+
+end Spec.Membership
+
 namespace Membership.F0.PcsCircuit
 
 open LeanVM.Parameters LeanVM.Protocol.KeccakHash

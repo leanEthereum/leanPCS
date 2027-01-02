@@ -81,10 +81,6 @@ the game's setup commits (`plainIndexWords σ`, `2^24` words) is `Spec.Mldsa.Cir
 def IndexIsDeployed : Prop :=
   Plain.Model.IndexIsDeployed (deployedSigma ()) Spec.Mldsa.Circuit.Data.indexCommitment
 
-/-- **`deployedIndexCheck` decides `IndexIsDeployed`** (`Security.MldsaIndex`). -/
-theorem deployedIndexCheck_iff : deployedIndexCheck () = true ↔ IndexIsDeployed :=
-  decide_eq_true_iff
-
 end Security.Mldsa
 
 end

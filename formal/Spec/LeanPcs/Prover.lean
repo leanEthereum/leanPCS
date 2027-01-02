@@ -44,14 +44,6 @@ structure Shape where
   n : Nat
   deriving DecidableEq, Repr
 
-/-- `2^(ℓ_0)`, the number of lanes of level `0`. -/
-def Shape.lanes (_ : Shape) : Nat := _root_.LeanPcs.lanes
-
-/-- **A valid shape**: a valid size, `16 ≤ n ≤ 32`. -/
-def Shape.Valid (shape : Shape) : Prop := ValidSize shape.n
-
-instance {shape : Shape} : Decidable shape.Valid := inferInstanceAs (Decidable (ValidSize _))
-
 /-! ## The hash -/
 
 /-- **A root as the two scalars it travels in**: its first three words, then its last two and a
@@ -59,19 +51,6 @@ zero word. -/
 def rootScalars (root : Digest320) : E × E :=
   (E.ofLimbs (K.ofLane root[0]) (K.ofLane root[1]) (K.ofLane root[2]),
     E.ofLimbs (K.ofLane root[3]) (K.ofLane root[4]) 0)
-
-/-- SHAKE256's state after the last block of `data`: its first bytes are SHAKE256's output. -/
-def shakeStateWith (data : Bytes) : M KeccakState :=
-  shakeAbsorbWith π (data.length / rate) (Vector.replicate 25 0) data
-
-/-- SHAKE256-320's digest of a sponge's state: its first five lanes. -/
-abbrev digest320Of (state : KeccakState) : Digest320 :=
-  #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3, Keccak.lane state 4]
-
-/-- SHAKE256-320 is the digest of SHAKE256's state. -/
-theorem shake256_320With_eq (data : Bytes) :
-    shake256_320With π data = (do let state ← shakeStateWith π data; pure (digest320Of state)) :=
-  rfl
 
 /-! ## The claim and its bytes -/
 
@@ -244,7 +223,7 @@ levels. -/
 def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Committed shape)) := do
   let some (first :: _) := ladder shape.n | pure none
   let tree ← buildTreeM π (levelHeight shape.n first.whir)
-    (stackWordFast shape.n LeanPcs.logInvRate shape.lanes words.toArray)
+    (stackWordFast shape.n LeanPcs.logInvRate LeanPcs.lanes words.toArray)
   return some ⟨words, ⟨tree.root⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with at most

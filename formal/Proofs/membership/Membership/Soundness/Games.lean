@@ -10,6 +10,7 @@ public import PcsUse.Basic
 public import PcsUse.Cost
 public import LeanPcs.Sound.Calls
 public import LeanPcs.Natural
+import Membership.F0.Circ.Shake320Spec
 
 /-!
 # The traced experiment as a recorded game

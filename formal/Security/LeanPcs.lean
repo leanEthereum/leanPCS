@@ -29,6 +29,11 @@ open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
 open LeanVM.Protocol (Digest256)
 open LeanVM.Protocol.Compile
 
+/-- **A valid shape**: a valid size, `16 ≤ n ≤ 32`. -/
+def Shape.Valid (shape : Shape) : Prop := ValidSize shape.n
+
+instance {shape : Shape} : Decidable shape.Valid := inferInstanceAs (Decidable (ValidSize _))
+
 /-! ## Extraction
 
 An adversary commits, then opens its commitment at a point it chooses afterwards. A straight-line

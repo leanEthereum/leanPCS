@@ -2,6 +2,7 @@ module
 
 public import LeanPcs.Zk.Masked.Main
 public import Spec.Membership.Layout
+public import Spec.Membership.Data.Layout
 public import Spec.Membership.Verifier
 
 /-!
@@ -51,6 +52,16 @@ order enters only through the row's index of a lane (`LeanVM.Prover.stackWordFas
 -/
 
 @[expose] public section
+
+namespace Spec.Membership
+
+/-- The Lean's `W` layout is the deployed one. -/
+theorem wLayout_eq : wLayout = Data.wLayout := by decide
+
+/-- The Lean's `T` layout is the deployed one. -/
+theorem tLayout_eq : tLayout = Data.tLayout := by decide
+
+end Spec.Membership
 
 namespace LeanPcs.Zk.Masked
 

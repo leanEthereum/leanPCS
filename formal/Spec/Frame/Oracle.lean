@@ -22,9 +22,6 @@ open LeanVM.Semantics (KeccakState keccakF1600)
 /-- Keccak-f[1600] as a permutation in any monad (in `Id` it is `Spec.keccakPerm`). -/
 def keccakPermutation {m : Type → Type} [Monad m] (x : KeccakState) : m KeccakState := pure (keccakF1600 x)
 
-/-- `keccakPermutation` in `Id` is `Spec.keccakPerm`, the permutation of every pure name. -/
-theorem keccakPermutation_id : (keccakPermutation : KeccakState → Id KeccakState) = keccakPerm := rfl
-
 section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)

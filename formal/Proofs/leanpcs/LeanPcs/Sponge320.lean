@@ -2,6 +2,7 @@ module
 
 public import Common.Keccak
 public import Common.Lemmas
+public import Spec.LeanPcs.Prover
 
 /-!
 # SHAKE256 and the chain's hash as one sponge, read to 320 bits
@@ -488,5 +489,26 @@ theorem transfer2_320 {β γ δ : Type}
     card_kCap pre A post hpost q hq p
 
 end Common
+
+namespace Spec.LeanPcs
+
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
+
+variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
+
+/-- SHAKE256's state after the last block of `data`: its first bytes are SHAKE256's output. -/
+def shakeStateWith (data : Bytes) : M KeccakState :=
+  shakeAbsorbWith π (data.length / rate) (Vector.replicate 25 0) data
+
+/-- SHAKE256-320's digest of a sponge's state: its first five lanes. -/
+abbrev digest320Of (state : KeccakState) : Digest320 :=
+  #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3, Keccak.lane state 4]
+
+/-- SHAKE256-320 is the digest of SHAKE256's state. -/
+theorem shake256_320With_eq (data : Bytes) :
+    shake256_320With π data = (do let state ← shakeStateWith π data; pure (digest320Of state)) :=
+  rfl
+
+end Spec.LeanPcs
 
 end
