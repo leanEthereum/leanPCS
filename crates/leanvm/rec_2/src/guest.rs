@@ -156,6 +156,14 @@ impl<'a> Tokens<'a> {
         token.parse().map_err(|_| format!("a number, not {token}"))
     }
 
+    fn flag(&mut self) -> Result<bool, String> {
+        match self.next()? {
+            "0" => Ok(false),
+            "1" => Ok(true),
+            other => Err(format!("a flag, not {other}")),
+        }
+    }
+
     fn hex(&mut self) -> Result<u64, String> {
         let token = self.next()?;
         u64::from_str_radix(token, 16).map_err(|_| format!("a hex number, not {token}"))
@@ -207,11 +215,11 @@ impl<'a> Tokens<'a> {
                 out: self.int()?,
                 x: [self.int()?, self.int()?],
                 flags: KeccakFlags {
-                    in_odd: self.int()? == 1,
-                    out_odd: self.int()? == 1,
-                    val: self.int()? == 1,
-                    state: self.int()? == 1,
-                    two: self.int()? == 1,
+                    in_odd: self.flag()?,
+                    out_odd: self.flag()?,
+                    val: self.flag()?,
+                    state: self.flag()?,
+                    two: self.flag()?,
                     place: match self.next()? {
                         "-" => None,
                         o => Some(o.parse().map_err(|_| format!("a place, not {o}"))?),

@@ -165,13 +165,15 @@ fn malformed_guests_are_errors() {
         let set = "s 0 0 0 0";
         let guest = load(&class, &[set]).expect("a guest of one SET");
         assert!(guest.class().layout(guest.program.bytecode()).is_ok());
-        // No instruction, three instructions, and a KECCAK placed at an odd offset or with no write mode.
+        // No instruction, three instructions, and a KECCAK placed at an odd offset, with no write mode or with a flag
+        // of 2.
         let keccak = |flags: &str| format!("k 0 0 0 0 0 0 0 0 0 0 {flags}");
         for ops in [
             vec![],
             vec![set; 3],
             vec![&*keccak("0 0 0 0 0 3")],
             vec![&*keccak("0 0 0 0 0 -")],
+            vec![&*keccak("2 0 0 1 0 -")],
         ] {
             assert!(load(&class, &ops).is_err(), "{ops:?}");
         }
