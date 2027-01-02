@@ -10,20 +10,25 @@
 //! - an empty hashed read (the recorder cannot make one: the graph is built by hand);
 //! - a graph not well typed (by hand): node 0 not the seed, a hash of an element, a sum of a state.
 //!
+//! Each wide challenge `k` of a draw and its square, as a claim's elements, prove and verify in rows of 8 and of 32.
+//!
 //! `cargo test --release -p leanvm_rec_2 --test compile_rejects`
 
 mod support;
 
 use support::deep;
 
-use leanvm_rec_2::circuit::compile::{Compiled, Inputs, LOG_WIDTH, pi2};
+use leanvm_rec_2::circuit::compile::{Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2};
 use leanvm_rec_2::eval::evaluate;
 use leanvm_rec_2::inner::Recording;
+use leanvm_rec_2::pi2::prover::{self, Setup, claims_hold, open, prove, verify_openings};
+use leanvm_rec_2::pi2::verifier::Spec;
+use leanvm_rec_2::pi2::{adapt, contract};
 use leanvm_statement::evm::codegen::{Claim, Word};
 use leanvm_statement::evm::record::{Graph, Node, Recorder, Sym, record};
 use leanvm_statement::field::K;
 use leanvm_statement::scalar::Scalar;
-use leanvm_statement::transcript::{Channel, chain_seed};
+use leanvm_statement::transcript::{Channel, WIDE_MAX, chain_seed};
 
 const PUBLIC: [u8; 32] = [3; 32];
 const NAME: &[u8] = b"compile-rejects";
@@ -73,6 +78,10 @@ fn stream(recorded: &Recording) -> Vec<u8> {
 }
 
 fn compile(recorded: &Recording) -> Compiled {
+    compile_at(recorded, LOG_WIDTH)
+}
+
+fn compile_at(recorded: &Recording, log_width: u8) -> Compiled {
     let stream = stream(recorded);
     pi2(
         recorded,
@@ -80,7 +89,7 @@ fn compile(recorded: &Recording) -> Compiled {
             public: PUBLIC,
             stream: &stream,
         },
-        LOG_WIDTH,
+        log_width,
     )
 }
 
@@ -211,5 +220,35 @@ fn compiles_the_boundary_cases() {
                 .any(|&id| matches!(c.expanded.nodes[id as usize], Node::Input { len: l, .. } if l == len))
         };
         assert!([1, 8, 16, 24].into_iter().all(read), "every read's length compiled");
+    });
+}
+
+#[test]
+fn wide_challenges_are_claim_elements() {
+    deep(|| {
+        for log_width in [LOG_WIDTH, S32_LOG_WIDTH] {
+            for k in 1..WIDE_MAX {
+                // The challenge itself (its hashed bits) and its square (its limbs).
+                let wide = |r: &mut Recorder| {
+                    let w = r.sample_wide(k + 1)[k];
+                    vec![w, w * w]
+                };
+                let c = compile_at(&small(wide), log_width);
+                assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
+                let circuit = adapt::adapt(&c.finished.circuit);
+                let (spec, setup) = (Spec::of(&circuit), Setup::new(&circuit));
+                let iv = prover::iv(&c.inner_iv, &circuit.digest(), &setup.root(), circuit.log_n);
+                let (statement, values) = adapt::public_values(&c.public);
+                let claim = contract::claim_of(&statement);
+                let witness = adapt::witness(&c.finished.witness);
+                let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
+                assert!(claims_hold(&proved, &setup).into_iter().all(|h| h), "{log_width} {k}");
+                let (reduced, roots, openings) = open(proved, &setup);
+                assert_eq!(
+                    verify_openings(circuit.log_n, &reduced, &roots, &setup.root(), &openings),
+                    Ok(())
+                );
+            }
+        }
     });
 }
