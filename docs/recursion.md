@@ -128,9 +128,9 @@ the values take free bits. **Fallback**: as many claims are hashed as fit (`FIT_
 `compile::HASHED_CLAIMS = [0, 1, 2]` and, while the circuit does not fit, drops the last and compiles again; the
 fit depends on the recording (its graph and IV) and the row width alone, not on the stream. The adapted circuit's reads
 start with one `Read::Hash` for each claim of
-`Circuit::hashed`, and the contract and the prover use these reads. A dropped claim's data (its root, distinct elements)
-go in π2's stream and the contract encodes and
-hashes it before π2's three (`F`'s dropped at 8 signatures: 1,058 B, 72,712 gas, `dropped_claim_end_to_end`). The real
+`Circuit::hashed`, and the contract and the prover use these reads. A dropped claim's distinct elements go in π2's
+stream, and its root goes there too unless it is a constant such as `F`'s fixed root. The contract encodes and
+hashes the claim before π2's three (`F`'s dropped at 8 signatures: 1,058 B, 72,712 gas, `dropped_claim_end_to_end`). The real
 shapes hash all three.
 
 ## 6. π2's PIOP

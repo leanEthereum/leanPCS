@@ -23,7 +23,7 @@ name = "Spec"
 srcDir = ".."
 globs = ["Spec.LeanPcs.+",
   # The deployed protocols: the bytes, the PIOPs' Fiat–Shamir chain, the EIP proof frame, ChaCha12,
-  # the EVM graphs, the membership proof, the recorded verifier, π2 and π1's recording, and the Keccak VM's and the
+  # the EVM graphs, the membership proof, the recorded verifier, π2 and π1's recording, the Keccak VM, and the
   # tower's definitions that π1's specification reads.
   "Spec.Bytes", "Spec.Chain", "Spec.Chacha", "Spec.Record",
   "Spec.Frame.+", "Spec.Evm.+", "Spec.Membership.+", "Spec.KeccakVm.+",

@@ -142,7 +142,8 @@ name = "pi2-circuit-diff"
 root = "Test.Pi2CircuitDiff"
 
 # π1's recorded verifier (`Spec.Inner.graph`) at the deployed fixed root against the Rust's, and its run on an
-# honest stream (`Test/Pi1Vectors`). It tests the data of the hypotheses `graphed` and `iv` of `EipFormal.Deployed`.
+# honest stream (`Test/Pi1Vectors`). It tests the data that the theorems
+# `EipFormal.graphed` and `EipFormal.iv_eq` read.
 [[lean_exe]]
 name = "pi1-graph-diff"
 root = "Test.Pi1Graph"

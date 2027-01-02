@@ -36,4 +36,3 @@ Spec/Pi2/Compile/Units.lean	long lines	pending: the Spec's transcriptions are no
 Spec/Pi2/Verifier.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 Proofs/pi2/Pi2/Contract/Xmss.lean	maxRecDepth	the kernel's evaluation of S32's contract facts (`s32_check`, `decide +kernel`)
 Spec/Inner/Release/	long lines	generated (`crates/leanvm/rec_2/tests/lean_release_data.rs`): the contracts' graphs
-Spec/Inner/Release.lean	long lines	generated (`crates/leanvm/rec_2/tests/lean_release_data.rs`): the contracts' graphs
