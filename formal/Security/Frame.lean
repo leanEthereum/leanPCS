@@ -42,13 +42,6 @@ structure Attempt where
   openings : List (Bytes × Bytes)
   deriving Inhabited
 
-/-- **A frame's outcome**: the data, the claims the block opened with their openings, and the verdict. -/
-structure FrameOutcome where
-  data : Bytes
-  openings : List (Bytes × Bytes)
-  accepted : Bool
-  deriving Inhabited
-
 /-- **A frame accepted**, in the model: the frame parses (`Spec.Frame.proofStart`); the PIOP contract (`piop`) returns
 `S` on `claim ‖ transcript`; `S` is the frame's statement; and the block proves `S` with `openings`
 (`Spec.Frame.blockProvesWith`: one to 64 well-formed claims, each opening accepted by leanPCS's verifier over the
@@ -65,23 +58,12 @@ def frameAccepts (piop : Bytes → Rpm.Comp (Option Bytes)) (pcsStatementOf : Li
     | none => pure false
   | _, _ => pure false
 
-/-- **A frame run**: `frameAccepts` on an attempt, with its outcome. -/
-def frameRun (piop : Bytes → Rpm.Comp (Option Bytes)) (pcsStatementOf : List Bytes → Rpm.Comp Bytes)
-    (attempt : Attempt) : Rpm.Comp FrameOutcome := do
-  let accepted ← frameAccepts piop pcsStatementOf attempt.data attempt.openings
-  return ⟨attempt.data, attempt.openings, accepted⟩
-
 /-- `pcs_statement` over the random permutation (`h40`'s SHAKE256-320 idealized). -/
 def idealPcsStatement (claims : List Bytes) : Rpm.Comp Bytes :=
   Spec.Frame.pcsStatementWith Rpm.queryPermutation claims
 
 /-- `pcs_statement` computed with Keccak-f[1600] itself, as π2's circuit and the deployed chain compute it. -/
 def concretePcsStatement (claims : List Bytes) : Rpm.Comp Bytes := pure (Spec.Frame.pcsStatement claims)
-
-/-- **Two claim lists of one `pcs_statement`** at Keccak-f[1600]: different lists whose statements are equal, which
-gives a collision of `h40` (of a claim's hash, or of the statement of the hashes). -/
-def StatementCollision (claims claims' : List Bytes) : Prop :=
-  claims ≠ claims' ∧ Spec.Frame.pcsStatement claims = Spec.Frame.pcsStatement claims'
 
 /-- **A key that names a PIOP contract with no `piop_key`**: a nonzero 20-byte address, then 12 zero bytes
 (`frame::empty_key`). -/
