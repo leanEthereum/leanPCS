@@ -271,20 +271,20 @@ def openCalls : Nat := 8 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.prov
 def foldsCalls : Nat := 8 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.verifierCosts 54 192)
 
 /-- The index's shape: `2^24` words at rate `1/2`. -/
-theorem indexShapeD_eq : indexShapeD = ⟨24⟩ := by
+theorem indexShapeD_eq : indexShapeD = 24 := by
   simp only [indexShapeD, Completeness.deployedIndex_vars]
 
 /-- The index's shape is valid. -/
-theorem indexShapeD_valid : indexShapeD.Valid := by
-  rw [show indexShapeD = ⟨24⟩ by simp [indexShapeD, Completeness.deployedIndex_vars]]
+theorem indexShapeD_valid : ValidSize indexShapeD := by
+  rw [show indexShapeD = 24 by simp [indexShapeD, Completeness.deployedIndex_vars]]
   decide
 
 /-- **The honest opening** (`Prover.proveH`) costs at most `openCalls`, over any oracles whose hash
 costs its blocks and whose permutation one. -/
 theorem proveHG_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
     {H : List UInt8 → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
-    (hc : HashCost cost H F) {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
-    (committed : Prover.Committed shape) (point : Vector E shape.n) :
+    (hc : HashCost cost H F) {n : Nat} (hv : ValidSize n)
+    (committed : Prover.Committed n) (point : Vector E n) :
     Common.QueryCostAtMost (Prover.proveH H F committed point grindTries) cost openCalls := by
   obtain ⟨first, rest, hl, hcr⟩ := LeanPcs.Zk.Calls.ladder_crude hv
   simp only [Prover.proveH, hl]
@@ -293,8 +293,8 @@ theorem proveHG_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Na
   have hcb := hcr.2
   refine cost_bind (a := 8) (b := 7 *
       LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192))
-    ((LeanPcs.Zk.Calls.claimSeedWith_cost hc _ _ _).mono (LeanPcs.Zk.Calls.claimSeed_le hv)) (fun _ ↦ ?_)
-    (by unfold openCalls; omega)
+    ((LeanPcs.Zk.Calls.claimSeedWith_cost hc _ (PcsUse.length_claimAt _ _)).mono (LeanPcs.Zk.Calls.claimSeed_le hv))
+    (fun _ ↦ ?_) (by unfold openCalls; omega)
   refine LeanPcs.Zk.Calls.runFromH_cost hc grindTries 192 54 192 (post := fun _ ↦ True) _ _ _ _ _ ?_
     (LeanPcs.Zk.Calls.wordsLe_proveWhir _ _ _ _ fun l hm ↦ ?_)
   · refine (LeanPcs.Zk.Calls.verifyWhir_cost (c := LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192) ?_
@@ -356,7 +356,7 @@ theorem tValid : ZkValid tDataVars :=
 
 /-- **`T`'s honest commitment** on its masks drawn costs at most `tCommitCallsD`, then the continuation. -/
 theorem tCommit_bind_cost {β : Type} (data : Vector K tDataLen)
-    (f : Option (Prover.Committed ⟨tDataVars + 2⟩) → OracleComp ESpec β) (E : Nat)
+    (f : Option (Prover.Committed (tDataVars + 2)) → OracleComp ESpec β) (E : Nat)
     (hf : ∀ x, Common.QueryCostAtMost (f x) envCost E) :
     Common.QueryCostAtMost (liftE (Rpm.liftCoins (uniformTable (tDataVars + 2))) >>= fun masks ↦
       maskedCommitH tZkLayout envOps.hash (n := tDataVars) data masks >>= f) envCost
@@ -367,14 +367,14 @@ theorem tCommit_bind_cost {β : Type} (data : Vector K tDataLen)
   exact LeanPcs.Zk.Masked.Calls.commitCost_28
 
 /-- **`T`'s honest opening** costs at most `tOpenCalls`. -/
-theorem tProve_cost (committed : Prover.Committed ⟨tDataVars + 2⟩) (p : Vector E tDataVars) :
+theorem tProve_cost (committed : Prover.Committed (tDataVars + 2)) (p : Vector E tDataVars) :
     Common.QueryCostAtMost (zkProveStopH tZkLayout envOps.hash envOps.perm committed p grindTries) envCost
       tOpenCalls := by
   refine (LeanPcs.Zk.Masked.Calls.zkProveStopH_cost'' (L := tZkLayout) hashCost_envOps tValid committed p
     grindTries).mono ?_
   have h1 := LeanPcs.Zk.Masked.Calls.openCost_28
   have h2 := LeanPcs.Zk.Masked.Calls.foldsCost_28
-  show LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨28⟩ + LeanPcs.Zk.Masked.Calls.foldsCost ⟨28⟩ ≤ tOpenCalls
+  show LeanPcs.Zk.Masked.Calls.openCost grindTries 28 + LeanPcs.Zk.Masked.Calls.foldsCost 28 ≤ tOpenCalls
   unfold tOpenCalls
   omega
 
@@ -622,26 +622,26 @@ theorem interpE_cost {β : Type} :
 end DriverE
 
 /-- **The Merkle-lazy commitment's budget**: the planted tree's leaves. -/
-def lazyCommitCost (shape : Shape) : Nat :=
-  match ladder shape.n with
-  | some (first :: _) => 2 ^ levelHeight shape.n first.whir
+def lazyCommitCost (n : Nat) : Nat :=
+  match ladder n with
+  | some (first :: _) => 2 ^ levelHeight n first.whir
   | _ => 0
 
 /-- **The Merkle-lazy opening's budget**: the claim's seed, the prover's moves run by the driver at its costs
 (`lazyCostsE`), the verifier's run. -/
-def lazyOpenCost (shape : Shape) : Nat :=
-  8 + LeanPcs.Zk.Masked.Calls.programCost lazyCostsE shape + LeanPcs.Zk.Masked.Calls.foldsCost shape
+def lazyOpenCost (n : Nat) : Nat :=
+  8 + LeanPcs.Zk.Masked.Calls.programCost lazyCostsE n + LeanPcs.Zk.Masked.Calls.foldsCost n
 
 /-- **The Merkle-lazy commitment** within `lazyCommitCost`. -/
 theorem lazyCommitE_cost' {n : Nat} (pick : Pick n) (hv : wZkLayout.Valid n)
     (masks : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit envOps pick masks) envCost (lazyCommitCost ⟨n + 2⟩) := by
+    Common.QueryCostAtMost (lazyCommit envOps pick masks) envCost (lazyCommitCost (n + 2)) := by
   unfold lazyCommit
   split
   · exact cost_pure _ _
   · obtain ⟨first, rest', hl, -⟩ := LeanPcs.Zk.Masked.Calls.ladder_fits hv.zk.1
     have hl' : ladder (n + 2) = some (first :: rest') := hl
-    have hc : lazyCommitCost ⟨n + 2⟩ = 2 ^ levelHeight (n + 2) first.whir := by
+    have hc : lazyCommitCost (n + 2) = 2 ^ levelHeight (n + 2) first.whir := by
       simp only [lazyCommitCost, hl']
     simp only [hl']
     rw [hc]
@@ -653,7 +653,7 @@ theorem lazyCommitE_cost' {n : Nat} (pick : Pick n) (hv : wZkLayout.Valid n)
 theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (hv : wZkLayout.Valid n)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
     Common.QueryCostAtMost (lazyProve wZkLayout envOps pick committed p value) envCost
-      (lazyOpenCost ⟨n + 2⟩) := by
+      (lazyOpenCost (n + 2)) := by
   unfold lazyProve
   split
   · exact cost_pure _ _
@@ -663,13 +663,13 @@ theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (hv : wZkLayout.Valid n)
       have := hv.zk.1.2
       unfold Spec.LeanPcs.maxVariables at this
       exact this
-    have hc : lazyOpenCost ⟨n + 2⟩ = 8 + (LeanPcs.Zk.Masked.Calls.levelsCost lazyCostsE (n + 2) 0
-        (first :: rest) + LeanPcs.Zk.Masked.Calls.foldsCost ⟨n + 2⟩) := by
+    have hc : lazyOpenCost (n + 2) = 8 + (LeanPcs.Zk.Masked.Calls.levelsCost lazyCostsE (n + 2) 0
+        (first :: rest) + LeanPcs.Zk.Masked.Calls.foldsCost (n + 2)) := by
       simp only [lazyOpenCost, LeanPcs.Zk.Masked.Calls.programCost, hl']
       omega
     simp only [hl']
     rw [hc]
-    refine cost_bind (a := 8) ((LeanPcs.Zk.Calls.claimSeedWith_cost hashCost_envOps _ _ _).mono
+    refine cost_bind (a := 8) ((LeanPcs.Zk.Calls.claimSeedWith_cost hashCost_envOps _ Vector.length_toList).mono
       (LeanPcs.Zk.Calls.claimSeed_le hv.zk.1)) (fun _ ↦ ?_) le_rfl
     refine cost_bind (interpE_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
     · exact LeanPcs.Zk.Calls.pCost_stopInK _ 0 LeanVM.Parameters.Whir.initialFold _
@@ -678,17 +678,18 @@ theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (hv : wZkLayout.Valid n)
         (LeanPcs.Zk.Masked.Calls.fits_costs hf hn le_rfl le_rfl))
     · rcases hp : r.2.proof with _ | proof
       · exact cost_pure _ _
-      · refine cost_bind (LeanPcs.Zk.Masked.Calls.verifyFoldsH_cost' hashCost_envOps hv.zk.1 _ _ _) (fun w ↦ ?_)
-          (b := 0) (by omega)
+      · refine cost_bind
+          (LeanPcs.Zk.Masked.Calls.verifyFoldsH_cost' hashCost_envOps hv.zk.1 _ Vector.length_toList _)
+          (fun w ↦ ?_) (b := 0) (by omega)
         rcases w with _ | folds
         · exact cost_pure _ _
         · exact cost_pure _ _
 
 /-- `W`'s Merkle-lazy commitment's budget, at its shape. -/
-theorem lazyCommitCost_w : lazyCommitCost ⟨26⟩ = 2 ^ 21 := by decide +kernel
+theorem lazyCommitCost_w : lazyCommitCost 26 = 2 ^ 21 := by decide +kernel
 
 /-- `W`'s Merkle-lazy opening's budget, at its shape. -/
-theorem lazyOpenCost_w : lazyOpenCost ⟨26⟩ ≤ 25 * 2 ^ 26 + 2 ^ 20 := by decide +kernel
+theorem lazyOpenCost_w : lazyOpenCost 26 ≤ 25 * 2 ^ 26 + 2 ^ 20 := by decide +kernel
 
 end LazyW
 
@@ -795,7 +796,7 @@ theorem envTWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
     ((claimsE_cost _ _ _ _ hc1 hc2 _).mono (Nat.add_le_add_right (hl _) 5)) fun c _ ↦ ?_).mono le_rfl
   refine cost_bind (a := lazyOpenCalls) (b := indexOpenCalls + r) ((lazyProveE_cost' _ rfl _ _ _).mono (by
     have := lazyOpenCost_w
-    show lazyOpenCost ⟨26⟩ ≤ lazyOpenCalls
+    show lazyOpenCost 26 ≤ lazyOpenCalls
     unfold lazyOpenCalls
     omega)) (fun _ ↦ ?_) le_rfl
   refine cost_bind (indexOpenE_cost _ _) (fun _ ↦ ?_) le_rfl

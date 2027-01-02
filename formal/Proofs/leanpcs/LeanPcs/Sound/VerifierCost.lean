@@ -30,7 +30,7 @@ theorem pcsV_cost (z : ExtractionInput) :
       fun x ↦ Common.isWeightBound_query pcsBlocks (.inr x)⟩
   unfold pcsV verifyWithHash
   exact Sound.Calls.cost_bind (a := verifierCallBound) (b := 0)
-    (Sound.Calls.verifyFoldsWithHash_cost hc z.shape z.commitment z.claim z.proof)
+    (Sound.Calls.verifyFoldsWithHash_cost hc z.claim.point.length z.claim rfl z.proof)
     (fun _ ↦ Sound.Calls.cost_pure _ _) le_rfl
 
 end LeanPcs

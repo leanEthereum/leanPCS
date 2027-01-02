@@ -157,7 +157,7 @@ theorem alwaysR_after0_block (T : Target) (b : B0)
     b.claim.bytes) d0 ∧ a = stateOf d0) _ (always_recorded_schain _) fun seed R0 ⟨d0, h0, e0⟩ ↦ ?_
   refine alwaysR_someOr_bind (R := fun o R ↦ ∀ cm, o = some cm → ∀ A, Pi2.Sound.Answers A R →
       Pi2.Sound.honestCommitOf A (instOf T b).circuit.witnessShape
-        (stackOf (instOf T b).circuit.witnessShape.n (wWordsOf (instOf T b).circuit (wOf T b))) = some cm.commitment)
+        (stackOf (instOf T b).circuit.witnessShape (wWordsOf (instOf T b).circuit (wOf T b))) = some cm.commitment)
     _ _ ((Pi2.Sound.always_recorded_commit_facts _ _).mono fun p hp cm hcm ↦ (hp cm hcm).1)
     (fun R _ hc ↦ absurd hc (chainEv_stop (by decide))) fun wCom R1 hW ↦ ?_
   have hW1 := hW wCom rfl

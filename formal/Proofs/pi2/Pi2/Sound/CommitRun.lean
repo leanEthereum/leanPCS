@@ -21,15 +21,15 @@ open PcsUse (leafBytes)
 
 /-- The tree's height and level-`0` word of the honest commitment of `words` (`Spec.LeanPcs.Prover.commit`); none if the
 shape has no levels. -/
-def treeOf (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option (Nat × Word) :=
-  match Spec.LeanPcs.ladder shape.n with
+def treeOf (n : Nat) (words : Vector K (2 ^ n)) : Option (Nat × Word) :=
+  match Spec.LeanPcs.ladder n with
   | some (first :: _) =>
-    some (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir,
-      LeanVM.Prover.stackWordFast shape.n LeanPcs.logInvRate shape.lanes words.toArray)
+    some (LeanVM.Protocol.Verifier.levelHeight n first.whir,
+      LeanVM.Prover.stackWordFast n LeanPcs.logInvRate LeanPcs.lanes words.toArray)
   | _ => none
 
 /-- **The leaves' first `40` bytes** of the honest commitment of `words`. -/
-def leafHeads (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : List Bytes :=
+def leafHeads (shape : Nat) (words : Vector K (2 ^ shape)) : List Bytes :=
   match treeOf shape words with
   | some (h, word) => (List.range (2 ^ h)).map fun x ↦ (leafBytes word x).take Spec.Chain.stateBytes
   | none => []
@@ -55,8 +55,8 @@ def rootOf (height : Nat) (word : Word) : Option Spec.LeanPcs.Digest320 := do
   pure ((levels.toArray.getD height #[]).getD 0 default)
 
 /-- **The honest commitment of `words`, recomputed from the answers `A`.** -/
-def honestCommitOf (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option Spec.LeanPcs.Commitment := do
-  let (h, word) ← treeOf shape words
+def honestCommitOf (n : Nat) (words : Vector K (2 ^ n)) : Option Spec.LeanPcs.Commitment := do
+  let (h, word) ← treeOf n words
   let root ← rootOf A h word
   pure ⟨root⟩
 

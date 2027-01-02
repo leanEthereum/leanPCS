@@ -86,7 +86,7 @@ theorem wCommitZ_cost (data : Vector K (wZkLayout.dataLen wDataVars)) (masks : V
     Common.QueryCostAtMost (maskedCommitH wZkLayout callH data masks) zCost commitCalls :=
   Calls.zkCommitH_cost hashCost_zCost wValid data masks
 
-theorem wOpenZ_cost (c : Prover.Committed ⟨wDataVars + 2⟩) (p : Vector E wDataVars) :
+theorem wOpenZ_cost (c : Prover.Committed (wDataVars + 2)) (p : Vector E wDataVars) :
     Common.QueryCostAtMost (zkProveStopH wZkLayout callH callPi c p grindTries) zCost (openCalls + foldsCalls) :=
   Calls.zkProveStopH_cost' hashCost_zCost wValid c p grindTries
 
@@ -98,7 +98,7 @@ theorem tCommitZ_cost (data : Vector K (tZkLayout.dataLen tDataVars)) (masks : V
     Common.QueryCostAtMost (maskedCommitH tZkLayout callH data masks) zCost commitCalls :=
   Calls.zkCommitH_cost hashCost_zCost tValid data masks
 
-theorem tOpenZ_cost (c : Prover.Committed ⟨tDataVars + 2⟩) (p : Vector E tDataVars) :
+theorem tOpenZ_cost (c : Prover.Committed (tDataVars + 2)) (p : Vector E tDataVars) :
     Common.QueryCostAtMost (zkProveStopH tZkLayout callH callPi c p grindTries) zCost (openCalls + foldsCalls) :=
   Calls.zkProveStopH_cost' hashCost_zCost tValid c p grindTries
 
@@ -126,7 +126,7 @@ theorem prefixWithZ_bind_cost {β : Type} (witness : Witness)
 
 /-- What the masked prover does after `α`, from `T`'s masks on. -/
 theorem maskedAfterAlpha_cost (st : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2⟩) (a : E × Chain)
+    (wC : Prover.Committed (wDataVars + 2)) (a : E × Chain)
     (h1 : a.2.state.length = 40) (h2 : a.2.pending = [])
     (hl : blocks (label (indexComOf index) st).length ≤ labelCalls) :
     Common.QueryCostAtMost (liftZ (Rpm.liftCoins (uniformTable (tDataVars + 2))) >>= fun tm ↦

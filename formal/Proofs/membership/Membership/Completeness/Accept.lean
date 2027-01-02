@@ -175,7 +175,7 @@ theorem toWords_wTableOf (cs : Array K) (padding : List K) (ml mh : Array (Array
 /-- The committed index table's words are `Claims.iw`. -/
 theorem toWords_table :
     (toWords (deployedIndex ()).vars (deployedIndex ()).table).toList = Membership.Claims.iw.toList := by
-  show _ = (toWords indexShape.n (deployedIndex ()).table).toList
+  show _ = (toWords indexShape (deployedIndex ()).table).toList
   rw [toWords_toList, toWords_toList, deployedIndex_vars]
   rfl
 
@@ -209,12 +209,15 @@ theorem accId_of_accepted (g : KeccakState → KeccakState) (icom : Spec.LeanPcs
     accId g icom ⟨F, [(claims.witness.bytes commitments.witness, ow), (claims.wiring.bytes icom, oi),
       (claims.copy.bytes commitments.table, ot)]⟩ = true := by
   obtain ⟨hlW, hlI, hlT⟩ := hl
-  have hwfW : Frame.wellFormed (claims.witness.bytes commitments.witness) = true :=
-    wellFormed_claimBytes (by rw [hlW]; decide) _ _
-  have hwfI : Frame.wellFormed (claims.wiring.bytes icom) = true :=
-    wellFormed_claimBytes (by rw [hlI]; decide) _ _
-  have hwfT : Frame.wellFormed (claims.copy.bytes commitments.table) = true :=
-    wellFormed_claimBytes (by rw [hlT]; decide) _ _
+  have hwfW : Frame.wellFormed (claims.witness.bytes commitments.witness) = true := by
+    rw [Claim.bytes]
+    exact wellFormed_encode (by simp only [hlW]; decide)
+  have hwfI : Frame.wellFormed (claims.wiring.bytes icom) = true := by
+    rw [Claim.bytes]
+    exact wellFormed_encode (by simp only [hlI]; decide)
+  have hwfT : Frame.wellFormed (claims.copy.bytes commitments.table) = true := by
+    rw [Claim.bytes]
+    exact wellFormed_encode (by simp only [hlT]; decide)
   unfold accId
   simp only [hpi, hstmt, hfr]
   simp only [Frame.blockProvesWith, Claims.pcsClaims, List.mapM_cons, List.mapM_nil, Id.run_bind,
@@ -223,9 +226,9 @@ theorem accId_of_accepted (g : KeccakState → KeccakState) (icom : Spec.LeanPcs
 
 /-- The shapes of the three commitments (`W`'s, the index's, `T`'s) are admitted. -/
 theorem valid_shapes :
-    Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 2⟩ ∧
-      Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars⟩ ∧
-      Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 4⟩ := by
+    Spec.LeanPcs.ValidSize ((deployedIndex ()).vars + 2) ∧
+      Spec.LeanPcs.ValidSize ((deployedIndex ()).vars) ∧
+      Spec.LeanPcs.ValidSize ((deployedIndex ()).vars + 4) := by
   rw [deployedIndex_vars]
   decide
 
@@ -294,9 +297,9 @@ with a witness and an empty key, has its PIOP input and statement, and the input
 stream of the roots' halves and the revealed values. -/
 theorem honest_frame_parse (g : KeccakState → KeccakState) {st : Statement} {w : Witness} (hrel : Relation st w)
     (hkey : Security.Frame.EmptyKey st.piop) {index : Index} {cs : Array K} {padding : List K}
-    {ic : Spec.LeanPcs.Prover.Committed ⟨index.vars⟩}
-    {wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2⟩}
-    {tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4⟩} (commitments : Commitments) (claims :
+    {ic : Spec.LeanPcs.Prover.Committed index.vars}
+    {wc : Spec.LeanPcs.Prover.Committed (index.vars + 2)}
+    {tc : Spec.LeanPcs.Prover.Committed (index.vars + 4)} (commitments : Commitments) (claims :
       Claims)
     (ow oi ot : Bytes) {x c sum nU nV : E} (hrev : revOf g index st cs padding ic wc tc = [x, c, sum, nU, nV]) :
     let proof := proofOf g index st cs padding ic wc tc commitments claims ow oi ot
@@ -324,14 +327,14 @@ theorem honest_frame_parse (g : KeccakState → KeccakState) {st : Statement} {w
 the shapes' lengths, the openings made at `g` are accepted against the claims (the verifier's commitments being the
 prover's). -/
 theorem honest_openings_accepted (g : KeccakState → KeccakState) {nW nI nT : ℕ}
-    (hvW : Spec.LeanPcs.Shape.Valid ⟨nW⟩) (hvI : Spec.LeanPcs.Shape.Valid ⟨nI⟩)
-    (hvT : Spec.LeanPcs.Shape.Valid ⟨nT⟩) {wW : Vector K (2 ^ nW)} {wI : Vector K (2 ^ nI)}
-    {wT : Vector K (2 ^ nT)} {wc : Spec.LeanPcs.Prover.Committed ⟨nW⟩}
-    {ic : Spec.LeanPcs.Prover.Committed ⟨nI⟩}
-    {tc : Spec.LeanPcs.Prover.Committed ⟨nT⟩}
-    (hwc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨nW⟩ wW) = some wc)
-    (hic : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨nI⟩ wI) = some ic)
-    (htc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨nT⟩ wT) = some tc)
+    (hvW : Spec.LeanPcs.ValidSize nW) (hvI : Spec.LeanPcs.ValidSize nI)
+    (hvT : Spec.LeanPcs.ValidSize nT) {wW : Vector K (2 ^ nW)} {wI : Vector K (2 ^ nI)}
+    {wT : Vector K (2 ^ nT)} {wc : Spec.LeanPcs.Prover.Committed nW}
+    {ic : Spec.LeanPcs.Prover.Committed nI}
+    {tc : Spec.LeanPcs.Prover.Committed nT}
+    (hwc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g nW wW) = some wc)
+    (hic : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g nI wI) = some ic)
+    (htc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g nT wT) = some tc)
     {commitments : Commitments} (hcw : commitments.witness = wc.commitment) (hct : commitments.table = tc.commitment)
     {claims : Claims} (hl : claims.witness.point.length = nW ∧ claims.wiring.point.length = nI ∧
       claims.copy.point.length = nT)
@@ -352,16 +355,16 @@ theorem honest_openings_accepted (g : KeccakState → KeccakState) {nW nI nT : �
 /-- **The honest frame is accepted at `g` off a degenerate `α`** (the walk's leaf at the deployed index). -/
 theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) (g : KeccakState → KeccakState)
     {st : Statement} {w : Witness} (hrel : Relation st w) (hkey : Security.Frame.EmptyKey st.piop)
-    (ic : Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars⟩)
+    (ic : Spec.LeanPcs.Prover.Committed ((deployedIndex ()).vars))
     (hic : Id.run ((deployedIndex ()).commitWith (m := Id) g) = some ic) (padding : List K) (ml mh : Array (Array K))
-    (wc : Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 2⟩)
-    (hwc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨(deployedIndex ()).vars + 2⟩
+    (wc : Spec.LeanPcs.Prover.Committed ((deployedIndex ()).vars + 2))
+    (hwc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ((deployedIndex ()).vars + 2)
       (toWords ((deployedIndex ()).vars + 2)
         (wTableOf (deployedIndex ()) (cells (deployedIndex ()).circuit w) padding ml mh))) =
         some wc)
     (data : TData) (hdata : tdOf g (deployedIndex ()) st (cells (deployedIndex ()).circuit w) padding ic wc = some data)
-    (tm : Array (Array K)) (tc : Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 4⟩)
-    (htc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨(deployedIndex ()).vars + 4⟩
+    (tm : Array (Array K)) (tc : Spec.LeanPcs.Prover.Committed ((deployedIndex ()).vars + 4))
+    (htc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ((deployedIndex ()).vars + 4)
       (toWords ((deployedIndex ()).vars + 4)
         (tTable (deployedIndex ()).vars data (tMaskOf (deployedIndex ()) tm)))) = some tc)
     (commitments : Commitments) (claims : Claims)
@@ -433,7 +436,7 @@ for (its key naming a PIOP contract with no `piop_key`) gives a frame (`frameOf`
 (`accId`) at the index commitment `g` gives, unless the frame's first challenge is degenerate (`GoodAlpha`). -/
 theorem honest_accepts (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
     (g : KeccakState → KeccakState) {st : Statement} {w : Witness} (hrel : Relation st w)
-    (hkey : Security.Frame.EmptyKey st.piop) {ic : Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars⟩}
+    (hkey : Security.Frame.EmptyKey st.piop) {ic : Spec.LeanPcs.Prover.Committed ((deployedIndex ()).vars)}
     (hic : Id.run ((deployedIndex ()).commitWith (m := Id) g) = some ic) {m : Type → Type} [Monad m] [LawfulMonad m]
     (draw : UInt64 → ℕ → m (List K)) :
     Sats (fun o ↦ ∀ proof, o = some proof → GoodAlpha g ic.commitment (frameOf g st proof) →

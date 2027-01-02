@@ -43,11 +43,11 @@ noncomputable def pcsTranscriptExtractor : TranscriptExtractor :=
 
 /-- **The extractor on the statement's commit log, read in VCVio**, is the extractor on its
 permutation queries. -/
-theorem pcsExtractor_transcriptOfVcv (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
+theorem pcsExtractor_transcriptOfVcv (n : Nat) (commitment : Commitment)
     (log : Common.OracleQueryLog) :
-    pcsExtractor shape commitment (LeanVM.transcriptOfVcv log) =
-      pcsTranscriptExtractor shape commitment (LeanVM.permutationQueriesVcv log) := by
-  show extractOn wordUnder shape commitment (lookupEval (commitEvals (LeanVM.transcriptOfVcv log))) = _
+    pcsExtractor n commitment (LeanVM.transcriptOfVcv log) =
+      pcsTranscriptExtractor n commitment (LeanVM.permutationQueriesVcv log) := by
+  show extractOn wordUnder n commitment (lookupEval (commitEvals (LeanVM.transcriptOfVcv log))) = _
   rw [commitEvals, commitQueries_transcriptOfVcv]
   rfl
 

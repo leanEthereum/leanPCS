@@ -106,7 +106,7 @@ theorem claimsOf_keccak {s : Setup} (hv : VerifierProg s) (iv publicInput stream
 
 /-- A stack's commitment at the random permutation. -/
 theorem commit_cost {s : Setup} {shape : Bytes} (hsz : SizesFit s shape) (hg : GameSizes s) {g : ℕ} (h3 : g < 3)
-    (w : Vector K (2 ^ (stackShape s.layout g).n)) :
+    (w : Vector K (2 ^ (stackShape s.layout g))) :
     (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (stackShape s.layout g) w).QueryCostAtMost
       Rpm.permutationCallCost (5 * 2 ^ 27) :=
   cost_mono (PcsUse.commit_cost' _ w) (commit_le (hsz.valid g h3) (hg.stackVars g h3))

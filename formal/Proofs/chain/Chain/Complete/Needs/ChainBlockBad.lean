@@ -24,7 +24,7 @@ section
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
-open Spec.LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320 ValidSize)
 open LeanVM (PermutationTranscript)
 open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad)
 open PcsUse.Chain (card_filter_or card_filter_false)
@@ -38,7 +38,7 @@ noncomputable def wAt (c : Circuit) (A : Bytes → Option Digest320) (r : Digest
   if h : ∃ w, UnderRoot c A r w then Classical.choose h else #[]
 
 /-- Under a root answered without collisions, `wAt` gives the witness. -/
-theorem wAt_eq {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis) (hv : c.witnessShape.Valid)
+theorem wAt_eq {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis) (hv : ValidSize c.witnessShape)
     {A : Bytes → Option Digest320} (hA : ShakeInj A) {r : Digest320} {w : Array K} (h : UnderRoot c A r w) :
     wAt c A r = w := by
   have hex : ∃ w, UnderRoot c A r w := ⟨w, h⟩

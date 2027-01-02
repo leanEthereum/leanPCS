@@ -36,7 +36,7 @@ def alphaAt (g : KeccakState → KeccakState) (s : Setup) (c : Circuit) (w : Arr
   ((Id.run (frontWith (permOf g) (permOf g) s c w iv publicInput)).map fun r ↦ r.2.1.getD 0 0).getD 0
 
 /-- **A claim on a commitment** at a point has the root's two scalars, the point, and the words' value there. -/
-def claimOn {shape : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed shape) (point : List E) : Claim E :=
+def claimOn {shape : Nat} (com : Spec.LeanPcs.Prover.Committed shape) (point : List E) : Claim E :=
   ⟨rootHalves (Spec.LeanPcs.digestBytes com.commitment.root), point,
     LeanVM.Protocol.Verifier.multilinearEval (com.words.toList.map ofK) point⟩
 

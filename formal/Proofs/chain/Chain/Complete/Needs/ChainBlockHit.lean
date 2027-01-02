@@ -20,7 +20,7 @@ section
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
-open Spec.LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320 ValidSize)
 open LeanVM (PermutationTranscript)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad length_stateOf)
 open PcsUse.Chain (Born freshBad_mono)
@@ -31,7 +31,7 @@ open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/
 def WFacts (T : LeanVM.PermutationTranscript) (c : Circuit) (wc : Spec.LeanPcs.Commitment) (w : Array K) : Prop :=
   w.size = 2 ^ c.logN ∧ ∀ A, Pi2.Sound.Answers A T →
-    Pi2.Sound.honestCommitOf A c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w)) = some wc
+    Pi2.Sound.honestCommitOf A c.witnessShape (stackOf c.witnessShape (wWordsOf c w)) = some wc
 
 theorem WFacts.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} {wc :
     Spec.LeanPcs.Commitment}
@@ -54,10 +54,10 @@ def HitXB (T : LeanVM.PermutationTranscript) (c : Circuit) : Prop :=
     ChainRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
     chalOf dx ∈ xBadBlock c w (chalOf dα) 0 (chalOf dt)
 
-theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : Spec.LeanPcs.Shape}
-    {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Commitment} (h : Pi2.Sound.honestCommitOf A shape words = some c)
+theorem honestCommitOf_root {A : Bytes → Option Digest320} {n : Nat}
+    {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Commitment} (h : Pi2.Sound.honestCommitOf A n words = some c)
       :
-    ∃ hgt word, Pi2.Sound.treeOf shape words = some (hgt, word) ∧ Pi2.Sound.rootOf A hgt word = some c.root := by
+    ∃ hgt word, Pi2.Sound.treeOf n words = some (hgt, word) ∧ Pi2.Sound.rootOf A hgt word = some c.root := by
   simp only [Pi2.Sound.honestCommitOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨⟨hgt, word⟩, htr, root, hr, e⟩ := h
   obtain rfl := (Option.some.inj e)
@@ -94,7 +94,7 @@ variable {T : Target} {R Rc : LeanVM.PermutationTranscript}
   (hpre : Rc <+: R) (hc : ¬ PcsUse.CapBad R) (hf : ¬ FreshBad (rBadB T) R)
   (h16 : minLogStack ≤ (T.circuitAt c1).logN)
   (h36 : (T.circuitAt c1).logN ≤ extBasis)
-  (hv : (T.circuitAt c1).witnessShape.Valid)
+  (hv : Spec.LeanPcs.ValidSize (T.circuitAt c1).witnessShape)
 include hf
 
 theorem not_rBad : ¬ FreshBad (rBad T) R := fun h ↦ hf (freshBad_mono (fun _ _ _ h' ↦ Or.inl h') h)
@@ -192,7 +192,7 @@ theorem hit_bad_block {T : Target} {R Rc :
     (hfacts : Pi2.Sound.CommitFacts (T.shape) (T.words) c1 Rc)
     (hpre : Rc <+: R) (h16 : minLogStack ≤ (T.circuitAt c1).logN)
     (h36 : (T.circuitAt c1).logN ≤ extBasis)
-    (hv : (T.circuitAt c1).witnessShape.Valid)
+    (hv : Spec.LeanPcs.ValidSize (T.circuitAt c1).witnessShape)
     (h : HitA R (T.circuitAt c1) ∨ HitTB R (T.circuitAt c1) ∨
       HitXB R (T.circuitAt c1)) :
     PcsUse.CapBad R ∨ FreshBad (rBadB T) R := by

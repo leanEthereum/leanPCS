@@ -153,7 +153,7 @@ theorem one_le_powPot_of_findNonceBelow {bits fuel b : ℕ} (hfuel : fuel ≤ 2 
 /-- **A false of the honest side costs a whole proof of work.** If, on a valid shape, with every
 query answered from the log `ℓ`, the honest side says false, the potential of `ℓ` is at least
 `1`. -/
-theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log}
+theorem one_le_powPot_of_honestV {t : Ticket} (hs : ValidSize t.n) {ℓ : Log}
     (h : simulateQ (lookImpl ℓ) (honestV t) = some false) :
     1 ≤ powPot LeanVM.Parameters.Whir.queryGrindingBits grindTries ℓ := by
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := exists_ladder hs
@@ -177,10 +177,10 @@ theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log}
 with probability at most `(QA + 2^47) (1 - 2^-17)^(2^25)`. -/
 theorem prEvent_romExperiment_le (A : OracleComp LeanVM.KeccakCalls Ticket) {QA : ℕ}
     (hA : IsTotalQueryBound A QA) :
-    Pr{let z ← romExperiment A honestV}[z.1.1.shape.Valid ∧ z.1.2 = false] ≤
+    Pr{let z ← romExperiment A honestV}[ValidSize z.1.1.n ∧ z.1.2 = false] ≤
       ((QA + 2 ^ 47 : ℕ) : ℝ≥0∞) * Rom.missProb LeanVM.Parameters.Whir.queryGrindingBits ^ grindTries :=
   prEvent_romExperiment_le_powPot (by decide) (by norm_num [grindTries]) A honestV hA
-    isTotalQueryBound_honestV (fun t ↦ t.shape.Valid)
+    isTotalQueryBound_honestV (fun t ↦ ValidSize t.n)
     fun _ _ hE _ hV ↦ one_le_powPot_of_honestV hE hV
 
 end LeanPcs.Complete

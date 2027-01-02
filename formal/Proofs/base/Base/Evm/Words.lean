@@ -28,6 +28,25 @@ What a contract's 256-bit words are in the verifiers' terms (`Spec.Evm.Run`):
 
 @[expose] public section
 
+namespace Spec.Evm
+
+open LeanVM.Parameters
+
+/-- An element's word reads back as the element. -/
+theorem toE_ofE (x : E) : toE (ofE x) = x := by
+  obtain ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩ := x
+  have ha := a.toNat_lt; have hb := b.toNat_lt; have hc := c.toNat_lt
+  simp only [toE, ofE]
+  congr 2 <;> apply UInt64.toNat_inj.mp <;> simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat'] <;> omega
+
+/-- An element's word is below `2^192`: its top 64 bits are zero. -/
+theorem ofE_lt (x : E) : ofE x < 2 ^ 192 := by
+  obtain ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩ := x
+  have ha := a.toNat_lt; have hb := b.toNat_lt; have hc := c.toNat_lt
+  simp only [ofE]; omega
+
+end Spec.Evm
+
 namespace Base.Evm
 
 open Spec Spec.Evm LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol

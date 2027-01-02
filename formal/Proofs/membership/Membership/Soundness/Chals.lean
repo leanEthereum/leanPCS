@@ -202,7 +202,8 @@ theorem claimBytesOf_facts {index : Spec.LeanPcs.Commitment} {input : Bytes} {ch
   obtain ⟨h1, h2, h3⟩ := _root_.Membership.Claims.claimsAt_lengths hca
   refine ⟨rfl, fun c hc' ↦ ?_⟩
   simp only [Claims.pcsClaims, List.mem_cons, List.not_mem_nil, or_false] at hc'
-  rcases hc' with rfl | rfl | rfl <;> simp only [Claim.bytes, LeanPcs.length_claimBytes] <;> omega
+  rcases hc' with rfl | rfl | rfl <;>
+    simp only [Claim.bytes, LeanPcs.Claim.encode_length _ rfl] <;> omega
 
 /-- **The PIOP contract makes at most `2^9` calls.** -/
 theorem piop_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :

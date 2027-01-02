@@ -79,7 +79,7 @@ structure Pi1Prover (d : Deployment) : Prop where
 /-- What π1's deployment and honest prover give π2's completeness. -/
 structure Pi1Honest (d : Deployment) : Prop extends Pi1Prover d where
   /-- The fixed table's shape is valid. -/
-  shape : d.fixedShape.Valid
+  shape : Spec.LeanPcs.ValidSize d.fixedShape
   /-- Both readings at Keccak-f[1600] are values. -/
   readings : ∀ (r : Reading) root i stream,
     d.claimsWith (n := Rpm.Comp) r Frame.keccakPermutation root i stream =

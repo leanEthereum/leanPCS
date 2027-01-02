@@ -169,7 +169,7 @@ deployed tail on the honest coefficients and the half row on the line of the tru
 (`verifyWith_honest_block`, `blockHalf_eq`). -/
 theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (publicInput stream : Bytes)
     (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩) (head : Head)
+    (qCom : Spec.LeanPcs.Prover.Committed ((stackVars inst.circuit.logN).2.1)) (head : Head)
     (hf : inst.spec.fold = .block) (hp : publicInputOf claim = some publicInput)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = foldLogRow .block)
     (hreads : reads.length = 120)
@@ -234,7 +234,7 @@ open Alg
 and its claims hold on the committed words (`AlgebraFactsBlock`'s second half). -/
 theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K)
     (publicInput : Bytes) (stream : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩) (head : Head)
+    (qCom : Spec.LeanPcs.Prover.Committed ((stackVars inst.circuit.logN).2.1)) (head : Head)
     (hf : inst.spec.fold = .block) (hF : Facts inst) (hp : publicInputOf claim = some publicInput)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = foldLogRow .block)
     (hreads : reads.length = 120) (hσb : ∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis)
@@ -248,9 +248,9 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
       reduced.witnessRoot = Spec.LeanPcs.digestBytes wCom.commitment.root ∧
       reduced.quotientRoot = Spec.LeanPcs.digestBytes qCom.commitment.root ∧
       reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
-      reduced.witness.1.length = inst.circuit.witnessShape.n ∧
+      reduced.witness.1.length = inst.circuit.witnessShape ∧
       reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
-      reduced.setup.1.length = inst.circuit.setupShape.n ∧
+      reduced.setup.1.length = inst.circuit.setupShape ∧
       reduced.setup.2 = multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
       reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
       reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value := by
@@ -291,7 +291,7 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
 /-- **(B), the block fold's reduction exists** off the degenerate `t` and `x`: the honest stream is reduced. -/
 theorem block_exists (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K)
     (publicInput : Bytes) (stream : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩) (head : Head)
+    (qCom : Spec.LeanPcs.Prover.Committed ((stackVars inst.circuit.logN).2.1)) (head : Head)
     (hf : inst.spec.fold = .block) (hF : Facts inst) (hp : publicInputOf claim = some publicInput)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = foldLogRow .block)
     (hreads : reads.length = 120) (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true)

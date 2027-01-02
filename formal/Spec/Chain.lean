@@ -84,7 +84,7 @@ def spongeAbsorbWith (domain : UInt8) : (wholeBlockCount : Nat) → KeccakState 
     spongeAbsorbWith domain wholeBlockCount state (data.drop rate)
 
 /-- **The sponge with the domain byte `domain`**, over `π`: its state after the last block of `data`. At `0x1F` it is
-SHAKE256's (`Spec.LeanPcs.shakeStateWith`), at `chainDomain` the chain's. -/
+SHAKE256's (`Spec.LeanPcs.shakeAbsorbWith`), at `chainDomain` the chain's. -/
 def spongeStateWith (domain : UInt8) (data : Bytes) : m KeccakState :=
   spongeAbsorbWith π domain (data.length / rate) (Vector.replicate 25 0) data
 

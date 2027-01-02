@@ -147,9 +147,9 @@ theorem claimBytes_eq (c : Claim E) : Pi1.Statement.claimBytes c =
     [1, c.point.length.toUInt8] ++ rootBytes c.root.1 c.root.2 ++ c.point.flatMap scalarBytes ++
       scalarBytes c.value := by
   have hf : Spec.LeanPcs.elementBytes = scalarBytes := funext PcsUse.ChainBytes.elementBytes_eq_scalarBytes
-  unfold Pi1.Statement.claimBytes Spec.LeanPcs.claimBytes LeanPcs.Claim.encode
+  unfold Pi1.Statement.claimBytes LeanPcs.Claim.encode
   rw [Base.Evm.digestBytes_digestOfBytes (length_rootBytes _ _), hf]
-  simp only [Vector.toList_mk, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+  simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.append_assoc]
   rfl
 

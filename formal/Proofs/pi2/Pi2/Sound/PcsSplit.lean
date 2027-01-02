@@ -63,8 +63,8 @@ theorem verifyCore_facts {fold : Fold} {spec : VerifierSpec} (hn : spec.logN = f
         length_slice (by omega) (by omega)]
 
 /-- The shapes of `W`'s and `Q`'s commitments are valid at either fold. -/
-theorem valid_fold (fold : Fold) : (⟨foldLogN fold⟩ : Spec.LeanPcs.Shape).Valid ∧
-    (⟨foldLogN fold + 4⟩ : Spec.LeanPcs.Shape).Valid := by
+theorem valid_fold (fold : Fold) : Spec.LeanPcs.ValidSize (foldLogN fold) ∧
+    Spec.LeanPcs.ValidSize (foldLogN fold + 4) := by
   cases fold <;> decide
 
 end Pi2.Sound

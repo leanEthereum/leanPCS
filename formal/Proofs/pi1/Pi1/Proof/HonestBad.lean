@@ -80,7 +80,7 @@ theorem evalAt_seedWith (g : KeccakState → KeccakState) (iv input : Bytes) :
   evalAt_chainStateWith g _
 
 /-- A commitment as forward calls has at `g` its value at `g`. -/
-theorem evalAt_commit (g : KeccakState → KeccakState) (sh : Spec.LeanPcs.Shape) (w : Vector K (2 ^ sh.n)) :
+theorem evalAt_commit (g : KeccakState → KeccakState) (sh : Nat) (w : Vector K (2 ^ sh)) :
     evalAt g (Spec.LeanPcs.Prover.commit fwdF sh w) = pure (Id.run (Spec.LeanPcs.Prover.commit (permOf g) sh w)) := by
   rw [LeanPcs.Natural.commit_natural (fun {_} x ↦ evalAt g x) (fun a ↦ evalAt_morphism_pure g a)
     (fun x f ↦ evalAt_bind g x f)]
@@ -196,7 +196,7 @@ theorem length_fwdLog_front {c : Circuit} {bytecode : List UInt64} {shape : Byte
 `Q + 5 · 2^27` edges. -/
 theorem expI_tail_len {m : Protocol} {c : Circuit} {bytecode : List UInt64} {shape : Bytes}
     {wit : Input → Bytes → Option (Array UInt64)}
-    (hfv : m.fixedShape.Valid) (hfc : commitCost m.fixedShape ≤ 5 * 2 ^ 27)
+    (hfv : Spec.LeanPcs.ValidSize m.fixedShape) (hfc : commitCost m.fixedShape ≤ 5 * 2 ^ 27)
     (hv : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → VerifierProg s)
     (a : Root → Rpm.Comp Choice) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
     (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
@@ -252,7 +252,7 @@ theorem someBad_of_pole {m : Protocol} {c : Circuit} {bytecode : List UInt64} {s
     exact Knowledge.obsEq_prog hs hfits publicInput n
   obtain ⟨s₀, hs₀, -, hshape₀, -⟩ := hm.setup default
   have hsz₀ := hsizes _ _ hs₀
-  have hfv : m.fixedShape.Valid := hshape₀ ▸ hsz₀.valid f (by decide)
+  have hfv : Spec.LeanPcs.ValidSize m.fixedShape := hshape₀ ▸ hsz₀.valid f (by decide)
   have hfix : commitCost m.fixedShape ≤ 5 * 2 ^ 27 :=
     hshape₀ ▸ commit_le (hsz₀.valid f (by decide)) ((hgame _ _ hs₀).stackVars f (by decide))
   obtain ⟨root, q, hq, hr⟩ := expI_tail_len hfv hfix hv a Q hQ hQs r hr

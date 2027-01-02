@@ -239,10 +239,10 @@ def limbwisePar (f : Array K → Array K) (a : Array E) : Array E :=
   rfl
 
 /-- `Spec.Pi2.setupWords`: the points by tasks, the transform on packed words. -/
-def setupWordsPar (c : Circuit) : Vector K (2 ^ c.setupShape.n) :=
+def setupWordsPar (c : Circuit) : Vector K (2 ^ c.setupShape) :=
   let values : Array K := parOfFn (n := 2 ^ c.logN) fun i ↦ point (c.sigma.getD i.val 0)
   let words := subsetSums c.logN (coefficientsK c.logN 0 values)
-  ⟨parOfFn (n := 2 ^ c.setupShape.n) fun i ↦ words.getD i.val 0, by simp [parOfFn_eq]⟩
+  ⟨parOfFn (n := 2 ^ c.setupShape) fun i ↦ words.getD i.val 0, by simp [parOfFn_eq]⟩
 
 @[csimp] theorem setupWords_eq : @Spec.Pi2.setupWords = @setupWordsPar := by
   funext c
@@ -285,7 +285,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- `Spec.Pi2.streamWith`, the transforms that do not wait for a challenge computed by tasks, together. -/
 def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
     m (Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩)) := do
+      Spec.LeanPcs.Prover.Committed ((stackVars inst.circuit.logN).2.1))) := do
   let c := inst.circuit
   let spec := inst.spec
   let mm := c.logN
@@ -308,16 +308,16 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let sDT := Task.spawn fun _ ↦ onD sigmaNovel
   let kDT := Task.spawn fun _ ↦ onD kappaNovel
   let run : ChanM m (Spec.LeanPcs.Prover.Committed c.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨qv⟩) := do
+      Spec.LeanPcs.Prover.Committed qv) := do
     send reads
-    let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
+    let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape wWords)) | failure
     send (Spec.LeanPcs.digestBytes wCom.commitment.root)
     let (alpha, gamma) ← samplePairWith π
     let gammas := at! (powers gamma (spec.maxGamma + 1))
     let hC := limbwise (coefficientsK mm 0) (hValues c w alpha gammas)
     let qD := qValues spec wDT.get sDT.get kDT.get (limbwise onD hC) alpha gammas
     let qC := limbwise (coefficientsK (mm + 1) offset) qD
-    let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv⟩
+    let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π qv
         (stackOf qv (quotientWords mm hC qC)))
       | failure
     send (Spec.LeanPcs.digestBytes qCom.commitment.root)

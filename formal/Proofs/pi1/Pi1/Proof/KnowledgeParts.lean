@@ -44,11 +44,11 @@ theorem scalarsAt_take (stream : Bytes) (v : ℕ) :
   congr 2
   omega
 
-theorem extracted_at {cl : Claim E} {log : Rpm.Log} {sh : Spec.LeanPcs.Shape} {cm : Root}
+theorem extracted_at {cl : Claim E} {log : Rpm.Log} {sh : Nat} {cm : Root}
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimBytes cl))
-    (hsh : (⟨cl.point.length⟩ : Spec.LeanPcs.Shape) = sh) (hv : sh.Valid)
+    (hsh : (cl.point.length) = sh) (hv : Spec.LeanPcs.ValidSize sh)
     (hcm : (⟨Spec.LeanPcs.digestOfBytes (rootBytes cl.root.1 cl.root.2)⟩ : Root) = cm) :
-    ∃ W : Vector K (2 ^ sh.n), LeanPcs.pcsExtractor sh cm log = some W ∧
+    ∃ W : Vector K (2 ^ sh), LeanPcs.pcsExtractor sh cm log = some W ∧
       LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) cl.point = cl.value := by
   subst hsh hcm
   exact extracted_of_claim h hv

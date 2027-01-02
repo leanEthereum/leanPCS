@@ -50,17 +50,17 @@ theorem prEvent_zkExperiment_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
             (Rpm.toOracleComp (zkRefusalExperiment adversary))}[
           o.1 = true ∧ o.2.1 = true ∧ o.2.2 = true] +
       Pr{let z ← LeanVM.RpmVcv.runAdversaryThen (Rpm.toOracleComp (zkTicketOf adversary)) honestV}[
-        z.1.1.shape.Valid ∧ z.1.2 = false] := by
+        ValidSize z.1.1.n ∧ z.1.2 = false] := by
   have hR : Pr{let z ← LeanVM.RpmVcv.runAdversaryThen (Rpm.toOracleComp (zkTicketOf adversary)) honestV}[
-        z.1.1.shape.Valid ∧ z.1.2 = false] =
+        ValidSize z.1.1.n ∧ z.1.2 = false] =
       Pr{let a ← Common.runWithRandomPermutation (Rpm.toOracleComp adversary >>= fun choice ↦
-        zkInnerC choice)}[a.1.Valid ∧ a.2 = false] := by
+        zkInnerC choice)}[ValidSize a.1 ∧ a.2 = false] := by
     rw [← zkTicket_eq]
-    have e1 : (fun z : Ticket × Bool ↦ (z.1.shape, z.2)) <$>
+    have e1 : (fun z : Ticket × Bool ↦ (z.1.n, z.2)) <$>
         (Rpm.toOracleComp (zkTicketOf adversary) >>= fun t ↦
           (fun v ↦ (t, v)) <$> honestM t) =
         (Rpm.toOracleComp (zkTicketOf adversary) >>= fun t ↦
-          (fun v ↦ (t.shape, v)) <$> honestM t) := by
+          (fun v ↦ (t.n, v)) <$> honestM t) := by
       simp only [map_bind, Functor.map_map]
     rw [← e1, Common.runWithRandomPermutation_map, prEvent_map]
     rw [← runAdversaryThen_fst, prEvent_map]
@@ -171,7 +171,7 @@ theorem zkCompleteness_of_refusal {ρ : ℕ → ℚ} (hρ : ∀ Q, 0 ≤ ρ Q) (
     exact_mod_cast (by linarith : (1 : ℚ) ≤ ρ Q + zkGrindBound Q)
   have href' := (Rpm.Pr_run_le_iff _ _ (hρ Q)).1 (href adversary Q hQ)
   refine (prEvent_zkExperiment_le hQ (by omega)).trans ?_
-  let E : Ticket × Bool → Prop := fun z ↦ z.1.shape.Valid ∧ z.2 = false
+  let E : Ticket × Bool → Prop := fun z ↦ ValidSize z.1.n ∧ z.2 = false
   obtain ⟨A, hA, h1⟩ := LeanVM.RpmVcv.rpmRun_le_det (queryCost_zkTicketOf hQ) honestV E
   obtain ⟨A', hA', h2⟩ := detRun_le_rom A honestV (fun t ↦ duplexVm_honestV t) hA
     (fun t ↦ hashBlocks_honestV t) E

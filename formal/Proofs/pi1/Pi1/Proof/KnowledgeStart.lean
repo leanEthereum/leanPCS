@@ -96,7 +96,7 @@ theorem extracts_of_not_lost {m : Protocol} {c : Circuit} {bytecode : List UInt6
     (hcc : CircuitCorrect m.program m.capacity (VerifierCircuit.Statement.satisfied m.program c) serialize)
     {root : Root} {i : Input} {stream : Bytes} {log : Rpm.Log} {s : Setup}
     (hnew : Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s)
-    {W1 : Vector K (2 ^ (stackShape s.layout c1).n)}
+    {W1 : Vector K (2 ^ (stackShape s.layout c1))}
     (hW1 : LeanPcs.pcsExtractor (stackShape s.layout c1) (c1Commitment stream) log = some W1)
     (hnot : ¬ Lost c s i.toList (some ⟨_, W1⟩) ((Pi1.Statement.portsOf s.layout i stream).drop inputPorts)) :
     Extracts m i (extractor LeanPcs.pcsExtractor c bytecode shape serialize (witnessOf c) root i stream log) := by

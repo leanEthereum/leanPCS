@@ -45,7 +45,7 @@ def ChainIn (T : LeanVM.PermutationTranscript) (lab : Spec.Bytes) (msgs : List (
 def WordsAt (log : Rpm.Log) (k : ℕ) (x : Spec.Bytes) (w : Option Words) : Prop :=
   match S.commit k (x.drop Spec.Chain.stateBytes) with
   | none => w = none
-  | some (sh, cm) => ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
+  | some (sh, cm) => ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh, W⟩
 
 /-! ## The opened transcript -/
 

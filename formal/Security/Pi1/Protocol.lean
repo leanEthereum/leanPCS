@@ -103,9 +103,9 @@ structure Protocol where
   /-- The capacity of the stock proofs that π1's circuit replays. -/
   capacity : Capacity
   /-- The leanPCS shape of the fixed table `F`. -/
-  fixedShape : Spec.LeanPcs.Shape
+  fixedShape : Nat
   /-- The words of the fixed table `F`. -/
-  fixedWords : Vector LeanVM.Parameters.K (2 ^ fixedShape.n)
+  fixedWords : Vector LeanVM.Parameters.K (2 ^ fixedShape)
   /-- The type of the cell witnesses of π1's circuit. -/
   Cells : Type
   /-- π1's circuit holds at a public input and a cell witness. -/

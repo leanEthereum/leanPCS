@@ -81,16 +81,16 @@ def seedOf (digest : Digest320) : M KeccakState :=
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
 /-- `Prover.prove` with what it hashes. -/
-def proveLog {shape : Shape} (committed : Prover.Committed shape) (point : Vector E shape.n)
+def proveLog {n : Nat} (committed : Prover.Committed n) (point : Vector E n)
     (fuel : Nat) : M (Option Proof × Hints) :=
-  match Spec.LeanPcs.ladder shape.n with
+  match Spec.LeanPcs.ladder n with
   | none => pure (none, ⟨default, []⟩)
   | some levels => do
     let claim := committed.claimAt point
-    let digest ← shake256_320With π (claimBytes shape committed.commitment claim)
+    let digest ← shake256_320With π claim.encode
     let seed ← seedOf π digest
-    let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
-    let prover := Prover.proveWhir levels shape.n committed.words.toArray point.toList
+    let verifier := Spec.LeanPcs.verifyWhir levels n point.toList claim.value
+    let prover := Prover.proveWhir levels n committed.words.toArray point.toList
     let r ← runFromLog π fuel verifier (some prover) ⟨seed, [], none⟩
       [committed.tree]
     pure (r.1, ⟨digest, r.2⟩)
@@ -164,12 +164,12 @@ theorem fst_runFromLog {A B : Type} (P : VerifierProgram A) :
     · simp only [← ih, map_bind, map_pure, bind_map_left]
 
 /-- **`proveLog` returns the proof of `Prover.prove`.** -/
-theorem fst_proveLog {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) :
+theorem fst_proveLog {n : Nat} (committed : Prover.Committed n)
+    (point : Vector E n) :
     Prod.fst <$> proveLog π committed point grindTries = Prover.prove π committed point := by
   rw [prove_eq]
   unfold proveLog
-  cases Spec.LeanPcs.ladder shape.n with
+  cases Spec.LeanPcs.ladder n with
   | none => simp
   | some levels =>
     simp only [Spec.LeanPcs.claimSeedWith, seedOf, ← fst_runFromLog, map_bind, bind_assoc, bind_pure_comp,
@@ -223,8 +223,8 @@ theorem runFromLog_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
     · simp only [hbind, hpure, ih]
 
 /-- A monad morphism commutes with `proveLog`. -/
-theorem proveLog_natural {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) (fuel : Nat) :
+theorem proveLog_natural {shape : Nat} (committed : Prover.Committed shape)
+    (point : Vector E shape) (fuel : Nat) :
     φ (proveLog π committed point fuel) = proveLog (fun x ↦ φ (π x)) committed point fuel := by
   unfold proveLog
   split

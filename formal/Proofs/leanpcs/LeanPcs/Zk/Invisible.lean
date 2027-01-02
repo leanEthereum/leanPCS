@@ -313,11 +313,11 @@ theorem challengesOf_grind (r : Move.Answer (Move.grind : Move Word)) (t : Histo
 theorem challengesOf_sample_zero (c : E) (t : History) :
     (challengesOf (⟨.sample, c⟩ :: t))[0]? = some c := rfl
 
-theorem groundFoldRounds_succ (bits k : Nat) (w p : Array E) :
-    Spec.LeanPcs.Prover.groundFoldRounds bits (k + 1) w p =
+theorem foldRoundsA_succ (bits k : Nat) (w p : Array E) :
+    Spec.LeanPcs.Prover.foldRoundsA bits (k + 1) w p =
       (Script.sendList (wire none (prodRound (w, p)))).bind fun _ ↦
         (Script.grindBits bits).bind fun _ ↦ Script.sampleE.bind fun α ↦
-          Spec.LeanPcs.Prover.groundFoldRounds bits k (prodFold (w, p) α).1 (prodFold (w, p) α).2 := rfl
+          Spec.LeanPcs.Prover.foldRoundsA bits k (prodFold (w, p) α).1 (prodFold (w, p) α).2 := rfl
 
 theorem level0Fold_take_succ {m : Nat} (point : List E)
     (table : Vector K (2 ^ m)) (alphas : List E) {i : Nat} {c : E} (hc : alphas[i]? = some c) :
@@ -387,9 +387,9 @@ theorem ground_same (bits : Nat) (cont : Array E × Array E → Script Unit)
     ∀ (k i : Nat) (w p q p₂ : Array E) (h : History), i + k = LeanVM.Parameters.Whir.initialFold →
       (w, q) = level0Fold point delta (alphas.take i) → ArrayPlus p₂ p q →
       LevelP queries alphas i k h →
-      Same ((stopScript 0 k ((Spec.LeanPcs.Prover.groundFoldRounds bits k w p).bind cont)).moves id
+      Same ((stopScript 0 k ((Spec.LeanPcs.Prover.foldRoundsA bits k w p).bind cont)).moves id
           (a₁ :: rest))
-        ((stopScript 0 k ((Spec.LeanPcs.Prover.groundFoldRounds bits k w p₂).bind cont)).moves id
+        ((stopScript 0 k ((Spec.LeanPcs.Prover.foldRoundsA bits k w p₂).bind cont)).moves id
           (a₂ :: rest)) h := by
   intro k
   induction k with
@@ -409,7 +409,7 @@ theorem ground_same (bits : Nat) (cont : Array E × Array E → Script Unit)
     have hmsg := wire_prodRound_plus w hplus.2.2 (by
       have := hr i hi6
       rwa [← hst] at this)
-    rw [groundFoldRounds_succ, groundFoldRounds_succ, hmsg]
+    rw [foldRoundsA_succ, foldRoundsA_succ, hmsg]
     simp only [script_bind_assoc]
     rw [stopScript_sendList_bind, stopScript_sendList_bind]
     have hsend : ∀ x r t, LevelP queries alphas i (k + 1) (⟨.send x, r⟩ :: t) →
@@ -495,7 +495,7 @@ theorem exists_levelsA_tail (mu : Nat) (level : LeanVM.Parameters.Whir.Level) (b
     (rest : List Spec.LeanPcs.Level) :
     ∃ K : Array E × Array E → Script Unit, ∀ w p,
       Spec.LeanPcs.Prover.levelsA mu (⟨level, bits⟩ :: rest) w p =
-        (Spec.LeanPcs.Prover.groundFoldRounds bits level.fold w p).bind K :=
+        (Spec.LeanPcs.Prover.foldRoundsA bits level.fold w p).bind K :=
   ⟨_, fun _ _ ↦ rfl⟩
 
 /-- **Adding an invisible table keeps the stopped moves** along every history within the
@@ -514,7 +514,7 @@ theorem tableMoves_add_invisible {m : Nat} (first : Spec.LeanPcs.Level)
   have hmoves : ∀ t : Vector K (2 ^ m),
       tableMoves (⟨level, bits⟩ :: rest) m point t =
         (stopScript 0 LeanVM.Parameters.Whir.initialFold
-          ((Spec.LeanPcs.Prover.groundFoldRounds bits LeanVM.Parameters.Whir.initialFold
+          ((Spec.LeanPcs.Prover.foldRoundsA bits LeanVM.Parameters.Whir.initialFold
             (LeanVM.Prover.basisTableA m [1] [.ood point 0])
             (LeanVM.Prover.stackTableA m t.toArray)).bind cont)).moves id
             [stackWordFast m logInvRate 64 t.toArray] := fun t ↦ by

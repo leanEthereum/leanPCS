@@ -27,7 +27,7 @@ public import LeanPcs.Protocol.Compile.Prover
 /-!
 # A claim on a stack, and the bytes of a claim
 
-* `stackAt_eq_multilinearEval`, `PcsClaim.holds_of_stackClaim`: the extension of a stack
+* `stackAt_eq_multilinearEval`, `holds_of_stackClaim`: the extension of a stack
   (`stackAt`) is the multilinear extension of its words, so a stack claim at `eq(point, ·)` is
   the claim on the stack's words: what the extractor's words satisfy.
 * `eq_of_elementOfBytes`: an element's 24 bytes determine it, for the claim's bytes.
@@ -77,10 +77,10 @@ open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Co
 open LeanVM.Protocol.EndToEnd.Front (stackAt)
 
 /-- **A stack claim at `eq(point, ·)` is the claim on the stack's words.** -/
-theorem PcsClaim.holds_of_stackClaim {n : ℕ} {claim : PcsClaim n} {q : Column n}
-    (h : StackClaim.Holds n (eqEval claim.point.toList, claim.value) q) :
+theorem holds_of_stackClaim {n : ℕ} {claim : Claim} (hn : claim.point.length = n) {q : Column n}
+    (h : StackClaim.Holds n (eqEval claim.point, claim.value) q) :
     claim.Holds q.values := by
-  rw [PcsClaim.Holds, ← stackAt_eq_multilinearEval q (by simp)]
+  rw [_root_.LeanPcs.Claim.Holds, ← stackAt_eq_multilinearEval q hn]
   exact h
 
 end

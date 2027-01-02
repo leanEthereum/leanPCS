@@ -65,7 +65,7 @@ variable (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState)
 same proof**, on an admitted layout: where no fold challenge of level `0` is in `K` the two runs
 are one, and where one is both give none. -/
 theorem zkProveH_eq_stop {n : ℕ} (hvalid : L.Valid n)
-    (committed : Committed ⟨n + 2⟩) (p : Vector E n) (fuel : ℕ) :
+    (committed : Committed (n + 2)) (p : Vector E n) (fuel : ℕ) :
     maskedProveH L (M := Id) H π committed p fuel =
       zkProveStopH L (M := Id) H π committed p fuel := by
   obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid.zk
@@ -73,7 +73,7 @@ theorem zkProveH_eq_stop {n : ℕ} (hvalid : L.Valid n)
   split
   · rfl
   · simp only [Prover.proveH, proveStopH, verifyFoldsH, hl, id_bind_eq]
-    generalize Spec.LeanPcs.claimSeedWith π _ _ _ = seed
+    generalize Spec.LeanPcs.claimSeedWith π _ = seed
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
       (L.point p).toList (committed.claimAt (L.point p)).value
     rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2)
@@ -90,7 +90,7 @@ theorem zkProveH_eq_stop {n : ℕ} (hvalid : L.Valid n)
       have e := endOf_none H π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList
         (committed.claimAt (L.point p)).value) hT
         ⟨seed, [], none⟩
-        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2⟩)]
+        [(committed.commitment.root, levelHeight (n + 2) first.whir, LeanPcs.lanes)]
         front (fun back roots ↦ hb back roots {})
       have e0 := e []
       rw [List.append_nil] at e0

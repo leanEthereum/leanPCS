@@ -37,7 +37,6 @@ theorem ladder_zkValid {n : Nat} (h : ZkValid n) :
       first.whir.fold = LeanVM.Parameters.Whir.initialFold ∧ first.whir.logInvRate = logInvRate ∧
       first.whir.queries + 3 ≤ 2 ^ 9 ∧ rest ≠ [] := by
   obtain ⟨⟨h1, h2⟩, h5⟩ := h
-  dsimp only at h1 h2
   unfold LeanPcs.minVariables at h1
   unfold LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5

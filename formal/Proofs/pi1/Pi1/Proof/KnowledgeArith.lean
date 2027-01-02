@@ -40,9 +40,9 @@ theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Pi2.Chain.chainSum L 
 set_option exponentiation.threshold 2048 in
 /-- **The four terms are within the bound**, at every number of calls. -/
 theorem arith_le {Qv Cc Co : ℕ} (hQv : Qv ≤ 2 ^ 20) (hCc : Cc ≤ 2 ^ 30) (hCo : Co ≤ 2 ^ 32)
-    {F : Spec.LeanPcs.Shape} (hn : F.n ≤ 32) (Q : ℕ) :
+    {F : Nat} (hn : F ≤ 32) (Q : ℕ) :
     pcsTerm Qv Q + setupTerm F Cc Co Q + capTerm (2 ^ 40 + Q + Qv) + errChain (2 ^ 40 + Q + Qv) ≤ ksBound Q := by
-  have hn' : (F.n : ℚ) ≤ 32 := by exact_mod_cast hn
+  have hn' : (F : ℚ) ≤ 32 := by exact_mod_cast hn
   have hv : (Qv : ℚ) ≤ 2 ^ 20 := by exact_mod_cast hQv
   have hc : (Cc : ℚ) ≤ 2 ^ 30 := by exact_mod_cast hCc
   have ho : (Co : ℚ) ≤ 2 ^ 32 := by exact_mod_cast hCo

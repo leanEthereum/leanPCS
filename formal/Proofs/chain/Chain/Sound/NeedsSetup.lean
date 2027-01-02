@@ -85,7 +85,7 @@ theorem setupNotExtracted_imp {o : OutcomeF}
   left
   obtain ⟨htake, hknown⟩ := hk st hs
   rw [← htake] at hknown
-  have he := PcsUse.pcsExtractor_prefix (shape := (T.circuitAt st.fixed).setupShape) (not_or.mp hb).1
+  have he := PcsUse.pcsExtractor_prefix (n := (T.circuitAt st.fixed).setupShape) (not_or.mp hb).1
     (not_or.mp hb).2 hknown
   rw [he, htake] at hne
   exact ⟨st, hs, hne⟩
@@ -135,24 +135,24 @@ theorem Pr_logBad_le {a : FrameAdversary} {Q : ℕ} (hb : Budget a Q) :
     exact h3.trans (add_le_add h1 h2)
 
 /-- π2's setup's words at the first commitment, cast to a common shape. -/
-noncomputable def setupWordsAt {s0 : Spec.LeanPcs.Shape} (hsh : ∀ root, (T.circuitAt root).setupShape = s0)
-    (b : Option Spec.LeanPcs.Commitment × Rpm.Log) : Vector K (2 ^ s0.n) :=
+noncomputable def setupWordsAt {s0 : Nat} (hsh : ∀ root, (T.circuitAt root).setupShape = s0)
+    (b : Option Spec.LeanPcs.Commitment × Rpm.Log) : Vector K (2 ^ s0) :=
   match b.1 with
   | some root => hsh root ▸ setupWords (T.circuitAt root)
   | none => Vector.replicate _ 0
 
-theorem setupWordsAt_some {s0 : Spec.LeanPcs.Shape} (hsh : ∀ root, (T.circuitAt root).setupShape = s0)
+theorem setupWordsAt_some {s0 : Nat} (hsh : ∀ root, (T.circuitAt root).setupShape = s0)
     (root : Spec.LeanPcs.Commitment) (l : Rpm.Log) :
     T.setupWordsAt hsh (some root, l) = hsh root ▸ setupWords (T.circuitAt root) := rfl
 
 /-- The setups as `PcsUse.honestCommitGame`, the first honest commitment and then π2's setup's words. -/
-noncomputable def setupGame {s0 : Spec.LeanPcs.Shape} (hsh : ∀ root, (T.circuitAt root).setupShape = s0) :
+noncomputable def setupGame {s0 : Nat} (hsh : ∀ root, (T.circuitAt root).setupShape = s0) :
     Rpm.Comp ((Option Spec.LeanPcs.Commitment × Rpm.Log) × Option Spec.LeanPcs.Commitment × Unit) :=
   PcsUse.honestCommitGame s0 (Security.Frame.honestCommitment T.shape T.words) (T.setupWordsAt hsh)
     fun _ _ ↦ pure ()
 
 /-- The setups' words not extracted from their log is the setups' game's `NotExtracted`. -/
-theorem Pr_setupLog_le_game {s0 : Spec.LeanPcs.Shape} (hsh : ∀ root, (T.circuitAt root).setupShape = s0) :
+theorem Pr_setupLog_le_game {s0 : Nat} (hsh : ∀ root, (T.circuitAt root).setupShape = s0) :
     Rpm.Pr (Rpm.run T.setup) (fun s ↦ ∃ st, s = some st ∧
         LeanPcs.pcsExtractor (T.circuitAt st.fixed).setupShape st.pi2 st.log ≠
           some (setupWords (T.circuitAt st.fixed))) ≤
@@ -220,7 +220,7 @@ theorem needs_setup (hN : ∀ root, (T.circuitAt root).logN = foldLogN T.fold) :
       Rpm.Pr (Rpm.run (T.experimentF a)) T.SetupNotExtracted ≤ setupBound Q := by
   intro a Q hb _
   have hsh : ∀ root, (T.circuitAt root).setupShape = setupShape0 T.fold := fun root ↦ setupShape_eq (hN root)
-  have hv : (setupShape0 T.fold).Valid := (valid_fold T.fold).1
+  have hv : Spec.LeanPcs.ValidSize (setupShape0 T.fold) := (valid_fold T.fold).1
   refine (PcsUse.Pr_run_le_of_always (T.always_experimentF_setup a)
     (q := fun o ↦ T.SetupLogNotExtracted o ∨ LogBad o.log) fun o hk h ↦ setupNotExtracted_imp hk h).trans ?_
   refine (PcsUse.Pr_run_or_le _ _ _).trans ?_

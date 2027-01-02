@@ -137,7 +137,7 @@ theorem streamWith_natural (fs : KeccakState → M KeccakState) (s : Setup) (c :
   · exact hpure _
   simp only [hbind, writeRound_natural φ hpure hbind, writeRounds_natural φ hpure hbind, hpure]
 
-theorem openingWith_natural {shape : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed shape)
+theorem openingWith_natural {shape : Nat} (com : Spec.LeanPcs.Prover.Committed shape)
     (point : List E) : φ (openingWith π com point) = openingWith (fun x ↦ φ (π x)) com point := by
   unfold openingWith
   rw [hbind, LeanPcs.Natural.prove_natural φ hpure hbind]

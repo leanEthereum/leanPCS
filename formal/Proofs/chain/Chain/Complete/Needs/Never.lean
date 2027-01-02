@@ -35,6 +35,7 @@ open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
   alwaysE_lift_bind always_commit_some)
+open Spec.LeanPcs (ValidSize)
 
 -- The programs' predicates, kept folded: elaborating against them would unfold the programs.
 attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
@@ -112,9 +113,9 @@ theorem noFail_tailQ (inst : Instance) (w : Array K) (claim reads : Bytes)
 /-! ## Valid shapes -/
 
 /-- **An honest commitment of a valid shape is made.** -/
-theorem always_honestCommitment {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
-    Always (Security.Frame.honestCommitment shape w) fun r ↦ r.1.isSome := by
-  have h : Always (Prod.fst <$> Security.Frame.honestCommitment shape w) fun o ↦ o.isSome := by
+theorem always_honestCommitment {n : Nat} (hv : ValidSize n) (w : Vector K (2 ^ n)) :
+    Always (Security.Frame.honestCommitment n w) fun r ↦ r.1.isSome := by
+  have h : Always (Prod.fst <$> Security.Frame.honestCommitment n w) fun o ↦ o.isSome := by
     rw [Security.Frame.honestCommitment, PcsUse.fst_recorded]
     exact always_map ((always_commit_some hv w).mono fun o h ↦ by
       rcases o with _ | c
@@ -140,13 +141,15 @@ open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure
 attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
 
 /-- The setups always have commitments, given a valid first shape and `Deployed`. -/
-theorem always_setup {T : Target} (hv : T.shape.Valid) (hd : Deployed T) : Always T.setup fun o ↦ o.isSome := by
+theorem always_setup {T : Target} (hv : Spec.LeanPcs.ValidSize T.shape) (hd : Deployed T) :
+    Always T.setup fun o ↦ o.isSome := by
   unfold Target.setup
   refine always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment hv T.words) fun r hr ↦ ?_
   match r, hr with
   | (some root, l1), _ =>
-    have hv2 : (T.circuitAt root).setupShape.Valid := (pi2Shapes_valid (hd.facts (Setup.mk root default []))).2.2
-    exact always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (shape := (T.circuitAt root).setupShape)
+    have hv2 : Spec.LeanPcs.ValidSize (T.circuitAt root).setupShape :=
+      (pi2Shapes_valid (hd.facts (Setup.mk root default []))).2.2
+    exact always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (n := (T.circuitAt root).setupShape)
       hv2 (Spec.Pi2.setupWords (T.circuitAt root))) fun r' hr' ↦ match r', hr' with
         | (some _, _), _ => always_pure rfl
 
@@ -178,8 +181,9 @@ theorem not_neverEv_made {o : NOut} (hs : o.stop = none) (hm : o.out.made = true
     cases h
 
 /-- Before π2's prover, no stop of `NeverEv`. -/
-theorem alwaysE_pre0 {T : Target} (hv : T.shape.Valid) (hd : Deployed T) (d : Deployment) (base : StockProver)
-    (a : Setup → Rpm.Comp (Input × Execution)) : AlwaysE (pre0 d T base a) fun o ↦ ¬ NeverEv o := by
+theorem alwaysE_pre0 {T : Target} (hv : Spec.LeanPcs.ValidSize T.shape) (hd : Deployed T) (d : Deployment)
+    (base : StockProver) (a : Setup → Rpm.Comp (Input × Execution)) :
+    AlwaysE (pre0 d T base a) fun o ↦ ¬ NeverEv o := by
   unfold pre0
   refine alwaysE_lift_bind _ (always_setup hv hd) fun s hs ↦ ?_
   rcases s with _ | st

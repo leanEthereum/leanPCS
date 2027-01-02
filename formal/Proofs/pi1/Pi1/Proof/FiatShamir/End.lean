@@ -31,9 +31,9 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 def pcsTerm (Qv Q : ℕ) : ℚ := 3 * Security.LeanPcs.extractionBound (2 ^ 40 + Q + (Qv + 3 * LeanPcs.verifierCallBound))
 
 /-- The setup's term, at its shape, its commitment's `Cc` calls and its honest opening's `Co`. -/
-def setupTerm (shape : Spec.LeanPcs.Shape) (Cc Co Q : ℕ) : ℚ :=
+def setupTerm (shape : Nat) (Cc Co Q : ℕ) : ℚ :=
   Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (Cc + (Q + Co))) +
-    (shape.n : ℚ) / 2 ^ 192
+    (shape : ℚ) / 2 ^ 192
 
 /-- **A break is one of the three events.** -/
 theorem breaks_imp (m : Protocol) (extract : Extractor) {z : GOutcome}
@@ -62,7 +62,7 @@ theorem knowledgeSoundness_le
     {L B : ℕ → ℕ} (hL : ListBound pa.spec L)
     (hB : ∀ j < pa.rounds.length, ∀ s p mm, p.length = j →
       {a : RateAns | ¬ pa.R.pre s p mm ∧ pa.R.post s p mm (pa.spec.chals j a)}.ncard ≤ B j)
-    (hs : m.fixedShape.Valid) {Cc Co : ℕ}
+    (hs : Spec.LeanPcs.ValidSize m.fixedShape) {Cc Co : ℕ}
     (hc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ Cc)
     (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ Co)
     (a : Root → Rpm.Comp Attempt) {Q : ℕ} (h : Budget a Q) (hQ : Q < 2 ^ 250) :
@@ -103,7 +103,7 @@ theorem knowledgeSoundness_of
     {L B : ℕ → ℕ} (hL : ListBound pa.spec L)
     (hB : ∀ j < pa.rounds.length, ∀ s p mm, p.length = j →
       {a : RateAns | ¬ pa.R.pre s p mm ∧ pa.R.post s p mm (pa.spec.chals j a)}.ncard ≤ B j)
-    (hs : m.fixedShape.Valid) {Cc Co : ℕ}
+    (hs : Spec.LeanPcs.ValidSize m.fixedShape) {Cc Co : ℕ}
     (hc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ Cc)
     (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ Co)
     (harith : ∀ Q < 2 ^ 157, pcsTerm Qv Q + setupTerm m.fixedShape Cc Co Q +

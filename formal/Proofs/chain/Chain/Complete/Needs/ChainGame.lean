@@ -167,7 +167,7 @@ theorem chainEv_stop {T : Target} {b : B0} {s : Stop}
 `wCom`, `qCom` and a stream of at least 200 bytes, then the frame check. On every recorded path, a chain event there
 is a degenerate `α` drawn by the frame check (`HitA`). -/
 theorem alwaysR_after_verify (T : Target) (b : B0) (hcf : ClaimFacts b.claim)
-    (hr : (instOf T b).spec.reads = [.hash, .hash, .hash]) {ws qs : Spec.LeanPcs.Shape}
+    (hr : (instOf T b).spec.reads = [.hash, .hash, .hash]) {ws qs : Nat}
     (wCom : Spec.LeanPcs.Prover.Committed ws) (qCom : Spec.LeanPcs.Prover.Committed qs) (stream : Bytes)
     (hlen : 200 ≤ stream.length) (reduced : Reduced) :
     AlwaysR (do

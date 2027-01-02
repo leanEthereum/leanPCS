@@ -38,20 +38,19 @@ variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakS
 variable (L) in
 /-- The honest commitment in the layout, with the tree's digests `H`. -/
 def maskedCommitH {n : Nat} (data : Vector K (L.dataLen n))
-    (masks : Vector K (2 ^ (n + 2))) : M (Option (Committed ⟨n + 2⟩)) := do
+    (masks : Vector K (2 ^ (n + 2))) : M (Option (Committed (n + 2))) := do
   if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-  LeanPcs.Prover.commitH H ⟨n + 2⟩ (L.table data masks)
+  LeanPcs.Prover.commitH H (n + 2) (L.table data masks)
 
 variable (L) in
 /-- The honest opening in the layout with the Merkle digests `H`, of the prover's trees and of the verifier's
 run. -/
-def maskedProveH {n : Nat} (committed : Committed ⟨n + 2⟩)
+def maskedProveH {n : Nat} (committed : Committed (n + 2))
     (p : Vector E n) (fuel : Nat) : M (Option Proof) := do
   if !L.hides p then return none
   let point := L.point p
   let some proof ← LeanPcs.Prover.proveH H π committed point fuel | pure none
-  let some folds ← verifyFoldsH H π ⟨n + 2⟩ committed.commitment
-    (committed.claimAt point) proof | pure none
+  let some folds ← verifyFoldsH H π (n + 2) (committed.claimAt point) proof | pure none
   return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs

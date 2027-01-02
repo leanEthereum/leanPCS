@@ -26,8 +26,8 @@ open Pi2.Sound (Reads TraceOutcome)
 circuit runs with its IV. -/
 structure Target where
   fold : Spec.Pi2.Fold
-  shape : Spec.LeanPcs.Shape
-  words : Vector LeanVM.Parameters.K (2 ^ shape.n)
+  shape : Nat
+  words : Vector LeanVM.Parameters.K (2 ^ shape)
   graph : Spec.LeanPcs.Commitment → Spec.Record.Graph
   iv : Spec.LeanPcs.Commitment → Bytes
 

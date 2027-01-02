@@ -100,7 +100,7 @@ def kM (seed : Bytes) (wCom : WCom T b) : ExceptT NOut Rpm.Comp NOut := do
 /-- `W`'s commitment. -/
 def kW (seed : Bytes) : ExceptT NOut Rpm.Comp NOut := do
   let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf T b).circuit.witnessShape
-    (stackOf (instOf T b).circuit.witnessShape.n (wWordsOf (instOf T b).circuit (wOf T b)))) (stopB T b .commit)
+    (stackOf (instOf T b).circuit.witnessShape (wWordsOf (instOf T b).circuit (wOf T b)))) (stopB T b .commit)
   kM T b seed wCom
 
 /-- `after0` stage by stage. -/

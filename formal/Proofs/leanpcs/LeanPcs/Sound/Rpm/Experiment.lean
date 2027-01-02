@@ -44,7 +44,7 @@ opening phase, a computation of VCVio's model. -/
 structure CommitmentAndOpeningVcv where
   n : Nat
   commitment : Commitment
-  opening : OracleComp RandomPermutationOracles (PcsClaim n × Proof)
+  opening : OracleComp RandomPermutationOracles (Claim × Proof)
 
 /-- **An adversary against extraction**, in VCVio: coins, `π` and `π⁻¹`, its output the commitment
 and the opening phase. -/
@@ -58,11 +58,11 @@ def ExtractionAdversaryVcv.CallsAtMost (adversary : ExtractionAdversaryVcv) (Q :
 
 /-- An outcome of the experiment, its commit log VCVio's (`ExtractionOutcome`'s). -/
 structure ExtractionOutcomeVcv where
-  shape : Shape
+  n : Nat
   commitment : Commitment
   /-- The queries the adversary asked before it committed, and their answers. -/
   commitLog : OracleQueryLog
-  claim : PcsClaim shape.n
+  claim : Claim
   proof : Proof
   accepted : Bool
 
@@ -75,19 +75,18 @@ noncomputable def extractionExperimentVcv (adversary : ExtractionAdversaryVcv) :
   Common.runWithRandomPermutation do
     let (output, commitLog) ← (simulateQ Common.loggedOracles adversary).run []
     let (claim, proof) ← output.opening
-    let shape : Shape := ⟨output.n⟩
-    let accepted ← Spec.LeanPcs.verifyWith Common.queryPermutation shape output.commitment claim proof
-    return ⟨shape, output.commitment, commitLog, claim, proof, accepted⟩
+    let accepted ← Spec.LeanPcs.verifyWith Common.queryPermutation claim.point.length claim proof
+    return ⟨output.n, output.commitment, commitLog, claim, proof, accepted⟩
 
 /-- A straight-line extractor on VCVio's log. -/
 abbrev CommitmentExtractorVcv : Type :=
-  (shape : Shape) → Commitment → OracleQueryLog → Option (Vector K (2 ^ shape.n))
+  (n : Nat) → Commitment → OracleQueryLog → Option (Vector K (2 ^ n))
 
 /-- The adversary breaks extraction (`BreaksExtraction`'s). -/
 def BreaksExtractionVcv (extractor : CommitmentExtractorVcv) (outcome : ExtractionOutcomeVcv) :
     Prop :=
-  outcome.accepted ∧ ¬ ∃ words, extractor outcome.shape outcome.commitment outcome.commitLog =
-    some words ∧ outcome.claim.Holds words
+  outcome.accepted ∧ outcome.claim.commitment = outcome.commitment ∧ outcome.claim.point.length = outcome.n ∧
+    ¬ ∃ words, extractor outcome.n outcome.commitment outcome.commitLog = some words ∧ outcome.claim.Holds words
 
 /-- The extraction bound in `ℝ≥0∞` (`extractionBound`'s). -/
 noncomputable def extractionBoundVcv (Q : Nat) : ℝ≥0∞ :=
@@ -182,26 +181,25 @@ theorem callsAtMost_iff_vcv (adversary : ExtractionAdversary) (Q : Nat) :
 /-- **The statement's verifier over its `π`, read in VCVio, is the verifier over VCVio's**: a fact
 of the verifier, which commutes with monad morphisms. -/
 def VerifierReadsInVcv : Prop :=
-  ∀ (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) (proof : Proof),
-    Rpm.toOracleComp (Spec.LeanPcs.verifyWith Rpm.queryPermutation shape commitment claim proof) =
-      Spec.LeanPcs.verifyWith Common.queryPermutation shape commitment claim proof
+  ∀ (n : Nat) (claim : Claim) (proof : Proof),
+    Rpm.toOracleComp (Spec.LeanPcs.verifyWith Rpm.queryPermutation n claim proof) =
+      Spec.LeanPcs.verifyWith Common.queryPermutation n claim proof
 
 /-- **The statement's experiment runs the verifier of `Verifier.lean`.** -/
 theorem extractionExperiment_eq_verifyWith (adversary : ExtractionAdversary) :
     extractionExperiment adversary = do
       let (output, commitLog) ← (adversary.interp Rpm.recordQuery).run []
       let (claim, proof) ← output.opening
-      let shape : Shape := ⟨output.n⟩
-      let accepted ← Spec.LeanPcs.verifyWith Rpm.queryPermutation shape output.commitment claim proof
-      return ⟨shape, output.commitment, commitLog, claim, proof, accepted⟩ := by
+      let accepted ← Spec.LeanPcs.verifyWith Rpm.queryPermutation claim.point.length claim proof
+      return ⟨output.n, output.commitment, commitLog, claim, proof, accepted⟩ := by
   unfold extractionExperiment
   refine bind_congr fun ⟨output, commitLog⟩ ↦ bind_congr fun ⟨claim, proof⟩ ↦ ?_
-  exact verifyReadWith_bind_verifyWith Rpm.queryPermutation output.commitment claim proof
-    fun accepted ↦ pure (ExtractionOutcome.mk ⟨output.n⟩ output.commitment commitLog claim proof accepted)
+  exact verifyReadWith_bind_verifyWith Rpm.queryPermutation claim proof rfl
+    fun accepted ↦ pure (ExtractionOutcome.mk output.n output.commitment commitLog claim proof accepted)
 
 /-- The statement's outcome of VCVio's: its commit log read as the statement's. -/
 def ExtractionOutcomeVcv.toOutcome (z : ExtractionOutcomeVcv) : ExtractionOutcome :=
-  ⟨z.shape, z.commitment, LeanVM.transcriptOfVcv z.commitLog, z.claim, z.proof, z.accepted⟩
+  ⟨z.n, z.commitment, LeanVM.transcriptOfVcv z.commitLog, z.claim, z.proof, z.accepted⟩
 
 /-- **The statement's experiment, read in VCVio and run, is VCVio's**, its outcome read as the
 statement's. -/
@@ -217,7 +215,7 @@ theorem extractionExperiment_eq (hV : VerifierReadsInVcv)
     ExtractionAdversary.toVcv, simulateQ_map, StateT.run_map, bind_map_left]
   refine bind_congr fun p ↦ ?_
   obtain ⟨output, log⟩ := p
-  simp only [Rpm.toOracleComp_bind, hV _ _ _ _, Rpm.toOracleComp_pure, map_bind,
+  simp only [Rpm.toOracleComp_bind, hV _ _ _, Rpm.toOracleComp_pure, map_bind,
     map_pure, ExtractionOutcomeVcv.toOutcome, CommitmentAndOpening.toVcv]
 
 theorem extractionBound_eq (Q : Nat) :

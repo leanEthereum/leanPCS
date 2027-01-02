@@ -106,7 +106,7 @@ structure Deployed (d : Deployment) (r : Release) (k : Parameters) : Prop where
 /-- π2's target on π1's deployed recording and IV in a fold. `Chain.Complete.witnessCheck` reads no word of the first
 table (`Chain.Complete.witnessCheck_congr`), so this target holds a table of one zero word. -/
 def target (k : Parameters) (fold : Spec.Pi2.Fold) : Chain.Target :=
-  ⟨fold, ⟨0⟩, Vector.replicate 1 0, k.data.graph, k.data.ivAt⟩
+  ⟨fold, 0, Vector.replicate 1 0, k.data.graph, k.data.ivAt⟩
 
 /-- π2's verifier view on π1 at the deployment's released roots and each contract's seed prefix are the deployment's
 written-out ones (`lake exe pi2-release-check`). -/

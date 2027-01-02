@@ -73,24 +73,22 @@ theorem lazy_evalK {α : Type} (Y : OracleComp LeanVM.KeccakCalls α) (g : Kecca
   fwdOnly_eval (fwdOnly_simulate Y) g E r hr hg
 
 /-- Evaluating the commitment with a function is the commitment with that function. -/
-theorem evalK_commit (g : KeccakState → KeccakState) (shape : Shape)
-    (words : Vector K (2 ^ shape.n)) :
-    evalK g (Prover.commit LeanVM.callKeccakF1600 shape words) = Prover.commit (M := Id) g shape words := by
+theorem evalK_commit (g : KeccakState → KeccakState) (n : Nat)
+    (words : Vector K (2 ^ n)) :
+    evalK g (Prover.commit LeanVM.callKeccakF1600 n words) = Prover.commit (M := Id) g n words := by
   rw [commit_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
 /-- Evaluating the logarithmic-fuel proof with a function is the proof with that function. -/
-theorem evalK_proveLog (g : KeccakState → KeccakState) {shape : Shape} (c : Committed shape)
-    (point : Vector E shape.n) (fuel : ℕ) :
+theorem evalK_proveLog (g : KeccakState → KeccakState) {n : Nat} (c : Committed n)
+    (point : Vector E n) (fuel : ℕ) :
     evalK g (proveLog LeanVM.callKeccakF1600 c point fuel) = proveLog (M := Id) g c point fuel := by
   rw [proveLog_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
 /-- Evaluating the verifier with a function is the verifier with that function. -/
-theorem evalK_verifyWith (g : KeccakState → KeccakState) (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
-    evalK g (verifyWith LeanVM.callKeccakF1600 shape commitment claim proof) =
-      verifyWith (M := Id) g shape commitment claim proof := by
+theorem evalK_verifyWith (g : KeccakState → KeccakState) (n : Nat) (claim : Claim) (proof : Proof) :
+    evalK g (verifyWith LeanVM.callKeccakF1600 n claim proof) = verifyWith (M := Id) g n claim proof := by
   rw [verifyWith_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
@@ -107,16 +105,16 @@ theorem toOracleComp_F : (fun x ↦ Rpm.toOracleComp (Rpm.queryPermutation x)) =
   simp [LeanVM.callKeccakF1600, LeanVM.keccakCallsOverQueryPermutation]
 
 /-- The commitment in the random-permutation model is the simulated commitment. -/
-theorem toOracleComp_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
-    Rpm.toOracleComp (Prover.commit Rpm.queryPermutation shape words) =
-      simulateQ LeanVM.keccakCallsOverQueryPermutation (Prover.commit LeanVM.callKeccakF1600 shape words) := by
+theorem toOracleComp_commit (n : Nat) (words : Vector K (2 ^ n)) :
+    Rpm.toOracleComp (Prover.commit Rpm.queryPermutation n words) =
+      simulateQ LeanVM.keccakCallsOverQueryPermutation (Prover.commit LeanVM.callKeccakF1600 n words) := by
   rw [commit_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
     (fun x f ↦ Rpm.toOracleComp_bind x f),
     commit_natural (fun x ↦ simulateQ LeanVM.keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
 /-- The logarithmic-fuel proof in the random-permutation model is the simulated proof. -/
-theorem toOracleComp_proveLog {shape : Shape} (c : Committed shape) (point : Vector E shape.n)
+theorem toOracleComp_proveLog {n : Nat} (c : Committed n) (point : Vector E n)
     (fuel : ℕ) :
     Rpm.toOracleComp (proveLog Rpm.queryPermutation c point fuel) =
       simulateQ LeanVM.keccakCallsOverQueryPermutation (proveLog LeanVM.callKeccakF1600 c point fuel) := by
@@ -126,11 +124,9 @@ theorem toOracleComp_proveLog {shape : Shape} (c : Committed shape) (point : Vec
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
 /-- The verifier in the random-permutation model is the simulated verifier. -/
-theorem toOracleComp_verifyWith (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
-    Rpm.toOracleComp (verifyWith Rpm.queryPermutation shape commitment claim proof) =
-      simulateQ LeanVM.keccakCallsOverQueryPermutation
-        (verifyWith LeanVM.callKeccakF1600 shape commitment claim proof) := by
+theorem toOracleComp_verifyWith (n : Nat) (claim : Claim) (proof : Proof) :
+    Rpm.toOracleComp (verifyWith Rpm.queryPermutation n claim proof) =
+      simulateQ LeanVM.keccakCallsOverQueryPermutation (verifyWith LeanVM.callKeccakF1600 n claim proof) := by
   rw [verifyWith_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
     (fun x f ↦ Rpm.toOracleComp_bind x f),
     verifyWith_natural (fun x ↦ simulateQ LeanVM.keccakCallsOverQueryPermutation x)
@@ -149,18 +145,18 @@ theorem toOracleComp_verifyReadWith (claim : Claim) (proof : Proof) :
 
 /-- The ticket of a choice whose commitment was not made, which a valid shape never meets. -/
 def noTicket (choice : CompletenessChoice) : Ticket :=
-  ⟨choice.shape, choice.words, Vector.replicate _ 0, ⟨default, []⟩⟩
+  ⟨choice.n, choice.words, Vector.replicate _ 0, ⟨default, []⟩⟩
 
 /-- **The adversary's side**: the adversary's choice, the commitment over `π`, the point the
 adversary chooses from it, and the honest opening over `π` with what it hashes. -/
 def ticketOf (adversary : CompletenessAdversary) : Rpm.Comp Ticket := do
   let choice ← adversary
-  match ← Prover.commit Rpm.queryPermutation choice.shape choice.words with
+  match ← Prover.commit Rpm.queryPermutation choice.n choice.words with
   | none => pure (noTicket choice)
   | some committed =>
     let point ← choice.choosePoint committed.commitment
     let r ← proveLog Rpm.queryPermutation committed point grindTries
-    pure ⟨choice.shape, choice.words, point, r.2⟩
+    pure ⟨choice.n, choice.words, point, r.2⟩
 
 /-- The honest side's verdict on a ticket, over the model. -/
 noncomputable abbrev honestM (t : Ticket) : OracleComp Common.RandomPermutationOracles Bool :=
@@ -170,7 +166,7 @@ noncomputable abbrev honestM (t : Ticket) : OracleComp Common.RandomPermutationO
 noncomputable def innerE (choice : CompletenessChoice) :
     OracleComp Common.RandomPermutationOracles Bool :=
   simulateQ LeanVM.keccakCallsOverQueryPermutation
-    (Prover.commit LeanVM.callKeccakF1600 choice.shape choice.words) >>= fun o ↦
+    (Prover.commit LeanVM.callKeccakF1600 choice.n choice.words) >>= fun o ↦
   match o with
   | none => pure false
   | some committed =>
@@ -181,27 +177,26 @@ noncomputable def innerE (choice : CompletenessChoice) :
     | none => pure false
     | some proof =>
       simulateQ LeanVM.keccakCallsOverQueryPermutation
-        (verifyWith LeanVM.callKeccakF1600 choice.shape committed.commitment
-          (committed.claimAt point) proof)
+        (verifyWith LeanVM.callKeccakF1600 choice.n (committed.claimAt point) proof)
 
 /-- The rest of the cut experiment after the choice: the honest side's verdict on the ticket. -/
 noncomputable def innerC (choice : CompletenessChoice) :
     OracleComp Common.RandomPermutationOracles Bool :=
   simulateQ LeanVM.keccakCallsOverQueryPermutation
-    (Prover.commit LeanVM.callKeccakF1600 choice.shape choice.words) >>= fun o ↦
+    (Prover.commit LeanVM.callKeccakF1600 choice.n choice.words) >>= fun o ↦
   match o with
   | none => honestM (noTicket choice)
   | some committed =>
     Rpm.toOracleComp (choice.choosePoint committed.commitment) >>= fun point ↦
     simulateQ LeanVM.keccakCallsOverQueryPermutation
       (proveLog LeanVM.callKeccakF1600 committed point grindTries) >>= fun r ↦
-    honestM ⟨choice.shape, choice.words, point, r.2⟩
+    honestM ⟨choice.n, choice.words, point, r.2⟩
 
 /-- **The statement's experiment, read in VCVio**: the choice, then `innerE`. -/
 theorem toOracleComp_experiment (adversary : CompletenessAdversary) :
     Rpm.toOracleComp (completenessExperiment adversary) =
       Rpm.toOracleComp adversary >>= fun choice ↦
-        (fun b ↦ (decide choice.shape.Valid, b)) <$> innerE choice := by
+        (fun b ↦ (decide (ValidSize choice.n), b)) <$> innerE choice := by
   unfold completenessExperiment honestOpening innerE
   simp only [Rpm.toOracleComp_bind, bind_assoc, toOracleComp_commit, map_bind]
   refine bind_congr fun choice ↦ bind_congr fun o ↦ ?_
@@ -212,18 +207,17 @@ theorem toOracleComp_experiment (adversary : CompletenessAdversary) :
     refine bind_congr fun point ↦ bind_congr fun r ↦ ?_
     rcases r with ⟨_ | proof, hints⟩
     · rfl
-    · have h : verifyWith (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 choice.shape
-          committed.commitment (committed.claimAt point) proof =
-          (do pure (← verifyReadWith LeanVM.callKeccakF1600 ⟨committed.commitment,
-            (committed.claimAt point).point.toList, (committed.claimAt point).value⟩ proof).isSome) :=
-        verifyWith_eq _ _ _ _
+    · have h : verifyWith (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 choice.n
+          (committed.claimAt point) proof =
+          (do pure (← verifyReadWith LeanVM.callKeccakF1600 (committed.claimAt point) proof).isSome) :=
+        verifyWith_eq _ _ _ Vector.length_toList
       simp [toOracleComp_free_pure, toOracleComp_free_bind, toOracleComp_verifyReadWith, h]
 
 /-- **The cut experiment, read in VCVio**: the choice, then `innerC`. -/
 theorem ticket_eq (adversary : CompletenessAdversary) :
-    (Rpm.toOracleComp (ticketOf adversary) >>= fun t ↦ (fun v ↦ (t.shape, v)) <$> honestM t) =
+    (Rpm.toOracleComp (ticketOf adversary) >>= fun t ↦ (fun v ↦ (t.n, v)) <$> honestM t) =
       Rpm.toOracleComp adversary >>= fun choice ↦
-        (fun b ↦ (choice.shape, b)) <$> innerC choice := by
+        (fun b ↦ (choice.n, b)) <$> innerC choice := by
   unfold ticketOf innerC
   simp only [Rpm.toOracleComp_bind, bind_assoc, toOracleComp_commit, map_bind]
   refine bind_congr fun choice ↦ bind_congr fun o ↦ ?_
@@ -243,7 +237,7 @@ theorem pr_lazy_map {α β : Type} (f : α → β) (X : OracleComp Common.Random
 
 /-- **After the choice, the statement's experiment rejects with at most the cut experiment's
 probability**, on a valid shape, from edges and a budget below `2^254`. -/
-theorem inner_le {Q : ℕ} (choice : CompletenessChoice) (hV : choice.shape.Valid) (rest : ℕ)
+theorem inner_le {Q : ℕ} (choice : CompletenessChoice) (hV : ValidSize choice.n) (rest : ℕ)
     (hnext : ∀ commitment, (choice.choosePoint commitment).QueryCostAtMost
       Rpm.permutationCallCost rest)
     (E1 : Common.PermutationEdges KeccakState) (hE1 : E1.length + rest ≤ Q) (hQ : Q < 2 ^ 254) :
@@ -252,7 +246,7 @@ theorem inner_le {Q : ℕ} (choice : CompletenessChoice) (hV : choice.shape.Vali
         b = false] := by
   unfold innerE innerC
   refine lazy_bind_le _ _ _ _ _ E1 fun r2 hr2 ↦ ?_
-  have hq := qc_simulate (qc_commit choice.shape choice.words)
+  have hq := qc_simulate (qc_commit choice.n choice.words)
   obtain ⟨hext2, hlen2⟩ := ext_of_support hq E1 (by omega) r2 hr2
   obtain ⟨first, rest', hl, -⟩ := exists_ladder hV
   rcases r2 with ⟨o, E2⟩
@@ -270,7 +264,7 @@ theorem inner_le {Q : ℕ} (choice : CompletenessChoice) (hV : choice.shape.Vali
     have hext4 := fwdOnly_ext (fwdOnly_simulate _) r3.2 r4 hr4
     -- The runs in `Id` at a function `g` that agrees with later edges `E5`.
     have key : ∀ E5 : Common.PermutationEdges KeccakState, Ext r4.2 E5 →
-        Prover.commit (M := Id) (gOf E5) choice.shape choice.words = some committed ∧
+        Prover.commit (M := Id) (gOf E5) choice.n choice.words = some committed ∧
         proveLog (M := Id) (gOf E5) committed r3.1 grindTries = r4.1 := by
       intro E5 h5
       have hg4 : ∀ x y, Common.forwardLookup r4.2 x = some y → gOf E5 x = y :=
@@ -311,10 +305,8 @@ theorem inner_le {Q : ℕ} (choice : CompletenessChoice) (hV : choice.shape.Vali
         exact hproof
       obtain ⟨folds, hfolds⟩ := verifyFoldsWith_prove (gOf z.2) hV choice.words hc r3.1
         hprove
-      have hacc : verifyWith (M := Id) (gOf z.2) choice.shape committed.commitment
-          (committed.claimAt r3.1) proof = true := by
-        change (verifyFoldsWith (M := Id) (gOf z.2) choice.shape committed.commitment
-          (committed.claimAt r3.1) proof).isSome = true
+      have hacc : verifyWith (M := Id) (gOf z.2) choice.n (committed.claimAt r3.1) proof = true := by
+        change (verifyFoldsWith (M := Id) (gOf z.2) choice.n (committed.claimAt r3.1) proof).isSome = true
         rw [hfolds]
         rfl
       rw [← hv, hacc]
@@ -327,16 +319,16 @@ theorem prEvent_experiment_le {adversary : CompletenessAdversary} {Q : Nat}
     Pr{let a ← Common.runWithRandomPermutation
         (Rpm.toOracleComp (completenessExperiment adversary))}[a.1 = true ∧ a.2 = false] ≤
       Pr{let z ← LeanVM.RpmVcv.runAdversaryThen (Rpm.toOracleComp (ticketOf adversary)) honestV}[
-        z.1.1.shape.Valid ∧ z.1.2 = false] := by
+        ValidSize z.1.1.n ∧ z.1.2 = false] := by
   have hR : Pr{let z ← LeanVM.RpmVcv.runAdversaryThen (Rpm.toOracleComp (ticketOf adversary)) honestV}[
-        z.1.1.shape.Valid ∧ z.1.2 = false] =
+        ValidSize z.1.1.n ∧ z.1.2 = false] =
       Pr{let a ← Common.runWithRandomPermutation (Rpm.toOracleComp adversary >>= fun choice ↦
-        (fun b ↦ (choice.shape, b)) <$> innerC choice)}[a.1.Valid ∧ a.2 = false] := by
+        (fun b ↦ (choice.n, b)) <$> innerC choice)}[ValidSize a.1 ∧ a.2 = false] := by
     rw [← ticket_eq]
-    have e1 : (fun z : Ticket × Bool ↦ (z.1.shape, z.2)) <$>
+    have e1 : (fun z : Ticket × Bool ↦ (z.1.n, z.2)) <$>
         (Rpm.toOracleComp (ticketOf adversary) >>= fun t ↦
           (fun v ↦ (t, v)) <$> honestM t) =
-        (Rpm.toOracleComp (ticketOf adversary) >>= fun t ↦ (fun v ↦ (t.shape, v)) <$> honestM t) := by
+        (Rpm.toOracleComp (ticketOf adversary) >>= fun t ↦ (fun v ↦ (t.n, v)) <$> honestM t) := by
       simp only [map_bind, Functor.map_map]
     rw [← e1, Common.runWithRandomPermutation_map, prEvent_map]
     rw [← runAdversaryThen_fst, prEvent_map]
@@ -345,7 +337,7 @@ theorem prEvent_experiment_le {adversary : CompletenessAdversary} {Q : Nat}
   refine lazy_bind_le _ _ _ _ _ [] fun r hr ↦ ?_
   obtain ⟨rest, hnext, hlen, -⟩ := lazy_within _ Q h [] (by simp; omega) r hr
   rw [pr_lazy_map, pr_lazy_map]
-  by_cases hV : r.1.shape.Valid
+  by_cases hV : ValidSize r.1.n
   · simp only [hV, decide_true, true_and]
     exact inner_le r.1 hV rest hnext r.2 (by simpa using hlen) hQ
   · simp [hV]
@@ -361,7 +353,7 @@ theorem queryCost_ticketOf {adversary : CompletenessAdversary} {Q : Nat}
   rw [← Rpm.queryCostAtMost_permutationCallCost_iff]
   unfold ticketOf
   refine free_within_bind _ h fun choice rest hnext ↦ ?_
-  have hcommit : (Prover.commit Rpm.queryPermutation choice.shape choice.words).QueryCostAtMost
+  have hcommit : (Prover.commit Rpm.queryPermutation choice.n choice.words).QueryCostAtMost
       Rpm.permutationCallCost (2 ^ 40) := by
     rw [Rpm.queryCostAtMost_permutationCallCost_iff, toOracleComp_commit]
     exact qc_simulate (qc_commit _ _)

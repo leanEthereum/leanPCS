@@ -232,9 +232,9 @@ theorem climb_known {r : Digest320} :
 
 /-- **The word under a root at a prefix is the word at the end** when every message the end answers with the root
 is answered with it at the prefix. -/
-theorem wordUnder_take_eq_of_known (shape : Spec.LeanPcs.Shape) {r : Digest320}
+theorem wordUnder_take_eq_of_known (n : Nat) {r : Digest320}
     (hrk : ∀ z, shakeAt T z = some r → shakeAt (T.take t) z = some r) :
-    wordUnder (answersOf (T.take t)) shape r = wordUnder (answersOf T) shape r := by
+    wordUnder (answersOf (T.take t)) n r = wordUnder (answersOf T) n r := by
   have hmono : ∀ x v, shakeAt (T.take t) x = some v → shakeAt T x = some v := fun _ _ h ↦
     answersOf_take_end hT h
   unfold wordUnder LeanPcs.Protocol.Compile.Rom.extract
@@ -249,10 +249,10 @@ theorem wordUnder_take_eq_of_known (shape : Spec.LeanPcs.Shape) {r : Digest320}
   exact ⟨hw, hl, ld, hldk _ hld, hc'⟩
 
 /-- **The word under a root known at a prefix is the word under it at the end.** -/
-theorem wordUnder_take_eq (shape : Spec.LeanPcs.Shape) {r : Digest320} {z₀ : Bytes}
+theorem wordUnder_take_eq (n : Nat) {r : Digest320} {z₀ : Bytes}
     (hr : shakeAt (T.take t) z₀ = some r) :
-    wordUnder (answersOf (T.take t)) shape r = wordUnder (answersOf T) shape r :=
-  wordUnder_take_eq_of_known hT ht shape fun z hz ↦
+    wordUnder (answersOf (T.take t)) n r = wordUnder (answersOf T) n r :=
+  wordUnder_take_eq_of_known hT ht n fun z hz ↦
     preimage_known hT ht (x := z ++ [shakeTag]) (x' := z₀ ++ [shakeTag]) hz hr
 
 end Known
@@ -283,9 +283,9 @@ theorem answered_of_openOne {H : Spec.Bytes → Option Digest320} {r : Digest320
   · exact hx
 
 /-- **The word under a root no answer gives** is the word under no answer. -/
-theorem wordUnder_of_unknown (A : Spec.Bytes → Option Digest320) (shape : Spec.LeanPcs.Shape) {r : Digest320}
+theorem wordUnder_of_unknown (A : Spec.Bytes → Option Digest320) (n : Nat) {r : Digest320}
     (h : ∀ z, A (z ++ [shakeTag]) ≠ some r) :
-    wordUnder A shape r = wordUnder (fun _ ↦ none) shape r := by
+    wordUnder A n r = wordUnder (fun _ ↦ none) n r := by
   unfold wordUnder LeanPcs.Protocol.Compile.Rom.extract
   funext p
   show LeanPcs.Protocol.Compile.Rom.pickLeaf _ _ = LeanPcs.Protocol.Compile.Rom.pickLeaf _ _
@@ -343,10 +343,10 @@ theorem commitQueries_take (log : Rpm.Log) (k : ℕ) :
   exact ⟨_, hp.length_le, List.prefix_iff_eq_take.mp hp⟩
 
 /-- **leanPCS's extractor returns a candidate's words** of the word under the commitment's root. -/
-theorem pcsExtractor_mem_candidates {shape : Spec.LeanPcs.Shape} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log}
-    {words : Vector K (2 ^ shape.n)} (h : pcsExtractor shape c log = some words) :
-    ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (thr0 shape)
-      (wordUnder (lookupEval (commitEvals log)) shape c.root), q.values = words := by
+theorem pcsExtractor_mem_candidates {n : Nat} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log}
+    {words : Vector K (2 ^ n)} (h : pcsExtractor n c log = some words) :
+    ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates n LeanPcs.logInvRate (thr0 n)
+      (wordUnder (lookupEval (commitEvals log)) n c.root), q.values = words := by
   unfold pcsExtractor extractOn extractAt at h
   split at h
   · rename_i hex

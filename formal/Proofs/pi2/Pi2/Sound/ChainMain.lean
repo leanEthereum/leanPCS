@@ -122,15 +122,15 @@ theorem commits_of_verifyCore {fold : Fold} {spec : VerifierSpec} {statement : L
 
 /-! ## Words and choices -/
 
-theorem extract_cast {sh sh' : Spec.LeanPcs.Shape} (h : sh = sh') {cm : Spec.LeanPcs.Commitment} {log : Rpm.Log}
-    {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh cm log = some W) :
+theorem extract_cast {sh sh' : Nat} (h : sh = sh') {cm : Spec.LeanPcs.Commitment} {log : Rpm.Log}
+    {W : Vector K (2 ^ sh)} (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     LeanPcs.pcsExtractor sh' cm log = some (h ▸ W) := by
   subst h
   exact hW
 
-theorem mem_image_cast {sh sh' : Spec.LeanPcs.Shape} (h : sh' = sh) (W : Vector K (2 ^ sh'.n))
-    {S : Set (Vector K (2 ^ sh.n))} (hW : h ▸ W ∈ S) :
-    (some ⟨sh'.n, W⟩ : Option Words) ∈ (fun w ↦ some ⟨sh.n, w⟩) '' S := by
+theorem mem_image_cast {sh sh' : Nat} (h : sh' = sh) (W : Vector K (2 ^ sh'))
+    {S : Set (Vector K (2 ^ sh))} (hW : h ▸ W ∈ S) :
+    (some ⟨sh', W⟩ : Option Words) ∈ (fun w ↦ some ⟨sh, w⟩) '' S := by
   subst h
   exact ⟨W, hW, rfl⟩
 
@@ -298,13 +298,13 @@ theorem mem_choices_of_extract {T : LeanVM.PermutationTranscript}
     (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
     {x : Bytes}
     {a : RateAns} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) a k) {i : ℕ} (hi : i < roundCount fold)
-    {sh sh' : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
+    {sh sh' : Nat} {cm : Spec.LeanPcs.Commitment}
     (hc : (chainSpec fold).commit i (x.drop Spec.Chain.stateBytes) = some (sh, cm))
     (hsh : sh' = sh) {n : ℕ} (hkn : k ≤ n) (hnT : n ≤ T.length) {log : Rpm.Log}
     (hlog : LeanPcs.commitQueries log = T.take (LeanPcs.commitQueries log).length)
-    (htc : (LeanPcs.commitQueries log).length ≤ T.length) {W : Vector K (2 ^ sh'.n)}
+    (htc : (LeanPcs.commitQueries log).length ≤ T.length) {W : Vector K (2 ^ sh')}
     (hW : LeanPcs.pcsExtractor sh' cm log = some W) :
-    some ⟨sh'.n, W⟩ ∈ (chainSpec fold).choices (rateEvals (T.take n)) i (x.drop Spec.Chain.stateBytes) := by
+    some ⟨sh', W⟩ ∈ (chainSpec fold).choices (rateEvals (T.take n)) i (x.drop Spec.Chain.stateBytes) := by
   unfold ChainSpec.choices
   rw [hc]
   exact mem_image_cast hsh W (mem_survOf (chainSpec fold) (rTriv fold) hf hs hb
@@ -314,13 +314,13 @@ theorem mem_choices_of_extract {T : LeanVM.PermutationTranscript}
 elsewhere. -/
 def wordsList (inst : Instance) (W : WWords inst) (Q : QWords inst) (n : ℕ) : List (Option Words) :=
   (List.range n).map fun i ↦
-    if i = 0 then some ⟨inst.circuit.witnessShape.n, W⟩
-    else if i = 1 then some ⟨(quotientShape inst.circuit).n, Q⟩ else none
+    if i = 0 then some ⟨inst.circuit.witnessShape, W⟩
+    else if i = 1 then some ⟨(quotientShape inst.circuit), Q⟩ else none
 
 /-- The words list's entry `i`, for `i < n`. -/
 theorem wordsList_getD {inst : Instance} (W : WWords inst) (Q : QWords inst) {n i : ℕ} (hi : i < n) :
-    (wordsList inst W Q n).getD i none = if i = 0 then some ⟨inst.circuit.witnessShape.n, W⟩
-      else if i = 1 then some ⟨(quotientShape inst.circuit).n, Q⟩ else none := by
+    (wordsList inst W Q n).getD i none = if i = 0 then some ⟨inst.circuit.witnessShape, W⟩
+      else if i = 1 then some ⟨(quotientShape inst.circuit), Q⟩ else none := by
   simp [wordsList, List.getD_eq_getElem?_getD, hi]
 
 /-- **Round `j`'s bad set at the words list** is the one at `W` and `Q` (round `0` reads no `Q`). -/

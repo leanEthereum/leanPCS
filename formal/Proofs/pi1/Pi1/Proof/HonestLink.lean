@@ -31,8 +31,8 @@ open Spec.VerifierCircuit (Circuit)
 open Security.Pi1 (Input Root Protocol)
 
 /-- **The honest commitment** at a valid shape is a commitment to the words. -/
-theorem commit_valid (π : KeccakState → Id KeccakState) {shape : Spec.LeanPcs.Shape} (h : shape.Valid)
-    (words : Vector K (2 ^ shape.n)) :
+theorem commit_valid (π : KeccakState → Id KeccakState) {shape : Nat} (h : Spec.LeanPcs.ValidSize shape)
+    (words : Vector K (2 ^ shape)) :
     ∃ com : Spec.LeanPcs.Prover.Committed shape, Spec.LeanPcs.Prover.commit π shape words = pure (some com) ∧
       com.words = words := by
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder h
@@ -59,10 +59,10 @@ theorem claimsOf_eq {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakSt
     cases hz : c.zeros.all (· == 0) <;> by_cases h : c.cursor = c.stream.size <;> simp [hz, h]
 
 /-- **A claim on committed words** has the row value of the words at the point. -/
-theorem claimOn_words {shape : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed shape) {F : ℕ → K}
-    (hw : com.words = stackVector shape F) {p : List E} (hp : p.length = shape.n) :
+theorem claimOn_words {shape : Nat} (com : Spec.LeanPcs.Prover.Committed shape) {F : ℕ → K}
+    (hw : com.words = stackVector shape F) {p : List E} (hp : p.length = shape) :
     claimOn com p = ⟨rootHalves (Spec.LeanPcs.digestBytes com.commitment.root), p,
-      rowValue (fun y ↦ if y < 2 ^ shape.n then ofK (F y) else 0) p⟩ := by
+      rowValue (fun y ↦ if y < 2 ^ shape then ofK (F y) else 0) p⟩ := by
   unfold claimOn
   rw [Knowledge.multilinearEval_eq_rowValue _ _ (by simp [hp])]
   congr 1
@@ -202,9 +202,9 @@ theorem coreFacts {m : Protocol} {c : Circuit} {bytecode : List UInt64} {shape :
     rfl
   simp only [List.map_cons, List.map_nil, hD0, hD1, hst, List.cons.injEq, and_true]
   refine ⟨rfl, ?_, rfl⟩
-  have hv : values[1]! = rowValue (fun y ↦ if y < 2 ^ (stackShape s'.layout c2).n then ofK (c2At s' c w w₀.1 y) else 0)
+  have hv : values[1]! = rowValue (fun y ↦ if y < 2 ^ (stackShape s'.layout c2) then ofK (c2At s' c w w₀.1 y) else 0)
       (((modelOf s' pw wr.1).point (tailChalsOf wr.1)).take (s'.layout.stacks.getD c2 0)) := by
-    show rowValue (fun y ↦ if y < 2 ^ (stackShape s'.layout c2).n then
+    show rowValue (fun y ↦ if y < 2 ^ (stackShape s'.layout c2) then
       ofK (c2At s' c w ((w₀.1 ++ w₁.1).take 5) y) else 0) _ = _
     rw [hz5]
     rfl

@@ -208,13 +208,12 @@ theorem mleA_map_ofK (t : Array K) (point : List E) : mleA (t.map ofK) point = m
   exact mleA_map_ofK t point
 
 /-- `Spec.LeanPcs.Prover.Committed.claimAt`, the multilinear extension on the words' array (`mleKA`). -/
-def claimAtPar {shape : Spec.LeanPcs.Shape} (committed : Spec.LeanPcs.Prover.Committed shape) (point : Vector E shape.n)
-    :
-    Spec.LeanPcs.PcsClaim shape.n :=
-  ⟨point, mleKA committed.words.toArray point.toList⟩
+def claimAtPar {n : Nat} (committed : Spec.LeanPcs.Prover.Committed n) (point : Vector E n) :
+    LeanPcs.Claim :=
+  ⟨committed.commitment, point.toList, mleKA committed.words.toArray point.toList⟩
 
 @[csimp] theorem claimAt_eq : @Spec.LeanPcs.Prover.Committed.claimAt = @claimAtPar := by
-  funext shape committed point
+  funext n committed point
   simp only [Spec.LeanPcs.Prover.Committed.claimAt, claimAtPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
 
 end Test.Fast

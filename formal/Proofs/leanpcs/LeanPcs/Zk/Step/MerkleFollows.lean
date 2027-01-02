@@ -197,15 +197,15 @@ theorem size_foldPairsA_half {n M : ℕ} (c : E) (t : Array E) (ht : t.size = 2 
 
 /-- **The fold rounds follow the verifier's until it ends**, from any claim on tables of
 `2^n · M` entries: `n` rounds, each with its grind, end at tables of `M` entries. -/
-theorem wf_groundFoldRounds (bits : ℕ) : ∀ (n M : ℕ) (w g : Array E) (claim : E),
+theorem wf_foldRoundsA (bits : ℕ) : ∀ (n M : ℕ) (w g : Array E) (claim : E),
     w.size = 2 ^ n * M → g.size = 2 ^ n * M → ∀ cs : List (ℕ × Word),
     WF (fun (a : Array E × Array E) (b : List E × E) ↦ a.1.size = M ∧ a.2.size = M ∧
         b.1.length = n)
-      (groundFoldRounds bits n w g) (Spec.LeanPcs.foldRounds bits n claim) cs
+      (Spec.LeanPcs.Prover.foldRoundsA bits n w g) (Spec.LeanPcs.foldRounds bits n claim) cs
   | 0, M, w, g, claim, hw, hg, cs => by
-    simp_all [groundFoldRounds, Spec.LeanPcs.foldRounds, WF]
+    simp_all [Spec.LeanPcs.Prover.foldRoundsA, Spec.LeanPcs.foldRounds, WF]
   | n + 1, M, w, g, claim, hw, hg, cs => by
-    unfold groundFoldRounds Spec.LeanPcs.foldRounds
+    unfold Spec.LeanPcs.Prover.foldRoundsA Spec.LeanPcs.foldRounds
     simp only [Script.bind_eq, VerifierProgram.bind_eq]
     refine WF.bind (fun _ _ _ cs₁ ↦ ?_) _ _ _
       (wf_roundPoly _ (length_wire_prodRound (w, g)) claim cs)
@@ -213,9 +213,9 @@ theorem wf_groundFoldRounds (bits : ℕ) : ∀ (n M : ℕ) (w g : Array E) (clai
     refine WF.bind (fun c c' h cs₃ ↦ ?_) _ _ _ (WF.sampleE_sampleChallenge cs₂)
     subst h
     simp only [prodFold]
-    rw [← Script.bind_ret (groundFoldRounds bits n (foldPairsA c w) (foldPairsA c g))]
+    rw [← Script.bind_ret (Spec.LeanPcs.Prover.foldRoundsA bits n (foldPairsA c w) (foldPairsA c g))]
     refine WF.bind (fun a b h cs₄ ↦ ?_) _ _ _
-      (wf_groundFoldRounds bits n M (foldPairsA c w) (foldPairsA c g) _
+      (wf_foldRoundsA bits n M (foldPairsA c w) (foldPairsA c g) _
         (size_foldPairsA_half c w hw) (size_foldPairsA_half c g hg) cs₃)
     obtain ⟨pt, fin⟩ := b
     exact ⟨h.1, h.2.1, by simpa using h.2.2⟩
@@ -256,7 +256,7 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
     unfold Spec.LeanPcs.Prover.levelsA Spec.LeanPcs.whirLevels
     simp only [Script.bind_eq, VerifierProgram.bind_eq]
     refine WF.bind (fun a b h cs₁ ↦ ?_) _ _ _
-      (wf_groundFoldRounds bits level.fold (2 ^ κ) w p sv.claim (by rw [hw, hsplit])
+      (wf_foldRoundsA bits level.fold (2 ^ κ) w p sv.claim (by rw [hw, hsplit])
         (by rw [hp, hsplit]) cs)
     obtain ⟨w', p'⟩ := a
     obtain ⟨αs, claim'⟩ := b
@@ -275,7 +275,7 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
         (WF.follow_of_samplesOnly _ (samplesOnly_sampleQueriesAux _ _ _) cs₃)
       refine WF.bind (fun _ _ _ cs₅ ↦ ?_) _ _ _ (WF.queryS_queryOpenings _ _ cs₄)
       refine WF.require_bind fun _ ↦ ?_
-      simp only [foldRoundsA, Script.bind_assoc, Script.ret_bind]
+      simp only [LeanVM.Prover.foldRoundsA, Script.bind_assoc, Script.ret_bind]
       refine WF.bind (fun _ b _ cs₆ ↦ ?_) _ _ _
         (wf_prodSumcheck κ 1 w' p' _ (by simp [hw']) (by simp [hp']) cs₅)
       exact WF.require_bind fun _ ↦ trivial
@@ -304,17 +304,17 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
 /-- **The honest prover's script follows the verifier's program until the program ends**, on a
 valid shape, for the claims at points of `n` coordinates, whether their values hold of the table
 or not. The matrix committed is the first word of the table. -/
-theorem proveWhir_weakFollows {shape : Shape} (hvalid : shape.Valid) {first : Level}
-    {rest : List Level} (hl : Spec.LeanPcs.ladder shape.n = some (first :: rest))
-    (words : Vector K (2 ^ shape.n)) (point : List E) (_hp : point.length = shape.n) (value : E) :
-    WeakFollows (proveWhir (first :: rest) shape.n words.toArray point)
-      (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point value)
-      [(levelHeight shape.n first.whir, stackWordFast shape.n shape.logInvRate 64 words.toArray)] := by
+theorem proveWhir_weakFollows {n : Nat} (hvalid : ValidSize n) {first : Level}
+    {rest : List Level} (hl : Spec.LeanPcs.ladder n = some (first :: rest))
+    (words : Vector K (2 ^ n)) (point : List E) (_hp : point.length = n) (value : E) :
+    WeakFollows (proveWhir (first :: rest) n words.toArray point)
+      (Spec.LeanPcs.verifyWhir (first :: rest) n point value)
+      [(levelHeight n first.whir, stackWordFast n LeanPcs.logInvRate 64 words.toArray)] := by
   obtain ⟨first', rest', hl', -, -, hok, -⟩ := LeanPcs.Complete.exists_ladder hvalid
   obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj (hl.symm.trans hl'))
   refine WF.weak _ _ _ (R := fun _ _ ↦ True) ?_
   unfold proveWhir Spec.LeanPcs.verifyWhir
-  refine wf_levels _ _ _ _ 0 shape.n _ _ _ hok ?_ ?_ (by simp) _
+  refine wf_levels _ _ _ _ 0 n _ _ _ hok ?_ ?_ (by simp) _
   · unfold basisTableA; split <;> simp
   · simp [stackTableA]
 

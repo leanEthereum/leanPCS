@@ -152,13 +152,13 @@ theorem toOracleComp_realWorld_map (f : ZkCompletenessChoice → ZeroKnowledgeCh
 /-- The real world that counts the refusals, after the opening of the table on a point that
 hides the data: whether an opening is given, the table's opening made and good
 (`Prover.Zk.goodOpening`). -/
-noncomputable def oTail {n : ℕ} (c : Committed ⟨n + 2⟩) (p : Vector E n)
+noncomputable def oTail {n : ℕ} (c : Committed (n + 2)) (p : Vector E n)
     (o : Option Proof) : OracleComp Common.RandomPermutationOracles Bool :=
   match o with
   | none => pure false
   | some proof =>
     simulateQ LeanVM.keccakCallsOverQueryPermutation (Prover.Zk.goodOpening LeanVM.callKeccakF1600
-      ⟨c.commitment, (c.claimAt (Zk.point p)).point.toList, (c.claimAt (Zk.point p)).value⟩ proof) >>= fun good ↦
+      (c.claimAt (Zk.point p)) proof) >>= fun good ↦
     pure (good = some true)
 
 /-- **After an admitted choice, the real world that counts the refusals**: the masks, the

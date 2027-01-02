@@ -221,7 +221,7 @@ theorem verifyBytesWith_cost (bytes proof : List UInt8) :
   · rw [Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.verifierReadsInVcv,
       LeanPcs.verifyWith_eq_withHash, LeanPcs.verifyWithHash]
     exact LeanPcs.Sound.Calls.cost_bind
-      (LeanPcs.Sound.Calls.verifyFoldsWithHash_cost hashCost _ _ _ _)
+      (LeanPcs.Sound.Calls.verifyFoldsWithHash_cost hashCost _ _ rfl _)
       (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0) le_rfl
 
 /-- A frame whose PIOP contract answers nothing is refused. -/
@@ -262,6 +262,11 @@ theorem chainStateWith_natural {m n : Type → Type} [Monad m] [Monad n] [Lawful
     φ (Spec.Transcript.chainStateWith π d) = Spec.Transcript.chainStateWith (fun x ↦ φ (π x)) d := by
   simp only [Spec.Transcript.chainStateWith, HashSig.OverPermutation.map_natural φ hpure hbind,
     chainRateWith_natural φ hpure hbind]
+
+/-- The claim at a point of `n` coordinates has a point of `n` coordinates. -/
+theorem length_claimAt {n : Nat} (c : Spec.LeanPcs.Prover.Committed n) (z : Vector LeanVM.Parameters.E n) :
+    (c.claimAt z).point.length = n := by
+  simp [Spec.LeanPcs.Prover.Committed.claimAt]
 
 end PcsUse
 

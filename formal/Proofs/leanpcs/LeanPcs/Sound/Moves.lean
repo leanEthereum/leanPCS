@@ -108,47 +108,47 @@ theorem moves_verifyWhirG (hB : Sound.grindCap ≤ B) (levels : List Level) (n :
   moves_pcsLevelsG hB _ _ _ _ _ _ hl
 
 /-- **The statement's part.** -/
-theorem moves_rootReads {g : ℕ → Prop} (shape : Shape) :
-    Sound.Moves g True (fun _ ↦ True) (fun _ ↦ False) (rootReads shape) :=
+theorem moves_rootReads {g : ℕ → Prop} (n : Nat) :
+    Sound.Moves g True (fun _ ↦ True) (fun _ ↦ False) (rootReads n) :=
   Sound.Moves.seq' (Sound.Moves.commitP trivial _ _) fun _ _ ↦ Sound.Moves.seq' (Sound.Moves.readN _) fun _ _ ↦
     Sound.Moves.seq' Sound.Moves.readE fun _ _ ↦ Sound.Moves.pure trivial
 
 /-- **The program on levels**, each of which queries and grinds at most `B` bits per fold. -/
-theorem moves_pcsProgramOn (hB : Sound.grindCap ≤ B) (shape : Shape) (levels : List Level)
+theorem moves_pcsProgramOn (hB : Sound.grindCap ≤ B) (n : Nat) (levels : List Level)
     (hl : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) :
-    Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramOn shape levels) :=
-  Sound.Moves.seq' (moves_rootReads shape) fun _ _ ↦
+    Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramOn n levels) :=
+  Sound.Moves.seq' (moves_rootReads n) fun _ _ ↦
     Sound.Moves.seq' (moves_verifyWhirG hB _ _ _ _ hl) fun _ _ ↦ Sound.Moves.ret trivial
 
 end Moves
 
 /-- A shape with no valid levels has none. -/
-theorem ladder_getD_of_not_valid {shape : Shape} (hv : ¬ shape.Valid) :
-    (Spec.LeanPcs.ladder shape.n).getD [] = [] := by
-  cases hl : Spec.LeanPcs.ladder shape.n with
+theorem ladder_getD_of_not_valid {n : Nat} (hv : ¬ ValidSize n) :
+    (Spec.LeanPcs.ladder n).getD [] = [] := by
+  cases hl : Spec.LeanPcs.ladder n with
   | none => rfl
   | some levels => exact absurd (valid_of_ladder hl) hv
 
 /-- The levels of a valid shape each query and grind at most `16` bits per fold. -/
-theorem levels_ok {shape : Shape} {levels : List Level}
-    (hf : LadderFacts shape levels) {B : ℕ} (hB : 16 ≤ B) :
+theorem levels_ok {n : Nat} {levels : List Level}
+    (hf : LadderFacts n levels) {B : ℕ} (hB : 16 ≤ B) :
     ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B := fun l hl ↦ by
   have := hf.level_bounds l hl
   omega
 
 /-- **The program's moves**: every proof of work has at most `B ≥ Whir.queryGrindingBits` bits,
 and a challenge follows it. -/
-theorem moves_pcsProgramI {B : ℕ} (hB : Sound.grindCap ≤ B) (shape : Shape) :
-    Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramI shape) := by
-  by_cases hv : shape.Valid
+theorem moves_pcsProgramI {B : ℕ} (hB : Sound.grindCap ≤ B) (n : Nat) :
+    Sound.Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramI n) := by
+  by_cases hv : ValidSize n
   · obtain ⟨levels, hc, hf⟩ := ladder_facts hv
     rw [← pcsProgramI_eq hc]
-    exact moves_pcsProgramOn hB shape levels (levels_ok hf (by
+    exact moves_pcsProgramOn hB n levels (levels_ok hf (by
       have : 16 ≤ Sound.grindCap := by decide
       omega))
   · unfold pcsProgramI
     rw [ladder_getD_of_not_valid hv]
-    exact moves_pcsProgramOn hB shape [] (by simp)
+    exact moves_pcsProgramOn hB n [] (by simp)
 
 /-! ## Runs of prover moves -/
 
@@ -235,14 +235,14 @@ theorem after_readScalars_bind' {β : Type} (k : List E → VerifierProgram β) 
   subst hn
   exact after_readScalars_bind k xs rest
 
-variable (shape : Shape)
+variable (shape : Nat)
 
 /-- The program of an opening, its statement's part in the open. -/
 theorem pcsProgramOn_eq (levels : List Level) :
     pcsProgramOn shape levels =
       .commit (rootHeight shape) (2 ^ laneBits)
-        ((readScalars shape.n).bind fun point ↦ .read fun value ↦
-          (verifyWhirG levels shape.n point value).bind fun _ ↦ VerifierProgram.ret true) := by
+        ((readScalars shape).bind fun point ↦ .read fun value ↦
+          (verifyWhirG levels shape point value).bind fun _ ↦ VerifierProgram.ret true) := by
   simp only [pcsProgramOn, rootReads, bind_eq, readCommitment, readScalar,
     VerifierProgram.bind, VerifierProgram.bind_assoc]
 
@@ -255,9 +255,9 @@ theorem rootHistory_eq_concat (W₀ : Word) (point : List E) (value : E) :
 
 /-- **Past the root history of a statement, the program is the opening on it.** -/
 theorem after_rootHistory_append (levels : List Level) (W₀ : Word) (point : List E) (value : E)
-    (hpoint : point.length = shape.n) (rest : List Ev) :
+    (hpoint : point.length = shape) (rest : List Ev) :
     (pcsProgramOn shape levels).after (rootHistory shape W₀ point value ++ rest) =
-      ((verifyWhirG levels shape.n point value).bind fun _ ↦
+      ((verifyWhirG levels shape point value).bind fun _ ↦
         VerifierProgram.ret true).after rest := by
   have hl : rootHistory shape W₀ point value ++ rest =
       Ev.commit (rootHeight shape) (2 ^ laneBits) W₀ ::
@@ -271,7 +271,7 @@ theorem after_rootHistory_append (levels : List Level) (W₀ : Word) (point : Li
 /-- **A root history is a run of the program**, for a well-shaped word. -/
 theorem reachable_rootHistory (levels : List Level) (W₀ : Word)
     (hW : WellShaped (2 ^ laneBits) W₀) (point : List E) (value : E)
-    (hpoint : point.length = shape.n) :
+    (hpoint : point.length = shape) :
     (pcsProgramOn shape levels).Reachable (rootHistory shape W₀ point value) := by
   have ha := after_rootHistory_append shape levels W₀ point value hpoint []
   rw [List.append_nil, after_nil] at ha
@@ -299,7 +299,7 @@ theorem grindBits_le_of_reachable_pcs {h : List Ev} (hr : (pcsProgramI shape).Re
 
 /-- **The certificate's bound, as the engine reads it**: with the grind's discount capped at `64`
 bits. -/
-theorem pcsCert_bound_min (hv : shape.Valid) (h : List Ev) :
+theorem pcsCert_bound_min (hv : ValidSize shape) (h : List Ev) :
     (2 : ENNReal)⁻¹ ^ min (grindBits h) 64 * (pcsCert shape hv).ε h ≤ pcsEps := by
   by_cases hr : (pcsProgramI shape).Reachable h
   · rw [min_eq_left (grindBits_le_of_reachable_pcs hr)]
@@ -322,10 +322,10 @@ theorem certD_of_moves {P : VerifierProgram Bool} {G : List Ev → Prop} {εmax 
 
 /-- **Doom holds after the statement**, whatever it is: the root history of a well-shaped word
 and points of `n` coordinates is doomed. -/
-theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
-    (point : List E) (value : E) (hpoint : point.length = shape.n) :
+theorem pcsCert_D_root (hv : ValidSize shape) (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
+    (point : List E) (value : E) (hpoint : point.length = shape) :
     (pcsCert shape hv).D (rootHistory shape W₀ point value) := by
-  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape.n).getD []) W₀ hW point
+  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape).getD []) W₀ hW point
     value hpoint
   refine certD_of_moves (pcsSpecF shape hv) ?_ hr (isMoveEv_rootHistory shape W₀ point value)
   have hD : (pcsSpecF shape hv).D = (pcsSpec0 shape hv).D := mono_D _ _ _ _ _ _
@@ -335,16 +335,16 @@ theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped (2 ^ la
 /-- **A root history is a root of the program**: reachable, a boundary with no grind, and the
 program after it is the opening on the levels of the shape's ladder. -/
 theorem rooted_rootHistory (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
-    (point : List E) (value : E) (hpoint : point.length = shape.n) :
+    (point : List E) (value : E) (hpoint : point.length = shape) :
     (pcsProgramI shape).Reachable (rootHistory shape W₀ point value) ∧
       Compile.Boundary (rootHistory shape W₀ point value) ∧
       grindBits (rootHistory shape W₀ point value) = 0 ∧
       (pcsProgramI shape).after (rootHistory shape W₀ point value) =
-        some ((verifyWhirG ((Spec.LeanPcs.ladder shape.n).getD []) shape.n point
+        some ((verifyWhirG ((Spec.LeanPcs.ladder shape).getD []) shape point
           value).bind fun _ ↦ VerifierProgram.ret true) := by
-  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape.n).getD []) W₀ hW point
+  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape).getD []) W₀ hW point
     value hpoint
-  have ha := after_rootHistory_append shape ((Spec.LeanPcs.ladder shape.n).getD []) W₀ point
+  have ha := after_rootHistory_append shape ((Spec.LeanPcs.ladder shape).getD []) W₀ point
     value hpoint []
   rw [List.append_nil, after_nil] at ha
   refine ⟨hr, ?_, ?_, ha⟩

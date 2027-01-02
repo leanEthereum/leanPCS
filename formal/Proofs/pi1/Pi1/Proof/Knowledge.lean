@@ -139,7 +139,7 @@ theorem knowledgeSoundness (h : IsPi1 m c bytecode shape)
   have hQv : 2 ^ 10 + 1 + roundsCost chainLayout 0 (roundsOf (setupAt c bytecode shape refRoot).layout) ≤ 2 ^ 20 := by
     have := roundsCost_roundsOf _ hsz₀.bytecode hsz₀.rounds
     omega
-  have hs : m.fixedShape.Valid := hshape₀ ▸ hsz₀.valid 2 (by norm_num)
+  have hs : Spec.LeanPcs.ValidSize m.fixedShape := hshape₀ ▸ hsz₀.valid 2 (by norm_num)
   refine knowledgeSoundness_of (reduce_eq h) hv (parts h hcc hsz hF) (listBound _ _)
     (fun j hj st p mm hp ↦ counts_le hF hj st p mm hp) hs hcommit hopen fun Q _ ↦ ?_
   rw [show (parts h hcc hsz hF).rounds = roundsOf (setupAt c bytecode shape refRoot).layout from rfl,

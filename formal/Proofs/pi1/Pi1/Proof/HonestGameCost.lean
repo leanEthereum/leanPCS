@@ -44,16 +44,16 @@ open PcsUse.Honest (CostE costE_bind costE_bind_always costE_lift costE_mono cos
 
 /-- The calls of a commitment and an opening at the shapes of `16` to `32` variables. -/
 theorem costs_le {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) :
-    openCost LeanVM.Prover.grindTries ⟨n⟩ ≤ 19 * 2 ^ 27 ∧ commitCost ⟨n⟩ ≤ 5 * 2 ^ 27 := by
+    openCost LeanVM.Prover.grindTries n ≤ 19 * 2 ^ 27 ∧ commitCost n ≤ 5 * 2 ^ 27 := by
   interval_cases n <;> exact ⟨by decide +kernel, by decide +kernel⟩
 
 /-- **A commitment of a stack of at most `32` variables makes at most `5 · 2^27` calls.** -/
-theorem commit_le {L : Layout} {g : ℕ} (hv : (stackShape L g).Valid) (hg : L.stacks.getD g 0 ≤ 32) :
+theorem commit_le {L : Layout} {g : ℕ} (hv : Spec.LeanPcs.ValidSize (stackShape L g)) (hg : L.stacks.getD g 0 ≤ 32) :
     commitCost (stackShape L g) ≤ 5 * 2 ^ 27 :=
   (costs_le hv.1 hg).2
 
 /-- **An opening of a stack of at most `32` variables makes at most `19 · 2^27` calls.** -/
-theorem open_le {L : Layout} {g : ℕ} (hv : (stackShape L g).Valid) (hg : L.stacks.getD g 0 ≤ 32) :
+theorem open_le {L : Layout} {g : ℕ} (hv : Spec.LeanPcs.ValidSize (stackShape L g)) (hg : L.stacks.getD g 0 ≤ 32) :
     openCost LeanVM.Prover.grindTries (stackShape L g) ≤ 19 * 2 ^ 27 :=
   (costs_le hv.1 hg).1
 
@@ -166,13 +166,13 @@ theorem claimsOf_cost {s : Setup} (hv : VerifierProg s) {iv : Bytes} (hiv : iv.l
 
 /-- A commitment of a stack of the setup. -/
 theorem commit_costE {s : Setup} {shape : Bytes} (hsz : SizesFit s shape) (hg : GameSizes s) {g : ℕ} (h3 : g < 3)
-    (w : Vector K (2 ^ (stackShape s.layout g).n)) (e : IOut) :
+    (w : Vector K (2 ^ (stackShape s.layout g))) (e : IOut) :
     CostE (someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (stackShape s.layout g) w) e) (5 * 2 ^ 27) :=
   costE_someOr (cost_mono (PcsUse.commit_cost' _ w) (commit_le (hsz.valid g h3) (hg.stackVars g h3))) e
 
 /-- An opening of a stack of the setup. -/
 theorem prove_costE {s : Setup} {shape : Bytes} (hsz : SizesFit s shape) (hg : GameSizes s) {g : ℕ} (h3 : g < 3)
-    (cm : Spec.LeanPcs.Prover.Committed (stackShape s.layout g)) (z : Vector E (stackShape s.layout g).n) (e : IOut) :
+    (cm : Spec.LeanPcs.Prover.Committed (stackShape s.layout g)) (z : Vector E (stackShape s.layout g)) (e : IOut) :
     CostE (someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation cm z) e) (19 * 2 ^ 27) :=
   costE_someOr (cost_mono (PcsUse.prove_cost' (hsz.valid g h3) cm z) (open_le (hsz.valid g h3) (hg.stackVars g h3))) e
 

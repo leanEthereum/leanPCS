@@ -241,11 +241,11 @@ theorem game_eq_setupGame (a : Root → Rpm.Comp Attempt) :
 
 /-- **The setup's bound**, its commitment within `Cc` calls and its honest opening within `Co`. -/
 theorem Pr_setupNotExtracted_le (a : Root → Rpm.Comp Attempt) {Q : ℕ} (h : Budget a Q) (hQ : Q < 2 ^ 250)
-    (hs : m.fixedShape.Valid) {Cc Co : ℕ} (hc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ Cc)
+    (hs : Spec.LeanPcs.ValidSize m.fixedShape) {Cc Co : ℕ} (hc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ Cc)
     (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries m.fixedShape ≤ Co) :
     Rpm.Pr (Rpm.run (experimentO m a)) (SetupNotExtracted m) ≤
       Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (Cc + (Q + Co))) +
-        (m.fixedShape.n : ℚ) / 2 ^ 192 := by
+        (m.fixedShape : ℚ) / 2 ^ 192 := by
   unfold experimentO
   rw [PcsUse.openingExperiment_eq]
   refine (PcsUse.Pr_bind_le_prefix _ _ (fun p ↦ ∃ setup, p.1.1 = some setup ∧

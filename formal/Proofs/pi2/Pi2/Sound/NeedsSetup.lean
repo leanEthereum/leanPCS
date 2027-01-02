@@ -49,14 +49,14 @@ theorem not_logBad_nil : ¬ LogBad [] := by
 /-! ## The setups' log -/
 
 /-- π2's setup's shape at a deployment whose circuits have `2^(foldLogN fold)` positions. -/
-def setupShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨foldLogN fold⟩
+def setupShape0 (fold : Fold) : Nat := foldLogN fold
 
 theorem setupShape_eq {fold : Fold} {C : Circuit} (hN : C.logN = foldLogN fold) : C.setupShape = setupShape0 fold := by
   simp only [Circuit.setupShape, stackVars, hN, minLogStack, setupShape0]
   cases fold <;> rfl
 
 /-- An honest commitment's words not extracted, at a shape equal to another. -/
-theorem Pr_commit_cast {s s0 : Spec.LeanPcs.Shape} (h : s = s0) (w : Vector K (2 ^ s.n)) (l : Rpm.Log)
+theorem Pr_commit_cast {s s0 : Nat} (h : s = s0) (w : Vector K (2 ^ s)) (l : Rpm.Log)
     (E : PcsUse.Edges) :
     Pr{let r ← PcsUse.runFrom (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation s w)) E}[
         ∃ c, r.1.map (·.commitment) = some c ∧ LeanPcs.pcsExtractor s c (l ++ r.2) ≠ some w] ≤
@@ -80,13 +80,13 @@ set_option exponentiation.threshold 1024 in
 theorem setupBound_ge (fold : Fold) (Q : ℕ) :
     (Security.LeanPcs.completenessBound (2 ^ 40 + 0) + Security.LeanPcs.extractionBound (2 ^ 40 + (2 ^ 22 + (0 + 2 ^
       31))) +
-        ((setupShape0 fold).n : ℚ) / 2 ^ 192) +
+        ((setupShape0 fold) : ℚ) / 2 ^ 192) +
       ((((2 ^ 41 + Q : ℕ) : ℚ) * ((2 * (2 ^ 41 + Q) : ℕ) : ℚ) / 2 ^ 512 + ((2 ^ 41 + Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
         (((2 ^ 41 + Q : ℕ) : ℚ) * ((3 * (2 ^ 41 + Q) : ℕ) : ℚ) / 2 ^ 320 + ((2 ^ 41 + Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) ≤
       setupBound Q := by
   have hc : Security.LeanPcs.completenessBound (2 ^ 40 + 0) + Security.LeanPcs.extractionBound (2 ^ 40 + (2 ^ 22 + (0 +
     2 ^ 31))) +
-      ((setupShape0 fold).n : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 119 := by
+      ((setupShape0 fold) : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 119 := by
     cases fold <;> norm_num [Security.LeanPcs.completenessBound, Security.LeanPcs.extractionBound, setupShape0,
       foldLogN]
   have hq : (0 : ℚ) ≤ Q := Nat.cast_nonneg _

@@ -393,7 +393,7 @@ theorem setup_fits (hb : bytecode.length = 2 ^ L) (hL : L ≤ 31) {shape : Spec.
   have hrows := rowVars_le (layoutOf c bytecode root).packs
   have hlog := hc.log_le
   rw [layoutOf_packs] at hrows
-  have hvalid : ∀ g < 3, (stackShape (setupOf c bytecode shape root).layout g).Valid := fun g hg ↦ by
+  have hvalid : ∀ g < 3, Spec.LeanPcs.ValidSize (stackShape (setupOf c bytecode shape root).layout g) := fun g hg ↦ by
     rw [setupOf_layout]
     exact ⟨stacks_ge root g hg, hc.stacks_le hb hL root g hg⟩
   refine ⟨_, hnew, ?_, ⟨?_, ?_, ?_, hvalid, hshape⟩, ⟨fun g hg ↦ (hvalid g hg).2⟩, (hvalid f (by decide)).1⟩

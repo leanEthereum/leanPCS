@@ -45,7 +45,7 @@ variable (fs : KeccakState → m KeccakState) (s : Setup) (c : Circuit) (w : Arr
 def c2At (x : List E) : ℕ → K := c2Words s (baseStacks s (c1Words s c w)) (x.getD 0 0) (x.getD 1 0) (x.getD 2 0)
 
 /-- A stack's words as leanPCS's vector. -/
-def stackVector (shape : Spec.LeanPcs.Shape) (W : ℕ → K) : Vector K (2 ^ shape.n) := Vector.ofFn fun x ↦ W x
+def stackVector (shape : Nat) (W : ℕ → K) : Vector K (2 ^ shape) := Vector.ofFn fun x ↦ W x
 
 /-- **The front** (`prove` up to the first draw) gives the commitment of `C1`, the challenges `α, ζ, γ, u, v` and
 the channel after them. The chain runs over `fs`, the commitment over `π`. -/
@@ -86,11 +86,11 @@ def claimsOf (layout : Layout) (iv publicInput stream : Bytes) : m (Option (List
     | .error _ => none
 
 /-- **An opening of a claim** (`open_once`) is the claim's bytes and leanPCS's proof at the point. -/
-def openingWith {shape : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed shape) (point : List E) :
+def openingWith {shape : Nat} (com : Spec.LeanPcs.Prover.Committed shape) (point : List E) :
     m (Option (Bytes × Bytes)) := do
-  let p : Vector E shape.n := Vector.ofFn fun i ↦ point.getD i 0
+  let p : Vector E shape := Vector.ofFn fun i ↦ point.getD i 0
   let some proof ← Spec.LeanPcs.Prover.prove π com p | pure none
-  pure (some (Spec.LeanPcs.claimBytes shape com.commitment (com.claimAt p), proof))
+  pure (some ((com.claimAt p).encode, proof))
 
 end With
 

@@ -51,9 +51,9 @@ theorem allQueries_interp_fwd {α : Type} : ∀ c : FwdComp α, (c.interp fwdAns
   | .query _ k => ⟨trivial, fun r ↦ allQueries_interp_fwd (k r)⟩
 
 /-- **leanPCS's commitment over the model's `π`** is its commitment in `FwdComp`, read in the model. -/
-theorem commit_eq_interp (shape : Spec.LeanPcs.Shape) (words : Vector LeanVM.Parameters.K (2 ^ shape.n)) :
-    Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words =
-      (Spec.LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) shape words).interp fwdAnswer := by
+theorem commit_eq_interp (n : Nat) (words : Vector LeanVM.Parameters.K (2 ^ n)) :
+    Spec.LeanPcs.Prover.commit Rpm.queryPermutation n words =
+      (Spec.LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) n words).interp fwdAnswer := by
   have hpure : ∀ {α : Type} (a : α), (Rpm.Free.interp fwdAnswer (pure a : FwdComp α)) = pure a :=
     fun _ ↦ rfl
   have hbind : ∀ {α β : Type} (x : FwdComp α) (f : α → FwdComp β),

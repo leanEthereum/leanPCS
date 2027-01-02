@@ -20,7 +20,7 @@ statements are the fields of `Security.LeanPcsTheorems`, at the end of the file.
 
 end
 
-namespace Spec.LeanPcs
+namespace LeanPcs
 
 @[expose] public section
 
@@ -40,11 +40,11 @@ point and value. -/
 
 /-- **A claim holds of the words** if the multilinear extension of the words at the point is the
 value, the word of index `t` at the bits of `t`, bit `0` first. -/
-def PcsClaim.Holds {n : Nat} (claim : PcsClaim n) (words : Vector K (2 ^ n)) : Prop :=
-  multilinearEval (words.toList.map ofK) claim.point.toList = claim.value
+def Claim.Holds {n : Nat} (claim : Claim) (words : Vector K (2 ^ n)) : Prop :=
+  multilinearEval (words.toList.map ofK) claim.point = claim.value
 
 end
-end Spec.LeanPcs
+end LeanPcs
 
 @[expose] public section
 namespace Security.LeanPcs
@@ -56,11 +56,11 @@ open LeanVM.Protocol (Digest256)
 open LeanVM.Protocol.Compile
 
 /-- **An adversary's commitment**: the number of variables `n` and a commitment, and its opening
-phase, a computation of the model that outputs a claim on the commitment and a proof. -/
+phase, a computation of the model that outputs a claim and a proof. -/
 structure CommitmentAndOpening where
   n : Nat
   commitment : Commitment
-  opening : Rpm.Comp (PcsClaim n × Proof)
+  opening : Rpm.Comp (Claim × Proof)
 
 /-- **An adversary against extraction**: a computation of the model (coins, `π` and `π⁻¹`) that
 commits, its output the commitment and the opening phase. -/
@@ -72,42 +72,40 @@ def ExtractionAdversary.CallsAtMost (adversary : ExtractionAdversary) (Q : Nat) 
   adversary.QueryCostWithin Rpm.permutationCallCost Q fun output rest ↦
     output.opening.QueryCostAtMost Rpm.permutationCallCost rest
 
-/-- **What the extraction experiment outputs**: the shape, the commitment, the queries asked before
-committing, the claim, the proof and the verdict. -/
+/-- **What the extraction experiment outputs**: the number of variables, the commitment, the queries
+asked before committing, the claim, the proof and the verdict. -/
 structure ExtractionOutcome where
-  shape : Shape
+  n : Nat
   commitment : Commitment
   /-- The queries the adversary asked before it committed, and their answers (`Rpm.Log`). -/
   commitLog : Rpm.Log
-  claim : PcsClaim shape.n
+  claim : Claim
   proof : Proof
   /-- The verifier accepted the opening. -/
   accepted : Bool
 
 /-- **The extraction experiment**: the adversary until it commits, each of its queries recorded
 (`Rpm.recordQuery`) from an empty log; then its opening phase; then the verifier over `π`
-(`Rpm.queryPermutation`) on the opening, at the shape of the adversary's `n`. -/
+(`Rpm.queryPermutation`) on the adversary's claim and proof. -/
 def extractionExperiment (adversary : ExtractionAdversary) :
     Rpm.Comp ExtractionOutcome := do
   let (output, commitLog) ← (adversary.interp Rpm.recordQuery).run []
   let (claim, proof) ← output.opening
-  let shape : Shape := ⟨output.n⟩
-  let accepted := (← LeanPcs.verifyReadWith Rpm.queryPermutation
-    ⟨output.commitment, claim.point.toList, claim.value⟩ proof).isSome
-  return ⟨shape, output.commitment, commitLog, claim, proof, accepted⟩
+  let accepted := (← LeanPcs.verifyReadWith Rpm.queryPermutation claim proof).isSome
+  return ⟨output.n, output.commitment, commitLog, claim, proof, accepted⟩
 
-/-- **A straight-line extractor**: from a shape, a commitment and the queries asked before it was
-output (`Rpm.Log`), the `2^n` committed words, or none. It reads neither the claim nor the proof,
-and neither queries `π` nor runs the adversary again. -/
+/-- **A straight-line extractor**: from a number of variables `n`, a commitment and the queries asked
+before it was output (`Rpm.Log`), the `2^n` committed words, or none. It reads neither the claim nor
+the proof, and neither queries `π` nor runs the adversary again. -/
 abbrev CommitmentExtractor : Type :=
-  (shape : Shape) → Commitment → Rpm.Log → Option (Vector K (2 ^ shape.n))
+  (n : Nat) → Commitment → Rpm.Log → Option (Vector K (2 ^ n))
 
-/-- **The adversary breaks extraction**: the verifier accepts its opening, and the claim does not
-hold of the words the extractor extracts from the commitment and the commit log (no words, `none`,
-is a break). -/
+/-- **The adversary breaks extraction**: the verifier accepts its opening, the claim is on the
+commitment and its point has `n` coordinates, and the claim does not hold of the words the extractor
+extracts from the commitment and the commit log (no words, `none`, is a break). -/
 def BreaksExtraction (extractor : CommitmentExtractor) (outcome : ExtractionOutcome) : Prop :=
-  outcome.accepted ∧ ¬ ∃ words, extractor outcome.shape outcome.commitment outcome.commitLog =
-    some words ∧ outcome.claim.Holds words
+  outcome.accepted ∧ outcome.claim.commitment = outcome.commitment ∧ outcome.claim.point.length = outcome.n ∧
+    ¬ ∃ words, extractor outcome.n outcome.commitment outcome.commitLog = some words ∧ outcome.claim.Holds words
 
 /-- **The extraction bound** for `Q` calls of `π` and `π⁻¹`: `2^-160` for each call of the adversary
 and each of the at most `2^15` of the verifier, and a quadratic term:
@@ -133,27 +131,27 @@ gives no opening. -/
 
 /-! ### The honest prover -/
 
-/-- **The honest opening** of `words` at a shape, over `π`: commit, hand the commitment to
+/-- **The honest opening** of the `2^n` `words`, over `π`: commit, hand the commitment to
 `choosePoint`, open at the point it returns. None if `commit` or `prove` gives none. -/
-def honestOpening (shape : Shape) (words : Vector K (2 ^ shape.n))
-    (choosePoint : Commitment → Rpm.Comp (Vector E shape.n)) :
-    Rpm.Comp (Option (Commitment × PcsClaim shape.n × Proof)) := do
-  match ← Prover.commit Rpm.queryPermutation shape words with
+def honestOpening (n : Nat) (words : Vector K (2 ^ n))
+    (choosePoint : Commitment → Rpm.Comp (Vector E n)) :
+    Rpm.Comp (Option (Claim × Proof)) := do
+  match ← Prover.commit Rpm.queryPermutation n words with
   | none => pure none
   | some committed =>
     let point ← choosePoint committed.commitment
     match ← Prover.prove Rpm.queryPermutation committed point with
     | none => pure none
-    | some proof => pure (some (committed.commitment, committed.claimAt point, proof))
+    | some proof => pure (some (committed.claimAt point, proof))
 
 /-! ### Completeness -/
 
-/-- **A completeness choice**: a shape, the words, and how to choose the point from the
-commitment. -/
+/-- **A completeness choice**: the number of variables, the words, and how to choose the point from
+the commitment. -/
 structure CompletenessChoice where
-  shape : Shape
-  words : Vector K (2 ^ shape.n)
-  choosePoint : Commitment → Rpm.Comp (Vector E shape.n)
+  n : Nat
+  words : Vector K (2 ^ n)
+  choosePoint : Commitment → Rpm.Comp (Vector E n)
 
 /-- A completeness adversary in the random-permutation model: a computation of the model that
 outputs its choice. -/
@@ -167,14 +165,14 @@ def CompletenessAdversary.CallsAtMost (adversary : CompletenessAdversary) (Q : N
 
 /-- **The completeness experiment**: the adversary's choice, then the honest opening
 (`honestOpening`), then the verifier over the same `π` on its proof; false if no proof was made.
-The outcome is whether the shape is valid, and the verdict. -/
+The outcome is whether the size is valid, and the verdict. -/
 def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Bool × Bool) := do
   let choice ← adversary
-  let accepted ← match ← honestOpening choice.shape choice.words choice.choosePoint with
+  let accepted ← match ← honestOpening choice.n choice.words choice.choosePoint with
     | none => pure false
-    | some (commitment, claim, proof) => do
-      pure (← LeanPcs.verifyReadWith Rpm.queryPermutation ⟨commitment, claim.point.toList, claim.value⟩ proof).isSome
-  return (decide choice.shape.Valid, accepted)
+    | some (claim, proof) => do
+      pure (← LeanPcs.verifyReadWith Rpm.queryPermutation claim proof).isSome
+  return (decide (ValidSize choice.n), accepted)
 
 /-- **The completeness bound** for `Q` calls of `π` and `π⁻¹`: `2^-188` for each call of the
 adversary and each of the at most `2^52` of the honest prover and the verifier, which covers a
@@ -185,8 +183,8 @@ def completenessBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 52) / 2 ^ 188 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
 
 /-- **Completeness in the random-permutation model**: an adversary of at most `Q` calls of `π` and
-`π⁻¹` on every path (`CompletenessAdversary.CallsAtMost`, its coins free) chooses a shape, the words
-and, from the commitment, the point; against the lazily sampled permutation, the shape is valid
+`π⁻¹` on every path (`CompletenessAdversary.CallsAtMost`, its coins free) chooses a size, the words
+and, from the commitment, the point; against the lazily sampled permutation, the size is valid
 and yet the honest prover's opening is rejected, or none is made, with probability at most
 `completenessBound Q`. -/
 def Completeness : Prop :=
@@ -209,9 +207,9 @@ def uniformTable (m : Nat) : Rpm.Coins (Vector K (2 ^ m)) :=
   (fun words ↦ Vector.ofFn fun i ↦ words.getD i.val 0) <$> draws (2 ^ m) uniformWord
 
 /-- **The data size admits the zero-knowledge layout**: the table of `2^(n+2)` words has a valid
-shape and at least `2^Zk.minVariables` words. -/
+size and at least `2^Zk.minVariables` words. -/
 def ZkValid (n : Nat) : Prop :=
-  Shape.Valid ⟨n + 2⟩ ∧ Zk.minVariables ≤ n + 2
+  ValidSize (n + 2) ∧ Zk.minVariables ≤ n + 2
 
 instance {n : Nat} : Decidable (ZkValid n) :=
   inferInstanceAs (Decidable (_ ∧ _))
@@ -263,8 +261,7 @@ def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
     match ← Prover.Zk.prove Rpm.queryPermutation committed p with
     | none => return ⟨valid, Zk.hides p, false, claimsData⟩
     | some proof =>
-      let accepted := (← LeanPcs.verifyReadWith Rpm.queryPermutation
-        ⟨committed.commitment, claim.point.toList, claim.value⟩ proof).isSome
+      let accepted := (← LeanPcs.verifyReadWith Rpm.queryPermutation claim proof).isSome
       return ⟨valid, Zk.hides p, accepted, claimsData⟩
 
 /-- **The completeness bound in the zero-knowledge layout** for `Q` calls of `π` and `π⁻¹`:

@@ -33,7 +33,7 @@ fn a_zero_knowledge_opening_claims_the_data() {
     assert!(prove(&data, &p, &mut rng).is_some_and(|(claim, proof)| verify(&claim, &proof)));
 }
 
-fn hex(bytes: &[u8]) -> String {
+fn keccak_hex(bytes: &[u8]) -> String {
     primitives::hash::hash(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -48,7 +48,11 @@ fn digests(n: usize) -> [String; 3] {
     let p = point(n - 2, &mut rng);
     let (claim, proof) = prove(&data, &p, &mut rng).expect("a point that hides");
     assert!(verify(&claim, &proof));
-    [hex(&claim.commitment.root.0), hex(&claim.encode()), hex(&proof)]
+    [
+        keccak_hex(&claim.commitment.root.0),
+        keccak_hex(&claim.encode()),
+        keccak_hex(&proof),
+    ]
 }
 
 /// `(n, [commitment, claim, proof])`.
@@ -105,7 +109,7 @@ fn the_bytes_are_pinned_at_each_size() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "commits to up to 2^28 words"]
 fn the_bytes_are_pinned_at_large_sizes() {
     check(&ZK_LARGE);
 }

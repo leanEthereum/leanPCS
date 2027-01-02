@@ -254,15 +254,15 @@ theorem quotient_claim_slots_of {n m : ℕ} (hn : n = m + 4) {t alpha sigmaT den
 /-! ## The chains' common steps -/
 
 /-- At an instance with `Facts`, `W`'s shape has `logN` variables. -/
-theorem witnessVars (hf : Facts inst) : inst.circuit.witnessShape.n = inst.circuit.logN := by
+theorem witnessVars (hf : Facts inst) : inst.circuit.witnessShape = inst.circuit.logN := by
   show max _ _ = _; unfold minLogStack; have := hf.logN_ge; omega
 
 /-- At an instance with `Facts`, the setup's shape has `logN` variables. -/
-theorem setupVars (hf : Facts inst) : inst.circuit.setupShape.n = inst.circuit.logN := by
+theorem setupVars (hf : Facts inst) : inst.circuit.setupShape = inst.circuit.logN := by
   show max _ _ = _; unfold minLogStack; have := hf.logN_ge; omega
 
 /-- At an instance with `Facts`, `Q`'s shape has `logN + 4` variables. -/
-theorem quotientVars (hf : Facts inst) : (quotientShape inst.circuit).n = inst.circuit.logN + 4 := by
+theorem quotientVars (hf : Facts inst) : (quotientShape inst.circuit) = inst.circuit.logN + 4 := by
   show max _ _ = _; unfold minLogStack; have := hf.logN_ge; omega
 
 /-- **The setup's claim at `t`'s digits is `σ(t)`**, where it holds: its value is the setup's polynomial at `t`. -/

@@ -36,22 +36,6 @@ export _root_.LeanPcs (minVariables maxVariables securityBits initialReduction s
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-! ## The public shape -/
-
-/-- The public shape of a commitment: `2^n` words. -/
-structure Shape where
-  /-- `n`, the number of variables of `f`. -/
-  n : Nat
-  deriving DecidableEq, Repr
-
-/-- `2^(ℓ_0)`, the number of lanes of level `0`. -/
-def Shape.lanes (_ : Shape) : Nat := _root_.LeanPcs.lanes
-
-/-- **A valid shape**: a valid size, `16 ≤ n ≤ 32`. -/
-def Shape.Valid (shape : Shape) : Prop := ValidSize shape.n
-
-instance {shape : Shape} : Decidable shape.Valid := inferInstanceAs (Decidable (ValidSize _))
-
 /-! ## The hash -/
 
 /-- **A root as the two scalars it travels in**: its first three words, then its last two and a
@@ -60,31 +44,6 @@ def rootScalars (root : Digest320) : E × E :=
   (E.ofLimbs (K.ofLane root[0]) (K.ofLane root[1]) (K.ofLane root[2]),
     E.ofLimbs (K.ofLane root[3]) (K.ofLane root[4]) 0)
 
-/-- SHAKE256's state after the last block of `data`: its first bytes are SHAKE256's output. -/
-def shakeStateWith (data : Bytes) : M KeccakState :=
-  shakeAbsorbWith π (data.length / rate) (Vector.replicate 25 0) data
-
-/-- SHAKE256-320's digest of a sponge's state: its first five lanes. -/
-abbrev digest320Of (state : KeccakState) : Digest320 :=
-  #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3, Keccak.lane state 4]
-
-/-- SHAKE256-320 is the digest of SHAKE256's state. -/
-theorem shake256_320With_eq (data : Bytes) :
-    shake256_320With π data = (do let state ← shakeStateWith π data; pure (digest320Of state)) :=
-  rfl
-
-/-! ## The claim and its bytes -/
-
-/-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
-commitment is given separately. -/
-structure PcsClaim (n : Nat) where
-  point : Vector E n
-  value : E
-
-/-- **The bytes of a claim** on `commitment`: upstream's (`Claim.encode`), `66 + 24 n` bytes. -/
-def claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) : Bytes :=
-  (⟨commitment, claim.point.toList, claim.value⟩ : Claim).encode
-
 namespace Prover
 
 open LeanVM.Prover
@@ -92,26 +51,26 @@ open LeanVM.Prover
 /-! ## The levels -/
 
 /-- `k` rounds of the sumcheck on the product of the weight `w` and the folded polynomial `p`, as
-the stock `foldRoundsA`, with a grind of `bits` bits before the challenge of each round; the tables
-left. -/
-def groundFoldRounds (bits : Nat) : Nat → Array E → Array E → Script (Array E × Array E)
+`LeanVM.Prover.foldRoundsA`, with a grind of `bits` bits before the challenge of each round; the
+tables left. -/
+def foldRoundsA (bits : Nat) : Nat → Array E → Array E → Script (Array E × Array E)
   | 0, w, p => return (w, p)
   | k + 1, w, p => do
     Script.sendList (wire none (prodRound (w, p)))
     Script.grindBits bits
     let alpha ← Script.sampleE
     let (w, p) := prodFold (w, p) alpha
-    groundFoldRounds bits k w p
+    foldRoundsA bits k w p
 
 /-- **The WHIR levels** from a level whose weight and folded polynomial are the tables `w` and
 `p`, `mu` the variables before its folds: its fold rounds, with a grind before each fold challenge
-(`groundFoldRounds`); then on the final level the folded polynomial, a grind, the queries and the
+(`foldRoundsA`); then on the final level the folded polynomial, a grind, the queries and the
 tail sumcheck; on another the next level's commitment to the folded polynomial, the out-of-domain
 point and value, a grind, the queries and `λ`, the openings, and the claims glued into the weight. -/
 def levelsA : Nat → List Level → Array E → Array E → Script Unit
   | _, [], _, _ => return ()
   | mu, ⟨level, foldGrindingBits⟩ :: rest, w, p => do
-    let (w, p) ← groundFoldRounds foldGrindingBits level.fold w p
+    let (w, p) ← foldRoundsA foldGrindingBits level.fold w p
     let mu := mu - level.fold
     let depth := mu + level.logInvRate
     match rest with
@@ -120,7 +79,7 @@ def levelsA : Nat → List Level → Array E → Array E → Script Unit
       Script.grindBits LeanVM.Parameters.Whir.queryGrindingBits
       let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
-      (foldRoundsA mu w p).bind fun _ ↦ .ret ()
+      (LeanVM.Prover.foldRoundsA mu w p).bind fun _ ↦ .ret ()
     | ⟨next, _⟩ :: _ => do
       Script.commitS (levelWordFast (mu - next.fold) next.fold next.logInvRate p)
       let z ← Script.sampleN mu
@@ -228,37 +187,36 @@ def runFrom {A B : Type} :
 /-! ## `commit` and `prove` -/
 
 /-- **The honest prover's state** from `commit` to `prove` on `2^n` words. -/
-structure Committed (shape : Shape) where
-  words : Vector K (2 ^ shape.n)
+structure Committed (n : Nat) where
+  words : Vector K (2 ^ n)
   commitment : Commitment
   tree : Tree
 
-/-- **The claim at `point`** on the committed words: the value of their multilinear extension. -/
-def Committed.claimAt {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) :
-    PcsClaim shape.n :=
-  ⟨point, multilinearEval (committed.words.toList.map ofK) point.toList⟩
+/-- **The claim at `point`** on the commitment: the value of the multilinear extension of the words. -/
+def Committed.claimAt {n : Nat} (committed : Committed n) (point : Vector E n) : Claim :=
+  ⟨committed.commitment, point.toList, multilinearEval (committed.words.toList.map ofK) point.toList⟩
 
 /-- **The honest commitment** over `π` to the words. It builds the tree of the level-`0` word
-of the words (`stackWordFast`), and the commitment is its root. It is none if the shape has no
+of the words (`stackWordFast`), and the commitment is its root. It is none if the size has no
 levels. -/
-def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Committed shape)) := do
-  let some (first :: _) := ladder shape.n | pure none
-  let tree ← buildTreeM π (levelHeight shape.n first.whir)
-    (stackWordFast shape.n LeanPcs.logInvRate shape.lanes words.toArray)
+def commit (n : Nat) (words : Vector K (2 ^ n)) : M (Option (Committed n)) := do
+  let some (first :: _) := ladder n | pure none
+  let tree ← buildTreeM π (levelHeight n first.whir)
+    (stackWordFast n LeanPcs.logInvRate LeanPcs.lanes words.toArray)
   return some ⟨words, ⟨tree.root⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with at most
 `LeanVM.Prover.grindTries` nonce candidates per grind. It runs the prover's program (`proveWhir`)
 beside the verifier's program (`verifyWhir`), from `claimSeedWith`, the tree of level `0` as
-commitment `0`. It is none if the shape has no levels or if a grind finds no nonce below
+commitment `0`. It is none if the size has no levels or if a grind finds no nonce below
 `LeanVM.Prover.grindTries`. -/
-def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) :
+def prove {n : Nat} (committed : Committed n) (point : Vector E n) :
     M (Option Proof) := do
-  let some levels := ladder shape.n | pure none
+  let some levels := ladder n | pure none
   let claim := committed.claimAt point
-  let seed ← claimSeedWith π ⟨committed.commitment, point.toList, claim.value⟩
-  let verifier := verifyWhir levels shape.n point.toList claim.value
-  let prover := proveWhir levels shape.n committed.words.toArray point.toList
+  let seed ← claimSeedWith π claim
+  let verifier := verifyWhir levels n point.toList claim.value
+  let prover := proveWhir levels n committed.words.toArray point.toList
   Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [committed.tree]
 
 end Prover
@@ -326,11 +284,11 @@ def Prover.Zk.firstFolds (claim : Claim) (proof : Proof) : M (Option (List E)) :
 
 /-- **The honest commitment to data in the zero-knowledge layout**, over `π`, with the prover's coins `masks`, a table
 of uniform words: the commitment to the table of the data and the masks (`Zk.table`). It is none if the table has
-fewer than `2^Zk.minVariables` words or if the shape has no levels. -/
+fewer than `2^Zk.minVariables` words or if the size has no levels. -/
 def Prover.Zk.commit {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
-    M (Option (Committed ⟨n + 2⟩)) := do
+    M (Option (Committed (n + 2))) := do
   if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-  Spec.LeanPcs.Prover.commit π ⟨n + 2⟩ (Spec.LeanPcs.Zk.table data masks)
+  Spec.LeanPcs.Prover.commit π (n + 2) (Spec.LeanPcs.Zk.table data masks)
 
 /-- **Whether an opening proof of `claim` is good**, over `π`: none if the verifier rejects it (`verifyReadWith`) or if
 `Zk.firstFolds` gives none, else whether no fold challenge of level `0` lies in `K`. -/
@@ -342,12 +300,12 @@ def Prover.Zk.goodOpening (claim : Claim) (proof : Proof) : M (Option Bool) := d
 /-- **The honest opening of data in the zero-knowledge layout**, over `π`, at the point `p` of the data: the opening
 of the table at `Zk.point p` (`prove`). It is none if `p` does not hide the data (`Zk.hides`), if `prove` gives none,
 or if the opening is not good (`Zk.goodOpening`). -/
-def Prover.Zk.prove {n : Nat} (committed : Committed ⟨n + 2⟩) (p : Vector E n) : M (Option Proof) := do
+def Prover.Zk.prove {n : Nat} (committed : Committed (n + 2)) (p : Vector E n) : M (Option Proof) := do
   if !Spec.LeanPcs.Zk.hides p then return none
   let point := Spec.LeanPcs.Zk.point p
   let some proof ← Spec.LeanPcs.Prover.prove π committed point | pure none
   let claim := committed.claimAt point
-  let good ← Zk.goodOpening π ⟨committed.commitment, point.toList, claim.value⟩ proof
+  let good ← Zk.goodOpening π claim proof
   return if good = some true then some proof else none
 
 end Spec.LeanPcs

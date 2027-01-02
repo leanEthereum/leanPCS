@@ -86,26 +86,25 @@ variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakS
 
 /-- **`Prover.proveH` with the opening stopped**: the prover's program and the verifier's program
 end at the first fold challenge of level `0` in `K`. -/
-def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
+def proveStopH {n : Nat} (committed : Committed n) (point : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
-  let some levels := Spec.LeanPcs.ladder shape.n | pure none
+  let some levels := Spec.LeanPcs.ladder n | pure none
   let claim := committed.claimAt point
-  let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
-  let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
-  let prover := proveWhir levels shape.n committed.words.toArray point.toList
+  let seed ← Spec.LeanPcs.claimSeedWith π claim
+  let verifier := Spec.LeanPcs.verifyWhir levels n point.toList claim.value
+  let prover := proveWhir levels n committed.words.toArray point.toList
   runFromH H π fuel (stopInK 0 LeanVM.Parameters.Whir.initialFold verifier)
     (some (stopScript 0 LeanVM.Parameters.Whir.initialFold prover)) ⟨seed, [], none⟩
     [committed.tree]
 
 /-- **`Prover.Zk.proveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
-def zkProveStopH {n : Nat} (committed : Committed ⟨n + 2⟩) (p : Vector E n)
+def zkProveStopH {n : Nat} (committed : Committed (n + 2)) (p : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
   if !Spec.LeanPcs.Zk.hides p then return none
   let point := Spec.LeanPcs.Zk.point p
   let some proof ← proveStopH H π committed point fuel | pure none
-  let some folds ← verifyFoldsH H π ⟨n + 2⟩ committed.commitment
-    (committed.claimAt point) proof | pure none
+  let some folds ← verifyFoldsH H π (n + 2) (committed.claimAt point) proof | pure none
   return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 /-- **The real world with the stopped opening**, its tree hash and permutation given, as
@@ -164,7 +163,7 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 /-- A monad morphism commutes with the stopped opening. -/
-theorem proveStopH_natural {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
+theorem proveStopH_natural {n : Nat} (committed : Committed n) (point : Vector E n)
     (fuel : Nat) :
     φ (proveStopH H π committed point fuel) =
       proveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed point fuel := by
@@ -175,7 +174,7 @@ theorem proveStopH_natural {shape : Shape} (committed : Committed shape) (point 
   · exact hpure _
 
 /-- A monad morphism commutes with the stopped opening in the layout. -/
-theorem zkProveStopH_natural {n' : Nat} (committed : Committed ⟨n' + 2⟩)
+theorem zkProveStopH_natural {n' : Nat} (committed : Committed (n' + 2))
     (p : Vector E n') (fuel : Nat) :
     φ (zkProveStopH H π committed p fuel) =
       zkProveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by
@@ -311,7 +310,7 @@ structure HonestCalls : Prop where
     (masks : Vector K (2 ^ (n + 2))),
     Common.QueryCostAtMost (Prover.Zk.commitH callH data masks) zCost (2 ^ 81)
   prove : ∀ (n : Nat), ZkValid n →
-    ∀ (committed : Prover.Committed ⟨n + 2⟩) (p : Vector E n),
+    ∀ (committed : Prover.Committed (n + 2)) (p : Vector E n),
     Common.QueryCostAtMost (zkProveStopH callH callPi committed p grindTries) zCost (2 ^ 81)
 
 /-! ## Costs through the pieces -/

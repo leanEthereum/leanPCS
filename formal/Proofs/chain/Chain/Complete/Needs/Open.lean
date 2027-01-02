@@ -165,7 +165,7 @@ abbrev GW (x : B1) : Type := QCom T x.1 × (Unit × Chan) × Reduced × SCom T x
 
 /-- The run between `W`'s commitment and its point. -/
 def midW (x : B1) (wc : Spec.LeanPcs.Commitment) :
-    ExceptT NOut Rpm.Comp (GW T x × Vector E (instOf T x.1).circuit.witnessShape.n) := do
+    ExceptT NOut Rpm.Comp (GW T x × Vector E (instOf T x.1).circuit.witnessShape) := do
   let r1 ← someOr ((midWQ Rpm.queryPermutation wc).run (chan0 x.2 (readsOf T x.1))).run (stopB T x.1 .commit)
   let qCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf T x.1).circuit)
     (qWordsOf (instOf T x.1) (wOf T x.1) r1.1.1 r1.1.2)) (stopB T x.1 .commit)
@@ -179,7 +179,7 @@ def midW (x : B1) (wc : Spec.LeanPcs.Commitment) :
   pure ((qCom, r2, reduced, sCom), Membership.toPoint _ reduced.witness.1)
 
 /-- The run after `W`'s opening. -/
-def restW (x : B1) (_ : WCom T x.1) (p : GW T x × Vector E (instOf T x.1).circuit.witnessShape.n) (pw : Bytes) :
+def restW (x : B1) (_ : WCom T x.1) (p : GW T x × Vector E (instOf T x.1).circuit.witnessShape) (pw : Bytes) :
     ExceptT NOut Rpm.Comp NOut :=
   kPS T x.1 p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 pw
 
@@ -187,7 +187,7 @@ def restW (x : B1) (_ : WCom T x.1) (p : GW T x × Vector E (instOf T x.1).circu
 theorem expN_eq_W (pre : ExceptT NOut Rpm.Comp B0) :
     expN T pre = openingGame (Γ := GW T) (fun x ↦ (instOf T x.1).circuit.witnessShape)
       (preW T pre)
-      (fun x ↦ stackOf (instOf T x.1).circuit.witnessShape.n (wWordsOf (instOf T x.1).circuit (wOf T x.1)))
+      (fun x ↦ stackOf (instOf T x.1).circuit.witnessShape (wWordsOf (instOf T x.1).circuit (wOf T x.1)))
       (midW T) (fun x ↦ stopB T x.1 .commit) (fun x _ ↦ stopB T x.1 .wProve) (restW T) := by
   unfold expN openingGame preW
   simp only [bind_assoc, pure_bind]
@@ -202,7 +202,7 @@ theorem alwaysE_midW (x : B1) (c : Spec.LeanPcs.Commitment) :
   unfold midW
   other_stops
 
-theorem always_restW (x : B1) (c : WCom T x.1) (p : GW T x × Vector E (instOf T x.1).circuit.witnessShape.n)
+theorem always_restW (x : B1) (c : WCom T x.1) (p : GW T x × Vector E (instOf T x.1).circuit.witnessShape)
     (o : Bytes) : Always (restW T x c p o).run fun r ↦ ¬ (mergeE r).stop = some .wProve := by
   unfold restW kPS
   refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
@@ -248,7 +248,7 @@ theorem pr_wProve_le (hd : Deployed T) (pre : ExceptT NOut Rpm.Comp B0) (Q : ℕ
     simp only [midWCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax]
     omega
   have key := openingGame_le (Γ := GW T) (fun x ↦ (instOf T x.1).circuit.witnessShape) (preW T pre)
-    (fun x ↦ stackOf (instOf T x.1).circuit.witnessShape.n (wWordsOf (instOf T x.1).circuit (wOf T x.1)))
+    (fun x ↦ stackOf (instOf T x.1).circuit.witnessShape (wWordsOf (instOf T x.1).circuit (wOf T x.1)))
     (midW T) (fun x ↦ stopB T x.1 .commit) (fun x _ ↦ stopB T x.1 .wProve) (restW T)
     (fun o ↦ o.stop = some .wProve) PreW (fun x _ ↦ (pi2Shapes_valid (hd.facts x.1.setup)).1)
     (alwaysE_preW T hpre.stop ⟨by decide, by decide, by decide⟩) (alwaysOk_preW T hpre.ok)
@@ -274,7 +274,7 @@ def preS (pre : ExceptT NOut Rpm.Comp B0) :
     ExceptT NOut Rpm.Comp (SPre T) := do
   let x ← preW T pre
   let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf T x.1).circuit.witnessShape
-    (stackOf (instOf T x.1).circuit.witnessShape.n (wWordsOf (instOf T x.1).circuit (wOf T x.1))))
+    (stackOf (instOf T x.1).circuit.witnessShape (wWordsOf (instOf T x.1).circuit (wOf T x.1))))
     (stopB T x.1 .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 x.2 (readsOf T x.1))).run
     (stopB T x.1 .commit)
@@ -289,13 +289,13 @@ def preS (pre : ExceptT NOut Rpm.Comp B0) :
 
 /-- The run between the setup's commitment and its point. It covers `W`'s opening. -/
 def midS (y : SPre T) (_ : Spec.LeanPcs.Commitment) :
-    ExceptT NOut Rpm.Comp (Bytes × Vector E (instOf T y.1).circuit.setupShape.n) := do
+    ExceptT NOut Rpm.Comp (Bytes × Vector E (instOf T y.1).circuit.setupShape) := do
   let pw ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation y.2.1 (Membership.toPoint _ y.2.2.2.2.witness.1))
     (stopB T y.1 .wProve)
   pure (pw, Membership.toPoint _ y.2.2.2.2.setup.1)
 
 /-- The run after the setup's opening. -/
-def restS (y : SPre T) (_ : SCom T y.1) (p : Bytes × Vector E (instOf T y.1).circuit.setupShape.n) (ps : Bytes) :
+def restS (y : SPre T) (_ : SCom T y.1) (p : Bytes × Vector E (instOf T y.1).circuit.setupShape) (ps : Bytes) :
     ExceptT NOut Rpm.Comp NOut :=
   kPQ T y.1 y.2.2.1 y.2.2.2.1 y.2.2.2.2 p.1 ps
 
@@ -324,7 +324,7 @@ theorem alwaysE_midS (y : SPre T) (c : Spec.LeanPcs.Commitment) :
   unfold midS
   other_stops
 
-theorem always_restS (y : SPre T) (c : SCom T y.1) (p : Bytes × Vector E (instOf T y.1).circuit.setupShape.n)
+theorem always_restS (y : SPre T) (c : SCom T y.1) (p : Bytes × Vector E (instOf T y.1).circuit.setupShape)
     (o : Bytes) : Always (restS T y c p o).run fun r ↦ ¬ (mergeE r).stop = some .sProve := by
   unfold restS kPQ
   refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
@@ -402,7 +402,7 @@ def preQ (pre : ExceptT NOut Rpm.Comp B0) :
     ExceptT NOut Rpm.Comp (QPre T) := do
   let x ← preW T pre
   let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf T x.1).circuit.witnessShape
-    (stackOf (instOf T x.1).circuit.witnessShape.n (wWordsOf (instOf T x.1).circuit (wOf T x.1))))
+    (stackOf (instOf T x.1).circuit.witnessShape (wWordsOf (instOf T x.1).circuit (wOf T x.1))))
     (stopB T x.1 .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 x.2 (readsOf T x.1))).run
     (stopB T x.1 .commit)
@@ -414,7 +414,7 @@ abbrev GQ (_ : QPre T) : Type := (Unit × Chan) × Reduced × Bytes × Bytes
 /-- The run between `Q`'s commitment and its point. It covers `t` and the fold, the verifier, the setup's
 commitment, and `W`'s and the setup's openings. -/
 def midQ (y : QPre T) (qc : Spec.LeanPcs.Commitment) :
-    ExceptT NOut Rpm.Comp (GQ T y × Vector E (quotientShape (instOf T y.1).circuit).n) := do
+    ExceptT NOut Rpm.Comp (GQ T y × Vector E (quotientShape (instOf T y.1).circuit)) := do
   let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf T y.1) (wOf T y.1) y.1.claim.bytes (readsOf T y.1)
     y.2.2.1.1 y.2.2.1.2 qc).run y.2.2.2).run (stopB T y.1 .commit)
   let reduced ← someOr ((instOf T y.1).verifyWith Rpm.queryPermutation y.1.claim.bytes r2.2.data)
@@ -428,7 +428,7 @@ def midQ (y : QPre T) (qc : Spec.LeanPcs.Commitment) :
   pure ((r2, reduced, pw, ps), Membership.toPoint _ reduced.quotient.1)
 
 /-- The run after `Q`'s opening. -/
-def restQ (y : QPre T) (_ : QCom T y.1) (p : GQ T y × Vector E (quotientShape (instOf T y.1).circuit).n) (pq : Bytes) :
+def restQ (y : QPre T) (_ : QCom T y.1) (p : GQ T y × Vector E (quotientShape (instOf T y.1).circuit)) (pq : Bytes) :
     ExceptT NOut Rpm.Comp NOut :=
   kF T y.1 p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 pq
 
@@ -470,7 +470,7 @@ theorem alwaysE_midQ (y : QPre T) (c : Spec.LeanPcs.Commitment) :
   unfold midQ
   other_stops
 
-theorem always_restQ (y : QPre T) (c : QCom T y.1) (p : GQ T y × Vector E (quotientShape (instOf T y.1).circuit).n)
+theorem always_restQ (y : QPre T) (c : QCom T y.1) (p : GQ T y × Vector E (quotientShape (instOf T y.1).circuit))
     (o : Bytes) : Always (restQ T y c p o).run fun r ↦ ¬ (mergeE r).stop = some .qProve := by
   unfold restQ kF
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h

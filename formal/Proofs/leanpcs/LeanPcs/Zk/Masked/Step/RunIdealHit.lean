@@ -69,7 +69,6 @@ theorem plantMove_cost {choice : EnvChoice L}
     simp only [zkHeight, zkLevels, hl, Option.getD_some, List.head?_cons, Option.map_some]
     exact levelHeight_first hvalid.zk hl
   obtain ⟨⟨-, h2⟩, -⟩ := hvalid.zk
-  dsimp only at h2
   unfold Spec.LeanPcs.maxVariables at h2
   have hn : choice.n + 2 ≤ 32 := h2
   have hr : logInvRate = 1 := rfl
@@ -94,7 +93,7 @@ theorem announceMove_cost {choice : EnvChoice L}
   split_ifs
   · refine cost_bind (a := 8) (b := 0) ?_ (fun _ ↦ cost_pure _ 0) (by unfold openCost; norm_num)
     unfold openStep
-    exact (Calls.claimSeedWith_cost hashCost_callCost _ _ _).mono (Calls.claimSeed_le hvalid.zk.1)
+    exact (Calls.claimSeedWith_cost hashCost_callCost _ Vector.length_toList).mono (Calls.claimSeed_le hvalid.zk.1)
   · exact cost_pure _ _
 
 /-! ## The histories before the announcement -/

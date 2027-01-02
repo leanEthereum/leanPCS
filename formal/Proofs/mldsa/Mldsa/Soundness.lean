@@ -40,6 +40,14 @@ collision resistance at the fixed Keccak-f[1600], which no theorem bounds.
 
 @[expose] public section
 
+namespace Security.Mldsa
+
+/-- **`deployedIndexCheck` decides `IndexIsDeployed`** (`Security.MldsaIndex`). -/
+theorem deployedIndexCheck_iff : deployedIndexCheck () = true ↔ IndexIsDeployed :=
+  decide_eq_true_iff
+
+end Security.Mldsa
+
 namespace Mldsa.Soundness
 
 open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link Mldsa.Run

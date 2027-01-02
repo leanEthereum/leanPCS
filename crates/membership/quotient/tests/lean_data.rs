@@ -138,11 +138,7 @@ fn lean_files() -> Vec<(PathBuf, String)> {
         lanes(&t_lane_shapes(m))
     )
     .unwrap();
-    l.push_str(
-        "end Spec.Membership.Data\n\nnamespace Spec.Membership\n\n/-- The Lean's `W` layout is the deployed one. -/\n\
-         theorem wLayout_eq : wLayout = Data.wLayout := by decide\n\n/-- The Lean's `T` layout is the deployed one. \
-         -/\ntheorem tLayout_eq : tLayout = Data.tLayout := by decide\n\nend Spec.Membership\n\nend\n",
-    );
+    l.push_str("end Spec.Membership.Data\n\nend\n");
 
     let dir = data_dir();
     vec![

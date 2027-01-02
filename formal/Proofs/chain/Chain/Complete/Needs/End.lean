@@ -137,7 +137,7 @@ theorem costN (hd : Deployed T) (pre : ExceptT NOut Rpm.Comp B0) (Q : ℕ) (hpre
 /-- The run before π2's prover at `pre0` has the facts the bounds take, given π1's honest prover's facts, a valid
 first shape and `Deployed`. -/
 theorem preFacts_pre0 {d : Deployment} (hm : Pi1Honest d)
-    (hv : T.shape.Valid) (hd : Deployed T) (base : StockProver)
+    (hv : Spec.LeanPcs.ValidSize T.shape) (hd : Deployed T) (base : StockProver)
     (a : Setup → Rpm.Comp (Input × Execution)) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) :
     PreFacts T (pre0 d T base a) Q where
   stop := alwaysE_pre0_stop d T base a

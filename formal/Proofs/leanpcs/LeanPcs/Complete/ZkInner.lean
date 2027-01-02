@@ -61,23 +61,23 @@ private theorem pr_lazy_pure_zero {α : Type} (a : α) (E : Common.PermutationEd
 /-- **A commitment of the zero-knowledge layout holds the table of its masks**, and is the
 commitment to it, on a valid shape, for every permutation in `Id`. -/
 theorem zkCommit_table (π : KeccakState → Id KeccakState) {n : ℕ}
-    (hs : Shape.Valid ⟨n + 2⟩) (data : Vector K (2 ^ n))
-    (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2⟩)
+    (hs : ValidSize (n + 2)) (data : Vector K (2 ^ n))
+    (masks : Vector K (2 ^ (n + 2))) (c : Committed (n + 2))
     (h : Prover.Zk.commit (M := Id) π data masks = some c) :
-    ∃ m, Prover.commit (M := Id) π ⟨n + 2⟩ (Zk.table data m) = some c ∧
+    ∃ m, Prover.commit (M := Id) π (n + 2) (Zk.table data m) = some c ∧
       c.words = Zk.table data m := by
   have hc := zkCommit_some π data masks c h
   obtain ⟨first, rest, hl, -⟩ := exists_ladder hs
   refine ⟨masks, hc, ?_⟩
   have hc' := hc
-  rw [commit_eq (shape := ⟨n + 2⟩) π hl] at hc'
+  rw [commit_eq (n := n + 2) π hl] at hc'
   obtain rfl := Option.some.inj hc'
   rfl
 
 /-- **The claim on a table at `Zk.point p` is the value of the data at `p`**, for data of at
 least `2^5` words. -/
 theorem claimAt_table {n : ℕ} (hn : 5 ≤ n) (data : Vector K (2 ^ n))
-    (m : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2⟩)
+    (m : Vector K (2 ^ (n + 2))) (c : Committed (n + 2))
     (hw : c.words = Zk.table data m) (p : Vector E n) :
     (c.claimAt (Zk.point p)).value = multilinearEval (data.toList.map ofK) p.toList := by
   change multilinearEval (c.words.toList.map ofK) (Zk.point p).toList = _
@@ -88,8 +88,8 @@ theorem claimAt_table {n : ℕ} (hn : 5 ≤ n) (data : Vector K (2 ^ n))
 
 section Cases
 
-variable {n : ℕ} (hs : Shape.Valid ⟨n + 2⟩) (data : Vector K (2 ^ n))
-  (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2⟩) (p : Vector E n)
+variable {n : ℕ} (hs : ValidSize (n + 2)) (data : Vector K (2 ^ n))
+  (masks : Vector K (2 ^ (n + 2))) (c : Committed (n + 2)) (p : Vector E n)
   (r : Option Proof × Hints) (E : Common.PermutationEdges KeccakState)
 
 include hs in
@@ -100,9 +100,9 @@ theorem zk_honest_false (hr : r.1 = none)
       Prover.Zk.commit (M := Id) (gOf E5) data masks = some c ∧
         proveLog (M := Id) (gOf E5) c (Zk.point p) grindTries = r) :
     Pr{let z ← (simulateQ Common.lazyRandomPermutationOracles
-        ((fun v ↦ ((⟨n + 2⟩ : Shape), v)) <$>
-          honestM ⟨⟨n + 2⟩, c.words, Zk.point p, r.2⟩)).run' E}[
-      z.1.Valid ∧ z.2 = false] = 1 := by
+        ((fun v ↦ (n + 2, v)) <$>
+          honestM ⟨n + 2, c.words, Zk.point p, r.2⟩)).run' E}[
+      ValidSize z.1 ∧ z.2 = false] = 1 := by
   rw [pr_lazy_map]
   refine prEvent_eq_one_of_forall_mem_support _ _ fun b hb ↦ ?_
   simp only [StateT.run'_eq, support_map, Set.mem_image] at hb
@@ -138,8 +138,7 @@ theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
   -- In `Id` at a function of later edges, the verifier makes its fold challenges on the table.
   have hfolds : ∀ E6 : Common.PermutationEdges KeccakState, Ext r5.2 E6 →
       ∃ m folds, c.words = Zk.table data m ∧
-        verifyFoldsWith (M := Id) (gOf E6) ⟨n + 2⟩ c.commitment
-          (c.claimAt (Zk.point p)) proof = some folds := by
+        verifyFoldsWith (M := Id) (gOf E6) (n + 2) (c.claimAt (Zk.point p)) proof = some folds := by
     intro E6 h6
     obtain ⟨hc, hp⟩ := key E6 (hext5.trans h6)
     obtain ⟨m, hcm, hw⟩ := zkCommit_table (gOf E6) hs data masks c hc
@@ -152,7 +151,7 @@ theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
       hprove
     exact ⟨m, folds, hw, hf⟩
   have hv := lazy_evalK _ (gOf r5.2) E r5 hr5 (gOf_agrees r5.2)
-  rw [evalK_goodOpening, goodOpening_id (gOf r5.2) (n := n + 2) c.commitment (c.claimAt (Zk.point p)) proof] at hv
+  rw [evalK_goodOpening, goodOpening_id (gOf r5.2) (c.claimAt (Zk.point p)) proof Vector.length_toList] at hv
   obtain ⟨-, folds, -, hf⟩ := hfolds r5.2 (Ext.refl _)
   rw [hf, Option.map_some] at hv
   rw [← hv]
@@ -172,10 +171,8 @@ theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
     obtain ⟨m, folds', hw, hf'⟩ := hfolds z.2 h6
     have hz1 := lazy_evalK _ (gOf z.2) r5.2 z hz (gOf_agrees z.2)
     rw [evalK_verifyWith] at hz1
-    have hacc : Spec.LeanPcs.verifyWith (M := Id) (gOf z.2) ⟨n + 2⟩ c.commitment
-        (c.claimAt (Zk.point p)) proof = true := by
-      change (verifyFoldsWith (M := Id) (gOf z.2) ⟨n + 2⟩ c.commitment
-        (c.claimAt (Zk.point p)) proof).isSome = true
+    have hacc : Spec.LeanPcs.verifyWith (M := Id) (gOf z.2) (n + 2) (c.claimAt (Zk.point p)) proof = true := by
+      change (verifyFoldsWith (M := Id) (gOf z.2) (n + 2) (c.claimAt (Zk.point p)) proof).isSome = true
       rw [hf']
       rfl
     rw [← hz1, hacc, decide_eq_true (claimAt_table hn data m c hw p)]
@@ -197,7 +194,7 @@ theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
       Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (zkInnerR choice)).run' E1}[
         y.1 = true ∧ y.2 = true] +
       Pr{let z ← (simulateQ Common.lazyRandomPermutationOracles (zkInnerC choice)).run' E1}[
-        z.1.Valid ∧ z.2 = false] := by
+        ValidSize z.1 ∧ z.2 = false] := by
   have hn : 5 ≤ choice.n := by
     have h := hV.2
     unfold Spec.LeanPcs.Zk.minVariables at h

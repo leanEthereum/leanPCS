@@ -139,8 +139,8 @@ theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
   exact shakeRun_top hp hq
 
 /-- **An honest commitment, recorded**: its record holds its root. -/
-theorem always_recorded_commit (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)) fun p ↦
+theorem always_recorded_commit (n : Nat) (words : Vector K (2 ^ n)) :
+    Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation n words)) fun p ↦
       ∀ cm, p.1 = some cm → CommitKnown cm.commitment (commitQueries p.2) := by
   unfold Spec.LeanPcs.Prover.commit
   split
@@ -155,12 +155,12 @@ theorem always_recorded_commit (shape : Spec.LeanPcs.Shape) (words : Vector K (2
     cases hcm
 
 /-- **An honest commitment in the model, recorded**: its log holds its root. -/
-theorem always_honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (Security.Frame.honestCommitment shape words) fun p ↦
+theorem always_honestCommitment (n : Nat) (words : Vector K (2 ^ n)) :
+    Always (Security.Frame.honestCommitment n words) fun p ↦
       ∀ c, p.1 = some c → CommitKnown c (commitQueries p.2) := by
   unfold Security.Frame.honestCommitment
   rw [recorded_map]
-  refine always_map ((always_recorded_commit shape words).mono fun p hp c hc ↦ ?_)
+  refine always_map ((always_recorded_commit n words).mono fun p hp c hc ↦ ?_)
   obtain ⟨cm, hcm, rfl⟩ := Option.map_eq_some_iff.mp hc
   exact hp cm hcm
 
@@ -197,19 +197,19 @@ theorem shakeAt_of_run {T : LeanVM.PermutationTranscript} (hcap : ¬ CapBad T) (
 
 /-- **The extractor reads the same words from a log as from a prefix holding the commitment's root**, unless the
 log's transcript has a bad step or a fresh answer in `stableBad` (or a changed answer). -/
-theorem pcsExtractor_prefix {shape : Spec.LeanPcs.Shape} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log} {k : ℕ}
+theorem pcsExtractor_prefix {n : Nat} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log} {k : ℕ}
     (hcap : ¬ CapBad (commitQueries log)) (hf : ¬ FreshBad stableBad (commitQueries log))
     (hk : CommitKnown c (commitQueries (log.take k))) :
-    pcsExtractor shape c log = pcsExtractor shape c (log.take k) := by
+    pcsExtractor n c log = pcsExtractor n c (log.take k) := by
   obtain ⟨t, ht, he⟩ := commitQueries_take log k
   rw [he] at hk
   have hcap' := not_capBad_take hcap t
   have hf' := not_freshBad_take hf t
   obtain ⟨z, hz⟩ := shakeAt_of_run hcap' hf' hk
-  have hw := wordUnder_take_eq hf ht shape hz
+  have hw := wordUnder_take_eq hf ht n hz
   unfold pcsExtractor extractOn
-  change extractAt _ _ _ (wordUnder (answersOf (commitQueries log)) shape c.root) =
-    extractAt _ _ _ (wordUnder (answersOf (commitQueries (log.take k))) shape c.root)
+  change extractAt _ _ _ (wordUnder (answersOf (commitQueries log)) n c.root) =
+    extractAt _ _ _ (wordUnder (answersOf (commitQueries (log.take k))) n c.root)
   rw [he, hw]
 
 end PcsUse

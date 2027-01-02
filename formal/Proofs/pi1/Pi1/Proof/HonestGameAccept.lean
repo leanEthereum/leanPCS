@@ -33,8 +33,8 @@ open PcsUse.Honest (someOr mergeE run_someOr_bind)
 /-! ## The parts at a function -/
 
 /-- Commitments to the same words at the same shape have the same commitment. -/
-theorem commit_commitment_congr (g : KeccakState → KeccakState) {sh sh' : Spec.LeanPcs.Shape} (h : sh = sh')
-    (w : Vector K (2 ^ sh.n)) (w' : Vector K (2 ^ sh'.n)) (hw : ∀ x (hx : x < 2 ^ sh.n), w[x] = w'[x]'(h ▸ hx)) :
+theorem commit_commitment_congr (g : KeccakState → KeccakState) {sh sh' : Nat} (h : sh = sh')
+    (w : Vector K (2 ^ sh)) (w' : Vector K (2 ^ sh')) (hw : ∀ x (hx : x < 2 ^ sh), w[x] = w'[x]'(h ▸ hx)) :
     (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g sh w)).map (·.commitment) =
       (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g sh' w')).map (·.commitment) := by
   subst h
@@ -67,39 +67,42 @@ theorem streamWith_commits (g : KeccakState → KeccakState) (s : Setup) (c : Ci
 /-! ## The claims and the openings -/
 
 /-- **A claim's bytes are its opening's first bytes**, at a point of the stack's variables. -/
-theorem claimBytes_claimOn {sh : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed sh) (pt : List E)
-    (hn : pt.length = sh.n) :
+theorem claimBytes_claimOn {sh : Nat} (com : Spec.LeanPcs.Prover.Committed sh) (pt : List E)
+    (hn : pt.length = sh) :
     claimBytes (claimOn com pt) =
-      Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt (Vector.ofFn fun i ↦ pt.getD i 0)) := by
-  obtain ⟨n⟩ := sh
-  dsimp only at hn
+      (com.claimAt (Vector.ofFn fun i ↦ pt.getD i 0)).encode := by
   subst hn
-  have hp : (Vector.ofFn fun i : Fin pt.length ↦ pt.getD i 0) = ⟨pt.toArray, rfl⟩ :=
-    Vector.ext fun i hi ↦ by simp
-  unfold claimBytes claimOn
+  have hp : (Vector.ofFn fun i : Fin pt.length ↦ pt.getD i 0).toList = pt :=
+    List.ext_getElem (by simp) fun i h1 h2 ↦ by simp
+  unfold claimBytes claimOn Spec.LeanPcs.Prover.Committed.claimAt
   rw [Knowledge.rootBytes_rootHalves, LeanPcs.digestOfBytes_digestBytes, hp]
-  rfl
 
 /-- An opening at a function is leanPCS's proof at the point, with the claim's bytes. -/
-theorem openingWith_id (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shape}
+theorem openingWith_id (g : KeccakState → KeccakState) {sh : Nat}
     (com : Spec.LeanPcs.Prover.Committed sh) (pt : List E) :
     Id.run (openingWith (permOf g) com pt) =
       (Id.run (Spec.LeanPcs.Prover.prove (permOf g) com (Vector.ofFn fun i ↦ pt.getD i 0))).map fun pf ↦
-        (Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt (Vector.ofFn fun i ↦ pt.getD i 0)), pf) := by
+        ((com.claimAt (Vector.ofFn fun i ↦ pt.getD i 0)).encode, pf) := by
   unfold openingWith
   simp only [Id.run_bind]
   rcases Id.run (Spec.LeanPcs.Prover.prove (permOf g) com (Vector.ofFn fun i ↦ pt.getD i 0)) with _ | pf <;> rfl
 
+/-- A claim of a committed stack has a point of the stack's variables. -/
+theorem claimAt_length {sh : Nat} (com : Spec.LeanPcs.Prover.Committed sh) (p : Vector E sh) :
+    (com.claimAt p).point.length = sh := by
+  simp [Spec.LeanPcs.Prover.Committed.claimAt]
+
 /-- **An honest opening at a function is accepted** there. -/
-theorem verifyBytes_honest (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shape} (hv : sh.Valid)
-    {W : Vector K (2 ^ sh.n)} {com : Spec.LeanPcs.Prover.Committed sh}
-    (hc : Spec.LeanPcs.Prover.commit (M := Id) g sh W = some com) (p : Vector E sh.n) {pf : Bytes}
+theorem verifyBytes_honest (g : KeccakState → KeccakState) {sh : Nat} (hv : Spec.LeanPcs.ValidSize sh)
+    {W : Vector K (2 ^ sh)} {com : Spec.LeanPcs.Prover.Committed sh}
+    (hc : Spec.LeanPcs.Prover.commit (M := Id) g sh W = some com) (p : Vector E sh) {pf : Bytes}
     (hp : Id.run (Spec.LeanPcs.Prover.prove (permOf g) com p) = some pf) :
     Id.run (Spec.LeanPcs.verifyBytesWith (permOf g)
-      (Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt p)) pf) = true := by
-  rw [PcsUse.verifyBytesWith_claimBytes _ hv]
+      ((com.claimAt p).encode) pf) = true := by
+  have hlen := claimAt_length com p
+  rw [PcsUse.verifyBytesWith_encode _ (by rwa [hlen]), hlen]
   obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove g hv W hc p hp
-  have hf' : Spec.LeanPcs.verifyFoldsWith (permOf g) sh com.commitment (com.claimAt p) pf = pure (some folds) := hf
+  have hf' : Spec.LeanPcs.verifyFoldsWith (permOf g) sh (com.claimAt p) pf = pure (some folds) := hf
   simp only [Spec.LeanPcs.verifyWith, hf', Id.run_bind, Id.run_pure, Option.isSome_some]
 
 /-! ## The points' lengths -/
@@ -170,27 +173,29 @@ theorem point_length {s : Setup} (hv : VerifierProg s) (F : KeccakState → Id K
 /-! ## The verdict -/
 
 /-- **Three honest openings at a function pass `checked`'s checks** on their own claims' bytes. -/
-theorem checkClaims_honest (g : KeccakState → KeccakState) {sh1 sh2 sh3 : Spec.LeanPcs.Shape} (hv1 : sh1.Valid)
-    (hv2 : sh2.Valid) (hv3 : sh3.Valid)
-    {W1 : Vector K (2 ^ sh1.n)} {W2 : Vector K (2 ^ sh2.n)} {W3 : Vector K (2 ^ sh3.n)}
+theorem checkClaims_honest (g : KeccakState → KeccakState) {sh1 sh2 sh3 : Nat} (hv1 : Spec.LeanPcs.ValidSize sh1)
+    (hv2 : Spec.LeanPcs.ValidSize sh2) (hv3 : Spec.LeanPcs.ValidSize sh3)
+    {W1 : Vector K (2 ^ sh1)} {W2 : Vector K (2 ^ sh2)} {W3 : Vector K (2 ^ sh3)}
     {com1 : Spec.LeanPcs.Prover.Committed sh1} {com2 : Spec.LeanPcs.Prover.Committed sh2}
     {com3 : Spec.LeanPcs.Prover.Committed sh3}
     (hc1 : Spec.LeanPcs.Prover.commit (M := Id) g sh1 W1 = some com1)
     (hc2 : Spec.LeanPcs.Prover.commit (M := Id) g sh2 W2 = some com2)
     (hc3 : Spec.LeanPcs.Prover.commit (M := Id) g sh3 W3 = some com3)
-    (p1 : Vector E sh1.n) (p2 : Vector E sh2.n) (p3 : Vector E sh3.n) {pf1 pf2 pf3 : Bytes}
+    (p1 : Vector E sh1) (p2 : Vector E sh2) (p3 : Vector E sh3) {pf1 pf2 pf3 : Bytes}
     (hp1 : Id.run (Spec.LeanPcs.Prover.prove (permOf g) com1 p1) = some pf1)
     (hp2 : Id.run (Spec.LeanPcs.Prover.prove (permOf g) com2 p2) = some pf2)
     (hp3 : Id.run (Spec.LeanPcs.Prover.prove (permOf g) com3 p3) = some pf3) (stream : Bytes) (input : Input) :
-    let b1 := Spec.LeanPcs.claimBytes sh1 com1.commitment (com1.claimAt p1)
-    let b2 := Spec.LeanPcs.claimBytes sh2 com2.commitment (com2.claimAt p2)
-    let b3 := Spec.LeanPcs.claimBytes sh3 com3.commitment (com3.claimAt p3)
+    let b1 := (com1.claimAt p1).encode
+    let b2 := (com2.claimAt p2).encode
+    let b3 := (com3.claimAt p3).encode
     Id.run (checkClaimsG (permOf g) ⟨⟨stream, #v[(b1, pf1), (b2, pf2), (b3, pf3)]⟩, input⟩ (some [b1, b2, b3])) =
       true := by
   intro b1 b2 b3
   have hw : [b1, b2, b3].all Spec.Frame.wellFormed = true := by
-    simp only [List.all_cons, List.all_nil, b1, b2, b3, PcsUse.Honest.wellFormed_claimBytes hv1,
-      PcsUse.Honest.wellFormed_claimBytes hv2, PcsUse.Honest.wellFormed_claimBytes hv3, Bool.and_true]
+    simp only [List.all_cons, List.all_nil, b1, b2, b3,
+      PcsUse.Honest.wellFormed_encode (claim := com1.claimAt p1) (by rwa [claimAt_length]),
+      PcsUse.Honest.wellFormed_encode (claim := com2.claimAt p2) (by rwa [claimAt_length]),
+      PcsUse.Honest.wellFormed_encode (claim := com3.claimAt p3) (by rwa [claimAt_length]), Bool.and_true]
   have e : (#v[(b1, pf1), (b2, pf2), (b3, pf3)] : Vector (Bytes × Bytes) 3).toList =
       [(b1, pf1), (b2, pf2), (b3, pf3)] := rfl
   simp only [checkClaimsG, e, List.map_cons, List.map_nil, bne_self_eq_false, hw, Bool.not_true, Bool.or_false,
@@ -258,12 +263,12 @@ theorem tailAccepts (hm : IsPi1 m c bytecode shape) (hw : Honest.WitnessReplays 
         show three (Id.run (claimsOf (permOf g) s.layout iv choice.1.toList stream)) = _
         rw [hclaims]
         rfl, pure_bind]
-  set p1 : Vector E (stackShape s.layout c1).n := Vector.ofFn fun i ↦ k1.point.getD i 0
-  set p2 : Vector E (stackShape s.layout c2).n := Vector.ofFn fun i ↦ k2.point.getD i 0
-  set p3 : Vector E (stackShape s.layout f).n := Vector.ofFn fun i ↦ k3.point.getD i 0
-  set b1 := Spec.LeanPcs.claimBytes (stackShape s.layout c1) first.commitment (first.claimAt p1)
-  set b2 := Spec.LeanPcs.claimBytes (stackShape s.layout c2) second.commitment (second.claimAt p2)
-  set b3 := Spec.LeanPcs.claimBytes (stackShape s.layout f) fixed.commitment (fixed.claimAt p3)
+  set p1 : Vector E (stackShape s.layout c1) := Vector.ofFn fun i ↦ k1.point.getD i 0
+  set p2 : Vector E (stackShape s.layout c2) := Vector.ofFn fun i ↦ k2.point.getD i 0
+  set p3 : Vector E (stackShape s.layout f) := Vector.ofFn fun i ↦ k3.point.getD i 0
+  set b1 := (first.claimAt p1).encode
+  set b2 := (second.claimAt p2).encode
+  set b3 := (fixed.claimAt p3).encode
   have e1 : openingWith (permOf g) first k1.point =
       pure ((Id.run (Spec.LeanPcs.Prover.prove (permOf g) first p1)).map fun pf ↦ (b1, pf)) :=
     openingWith_id g first k1.point

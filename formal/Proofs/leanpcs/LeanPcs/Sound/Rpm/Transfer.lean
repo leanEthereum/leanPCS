@@ -43,7 +43,7 @@ variable {QV : Nat} (W : PcsVerifier QV)
 /-- The opening phase of `twoPhase` from the commit phase's output and transcript. -/
 def twoPhaseRest (x : CommitmentAndOpeningDet × LeanVM.PermutationTranscript) :
     OracleComp PermSpec ExtractionInput :=
-  x.1.opening >>= fun r ↦ pure ⟨⟨x.1.n⟩, x.1.commitment, x.2, r.1, r.2⟩
+  x.1.opening >>= fun r ↦ pure ⟨x.1.n, x.1.commitment, x.2, r.1, r.2⟩
 
 /-- **The commit phase in the random-oracle game**: the adversary until it commits, its transcript
 recorded, with the indifferentiability simulator, against the two random oracles from the empty

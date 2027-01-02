@@ -29,16 +29,16 @@ variable {L : ZkLayout} (H : List UInt8 → Id Digest320) (π : KeccakState → 
 /-- **The masked commitment is the honest commitment of its layout's table** on an admitted layout. -/
 theorem maskedCommitH_eq {n : Nat} (hv : L.Valid n)
     (data : Vector K (L.dataLen n)) (m0 : Vector K (2 ^ (n + 2))) :
-    maskedCommitH L (M := Id) H data m0 = commitH H ⟨n + 2⟩ (L.table data m0) := by
+    maskedCommitH L (M := Id) H data m0 = commitH H (n + 2) (L.table data m0) := by
   have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   simp only [maskedCommitH, hmin, ↓reduceIte]
 
 /-- **The stopped opening is the honest one where the run is not degenerate.** -/
 theorem zkProveStopH_eq_proveH {n : Nat} (hv : L.Valid n)
-    (c : Committed ⟨n + 2⟩) (p : Vector E n) (fuel : Nat) {proof : Spec.Bytes}
+    (c : Committed (n + 2)) (p : Vector E n) (fuel : Nat) {proof : Spec.Bytes}
     (hp : L.hides p = true)
     (hproof : proveH (M := Id) H π c (L.point p) fuel = some proof) {folds : List E}
-    (hfolds : verifyFoldsH (M := Id) H π ⟨n + 2⟩ c.commitment (c.claimAt (L.point p)) proof =
+    (hfolds : verifyFoldsH (M := Id) H π (n + 2) (c.claimAt (L.point p)) proof =
       some folds)
     (hk : (folds.take LeanVM.Parameters.Whir.initialFold).all (fun x ↦ !inK x) = true) :
     zkProveStopH L (M := Id) H π c p fuel = some proof := by
@@ -46,7 +46,7 @@ theorem zkProveStopH_eq_proveH {n : Nat} (hv : L.Valid n)
   simp only [maskedProveH, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   rw [show (proveH H π c (L.point p) fuel : Option Spec.Bytes) = some proof from hproof]
   simp only [bind, pure]
-  rw [show (verifyFoldsH H π ⟨n + 2⟩ c.commitment (c.claimAt (L.point p)) proof :
+  rw [show (verifyFoldsH H π (n + 2) (c.claimAt (L.point p)) proof :
     Option (List E)) = some folds from hfolds]
   simp only [hk, ↓reduceIte]
 

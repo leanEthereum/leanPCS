@@ -139,11 +139,11 @@ theorem maskedProverWith_natural (statement : Statement) (witness : Witness) :
   have hT : ∀ data masks, φ (maskedCommitH tZkLayout H (n := tDataVars) data masks) =
       maskedCommitH tZkLayout (fun x ↦ φ (H x)) (n := tDataVars) data masks :=
     fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H data masks
-  have hWo : ∀ (c : Prover.Committed ⟨wDataVars + 2⟩) p,
+  have hWo : ∀ (c : Prover.Committed (wDataVars + 2)) p,
       φ (zkProveStopH wZkLayout H π c p grindTries) =
         zkProveStopH wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
     fun c p ↦ zkProveStopH_natural (L := wZkLayout) φ hpure hbind H π c p _
-  have hTo : ∀ (c : Prover.Committed ⟨tDataVars + 2⟩) p,
+  have hTo : ∀ (c : Prover.Committed (tDataVars + 2)) p,
       φ (zkProveStopH tZkLayout H π c p grindTries) =
         zkProveStopH tZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
     fun c p ↦ zkProveStopH_natural (L := tZkLayout) φ hpure hbind H π c p _

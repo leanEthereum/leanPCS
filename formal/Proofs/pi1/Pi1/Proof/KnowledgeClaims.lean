@@ -30,12 +30,12 @@ open Pi2.Chain (Words)
 /-- **An extracted claim.** The extractor has words under its root at its shape, and the claim holds of them. -/
 theorem extracted_of_claim {cl : Claim E} {log : Rpm.Log}
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimBytes cl))
-    (hv : (⟨cl.point.length⟩ : Spec.LeanPcs.Shape).Valid) :
-    ∃ W, LeanPcs.pcsExtractor ⟨cl.point.length⟩
+    (hv : Spec.LeanPcs.ValidSize (cl.point.length)) :
+    ∃ W, LeanPcs.pcsExtractor cl.point.length
       ⟨Spec.LeanPcs.digestOfBytes (rootBytes cl.root.1 cl.root.2)⟩ log = some W ∧
       LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) cl.point = cl.value := by
-  obtain ⟨W, hW, hH⟩ := h _ (by rw [claimBytes, PcsUse.decodeClaim_claimBytes hv]; rfl)
-  exact ⟨W, hW, by simpa [Spec.LeanPcs.PcsClaim.Holds] using hH⟩
+  exact (PcsUse.claimExtracted_encode_iff _ _ (claim := ⟨⟨Spec.LeanPcs.digestOfBytes (rootBytes cl.root.1 cl.root.2)⟩,
+    cl.point, cl.value⟩) hv).mp h
 
 theorem rootBytes_parse {b : Bytes} (hb : 40 ≤ b.length) :
     rootBytes (rootHeadOfBytes (b.take 16)) (Spec.Chain.scalarOfBytes ((b.drop 16).take 24)) = b.take 40 := by

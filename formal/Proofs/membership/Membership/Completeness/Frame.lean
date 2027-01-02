@@ -74,9 +74,9 @@ theorem frame_parse {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.lengt
 /-! ## The openings -/
 
 /-- **The honest opening is accepted** on the bytes of the honest claim. -/
-theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Spec.LeanPcs.Shape.Valid ⟨n⟩)
-    {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Prover.Committed ⟨n⟩}
-    (hc : Spec.LeanPcs.Prover.commit (M := Id) g ⟨n⟩ words = some c)
+theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Spec.LeanPcs.ValidSize n)
+    {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Prover.Committed n}
+    (hc : Spec.LeanPcs.Prover.commit (M := Id) g n words = some c)
     (point : List E) (hlen : point.length = n) (value : E)
     (hval : LeanVM.Protocol.Verifier.multilinearEval (words.toList.map ofK) point = value)
     {op : Bytes} (hp : Spec.LeanPcs.Prover.prove (M := Id) g c (toPoint n point) = some op) :
@@ -85,16 +85,15 @@ theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Spe
   subst hlen
   have hw := commit_words_id g hc
   obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove g hv words hc (toPoint point.length point) hp
-  have hcl : c.claimAt (toPoint point.length point) = ⟨⟨point.toArray, by simp⟩, value⟩ := by
+  have hcl : c.claimAt (toPoint point.length point) = ⟨c.commitment, point, value⟩ := by
     unfold Spec.LeanPcs.Prover.Committed.claimAt
     rw [hw, toPoint_eq, ← hval]
     rfl
   rw [hcl] at hf
   unfold Claim.bytes
-  rw [Spec.LeanPcs.verifyBytesWith_eq, PcsUse.decodeClaim_claimBytes hv]
+  rw [Spec.LeanPcs.verifyBytesWith_eq, LeanPcs.Claim.decode_encode ⟨c.commitment, point, value⟩ hv]
   simp only [Spec.LeanPcs.verifyWith]
-  show (Spec.LeanPcs.verifyFoldsWith (M := Id) g ⟨point.length⟩ c.commitment
-    ⟨⟨point.toArray, by simp⟩, value⟩ op).isSome = true
+  show (Spec.LeanPcs.verifyFoldsWith (M := Id) g point.length ⟨c.commitment, point, value⟩ op).isSome = true
   rw [hf]
   rfl
 

@@ -204,16 +204,8 @@ theorem run_natural {A : Type} (P : VerifierProgram A) : ∀ s : LeanPcsState,
     · exact hpure _
 
 omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with the sponge's seed of an opening. -/
-theorem claimSeedWith_natural (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) :
-    φ (Spec.LeanPcs.claimSeedWith π shape commitment claim) =
-      Spec.LeanPcs.claimSeedWith (fun x ↦ φ (π x)) shape commitment claim := by
-  simp only [Spec.LeanPcs.claimSeedWith, hbind, shake256_320With_natural φ hpure hbind]
-
-omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with upstream's seed of an opening. -/
-theorem claimSeedWith_claim_natural (claim : Claim) :
+theorem claimSeedWith_natural (claim : Claim) :
     φ (_root_.LeanPcs.claimSeedWith π claim) = _root_.LeanPcs.claimSeedWith (fun x ↦ φ (π x)) claim := by
   simp only [_root_.LeanPcs.claimSeedWith, hbind, shake256_320With_natural φ hpure hbind]
 
@@ -223,7 +215,7 @@ theorem verifyReadWith_natural (claim : Claim) (proof : Proof) :
   unfold verifyReadWith
   dsimp only
   split
-  · simp only [hbind, claimSeedWith_claim_natural φ hpure hbind, run_natural φ hpure hbind]
+  · simp only [hbind, claimSeedWith_natural φ hpure hbind, run_natural φ hpure hbind]
     refine bind_congr fun _ ↦ bind_congr fun r ↦ ?_
     split <;> exact hpure _
   · exact hpure _
@@ -233,7 +225,7 @@ theorem firstFolds_natural (claim : Claim) (proof : Proof) :
     φ (Prover.Zk.firstFolds π claim proof) = Prover.Zk.firstFolds (fun x ↦ φ (π x)) claim proof := by
   unfold Prover.Zk.firstFolds
   split
-  · simp only [hbind, hpure, claimSeedWith_claim_natural φ hpure hbind, run_natural φ hpure hbind]
+  · simp only [hbind, hpure, claimSeedWith_natural φ hpure hbind, run_natural φ hpure hbind]
   · exact hpure _
 
 /-- A monad morphism commutes with whether an opening is good. -/
@@ -249,10 +241,8 @@ theorem goodOpening_natural (claim : Claim) (proof : Proof) :
   · exact hpure _
 
 /-- A monad morphism commutes with the fold challenges of an opening. -/
-theorem verifyFoldsWith_natural (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
-    φ (verifyFoldsWith π shape commitment claim proof) =
-      verifyFoldsWith (fun x ↦ φ (π x)) shape commitment claim proof := by
+theorem verifyFoldsWith_natural (n : Nat) (claim : Claim) (proof : Proof) :
+    φ (verifyFoldsWith π n claim proof) = verifyFoldsWith (fun x ↦ φ (π x)) n claim proof := by
   unfold verifyFoldsWith
   split
   · simp only [hbind, claimSeedWith_natural φ hpure hbind, run_natural φ hpure hbind]
@@ -261,10 +251,8 @@ theorem verifyFoldsWith_natural (shape : Shape) (commitment : Commitment)
   · exact hpure _
 
 /-- A monad morphism commutes with the verifier of an opening. -/
-theorem verifyWith_natural (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) :
-    φ (Spec.LeanPcs.verifyWith π shape commitment claim proof) =
-      Spec.LeanPcs.verifyWith (fun x ↦ φ (π x)) shape commitment claim proof := by
+theorem verifyWith_natural (n : Nat) (claim : Claim) (proof : Proof) :
+    φ (Spec.LeanPcs.verifyWith π n claim proof) = Spec.LeanPcs.verifyWith (fun x ↦ φ (π x)) n claim proof := by
   simp only [Spec.LeanPcs.verifyWith, hbind, hpure, verifyFoldsWith_natural φ hpure hbind]
 
 /-! ## The prover -/
@@ -317,21 +305,21 @@ theorem runFrom_natural {A B : Type} (P : VerifierProgram A) :
     · simp only [hbind, hpure, ih]
 
 /-- **A monad morphism commutes with the commitment.** -/
-theorem commit_natural (shape : Shape) (words : Vector K (2 ^ shape.n)) :
-    φ (Prover.commit π shape words) = Prover.commit (fun x ↦ φ (π x)) shape words := by
+theorem commit_natural (n : Nat) (words : Vector K (2 ^ n)) :
+    φ (Prover.commit π n words) = Prover.commit (fun x ↦ φ (π x)) n words := by
   unfold Prover.commit
   split
   · simp only [hbind, hpure, buildTreeM_natural φ hpure hbind]
   · exact hpure _
 
 /-- **A monad morphism commutes with the opening.** -/
-theorem prove_natural {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) :
+theorem prove_natural {n : Nat} (committed : Prover.Committed n)
+    (point : Vector E n) :
     φ (Prover.prove π committed point) =
       Prover.prove (fun x ↦ φ (π x)) committed point := by
   unfold Prover.prove
   split
-  · simp only [hbind, claimSeedWith_claim_natural φ hpure hbind, runFrom_natural φ hpure hbind]
+  · simp only [hbind, claimSeedWith_natural φ hpure hbind, runFrom_natural φ hpure hbind]
   · exact hpure _
 
 /-- A monad morphism commutes with the commitment in the zero-knowledge layout. -/
@@ -345,7 +333,7 @@ theorem zkCommit_natural {k : Nat} (data : Vector K (2 ^ k))
   · exact commit_natural φ hpure hbind _ _ _
 
 /-- A monad morphism commutes with the opening in the zero-knowledge layout. -/
-theorem zkProve_natural {k : Nat} (committed : Prover.Committed ⟨k + 2⟩)
+theorem zkProve_natural {k : Nat} (committed : Prover.Committed (k + 2))
     (p : Vector E k) :
     φ (Prover.Zk.prove π committed p) =
       Prover.Zk.prove (fun x ↦ φ (π x)) committed p := by

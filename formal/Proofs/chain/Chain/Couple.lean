@@ -76,7 +76,7 @@ theorem atPerm_verifyBytesWith (bytes proof : Bytes) :
   · rw [LeanPcs.Natural.verifyWith_natural (atPerm σ) (atPerm_pure σ) (atPerm_bind σ)]
     simp only [atPerm_queryPermutation]
     exact (LeanPcs.Natural.verifyWith_natural (m := Id) (n := ProbComp) (fun x ↦ pure (Id.run x)) (fun _ ↦ rfl)
-      (fun _ _ ↦ by simp) (idPerm σ) _ _ _ _).symm
+      (fun _ _ ↦ by simp) (idPerm σ) _ _ _).symm
 
 /-- A list's `mapM` of values is the list of the values. -/
 theorem atPerm_mapM {α β : Type} (f : α → Rpm.Comp β) (g : α → β) (h : ∀ a, atPerm σ (f a) = pure (g a)) :

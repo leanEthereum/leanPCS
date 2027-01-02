@@ -47,17 +47,16 @@ than the final log. -/
 theorem input_of_mem_support {Q : ℕ} (A₁ : OracleComp PcsCalls (RomCommit Q))
     {z : (RomCommit Q × ExtractionInput × Bool) × ℕ × PcsLog}
     (hz : z ∈ support (commitExperiment A₁ romOpening pcsV)) :
-    (∃ r : PcsClaim z.1.1.n × Proof, z.1.2.1 =
-      ⟨⟨z.1.1.n⟩, z.1.1.commitment, z.1.1.transcript, r.1, r.2⟩) ∧
+    (∃ r : Claim × Proof, z.1.2.1 = ⟨z.1.1.n, z.1.1.commitment, z.1.1.transcript, r.1, r.2⟩) ∧
       z.2.1 ≤ z.2.2.length := by
   unfold commitExperiment at hz
   rw [mem_support_bind_iff] at hz
   obtain ⟨p, -, hz⟩ := hz
   have e : (romOpening p.1 >>= fun a ↦ (a, ·) <$> pcsV a) =
-      (fun v : (PcsClaim p.1.n × Proof) × Bool ↦
-        ((⟨⟨p.1.n⟩, p.1.commitment, p.1.transcript, v.1.1, v.1.2⟩ : ExtractionInput),
+      (fun v : (Claim × Proof) × Bool ↦
+        ((⟨p.1.n, p.1.commitment, p.1.transcript, v.1.1, v.1.2⟩ : ExtractionInput),
           v.2)) <$> (p.1.opening >>= fun r ↦ (r, ·) <$>
-            pcsV ⟨⟨p.1.n⟩, p.1.commitment, p.1.transcript, r.1, r.2⟩) := by
+            pcsV ⟨p.1.n, p.1.commitment, p.1.transcript, r.1, r.2⟩) := by
     simp only [romOpening, map_bind, bind_map_left, Functor.map_map]
   rw [support_map] at hz
   obtain ⟨r, hr, rfl⟩ := hz
@@ -66,14 +65,14 @@ theorem input_of_mem_support {Q : ℕ} (A₁ : OracleComp PcsCalls (RomCommit Q)
   obtain ⟨v, -, rfl⟩ := hr
   exact ⟨v.1.1, rfl⟩
 
-/-- The verifier reads an opening phase's output as a statement and a proof. -/
+/-- The verifier reads an opening phase's output as a claim and a proof. -/
 theorem logExperiment_atRate {Q : ℕ} (A₁ : OracleComp PcsCalls (RomCommit Q)) :
     logExperiment (A₁ >>= romOpening) pcsV =
       logExperiment (A₁ >>= romOpening) fun a ↦
-        pcsV (PcsStatement.input a.statement) := by
+        pcsV (openingInput a.statement) := by
   have e : ((A₁ >>= romOpening) >>= fun a ↦ (a, ·) <$> pcsV a) =
       ((A₁ >>= romOpening) >>= fun a ↦
-        (a, ·) <$> pcsV (PcsStatement.input a.statement)) := by
+        (a, ·) <$> pcsV (openingInput a.statement)) := by
     simp only [romOpening, bind_assoc, bind_map_left]
     rfl
   rw [logExperiment, logExperiment, e]
@@ -140,24 +139,26 @@ theorem prEvent_breaksDet_le {Q : ℕ} (A₁ : OracleComp PcsCalls (RomCommit Q)
     (z.1.2.2 = true ∧ (Fail pcsRefs z.2.2 ∨ ¬ GoodLog z.1.2.1.statement.1 z.2.2)) ∨
       RootHit z.1.1.commitment.root z.2.1 z.2.2) ?_).trans
     ((prEvent_or_le _ _ _).trans (add_le_add h1 h2))
-  rintro ⟨⟨c, a, b⟩, k, ℓ⟩ hz ⟨⟨hacc, hno⟩, hpre⟩
-  obtain ⟨⟨r, hr⟩, -⟩ : (∃ r : PcsClaim c.n × Proof, a =
-      ⟨⟨c.n⟩, c.commitment, c.transcript, r.1, r.2⟩) ∧ k ≤ ℓ.length :=
+  rintro ⟨⟨c, a, b⟩, k, ℓ⟩ hz ⟨⟨hacc, hcommitment, hlength, hno⟩, hpre⟩
+  obtain ⟨⟨r, hr⟩, -⟩ : (∃ r : Claim × Proof, a = ⟨c.n, c.commitment, c.transcript, r.1, r.2⟩) ∧
+      k ≤ ℓ.length :=
     input_of_mem_support A₁ hz
   clear hz
-  dsimp only at hacc hno hpre ⊢
+  dsimp only at hacc hcommitment hlength hno hpre ⊢
   subst hr
   by_contra hne
   have hfail : ¬ Fail pcsRefs ℓ := fun h ↦ hne (Or.inl ⟨hacc, Or.inl h⟩)
-  have hgood : GoodLog ⟨c.n, c.commitment, r.1⟩ ℓ := by
+  have hgood : GoodLog r.1 ℓ := by
     by_contra h
     exact hne (Or.inl ⟨hacc, Or.inr h⟩)
   obtain ⟨hv, hst⟩ := hgood
+  rw [hlength, hcommitment] at hst
+  rw [hlength] at hv
   refine hno ?_
-  show ∃ words, extractOn wordUnder ⟨c.n⟩ c.commitment
+  show ∃ words, extractOn wordUnder c.n c.commitment
     (lookupEval (pcsEvaluations c.transcript)) = some words ∧ r.1.Holds words
   rw [show lookupEval (pcsEvaluations c.transcript) = Rom.lookL (ℓ.take k) from hpre]
-  exact extract_of_static hv hfail (fun h ↦ hne (Or.inr h)) hst
+  exact extract_of_static hv hlength hfail (fun h ↦ hne (Or.inr h)) hst
 
 end LeanPcs
 

@@ -55,8 +55,8 @@ def tDataAtG (statement : Statement) (cols : Columns) (alpha : E) : Option TData
   tableData np qd.1 qd.2 hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
 
 /-- `prefixWith` at an index and cells. -/
-def prefixG (cells : Array K) : m (Option (Prover.Committed ⟨index.vars⟩) × Columns) := do
-  let idx ← Prover.commitH H ⟨index.vars⟩ (toWords index.vars index.table)
+def prefixG (cells : Array K) : m (Option (Prover.Committed index.vars) × Columns) := do
+  let idx ← Prover.commitH H index.vars (toWords index.vars index.table)
   let padding ← lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding
     (3 * (2 ^ index.circuit.logRows - index.circuit.usedRows)))
   return (idx, columnsG index cells padding.toArray)
@@ -70,14 +70,14 @@ def claimsG (statement : Statement) (indexCom wCom tCom : Commitment) (chain : C
   return (revealed, r)
 
 /-- `indexOpenWith` at an index. -/
-def indexOpenG (idx : Option (Prover.Committed ⟨index.vars⟩))
+def indexOpenG (idx : Option (Prover.Committed index.vars))
     (r : Option (Commitments × Claims)) : m (Option Spec.Bytes) :=
   match idx, r with
   | some c, some (_, claims) => Prover.proveH H π c (toPoint _ claims.wiring.point) grindTries
   | _, _ => pure none
 
 /-- `proofOfAll` at an index. -/
-def proofOfAllG (idx : Option (Prover.Committed ⟨index.vars⟩)) (data : Option TData)
+def proofOfAllG (idx : Option (Prover.Committed index.vars)) (data : Option TData)
     (wCom tCom : Commitment) (revealed : List E) (r : Option (Commitments × Claims)) (wO iO tO : Option Spec.Bytes) :
     Option Proof :=
   match idx, data, r, wO, iO, tO with
@@ -86,7 +86,7 @@ def proofOfAllG (idx : Option (Prover.Committed ⟨index.vars⟩)) (data : Optio
   | _, _, _, _, _, _ => none
 
 /-- `indexComOf` at an index. -/
-def indexComOfG (idx : Option (Prover.Committed ⟨index.vars⟩)) : Commitment :=
+def indexComOfG (idx : Option (Prover.Committed index.vars)) : Commitment :=
   (idx.map (·.commitment)).getD default
 
 /-- **`hybW1`'s prover at an index and cells** (`maskedProverWith` at `deployedIndex` and a witness's cells:
@@ -214,12 +214,12 @@ theorem claimsG_pure {m : Type → Type} [Monad m] [LawfulMonad m] (p : KeccakSt
 
 theorem indexOpenG_pure {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320)
     (p : KeccakState → KeccakState) (index : Index)
-    (idx : Option (Prover.Committed ⟨index.vars⟩)) (r : Option (Commitments × Claims)) :
+    (idx : Option (Prover.Committed index.vars)) (r : Option (Commitments × Claims)) :
     indexOpenG (m := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) index idx r =
       pure (indexOpenG (m := Id) h p index idx r).run := by
   rcases idx with _ | _ <;> rcases r with _ | ⟨_, _⟩ <;> simp only [indexOpenG, proveH_pure] <;> rfl
 
-theorem indexComOfG_some (index : Index) (ic : Prover.Committed ⟨index.vars⟩) :
+theorem indexComOfG_some (index : Index) (ic : Prover.Committed index.vars) :
     indexComOfG index (some ic) = ic.commitment := rfl
 
 theorem alphaWith_run (p : KeccakState → KeccakState) (st : Statement) (c wCom : Commitment) :
@@ -339,7 +339,7 @@ section Stop
 variable {L : ZkLayout} (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
 /-- The stopped opening gives none where the honest proof is none. -/
-theorem zkProveStopH_none {n : Nat} (hv : L.Valid n) (c : Committed ⟨n + 2⟩) (q : Vector E n)
+theorem zkProveStopH_none {n : Nat} (hv : L.Valid n) (c : Committed (n + 2)) (q : Vector E n)
     (fuel : Nat)
     (hp : (proveH H π c (L.point q) fuel).run = none) : (zkProveStopH L H π c q fuel).run = none := by
   rw [Id.run, ← zkProveH_eq_stop H π hv c q fuel]
@@ -351,16 +351,16 @@ theorem zkProveStopH_none {n : Nat} (hv : L.Valid n) (c : Committed ⟨n + 2⟩)
     rfl
 
 /-- The stopped opening is the honest proof where the run is not reported. -/
-theorem zkProveStopH_some {n : Nat} (hv : L.Valid n) (c : Committed ⟨n + 2⟩) (q : Vector E n)
+theorem zkProveStopH_some {n : Nat} (hv : L.Valid n) (c : Committed (n + 2)) (q : Vector E n)
     (fuel : Nat)
     {proof : Spec.Bytes} (hh : L.hides q = wHides q)
     (hp : (proveH H π c (L.point q) fuel).run = some proof)
     (hb : (openBad H π c (L.point q) q proof).run = false) : (zkProveStopH L H π c q fuel).run = some proof := by
-  have hb' : (!wHides q || match (verifyFoldsH H π ⟨n + 2⟩ c.commitment (c.claimAt (L.point q)) proof :
+  have hb' : (!wHides q || match (verifyFoldsH H π (n + 2) (c.claimAt (L.point q)) proof :
       Option (List E)) with
     | none => true
     | some folds => !((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
-  cases hf : (verifyFoldsH H π ⟨n + 2⟩ c.commitment (c.claimAt (L.point q)) proof : Option (List E)) with
+  cases hf : (verifyFoldsH H π (n + 2) (c.claimAt (L.point q)) proof : Option (List E)) with
   | none =>
     rw [hf] at hb'
     simp at hb'
@@ -378,8 +378,8 @@ end Stop
 data points (`claimsAt_layoutPoints`), the reporting prover's openings (`openingsHFG`) are reported or make the proof
 that `maskedG`'s stopped openings make (`zkProveStopH_none`, `zkProveStopH_some`). -/
 theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → KeccakState) (index : Index)
-    (ic : Committed ⟨index.vars⟩) (wC : Committed ⟨wDataVars + 2⟩)
-    (tC : Committed ⟨tDataVars + 2⟩) (data : TData) (revealed : List E) (cm : Commitments)
+    (ic : Committed index.vars) (wC : Committed (wDataVars + 2))
+    (tC : Committed (tDataVars + 2)) (data : TData) (revealed : List E) (cm : Commitments)
     (cl : Claims)
     (hwp : wZkLayout.point (n := wDataVars) (wPointOf cl.witness.point) = toPoint (wDataVars + 2) cl.witness.point)
     (htp : tZkLayout.point (n := tDataVars) (tPointOf cl.copy.point) = toPoint (wDataVars + 4) cl.copy.point) :
@@ -463,7 +463,7 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
       rw [tTable_eq, maskedCommitH_eq (L := tZkLayout) h (n := tDataVars) rfl]
       split
       next tC hTc =>
-        have hmT : (commitH (M := Id) h ⟨tDataVars + 2⟩
+        have hmT : (commitH (M := Id) h (tDataVars + 2)
             (tZkLayout.table (n := tDataVars) (tWordsOf (some data)) a')).run = some tC := hTc
         rw [hmT]
         dsimp only

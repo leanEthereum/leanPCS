@@ -39,7 +39,7 @@ theorem completeness_of_core {m : Protocol} {c : Circuit} {bytecode : List UInt6
   have hv := verifierProg_of hm
   obtain ⟨s₀, hs₀, -, hshape₀, -⟩ := hm.setup default
   have hsz₀ := hsizes _ _ hs₀
-  have hfv : m.fixedShape.Valid := hshape₀ ▸ hsz₀.valid f (by decide)
+  have hfv : Spec.LeanPcs.ValidSize m.fixedShape := hshape₀ ▸ hsz₀.valid f (by decide)
   have hfix : commitCost m.fixedShape ≤ 5 * 2 ^ 27 :=
     hshape₀ ▸ commit_le (hsz₀.valid f (by decide)) ((hgame _ _ hs₀).stackVars f (by decide))
   unfold probability Security.Pi1.completenessBound

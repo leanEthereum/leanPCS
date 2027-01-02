@@ -139,16 +139,14 @@ theorem hashOnly_buildTreeH (height : Nat) (word : Word) :
   HashComp.hashOnly _ (buildTreeH_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH height word)
 
-theorem hashOnly_claimSeedWith (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) : HashOnly (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim) :=
+theorem hashOnly_claimSeedWith (claim : Claim) : HashOnly (Spec.LeanPcs.claimSeedWith lazyOps.perm claim) :=
   HashComp.hashOnly _ (claimSeedWith_natural (m := HashComp) (n := OracleComp LSpec)
-    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH shape commitment claim)
+    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH claim)
 
-theorem hashOnly_verifyFoldsH (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
-    HashOnly (verifyFoldsH lazyOps.hash lazyOps.perm shape commitment claim proof) :=
+theorem hashOnly_verifyFoldsH (n : Nat) (claim : Claim) (proof : Proof) :
+    HashOnly (verifyFoldsH lazyOps.hash lazyOps.perm n claim proof) :=
   HashComp.hashOnly _ (verifyFoldsH_natural (m := HashComp) (n := OracleComp LSpec)
-    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH permH shape commitment claim proof)
+    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH permH n claim proof)
 
 theorem hashOnly_plantLevels (height : Nat) : HashOnly (plantLevels lazyOps height) := by
   unfold plantLevels
@@ -252,7 +250,7 @@ theorem hashOnly_plantStep (n : Nat) : HashOnly (plantStep n) := by
 theorem hashOnly_openStep (n : Nat) (commitment : Commitment) (p : Vector E n)
     (value : E) : HashOnly (openStep L n commitment p value) := by
   unfold openStep
-  exact hashOnly_claimSeedWith _ _ _
+  exact hashOnly_claimSeedWith _
 
 /-- **A move of the script in the game appends what it appends in the run of the opening.** -/
 theorem logs_gameMove_iop (choice : EnvChoice L) (mv : Move Word)
@@ -291,7 +289,7 @@ theorem hashOnly_lazyEnd (n : Nat) (commitment : Commitment) (p : Vector E n)
   unfold lazyEnd
   split
   · exact hashOnly_pure _
-  · refine (hashOnly_verifyFoldsH _ _ _ _).bind fun r ↦ ?_
+  · refine (hashOnly_verifyFoldsH _ _ _).bind fun r ↦ ?_
     split <;> exact hashOnly_pure _
 
 /-- The end of the game appends to the log: the verifier's queries of `H`, and what the

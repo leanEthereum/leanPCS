@@ -89,7 +89,7 @@ theorem completeness_holds : Security.LeanPcs.Completeness := by
     rw [ENNReal.one_le_ofReal]
     exact_mod_cast one_le_completenessBound hbig
   refine (prEvent_experiment_le hQ (by omega)).trans ?_
-  let E : Ticket × Bool → Prop := fun z ↦ z.1.shape.Valid ∧ z.2 = false
+  let E : Ticket × Bool → Prop := fun z ↦ ValidSize z.1.n ∧ z.2 = false
   obtain ⟨A, hA, h1⟩ := LeanVM.RpmVcv.rpmRun_le_det (queryCost_ticketOf hQ) honestV E
   obtain ⟨A', hA', h2⟩ := detRun_le_rom A honestV (fun t ↦ duplexVm_honestV t) hA
     (fun t ↦ hashBlocks_honestV t) E

@@ -69,9 +69,9 @@ noncomputable def proveF (root : Root) (choice : Choice) : ExceptT IOut M Securi
   let pf1 ← someOr (Spec.LeanPcs.Prover.prove fs first (pointOf k.1.point _)) (stopAt root choice (.opening 0))
   let pf2 ← someOr (Spec.LeanPcs.Prover.prove fs second (pointOf k.2.1.point _)) (stopAt root choice (.opening 1))
   let pf3 ← someOr (Spec.LeanPcs.Prover.prove fs fixed (pointOf k.2.2.point _)) (stopAt root choice (.opening 2))
-  pure ⟨stream, #v[(Spec.LeanPcs.claimBytes _ first.commitment (first.claimAt (pointOf k.1.point _)), pf1),
-    (Spec.LeanPcs.claimBytes _ second.commitment (second.claimAt (pointOf k.2.1.point _)), pf2),
-    (Spec.LeanPcs.claimBytes _ fixed.commitment (fixed.claimAt (pointOf k.2.2.point _)), pf3)]⟩
+  pure ⟨stream, #v[((first.claimAt (pointOf k.1.point _)).encode, pf1),
+    ((second.claimAt (pointOf k.2.1.point _)).encode, pf2),
+    ((fixed.claimAt (pointOf k.2.2.point _)).encode, pf3)]⟩
 
 end Flat
 
@@ -131,11 +131,11 @@ theorem someOr_streamWith_bind {ε β : Type} (e : ε) (iv publicInput : Bytes)
   simp only [bind_assoc, pure_bind]
 
 /-- An opening, staged, is leanPCS's proof at the point, then the claim's bytes. -/
-theorem someOr_openingWith_bind {ε β : Type} {sh : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed sh)
+theorem someOr_openingWith_bind {ε β : Type} {sh : Nat} (com : Spec.LeanPcs.Prover.Committed sh)
     (pt : List E) (e : ε) (K : Bytes × Bytes → ExceptT ε M β) :
     someOr (openingWith fs com pt) e >>= K =
-      someOr (Spec.LeanPcs.Prover.prove fs com (pointOf pt sh.n)) e >>= fun pf ↦
-        K (Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt (pointOf pt sh.n)), pf) := by
+      someOr (Spec.LeanPcs.Prover.prove fs com (pointOf pt sh)) e >>= fun pf ↦
+        K ((com.claimAt (pointOf pt sh)).encode, pf) := by
   apply ExceptT.ext
   rw [run_someOr_bind, run_someOr_bind]
   unfold openingWith

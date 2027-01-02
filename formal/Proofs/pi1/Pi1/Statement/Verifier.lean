@@ -26,8 +26,8 @@ open Spec.VerifierCircuit (Circuit)
 
 /-- A claim's bytes (`Claim::pcs`), leanPCS's encoding of its root, point and value. -/
 def claimBytes (claim : Claim E) : Bytes :=
-  Spec.LeanPcs.claimBytes ⟨claim.point.length⟩
-    ⟨Spec.LeanPcs.digestOfBytes (rootBytes claim.root.1 claim.root.2)⟩ ⟨⟨claim.point.toArray, rfl⟩, claim.value⟩
+  (⟨⟨Spec.LeanPcs.digestOfBytes (rootBytes claim.root.1 claim.root.2)⟩, claim.point, claim.value⟩ :
+    Spec.LeanPcs.Claim).encode
 
 section With
 
@@ -45,8 +45,8 @@ def claimsWith (layout : Layout) (iv publicInput stream : Bytes) : m (Option (Li
 end With
 
 /-- The shape of the commitment of stack `g`. -/
-def stackShape (layout : Layout) (g : Nat) : Spec.LeanPcs.Shape :=
-  ⟨layout.stacks.getD g 0⟩
+def stackShape (layout : Layout) (g : Nat) : Nat :=
+  layout.stacks.getD g 0
 
 /-- The input of π1's IV at a root of `F` (`Setup::new`). -/
 def ivInput (c : Circuit) (shape : Bytes) (root : Root) : Bytes :=

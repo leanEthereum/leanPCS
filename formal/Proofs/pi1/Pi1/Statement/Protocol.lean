@@ -39,7 +39,7 @@ def protocolOf (p : LeanIsaProgram) (cap : Security.Pi1.Capacity) (c : Circuit)
   capacity := cap
   fixedShape := match Setup.new c bytecode shape (Spec.LeanPcs.digestBytes refRoot.root) with
     | some s => stackShape s.layout f
-    | none => ⟨0⟩
+    | none => 0
   fixedWords := Vector.ofFn fun x ↦
     ((Setup.new c bytecode shape (Spec.LeanPcs.digestBytes refRoot.root)).map (·.fixed.getD x 0)).getD 0
   Cells := Array UInt64

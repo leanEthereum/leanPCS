@@ -57,10 +57,10 @@ noncomputable def pre0 : ExceptT IOut Rpm.Comp Pre := do
   pure ⟨b.1, b.2, iv, s, w⟩
 
 /-- `C1`'s shape. -/
-abbrev shape0 (x : Pre) : Spec.LeanPcs.Shape := stackShape x.s.layout c1
+abbrev shape0 (x : Pre) : Nat := stackShape x.s.layout c1
 
 /-- `C1`'s words. -/
-noncomputable abbrev words0 (x : Pre) : Vector K (2 ^ (shape0 x).n) := stackVector _ (c1Words x.s c x.w)
+noncomputable abbrev words0 (x : Pre) : Vector K (2 ^ (shape0 x)) := stackVector _ (c1Words x.s c x.w)
 
 /-- `C2`, `F`, the stream and the claims on `C2` and `F`, which the run computes between `C1`'s commitment and its
 point. -/
@@ -70,7 +70,7 @@ abbrev Mid0 (x : Pre) : Type :=
 
 /-- **From `C1`'s commitment to its point.** -/
 noncomputable def mid0 (x : Pre) (r1 : Spec.LeanPcs.Commitment) :
-    ExceptT IOut Rpm.Comp (Mid0 x × Vector E (shape0 x).n) := do
+    ExceptT IOut Rpm.Comp (Mid0 x × Vector E (shape0 x)) := do
   let seed ← (Spec.Pi1.seedWith Rpm.queryPermutation x.iv x.choice.1.toList : Rpm.Comp _)
   let y ← (writeRound Rpm.queryPermutation (Spec.LeanPcs.digestBytes r1.root) ((portsOf c x.w).drop inputPorts)
     (.wide 5) (KeccakChannel.start seed []) : Rpm.Comp _)
@@ -84,15 +84,15 @@ noncomputable def mid0 (x : Pre) (r1 : Spec.LeanPcs.Commitment) :
 
 /-- **After `C1`'s opening** the run makes `C2`'s and `F`'s openings, then the verdict. -/
 noncomputable def rest0 (x : Pre) (first : Spec.LeanPcs.Prover.Committed (shape0 x))
-    (p : Mid0 x × Vector E (shape0 x).n) (pf1 : Bytes) : ExceptT IOut Rpm.Comp IOut := do
+    (p : Mid0 x × Vector E (shape0 x)) (pf1 : Bytes) : ExceptT IOut Rpm.Comp IOut := do
   let pf2 ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation p.1.1 (pointOf p.1.2.2.2.1.point _))
     (x.stop (.opening 1))
   let pf3 ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation p.1.2.1 (pointOf p.1.2.2.2.2.point _))
     (x.stop (.opening 2))
   frameS Rpm.queryPermutation c bytecode shape x.root x.choice
-    ⟨p.1.2.2.1, #v[(Spec.LeanPcs.claimBytes _ first.commitment (first.claimAt p.2), pf1),
-      (Spec.LeanPcs.claimBytes _ p.1.1.commitment (p.1.1.claimAt (pointOf p.1.2.2.2.1.point _)), pf2),
-      (Spec.LeanPcs.claimBytes _ p.1.2.1.commitment (p.1.2.1.claimAt (pointOf p.1.2.2.2.2.point _)), pf3)]⟩
+    ⟨p.1.2.2.1, #v[((first.claimAt p.2).encode, pf1),
+      ((p.1.1.claimAt (pointOf p.1.2.2.2.1.point _)).encode, pf2),
+      ((p.1.2.1.claimAt (pointOf p.1.2.2.2.2.point _)).encode, pf3)]⟩
 
 /-- **The staged experiment is the game of `C1`'s opening.** -/
 theorem expS_eq0 : expS m c bytecode shape wit a = openingGame (shape0) (pre0 m c bytecode shape wit a) (words0 c)
@@ -129,10 +129,10 @@ noncomputable def pre1 : ExceptT IOut Rpm.Comp Pre1 := do
   pure ⟨x, first, y.1, y.2⟩
 
 /-- `C2`'s shape. -/
-abbrev shape1 (b : Pre1) : Spec.LeanPcs.Shape := stackShape b.pre.s.layout c2
+abbrev shape1 (b : Pre1) : Nat := stackShape b.pre.s.layout c2
 
 /-- `C2`'s words. -/
-noncomputable abbrev words1 (b : Pre1) : Vector K (2 ^ (shape1 b).n) := stackVector _ (c2At b.pre.s c b.pre.w b.front)
+noncomputable abbrev words1 (b : Pre1) : Vector K (2 ^ (shape1 b)) := stackVector _ (c2At b.pre.s c b.pre.w b.front)
 
 /-- `F`, the stream, the claims on `C1` and `F` and `C1`'s opening, which the run computes between `C2`'s commitment
 and its point. -/
@@ -141,7 +141,7 @@ abbrev Mid1 (b : Pre1) : Type :=
 
 /-- **From `C2`'s commitment to its point.** -/
 noncomputable def mid1 (b : Pre1) (r2 : Spec.LeanPcs.Commitment) :
-    ExceptT IOut Rpm.Comp (Mid1 b × Vector E (shape1 b).n) := do
+    ExceptT IOut Rpm.Comp (Mid1 b × Vector E (shape1 b)) := do
   let stream ← (streamTail Rpm.queryPermutation b.pre.s c b.pre.w b.first.commitment r2 b.front b.ch : Rpm.Comp _)
   let fixed ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (stackShape b.pre.s.layout f)
     (stackVector _ (b.pre.s.fixed.getD · 0))) (b.pre.stop .prover)
@@ -153,14 +153,14 @@ noncomputable def mid1 (b : Pre1) (r2 : Spec.LeanPcs.Commitment) :
 
 /-- **After `C2`'s opening** the run makes `F`'s opening, then the verdict. -/
 noncomputable def rest1 (b : Pre1) (second : Spec.LeanPcs.Prover.Committed (shape1 b))
-    (p : Mid1 b × Vector E (shape1 b).n) (pf2 : Bytes) : ExceptT IOut Rpm.Comp IOut := do
+    (p : Mid1 b × Vector E (shape1 b)) (pf2 : Bytes) : ExceptT IOut Rpm.Comp IOut := do
   let pf3 ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation p.1.1 (pointOf p.1.2.2.2.1.point _))
     (b.pre.stop (.opening 2))
   frameS Rpm.queryPermutation c bytecode shape b.pre.root b.pre.choice
-    ⟨p.1.2.1, #v[(Spec.LeanPcs.claimBytes _ b.first.commitment (b.first.claimAt (pointOf p.1.2.2.1.point _)),
+    ⟨p.1.2.1, #v[((b.first.claimAt (pointOf p.1.2.2.1.point _)).encode,
         p.1.2.2.2.2),
-      (Spec.LeanPcs.claimBytes _ second.commitment (second.claimAt p.2), pf2),
-      (Spec.LeanPcs.claimBytes _ p.1.1.commitment (p.1.1.claimAt (pointOf p.1.2.2.2.1.point _)), pf3)]⟩
+      ((second.claimAt p.2).encode, pf2),
+      ((p.1.1.claimAt (pointOf p.1.2.2.2.1.point _)).encode, pf3)]⟩
 
 /-- **The staged experiment is the game of `C2`'s opening.** -/
 theorem expS_eq1 : expS m c bytecode shape wit a = openingGame (shape1) (pre1 m c bytecode shape wit a) (words1 c)
@@ -196,17 +196,17 @@ noncomputable def pre2 : ExceptT IOut Rpm.Comp Pre2 := do
   pure ⟨b.pre, b.first, second, stream⟩
 
 /-- `F`'s shape. -/
-abbrev shape2 (b : Pre2) : Spec.LeanPcs.Shape := stackShape b.pre.s.layout f
+abbrev shape2 (b : Pre2) : Nat := stackShape b.pre.s.layout f
 
 /-- `F`'s words. -/
-abbrev words2 (b : Pre2) : Vector K (2 ^ (shape2 b).n) := stackVector _ (b.pre.s.fixed.getD · 0)
+abbrev words2 (b : Pre2) : Vector K (2 ^ (shape2 b)) := stackVector _ (b.pre.s.fixed.getD · 0)
 
 /-- The claims on `C1` and `C2` and their openings, which the run computes between `F`'s commitment and its point. -/
 abbrev Mid2 : Type := Claim E × Claim E × Bytes × Bytes
 
 /-- **From `F`'s commitment to its point.** -/
 noncomputable def mid2 (b : Pre2) (_ : Spec.LeanPcs.Commitment) :
-    ExceptT IOut Rpm.Comp (Mid2 × Vector E (shape2 b).n) := do
+    ExceptT IOut Rpm.Comp (Mid2 × Vector E (shape2 b)) := do
   let k ← someOr (three <$> claimsOf Rpm.queryPermutation b.pre.s.layout b.pre.iv b.pre.choice.1.toList b.stream)
     (b.pre.stop .prover)
   let pf1 ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation b.first (pointOf k.1.point _))
@@ -216,12 +216,12 @@ noncomputable def mid2 (b : Pre2) (_ : Spec.LeanPcs.Commitment) :
   pure ((k.1, k.2.1, pf1, pf2), pointOf k.2.2.point _)
 
 /-- **After `F`'s opening** the run gives the verdict. -/
-noncomputable def rest2 (b : Pre2) (fixed : Spec.LeanPcs.Prover.Committed (shape2 b)) (p : Mid2 × Vector E (shape2 b).n)
+noncomputable def rest2 (b : Pre2) (fixed : Spec.LeanPcs.Prover.Committed (shape2 b)) (p : Mid2 × Vector E (shape2 b))
     (pf3 : Bytes) : ExceptT IOut Rpm.Comp IOut :=
   frameS Rpm.queryPermutation c bytecode shape b.pre.root b.pre.choice
-    ⟨b.stream, #v[(Spec.LeanPcs.claimBytes _ b.first.commitment (b.first.claimAt (pointOf p.1.1.point _)), p.1.2.2.1),
-      (Spec.LeanPcs.claimBytes _ b.second.commitment (b.second.claimAt (pointOf p.1.2.1.point _)), p.1.2.2.2),
-      (Spec.LeanPcs.claimBytes _ fixed.commitment (fixed.claimAt p.2), pf3)]⟩
+    ⟨b.stream, #v[((b.first.claimAt (pointOf p.1.1.point _)).encode, p.1.2.2.1),
+      ((b.second.claimAt (pointOf p.1.2.1.point _)).encode, p.1.2.2.2),
+      ((fixed.claimAt p.2).encode, pf3)]⟩
 
 /-- **The staged experiment is the game of `F`'s opening.** -/
 theorem expS_eq2 : expS m c bytecode shape wit a = openingGame (shape2) (pre2 m c bytecode shape wit a) (words2)
@@ -344,7 +344,7 @@ theorem always_someOr_bind {α : Type} (k : Fin 3) (x : Rpm.Comp (Option α)) {e
 
 /-- **`C1`'s opening is refused with probability at most leanPCS's completeness bound** of the calls before its
 point. -/
-theorem Pr_refused0_le (hv : ∀ x, P0 c bytecode shape wit x → (shape0 x).Valid) {Qpre Qmid : ℕ}
+theorem Pr_refused0_le (hv : ∀ x, P0 c bytecode shape wit x → Spec.LeanPcs.ValidSize (shape0 x)) {Qpre Qmid : ℕ}
     (cpre : (pre0 m c bytecode shape wit a).run.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (cmid : ∀ x, P0 c bytecode shape wit x → ∀ r1, (mid0 c x r1).run.QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hQ : Qpre + Qmid < 2 ^ 250) :
@@ -366,7 +366,7 @@ theorem Pr_refused0_le (hv : ∀ x, P0 c bytecode shape wit x → (shape0 x).Val
 
 /-- **`C2`'s opening is refused with probability at most leanPCS's completeness bound** of the calls before its
 point. -/
-theorem Pr_refused1_le (hv : ∀ b, P1 c bytecode shape wit b → (shape1 b).Valid) {Qpre Qmid : ℕ}
+theorem Pr_refused1_le (hv : ∀ b, P1 c bytecode shape wit b → Spec.LeanPcs.ValidSize (shape1 b)) {Qpre Qmid : ℕ}
     (cpre : (pre1 m c bytecode shape wit a).run.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (cmid : ∀ b, P1 c bytecode shape wit b → ∀ r2, (mid1 c b r2).run.QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hQ : Qpre + Qmid < 2 ^ 250) :
@@ -387,7 +387,8 @@ theorem Pr_refused1_le (hv : ∀ b, P1 c bytecode shape wit b → (shape1 b).Val
 
 /-- **`F`'s opening is refused with probability at most leanPCS's completeness bound** of the calls before its
 point. -/
-theorem Pr_refused2_le (hv : ∀ b : Pre2, P0 c bytecode shape wit b.pre → (shape2 b).Valid) {Qpre Qmid : ℕ}
+theorem Pr_refused2_le (hv : ∀ b : Pre2, P0 c bytecode shape wit b.pre → Spec.LeanPcs.ValidSize (shape2 b))
+    {Qpre Qmid : ℕ}
     (cpre : (pre2 m c bytecode shape wit a).run.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (cmid : ∀ b : Pre2, P0 c bytecode shape wit b.pre → ∀ r3,
       (mid2 b r3).run.QueryCostAtMost Rpm.permutationCallCost Qmid)

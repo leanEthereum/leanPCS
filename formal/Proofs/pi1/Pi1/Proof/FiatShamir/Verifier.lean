@@ -148,7 +148,7 @@ def labelOf (lab : Bytes) : Option Bytes := some (lab.drop (lab.length - 32))
 def WordsOn (S : ChainSpec Bytes) (log : Rpm.Log) (k : ℕ) (chunk : Bytes) (w : Option Words) : Prop :=
   (S.commit k chunk = none → w = none) ∧
     ∀ sh cm, S.commit k chunk = some (sh, cm) →
-      ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
+      ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh, W⟩
 
 /-- What π1's instance of the chain provides, at the layouts `layoutAt` of `F`'s roots and the extractor `extract`. -/
 structure Parts (m : Protocol) (layoutAt : Root → Spec.Pi1.Layout) (extract : Extractor) where
@@ -164,7 +164,7 @@ structure Parts (m : Protocol) (layoutAt : Root → Spec.Pi1.Layout) (extract : 
   obs : ∀ root (i : Input), ObsEq (m := Rpm.Comp)
     (Spec.Pi1.verify (layoutAt root) (Spec.Record.publicWords i.toList)) (runW (prog root i) layout)
   /-- Round `k`'s commitment's shape, if it has one. -/
-  shapes : ℕ → Option Spec.LeanPcs.Shape
+  shapes : ℕ → Option Nat
   /-- The round-by-round PIOP. -/
   R : RbrPiop rounds Bytes Words
   /-- The link: an accepted run whose claims and setup are extracted and whose extracted proof fails is lost at the

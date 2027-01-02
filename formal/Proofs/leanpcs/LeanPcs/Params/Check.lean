@@ -83,7 +83,7 @@ theorem pcsShapeOK_range : (List.range' 16 17).all pcsShapeOK = true := by
   decide +kernel
 
 /-- **Every valid shape passes.** -/
-theorem pcsShapeOK_all (n : ℕ) (h : Shape.Valid ⟨n⟩) :
+theorem pcsShapeOK_all (n : ℕ) (h : ValidSize n) :
     pcsShapeOK n = true := by
   obtain ⟨h1, h2⟩ : 16 ≤ n ∧ n ≤ 32 := h
   exact List.all_eq_true.1 pcsShapeOK_range n (List.mem_range'_1.2 (by omega))

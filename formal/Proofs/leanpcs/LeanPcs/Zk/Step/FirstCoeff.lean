@@ -111,7 +111,7 @@ theorem tableMoves_eq_send_send {m : Nat} (first : Spec.LeanPcs.Level)
   obtain rfl : fold = LeanVM.Parameters.Whir.initialFold := hfold
   have hw := wire_prodRound (level0Fold point table [])
   unfold tableMoves Spec.LeanPcs.Prover.proveWhir Spec.LeanPcs.Prover.levelsA
-  simp only [LeanVM.Parameters.Whir.initialFold, Spec.LeanPcs.Prover.groundFoldRounds]
+  simp only [LeanVM.Parameters.Whir.initialFold, Spec.LeanPcs.Prover.foldRoundsA]
   rw [show (LeanVM.Prover.basisTableA m [1] [.ood point 0], LeanVM.Prover.stackTableA m table.toArray) =
     level0Fold point table [] from rfl, hw]
   exact ⟨_, rfl⟩

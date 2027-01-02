@@ -23,7 +23,7 @@ namespace Chain.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open Pi2.Complete.Alg (wWordsOf)
-open Spec.LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320 ValidSize)
 open LeanVM.Protocol.Compile (Word)
 
 theorem getD_toArray_cons {α : Type} (a : α) (l : List α) (k : ℕ) (d : α) :
@@ -282,38 +282,38 @@ theorem subsetSums_size (m : ℕ) (a : Array K) : (subsetSums m a).size = a.size
 (`Pi2.Sound.treeOf`, `Pi2.Sound.rootOf`) has that root. -/
 def UnderRoot (c : Circuit) (A : Bytes → Option Digest320) (r : Digest320) (w : Array K) : Prop :=
   w.size = 2 ^ c.logN ∧ ∃ h word,
-    Pi2.Sound.treeOf c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w)) = some (h, word) ∧
+    Pi2.Sound.treeOf c.witnessShape (stackOf c.witnessShape (wWordsOf c w)) = some (h, word) ∧
       Pi2.Sound.rootOf A h word = some r
 
 /-- **One witness under a root**, with no tagged SHAKE256-320 collision among the answers. -/
 theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis)
-    (hv : c.witnessShape.Valid) {A : Bytes → Option Digest320} (hA : ShakeInj A) {r : Digest320} {w₁ w₂ : Array K}
+    (hv : ValidSize c.witnessShape) {A : Bytes → Option Digest320} (hA : ShakeInj A) {r : Digest320} {w₁ w₂ : Array K}
     (h₁ : UnderRoot c A r w₁) (h₂ : UnderRoot c A r w₂) : w₁ = w₂ := by
   obtain ⟨hs₁, ht₁, wd₁, htr₁, hr₁⟩ := h₁
   obtain ⟨hs₂, ht₂, wd₂, htr₂, hr₂⟩ := h₂
-  have hn : c.witnessShape.n = c.logN := by
+  have hn : c.witnessShape = c.logN := by
     show (stackVars c.logN).1 = c.logN
     simp [stackVars, Nat.max_eq_left h16]
   obtain ⟨first, rest, hl, hf, hlr, -, -⟩ := LeanPcs.Complete.exists_ladder hv
   simp only [Pi2.Sound.treeOf, hl, Option.some.injEq, Prod.mk.injEq] at htr₁ htr₂
   obtain ⟨rfl, rfl⟩ := htr₁
   obtain ⟨rfl, rfl⟩ := htr₂
-  have hheight : LeanVM.Protocol.Verifier.levelHeight c.witnessShape.n first.whir =
-      c.witnessShape.n - 6 + c.witnessShape.logInvRate := by
+  have hheight : LeanVM.Protocol.Verifier.levelHeight c.witnessShape first.whir =
+      c.witnessShape - 6 + LeanPcs.logInvRate := by
     rw [LeanVM.Protocol.Verifier.levelHeight, hf, hlr]
   -- The leaves, then the rows, then the words.
-  have hrows : ∀ p < 2 ^ (c.witnessShape.n - 6),
-      LeanVM.Prover.stackWordFast c.witnessShape.n c.witnessShape.logInvRate c.witnessShape.lanes
-          (stackOf c.witnessShape.n (wWordsOf c w₁)).toArray p =
-        LeanVM.Prover.stackWordFast c.witnessShape.n c.witnessShape.logInvRate c.witnessShape.lanes
-          (stackOf c.witnessShape.n (wWordsOf c w₂)).toArray p := by
+  have hrows : ∀ p < 2 ^ (c.witnessShape - 6),
+      LeanVM.Prover.stackWordFast c.witnessShape LeanPcs.logInvRate LeanPcs.lanes
+          (stackOf c.witnessShape (wWordsOf c w₁)).toArray p =
+        LeanVM.Prover.stackWordFast c.witnessShape LeanPcs.logInvRate LeanPcs.lanes
+          (stackOf c.witnessShape (wWordsOf c w₂)).toArray p := by
     intro p hp
-    have hp' : p < 2 ^ LeanVM.Protocol.Verifier.levelHeight c.witnessShape.n first.whir := by
+    have hp' : p < 2 ^ LeanVM.Protocol.Verifier.levelHeight c.witnessShape first.whir := by
       rw [hheight]; exact lt_of_lt_of_le hp (Nat.pow_le_pow_right (by norm_num) (by omega))
     have hb := rootOf_inj hA hr₁ hr₂ hp'
     exact LeanVM.Protocol.Compile.Rom.flatMap_kBytes_inj
       (by rw [LeanPcs.Zk.Calls.stackWordFast_length, LeanPcs.Zk.Calls.stackWordFast_length]) hb
-  have hn6 : 6 ≤ c.witnessShape.n := by rw [hn]; unfold minLogStack at h16; omega
+  have hn6 : 6 ≤ c.witnessShape := by rw [hn]; unfold minLogStack at h16; omega
   have hwords := stackWordFast_inj hn6 _ _ _ hrows
   -- The words are the witnesses' `B` coefficients; their values on `V_m` are the witnesses.
   have hval : ∀ i < 2 ^ c.logN, w₁.getD i 0 = w₂.getD i 0 := by

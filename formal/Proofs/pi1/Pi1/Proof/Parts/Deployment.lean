@@ -43,7 +43,7 @@ structure IsPi1 (m : Protocol) (c : Circuit) (bytecode : List UInt64) (shape : B
   program : bytecode.map K.ofLane = LeanVM.bytecodeWords m.program
   setup : ∀ root : Root, ∃ s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s ∧
     SetupFits s ∧ m.fixedShape = stackShape s.layout f ∧
-    (∀ x (h : x < 2 ^ m.fixedShape.n), m.fixedWords[x] = s.fixed.getD x 0) ∧
+    (∀ x (h : x < 2 ^ m.fixedShape), m.fixedWords[x] = s.fixed.getD x 0) ∧
     (∀ iv i stream, (·.map Vector.toList) <$> m.reduce .verifier Rpm.queryPermutation iv root i stream =
       claimsWith Rpm.queryPermutation s.layout iv i.toList stream) ∧
     ∀ iv i stream, (·.map Vector.toList) <$> m.reduce .recorded Rpm.queryPermutation iv root i stream =
@@ -58,7 +58,7 @@ structure SizesFit (s : Setup) (shape : Bytes) : Prop where
   rounds : 10 + s.layout.rows + s.layout.slots ≤ 64
   bytecode : s.layout.bytecode.vars ≤ 36
   numerator : pi1Error s ≤ 2 ^ 31
-  valid : ∀ g < 3, (stackShape s.layout g).Valid
+  valid : ∀ g < 3, Spec.LeanPcs.ValidSize (stackShape s.layout g)
   shape : shape.length ≤ 2 ^ 16
 
 /-- **The generator replays** each input in scope. Its witness satisfies the circuit. -/

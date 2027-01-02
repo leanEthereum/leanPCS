@@ -137,7 +137,7 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice L}
       [(levelHeight (choice.n + 2) ⟨LeanVM.Parameters.Whir.initialFold, rate, queries⟩,
         stackWordFast (choice.n + 2) logInvRate 64 table.toArray)] :=
     weakFollows_stopScript _ _ _ _ _
-      (proveWhir_weakFollows (shape := ⟨choice.n + 2⟩) hvalid.zk.1 hl table _
+      (proveWhir_weakFollows (n := choice.n + 2) hvalid.zk.1 hl table _
         (by simp) v)
   -- the run is within the bound of the levels
   have key := idealRun_le_walkBound (coinsEvent (B p)) (endValue (coinsEvent (B p)))

@@ -73,7 +73,7 @@ def paddingCount : Nat := 3 * (2 ^ (deployedIndex ()).circuit.logRows - (deploye
 def wDataOf (cols : Columns) : Vector K (2 ^ wDataVars) := toWords wDataVars (cols.uC ++ cols.vC)
 
 /-- The index's shape. -/
-abbrev indexShapeD : Shape := ⟨(deployedIndex ()).vars⟩
+abbrev indexShapeD : Nat := (deployedIndex ()).vars
 
 /-- **`T`'s data** (`tableData`) at `α`: none where the prover gives no proof. -/
 def tDataAt (statement : Statement) (cols : Columns) (alpha : E) : Option TData :=

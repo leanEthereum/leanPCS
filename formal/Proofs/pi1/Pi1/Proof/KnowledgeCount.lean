@@ -27,7 +27,7 @@ open scoped ENNReal
 def listsOf (k : ℕ) : ℕ := if k < 2 then 2 else 1
 
 /-- The shapes of the commitments, `C1` in round `0` and `C2` in round `1`. -/
-def shapesOf (L : Layout) (k : ℕ) : Option Spec.LeanPcs.Shape :=
+def shapesOf (L : Layout) (k : ℕ) : Option Nat :=
   if k = 0 then some (stackShape L c1) else if k = 1 then some (stackShape L c2) else none
 
 theorem listBound (rounds : List RoundSpec) (L : Layout) :

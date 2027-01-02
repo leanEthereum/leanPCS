@@ -34,10 +34,10 @@ def MembershipContractIsVerifier : Prop :=
 instance : DecidableEq Spec.LeanPcs.Commitment := fun a b ↦
   decidable_of_iff (a.root = b.root) (by cases a; cases b; simp)
 
-/-- **leanPCS's honest commitment with Keccak-f[1600]** of words at a shape (`Spec.LeanPcs.Prover.commit`, as the games'
-setups commit over the random permutation, `Frame.honestCommitment`); none if leanPCS has no such shape. -/
-def keccakCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option Spec.LeanPcs.Commitment :=
-  (Id.run (Spec.LeanPcs.Prover.commit Spec.Frame.keccakPermutation shape words)).map (·.commitment)
+/-- **leanPCS's honest commitment with Keccak-f[1600]** of `2^n` words (`Spec.LeanPcs.Prover.commit`, as the games'
+setups commit over the random permutation, `Frame.honestCommitment`); none if leanPCS has no such size. -/
+def keccakCommitment (n : Nat) (words : Vector K (2 ^ n)) : Option Spec.LeanPcs.Commitment :=
+  (Id.run (Spec.LeanPcs.Prover.commit Spec.Frame.keccakPermutation n words)).map (·.commitment)
 
 /-- **The deployed index commitment is the honest one**: leanPCS's commitment with Keccak-f[1600] of the words the
 game's setup commits (`Security.Membership.setup`: the index's, `2^24` words). -/
@@ -50,8 +50,6 @@ this module evaluates it when it starts. -/
 def membershipIndexCheck (_ : Unit) : Bool :=
   decide (keccakCommitment Spec.Membership.indexShape (Spec.Membership.indexWords ()) =
     some Spec.Membership.Data.indexCommitment)
-
-theorem membershipIndexCheck_iff : membershipIndexCheck () = true ↔ MembershipIndexIsDeployed := decide_eq_true_iff
 
 /-- **Membership's model is its verifier**: the deployed index commitment is the game's setup's with Keccak-f[1600]
 (`MembershipIndexIsDeployed`), and with Keccak-f[1600] and that commitment the verifier over a permutation returns the

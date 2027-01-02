@@ -143,27 +143,25 @@ theorem isHP_findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
       bits sp fuel).trans (by simp only [hpId_perm])⟩
 
 /-- The seed of an opening calls the permutation only. -/
-theorem isHP_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    IsHP (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim)
-      fun _ π ↦ Spec.LeanPcs.claimSeedWith (M := Id) π shape commitment claim :=
-  ⟨Spec.LeanPcs.claimSeedWith hpPerm shape commitment claim, by
+theorem isHP_claimSeed (claim : Claim) :
+    IsHP (Spec.LeanPcs.claimSeedWith lazyOps.perm claim)
+      fun _ π ↦ Spec.LeanPcs.claimSeedWith (M := Id) π claim :=
+  ⟨Spec.LeanPcs.claimSeedWith hpPerm claim, by
     rw [lazyOps_perm_hp]
-    exact (claimSeedWith_natural (fun X ↦ hpGame X) hpGame_pure hpGame_bind hpPerm shape
-      commitment claim).symm,
+    exact (claimSeedWith_natural (fun X ↦ hpGame X) hpGame_pure hpGame_bind hpPerm claim).symm,
     fun H π ↦ (claimSeedWith_natural (fun X ↦ hpId H π X) (hpId_pure H π) (hpId_bind H π) hpPerm
-      shape commitment claim).trans (by simp only [hpId_perm])⟩
+      claim).trans (by simp only [hpId_perm])⟩
 
 /-- The verifier's folds call `H` and the forward permutation only. -/
-theorem isHP_verifyFoldsH (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) :
-    IsHP (verifyFoldsH lazyOps.hash lazyOps.perm shape commitment claim proof)
-      fun H π ↦ verifyFoldsH (M := Id) H π shape commitment claim proof :=
-  ⟨verifyFoldsH hpHash hpPerm shape commitment claim proof, by
+theorem isHP_verifyFoldsH (n : Nat) (claim : Claim) (proof : Proof) :
+    IsHP (verifyFoldsH lazyOps.hash lazyOps.perm n claim proof)
+      fun H π ↦ verifyFoldsH (M := Id) H π n claim proof :=
+  ⟨verifyFoldsH hpHash hpPerm n claim proof, by
     rw [lazyOps_hash_hp, lazyOps_perm_hp]
-    exact (verifyFoldsH_natural (fun X ↦ hpGame X) hpGame_pure hpGame_bind hpHash hpPerm shape
-      commitment claim proof).symm,
+    exact (verifyFoldsH_natural (fun X ↦ hpGame X) hpGame_pure hpGame_bind hpHash hpPerm n
+      claim proof).symm,
     fun H π ↦ (verifyFoldsH_natural (fun X ↦ hpId H π X) (hpId_pure H π) (hpId_bind H π) hpHash
-      hpPerm shape commitment claim proof).trans (by simp only [hpId_hash, hpId_perm])⟩
+      hpPerm n claim proof).trans (by simp only [hpId_hash, hpId_perm])⟩
 
 /-- An absorption in the run keeps the waiting challenge. -/
 theorem ground_of_absorb {sp : Sponge} {x : E} {t : ℕ} {σ : RomSim} {c : RomCache}

@@ -94,8 +94,8 @@ theorem evalAt_setupF (g : KeccakState → KeccakState) (m : Protocol) :
   rfl
 
 /-- A commitment of a valid shape is made at every function. -/
-theorem commit_some_id {sh : Spec.LeanPcs.Shape} (hv : sh.Valid) (g : KeccakState → KeccakState)
-    (w : Vector K (2 ^ sh.n)) : ∃ cs, Id.run (Spec.LeanPcs.Prover.commit (M := Id) g sh w) = some cs := by
+theorem commit_some_id {sh : Nat} (hv : Spec.LeanPcs.ValidSize sh) (g : KeccakState → KeccakState)
+    (w : Vector K (2 ^ sh)) : ∃ cs, Id.run (Spec.LeanPcs.Prover.commit (M := Id) g sh w) = some cs := by
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hv
   unfold Spec.LeanPcs.Prover.commit
   rw [hl]
@@ -213,7 +213,8 @@ theorem mem_support_sim_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Co
 /-- **The experiment's outcome is the honest tail's at the setup's commitment.** At `g = gOf r.2` the setup commits
 to the root, and the outcome is an outcome of the honest tail as forward calls at the root and some choice, run from
 some edges. -/
-theorem expI_tail (hfv : m.fixedShape.Valid) (hfc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 40)
+theorem expI_tail (hfv : Spec.LeanPcs.ValidSize m.fixedShape)
+    (hfc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 40)
     (hv : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → VerifierProg s)
     (a : Root → Rpm.Comp Choice) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
     (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
@@ -264,7 +265,7 @@ theorem expI_tail (hfv : m.fixedShape.Valid) (hfc : LeanPcs.Zk.Masked.Calls.comm
 
 /-- **On every outcome of the experiment, a choice in scope rejected with no opening refused has a pole** at the
 function of the run's final edges. -/
-theorem pole_of_rejected (hacc : TailAccepts m c bytecode shape wit) (hfv : m.fixedShape.Valid)
+theorem pole_of_rejected (hacc : TailAccepts m c bytecode shape wit) (hfv : Spec.LeanPcs.ValidSize m.fixedShape)
     (hfc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 40)
     (hv : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → VerifierProg s)
     (a : Root → Rpm.Comp Choice) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
@@ -293,7 +294,7 @@ set_option exponentiation.threshold 600 in
 /-- **The residual.** A choice in scope rejected with no opening refused has probability at most the bound of the
 poles. -/
 theorem residual_le (hacc : TailAccepts m c bytecode shape wit) (hbad : BadBound m c bytecode shape wit)
-    (hfv : m.fixedShape.Valid) (hfc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 40)
+    (hfv : Spec.LeanPcs.ValidSize m.fixedShape) (hfc : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 40)
     (hv : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → VerifierProg s)
     (a : Root → Rpm.Comp Choice) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) :
     Rpm.Pr (Rpm.run (expI m c bytecode shape wit a))

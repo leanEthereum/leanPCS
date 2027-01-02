@@ -152,9 +152,9 @@ theorem commitEvals_insert {L₁ D L₂ : Rpm.Log}
 
 /-- **leanPCS's extractor is unchanged by repeated calls** and by coins: it reads `L₁ ++ D ++ L₂` as `L₁ ++ L₂`
 when every call of `D` is one of `L₁`'s. -/
-theorem pcsExtractor_insert (shape : Spec.LeanPcs.Shape) (c : Spec.LeanPcs.Commitment) {L₁ D L₂ : Rpm.Log}
+theorem pcsExtractor_insert (n : Nat) (c : Spec.LeanPcs.Commitment) {L₁ D L₂ : Rpm.Log}
     (h : ∀ e ∈ commitQueries D, ∃ e' ∈ commitQueries L₁, e'.1 = e.1) :
-    pcsExtractor shape c (L₁ ++ D ++ L₂) = pcsExtractor shape c (L₁ ++ L₂) := by
+    pcsExtractor n c (L₁ ++ D ++ L₂) = pcsExtractor n c (L₁ ++ L₂) := by
   unfold pcsExtractor
   rw [commitEvals_insert h]
 

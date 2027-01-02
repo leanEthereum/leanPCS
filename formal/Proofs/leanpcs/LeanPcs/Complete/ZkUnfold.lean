@@ -48,15 +48,14 @@ variable {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M K
 
 /-- **The honest opening of the layout** as the opening of the table with its log, then whether
 it is good. -/
-theorem zkProve_unfold {n : ℕ} (c : Committed ⟨n + 2⟩) (p : Vector E n) :
+theorem zkProve_unfold {n : ℕ} (c : Committed (n + 2)) (p : Vector E n) :
     Prover.Zk.prove π c p =
       if Zk.hides p then
         proveLog π c (Zk.point p) grindTries >>= fun r ↦
           match r.1 with
           | none => pure none
           | some proof =>
-            Prover.Zk.goodOpening π ⟨c.commitment, (c.claimAt (Zk.point p)).point.toList,
-              (c.claimAt (Zk.point p)).value⟩ proof >>= fun good ↦
+            Prover.Zk.goodOpening π (c.claimAt (Zk.point p)) proof >>= fun good ↦
                 pure (if good = some true then some proof else none)
       else pure none := by
   unfold Prover.Zk.prove
@@ -93,7 +92,7 @@ theorem toOracleComp_zkExperiment (adversary : ZkCompletenessAdversary) :
         refine bind_congr fun good ↦ ?_
         by_cases hg : good = some true
         · simp [hg, claimsData, toOracleComp_free_bind, toOracleComp_free_pure, toOracleComp_verifyReadWith,
-            verifyWith_eq]
+            verifyWith_eq _ (c.claimAt (Zk.point p)) proof Vector.length_toList]
         · simp [hg, claimsData, toOracleComp_free_pure]
     · simp [h, toOracleComp_free_pure, claimsData]
 
@@ -123,7 +122,7 @@ theorem toOracleComp_zkRefusal (adversary : ZkCompletenessAdversary) :
 
 /-- **The cut experiment, read in VCVio**: the choice, then `zkInnerC`. -/
 theorem zkTicket_eq (adversary : ZkCompletenessAdversary) :
-    (Rpm.toOracleComp (zkTicketOf adversary) >>= fun t ↦ (fun v ↦ (t.shape, v)) <$> honestM t) =
+    (Rpm.toOracleComp (zkTicketOf adversary) >>= fun t ↦ (fun v ↦ (t.n, v)) <$> honestM t) =
       Rpm.toOracleComp adversary >>= fun choice ↦ zkInnerC choice := by
   unfold zkTicketOf zkInnerC
   simp only [Rpm.toOracleComp_bind, bind_assoc, toOracleComp_zkCommit]

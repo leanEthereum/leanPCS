@@ -217,10 +217,10 @@ def sumcheck (layout : Layout) (S : Nat → Array K) (ports : List E) (draws : L
   pure (send c values)
 
 /-- The shape of the commitment of stack `g`. -/
-def stackShape (layout : Layout) (g : Nat) : Spec.LeanPcs.Shape := ⟨layout.stacks.getD g 0⟩
+def stackShape (layout : Layout) (g : Nat) : Nat := layout.stacks.getD g 0
 
 /-- A stack's words as leanPCS's vector. -/
-def stackVector (shape : Spec.LeanPcs.Shape) (W : Array K) : Vector K (2 ^ shape.n) := Vector.ofFn fun x ↦ W.getD x 0
+def stackVector (shape : Nat) (W : Array K) : Vector K (2 ^ shape) := Vector.ofFn fun x ↦ W.getD x 0
 
 /-- **The stream** of the witness (`prove` up to `on_stream`) with the commitments of `C1` and `C2`, its chain over
 `fs`, its commitments over `π`. -/
@@ -251,11 +251,11 @@ def claimsOf (layout : Layout) (iv publicInput stream : Bytes) : m (Option (List
     | .error _ => none
 
 /-- **An opening of a claim** (`open_once`), the claim's bytes and leanPCS's proof at the point. -/
-def openingWith {shape : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed shape) (point : List E) :
+def openingWith {shape : Nat} (com : Spec.LeanPcs.Prover.Committed shape) (point : List E) :
     m (Option (Bytes × Bytes)) := do
-  let p : Vector E shape.n := Vector.ofFn fun i ↦ point.getD i 0
+  let p : Vector E shape := Vector.ofFn fun i ↦ point.getD i 0
   let some proof ← Spec.LeanPcs.Prover.prove π com p | pure none
-  pure (some (Spec.LeanPcs.claimBytes shape com.commitment (com.claimAt p), proof))
+  pure (some ((com.claimAt p).encode, proof))
 
 /-- **π1's prover** (`prove`) of the circuit with the setup, on the witness, with the chain's initial value and the
 public input. It gives the stream and one opening of each claim, on `C1`, `C2` and `F`. -/
