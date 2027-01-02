@@ -69,7 +69,7 @@ impl Setup {
         let (fixed, sigma, masks) = fixed_stack(&layout, &wiring, &levels, bytecode, ends[F], memory);
         layout.fixed = fixed.root();
         let iv = chain_seed(&[
-            b"leanVM-middle-iv",
+            b"leanVM-pi1-iv",
             &fixed.root(),
             range,
             &keccak_hash(&serialized(circuit)).0,

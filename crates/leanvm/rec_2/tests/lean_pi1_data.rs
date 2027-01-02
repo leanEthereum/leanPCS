@@ -311,7 +311,7 @@ fn emit() {
 
     let range = pipeline.range.bytes();
     let digest = keccak_hash(&serialized(&pi1.circuit)).0;
-    let iv = chain_seed(&[b"leanVM-middle-iv", &pi1.layout.fixed, &range, &digest]);
+    let iv = chain_seed(&[b"leanVM-pi1-iv", &pi1.layout.fixed, &range, &digest]);
     assert_eq!(iv, pi1.iv, "π1's IV of F's root, the range and the circuit's digest");
     let file = std::env::var_os("LEANVM_GUEST").expect("LEANVM_GUEST: a prepared guest");
     let name = module_name(Path::new(&file));

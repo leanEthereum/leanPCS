@@ -50,7 +50,7 @@ def stackShape (layout : Layout) (g : Nat) : Spec.LeanPcs.Shape :=
 
 /-- The input of π1's IV at a root of `F` (`Setup::new`). -/
 def ivInput (c : Circuit) (shape : Bytes) (root : Root) : Bytes :=
-  ascii "leanVM-middle-iv" ++ Spec.LeanPcs.digestBytes root.root ++ shape ++ Spec.keccak256 (serialized c)
+  ascii "leanVM-pi1-iv" ++ Spec.LeanPcs.digestBytes root.root ++ shape ++ Spec.keccak256 (serialized c)
 
 end Pi1.Statement
 

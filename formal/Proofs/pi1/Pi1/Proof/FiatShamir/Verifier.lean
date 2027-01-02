@@ -88,7 +88,7 @@ variable (P : ChainProg (List (Spec.Pi1.Claim E))) (L : ChainLayout)
 /-- **A verified run**, in the calls `Lg`: the seed's sponge run, the rounds' trace from the channel at the seed, the
 tail, every value required zero zero, and the claims those of the chain program's result. -/
 def Verified (Lg : Rpm.Log) (iv publicInput stream : Bytes) (claims' : List Bytes) : Prop :=
-  ∃ t₀ xs done c₁, Drawn Lg (ascii "leanVM-middle-v1" ++ iv ++ publicInput) t₀ ∧
+  ∃ t₀ xs done c₁, Drawn Lg (ascii "leanVM-pi1-v1" ++ iv ++ publicInput) t₀ ∧
     RoundsTrace P L Lg P.rounds [] (KeccakChannel.start ((rateOf t₀.1).take stateBytes) stream) xs done c₁ ∧
     24 * P.tail ≤ c₁.stream.size - c₁.cursor ∧ (∀ z ∈ c₁.zeros.toList, z = 0) ∧
     (∀ z ∈ P.tailZeros done (scalarsAt (rest c₁) P.tail), z = 0) ∧

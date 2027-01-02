@@ -84,7 +84,7 @@ end Game
 /-! ## The chain of an accepted run -/
 
 theorem drop_label {iv pi : Bytes} (h : pi.length = 32) :
-    labelOf (ascii "leanVM-middle-v1" ++ iv ++ pi) = some pi := by
+    labelOf (ascii "leanVM-pi1-v1" ++ iv ++ pi) = some pi := by
   unfold labelOf
   rw [List.length_append, h, Nat.add_sub_cancel, List.drop_left]
 
@@ -202,7 +202,7 @@ theorem always_reach
   obtain ⟨ws, hws, hlw⟩ := pa.link root x.input x.stream Lg' done (scalarsAt (rest c₁) (pa.prog root x.input).tail)
     hdl (fun k hk ↦ by subst hdone; exact doneOf_parsed pa.layout pa.rounds xs x.stream hxl hch hchl k hk)
     (by simp only [scalarsAt, List.length_map, List.length_range]) hzv hclaims hsetup hkv
-  refine ⟨ascii "leanVM-middle-v1" ++ p.1 ++ x.input.toList, xs.map fun p ↦ (p.1, p.2.1), x.input.toList, Lg',
+  refine ⟨ascii "leanVM-pi1-v1" ++ p.1 ++ x.input.toList, xs.map fun p ↦ (p.1, p.2.1), x.input.toList, Lg',
     (LeanPcs.commitQueries Lg').length, ws, chainIn_of_trace (pa.prog root x.input) pa.layout r.2 hcap hT h₀ htr,
     by simp [Parts.spec, specOf, hxl], drop_label (by simp), by rw [PcsUse.commitQueries_append, List.take_left],
     by simp [PcsUse.commitQueries_append], fun k hk ↦ ?_, ?_⟩

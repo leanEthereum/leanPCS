@@ -122,7 +122,7 @@ theorem seed_cost {iv : Bytes} (hiv : iv.length = Spec.Chain.stateBytes) (i : In
     Calls (Spec.Pi1.seedWith Rpm.queryPermutation iv i.toList) 1 := by
   unfold Spec.Pi1.seedWith Spec.Transcript.seedWith
   refine cost_mono (Pi2.Sound.chainStateWith_calls _) ?_
-  have hname : (ascii "leanVM-middle-v1").length = 16 := by decide
+  have hname : (ascii "leanVM-pi1-v1").length = 13 := by decide
   simp only [List.length_append, hname, hiv, Vector.length_toList]
   decide
 

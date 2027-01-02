@@ -20,7 +20,7 @@ open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- π1's transcript name (`verifier::NAME`), which the seed hashes. -/
-def name : Bytes := ascii "leanVM-middle-v1"
+def name : Bytes := ascii "leanVM-pi1-v1"
 
 /-- A claim's words (`claim_words`). A root that the stream holds is the stream's two words at its offset. The fixed
 root is two constant words, its first 32 bytes and then its last 8 bytes followed by zeros. Then the point and the
@@ -46,7 +46,7 @@ def record (layout : Pi1.Layout) : Graph :=
 /-- π1's IV (`Setup::new`): the chain's state of the tag, the fixed root, the shape's bytes and the Keccak-256 digest of
 the serialized circuit. -/
 def iv (root shape circuitDigest : Bytes) : Bytes :=
-  Id.run (Spec.Chain.chainStateWith keccakPerm (ascii "leanVM-middle-iv" ++ root ++ shape ++ circuitDigest))
+  Id.run (Spec.Chain.chainStateWith keccakPerm (ascii "leanVM-pi1-iv" ++ root ++ shape ++ circuitDigest))
 
 end Spec.Inner
 

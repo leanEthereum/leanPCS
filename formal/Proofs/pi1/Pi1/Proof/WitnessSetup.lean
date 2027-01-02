@@ -144,7 +144,7 @@ def layoutOf (root : Spec.Bytes) : Layout where
 def setupOf (shape root : Spec.Bytes) : Setup :=
   { layout := layoutOf c bytecode root
     iv := Id.run (Spec.Chain.chainStateWith Spec.keccakPerm
-      (Spec.ascii "leanVM-middle-iv" ++ root ++ shape ++ Spec.keccak256 (serialized c)))
+      (Spec.ascii "leanVM-pi1-iv" ++ root ++ shape ++ Spec.keccak256 (serialized c)))
     fixed := fixedOf c bytecode, packed := packedOf c, records := recordsOf c
     levels := halfLevels c ++ halfLevels c, sigma := sigmaValues c bytecode }
 

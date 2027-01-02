@@ -170,7 +170,7 @@ theorem verifierCost_of {m : Protocol} {layoutAt : Root → Spec.Pi1.Layout} {ex
   unfold Spec.Pi1.seedWith Spec.Transcript.seedWith
   refine PcsUse.Chain.cost_bind_always (cost_mono (chainStateWith_calls _) ?_) (always_chainStateWith_length _)
     fun st hst ↦ ?_
-  · have hname : (ascii "leanVM-middle-v1").length = 16 := by decide
+  · have hname : (ascii "leanVM-pi1-v1").length = 13 := by decide
     simp only [List.length_append, hname, hivl, Vector.length_toList]
     decide
   have h := calls_runW (pa.prog root i) pa.layout (KeccakChannel.start st stream) rfl hst

@@ -387,7 +387,7 @@ def Setup.newFast (circuit : Circuit) (bytecode : List UInt64) (shape root : Byt
     stacks := [stackVars c1End, stackVars c2End, fixedVars]
     fixed := root }
   let iv := Id.run (Spec.Chain.chainStateWith keccakPerm
-    (ascii "leanVM-middle-iv" ++ root ++ shape ++ keccak256 (serialized circuit)))
+    (ascii "leanVM-pi1-iv" ++ root ++ shape ++ keccak256 (serialized circuit)))
   pure { layout, iv, fixed := words, packed, records, levels, sigma := sigmaValues }
 
 /-- **`Setup.newFast` is `Setup.new`.** -/

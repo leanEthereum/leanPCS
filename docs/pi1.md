@@ -436,7 +436,7 @@ target += ρ^4 v_bc          W_F(o_bc + i) += ρ^4 eq(p_bc, i),   i < 2^L
 The verifier pays `eq(p_bc, r_(<L))` and the factor of the offset bits. `p_bc` and `v_bc` arrive with `C1`'s root,
 before `α` and `ρ`.
 
-`IV_π1` is the chain's state of `"leanVM-middle-iv" ‖ F's root ‖ range bytes ‖ circuit digest`. The range bytes are
+`IV_π1` is the chain's state of `"leanVM-pi1-iv" ‖ F's root ‖ range bytes ‖ circuit digest`. The range bytes are
 the bytes of the low class, the bytes of the high class and the capacity. The bytes of a class are `log_memory`, the six
 log heights and `log_inv_rate`. Each number is four bytes big-endian. The circuit digest is Keccak-256 of
 an injective serialization of the circuit, so the binding of `IV_π1` to the circuit is at `2^128`. The seed therefore depends on the program and range of the setup.
@@ -451,7 +451,7 @@ wide draw takes challenge `k` from the bytes `16 + 24k .. 40 + 24k` of the rate.
 
 | call | absorbs (bytes after the state) | Keccak-f | draws |
 |---|---|---:|---|
-| seed | `"leanVM-middle-v1"`, `IV_π1`, `I` (88) | 1 | none |
+| seed | `"leanVM-pi1-v1"`, `IV_π1`, `I` (85) | 1 | none |
 | after `C1` | `C1`'s root, `p_bc`, `v_bc` (`40 + 24(L + 1)`, 616 at `L = 23`) | 5 | `α, ζ, γ, u, v` (wide) |
 | after `C2` | `C2`'s root (40) | 1 | `t, η` (wide) |
 | shared round `n = 32 … 1` | the bus round's `c_0, c_2` and `msg_n` (72) | 6 | `r_b,j`, `λ_n` (wide) |

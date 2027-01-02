@@ -83,7 +83,7 @@ pub fn accepts(layout: &Layout, iv: &[u8; STATE_BYTES], public_input: &[u8; 32],
 }
 
 /// The chain's name, which its seed hashes first.
-pub const NAME: &[u8] = b"leanVM-middle-v1";
+pub const NAME: &[u8] = b"leanVM-pi1-v1";
 
 /// The name, setup IV and public input determine the chain seed.
 pub fn seed(iv: &[u8; STATE_BYTES], public_input: &[u8; 32]) -> [u8; STATE_BYTES] {

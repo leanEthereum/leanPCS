@@ -39,7 +39,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^22` positions with the block fold (every product in one
   half of the row, so the row's form is a sum over two points of a line: one cubic round, the half row's 16 values, one
   claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v13-block`; `PI2_ROWS=32`; the IV binds the width and the
-  layout). IV tag `leanvm-rec-iv-v7`. π1 is the same in both (transcript `leanVM-middle-v1`). π1's and π2's transcripts
+  layout). IV tag `leanvm-rec-iv-v7`. π1 is the same in both (transcript `leanVM-pi1-v1`). π1's and π2's transcripts
   are one chain with a 40-byte state (`evm_link::chain`: SHAKE256's sponge with its own domain byte `0x02`, so that no
   chain input is a SHAKE256 input; the contract runs it with EIP-8563's `KECCAKF1600`;
   [`docs/pi1.md`](docs/pi1.md) §8, [`docs/frame.md`](docs/frame.md) §4).

@@ -124,7 +124,7 @@ variable {m : Type → Type} [Monad m] (π : LeanVM.Semantics.KeccakState → m 
 
 /-- The seed of the chain, over `π` (`seed`). This is the state of the name, the `IV_π1` of the setup and the public
 input. -/
-def seedWith (iv publicInput : Bytes) : m Bytes := Spec.Transcript.seedWith π (ascii "leanVM-middle-v1") iv publicInput
+def seedWith (iv publicInput : Bytes) : m Bytes := Spec.Transcript.seedWith π (ascii "leanVM-pi1-v1") iv publicInput
 
 end With
 
